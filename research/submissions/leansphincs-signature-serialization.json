@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "leanSPHINCS signature serialization is a byte-exact bijection at 7,740 bytes",
+  "claim": "At the pinned EthLib@212d502f, encodeSignature : Signature -> ByteArray is a bijection onto the byte arrays of length SIG_SIZE = 7740, with decodeSignature as its inverse: for every 7740-byte string b there is a unique Signature s with decodeSignature b = .ok s and encodeSignature s = b, and for every Signature s, (encodeSignature s).size = 7740 and decodeSignature (encodeSignature s) = .ok s. Hence the encoding is canonical in the strict sense and has no non-canonical strings; both sets have cardinality 2^61920 = 2^(8*7740). The exact layout is R (16 bytes) || FORS (4224 = 24*176) || bottom (1156) || middle (1156) || top (1188) at offsets 0, 16, 4240, 5396, 6552, with 7740 = 16 + 4224 + 2*1156 + 1188, 176 = 16 + 10*16, and layerSigSize h = 4 + 64*16 + 16h giving 1156 at h=8 and 1188 at h=10. Equivalently a signature is 483 16-byte words plus three 4-byte counters: 483*16 + 3*4 = 7728 + 12 = 7740, and in log space 61920 = 128 + 24*11*128 + 2*(32+64*128+8*128) + (32+64*128+10*128). The proof rests on exactly five facts: (A1) packBytes/readBytes are inverse at matching offsets; (A2) toInt/toByte round-trip on [0,2^32) and counter : UInt32 keeps the encoder below that bound, so toByte 4 never truncates; (A3) splitChunks is inverse to flatten for fixed widths; (A4) decodeSignature branches only on bytes.size = SIG_SIZE; (A5) the size constants are definitionally the field sizes, so the offsets read are the lengths written. decodeSignature accepts every 7740-byte string, so the codec has zero rejected encodings and signature validity is entirely verify's obligation. The public key is likewise 32 bytes with every 32-byte string accepted, so |PublicKey| = 2^256. This is part (b) of Wave-2 Goal 3, the canonical Serialization.lean bijection, which open PR #25 explicitly defers; the note claims nothing about PR #25's parts (a) ADRS injectivity or (c) the 515-permutation bound, and nothing about verification, hash security or EIP-8504 frame admission.",
+  "novelty": "No verified-ethereum contribution states the Signature codec round trip or its cardinality. Open PR #25 proves Goal-3 parts (a) and (c) and explicitly leaves part (b), the canonical 7740-byte Serialization.lean bijection, to a separate follow-up bundle. The credited transcript bundles pr-2, pr-7 and pr-9 concern leanVM duplex operations, and pr-17 concerns NodeStatement digest binding, all with different objects. A search of EthLib@212d502f finds no theorem about encodeSignature, decodeSignature or SIG_SIZE. New here: the exact byte-offset table, the five explicit proof assumptions, the 483-word decomposition, the exact 2^61920 cardinality and its log-space check, and the audit fact that the pinned decoder accepts every 7740-byte string, so the byte-syntax layer has no canonicality filter.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/25",
+      "relationship": "Open formal contribution by another wallet. Proves Goal-3 parts (a) ADRS injectivity and (c) the 515-permutation bound, and explicitly leaves part (b), the canonical 7740-byte serialization bijection, to a follow-up. This note is exactly that part; no claim of (a) or (c) is reused. It was unclaimed on 2026-12-06: no other PR title or body mentions serialization, encodeSignature or SIG_SIZE."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2",
+      "relationship": "Credited D3 anchor. Supplies the leanVM duplex-transcript and Keccak carrier definitions used across the track, but contains no EthLib Sphincs serialization and no fixed-field codec theorem; nothing is reused here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/17",
+      "relationship": "Credited recursive NodeStatement leaf binding. Binds proof digests in leanVM statements; a different serialization object from the free-standing leanSPHINCS Signature codec, with no overlapping statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/7",
+      "relationship": "Credited GoalT1 multi-chunk absorbed-stream recovery for the duplex transcript. Different object (operation transcripts, not signature bytes) and no shared claim."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Serialization.lean",
+      "relationship": "Pinned source of the definitions audited. It defines encodeSignature, decodeSignature and the offsets, and states no round-trip, injectivity or cardinality theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/133",
+      "relationship": "Our own credited research note on the FORS+C last-tree omission tradeoff. Different track, layer and constraint (signature size versus conditional security in SPHINCS-); no statement is reused and this note is not a re-parameterisation of it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/117",
+      "relationship": "Our own credited research note on EIP-8288 batch QROM capacity. Different track and object (multi-key QROM accounting versus a fixed-field byte codec); the constraints are unrelated and no statement is reused."
+    }
+  ],
+  "research_direction": "Goal 3(b): canonical leanSPHINCS Signature byte serialization at EthLib@212d502f, round trip, exact size and cardinality",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read on 2026-12-06 the verified-ethereum config README (six open goals, Goal 3 parts a-c), open-policy objective, and AGENTS.md; read EthLib@212d502f Cryptography/Sphincs/Serialization.lean, Constants.lean, Verify.lean, Types.lean and Base/Bytes.lean in full; searched EthLib for encodeSignature, decodeSignature and SIG_SIZE theorems; listed all 121 verified-ethereum PRs and read the bodies of the open PRs 12, 13, 22, 23, 25, 31, 40, 43, 47, 52, 53 and 59; confirmed no PR title or body mentions serialization or the Signature codec. Recomputed the sizes, offsets and cardinalities in Python and ran both round trips before writing.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Serialization.lean",
+        "title": "EthLib leanSPHINCS byte encodings",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines encodeSignature, decodeSignature, treeOpeningBytes, encodeFors, encodeLayerSignature and the field offsets audited here.",
+        "priority_evidence": "Pinned commit 212d502f is the track's upstream reference; the file predates this note and states no theorem."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Constants.lean",
+        "title": "EthLib leanSPHINCS constants",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Source of N=16, V=64, FORS_TREES=24, FORS_HEIGHT=10, the layer heights, TREE_OPENING_SIZE, layerSigSize and SIG_SIZE.",
+        "priority_evidence": "Pinned commit 212d502f; constants L29-L174 predate this note."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Verify.lean",
+        "title": "EthLib leanSPHINCS keys, signatures and verification",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines PublicKey, LayerSignature with counter : UInt32, and Signature, fixing exactly the fields the codec serializes.",
+        "priority_evidence": "Pinned commit 212d502f; structures L24-L55 predate this note."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Types.lean",
+        "title": "EthLib leanSPHINCS byte helpers",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Defines toInt, toByte, packDigests and splitDigests, the fixed-width primitives the round trip depends on.",
+        "priority_evidence": "Pinned commit 212d502f; helpers L32-L169 predate this note."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leansphincs-signature-serialization.md",
+    "reproduce": "Run pnp check research/submissions/leansphincs-signature-serialization.json, then save the note's Python block as m.py and run python3 -I m.py. It recomputes 176, 4224, 1156, 1188 and 7740 as exact integers, the 483-word decomposition, 8*7740 = 61920, implements the same fixed-offset codec, and checks both round trips on 2,000 structured signatures and 2,000 random 7740-byte strings, the 4-byte counter map on all 16-bit values, 0, 2^32-1 and 4,096 random 32-bit values, and rejection at 7,739 and 7,741 bytes. Expected last line: PASS."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xbbf25562944D25040a21DBa7EA2448867412b48f",
+    "contributions": "Prepared with Claude (Anthropic): the byte-offset and word-count analysis, the five-assumption decomposition of the round trip, the exact 2^61920 cardinality and log-space check, the audit observation that the pinned decoder accepts every 7740-byte string, and the reproduction script. The definitions, constants and structures are prior art by the EthLib authors; part (b) was identified as open from PR #25's declared scope."
+  },
+  "limitations": "Research note, not a Lean formalization. The universal bijection is argued from the five stated facts and the pinned definitions; the script checks the arithmetic and both round trips on sampled inputs, not on all 2^61920 strings. A formal closure needs those five lemmas in the track's Mathlib-only bundle, with the constants transcribed as literals. Only the (4,64,128) leanSPHINCS parameter set at EthLib@212d502f is examined; XMSS, BLS and Base64 serializers are different objects. The note does not relate the codec to EIP-8504 frames, the 515-permutation bound, ADRS injectivity or hash-schedule conformance, and makes no claim that decoded signatures verify. Cardinalities count Signature records, not valid signatures for a key. The zero-non-canonical-encodings statement holds at this pinned revision and would change if a later EthLib adds a structural check."
+}
