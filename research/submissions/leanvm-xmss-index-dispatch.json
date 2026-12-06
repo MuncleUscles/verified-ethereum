@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM leanXMSS leaf index, host to guest: host window hints pass the guest dispatch, and accepted hints give addresses and path one u32 index",
+  "claim": "A checked host-to-guest refinement of how a leanVM aggregate binds a leanXMSS signature's leaf index (d3228718). Host, crates/aggregation/src/hints.rs lean_xmss_hints (L116-131): lx_index is F128::new(index >> s, 0) and lx_windows is count((index >> s) % 2^LX_WINDOW) for s in (0..LOG_LIFETIME).step_by(LX_WINDOW), LX_WINDOW = 8 (L18), LOG_LIFETIME = 2 * LAYER_HEIGHT = 32 (crates/lean_xmss/src/lib.rs L58, L93). Guest, guests/lean_ethereum.py verify_lean_xmss (L4008-4080) with the placeholders LX_WINDOW = 8 and LX_HEIGHT = 16 (crates/aggregation/src/placeholders.rs L306-307): both streams are hinted, each window's exponent is range checked below 2^8 and dispatched on, and the arm's value, lx_window's his[w + 1] * powers[LX_WINDOW] + const(k) (L3992-3997) or lx_top_window's const(k) (L4001-4004), is written over the hinted his[w], which pins them equal; the bottom layer's addresses use his[0], the top layer's his[2]. Field arithmetic is E's: limb-wise XOR addition and the Karatsuba product over clmul and reduce (crates/verifier/src/field.rs L42-48, L166-186), with powers[8] = GEN ** 8 computed by F64::pow (crates/zkdsl_compiler/src/field.rs L31-41). The selected theorem Lx.lx_index_dispatch proves: (1) completeness: for every u32 leaf index the host's hints pass every check of the dispatch; (2) soundness: for any hints the guest accepts, his[0] is the word of the u32 that the four windows spell in base 256 and his[2] is the word of that index shifted right by 16, so no prover can give the signature's addresses one index and its authentication path another, which is what the guest comment at L4014-4020 relies on; (3) under the host's hints the spelled integer is the index itself. On the way it proves that, in this range, multiplying a base-field element by GEN ** 8 is a left shift by 8 with no reduction and adding a window byte is XOR, so the guest's field relation his[w] = his[w + 1] * g^8 + k coincides with the integer relation x_w = 256 x_(w+1) + k.",
+  "novelty": "No record covers the guest's leanXMSS index dispatch. Checked on 2026-12-06 by listing every PR title on verified-ethereum and searching the research branch for lx_window, lx_index and verify_lean_xmss: earlier records state the host's windows as base-256 digits only, without the guest's checks or its field arithmetic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/guests/lean_ethereum.py",
+      "relationship": "Guest window dispatch transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/hints.rs",
+      "relationship": "Host hints transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+      "relationship": "E addition, Karatsuba product and reduce transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine in leanVM",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/guests/lean_ethereum.py",
+        "title": "leanVM guest lean_ethereum.py and aggregation hints.rs, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "The guest takes the leaf index as advice and relies on the window dispatch to tie it to the path; checked that tie in E's own arithmetic, both directions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-xmss-index-dispatch.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-xmss-index-dispatch.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "Hand transcription with line citations. The zkDSL match, log and range check are modelled by their meaning: the arm taken is the one for the window's exponent, which the range check keeps below 2^8; the compiler's lowering of match is not covered. Write-once memory is modelled as the equality it enforces. clmul is taken by its definition, not the crate's integer-multiplication implementation. What the path levels (lx_levels) and addresses compute from the index is not covered: this pins which index they all use."
+}
