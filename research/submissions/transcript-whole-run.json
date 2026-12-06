@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust verifier transcript, run through any program of next_scalar, grind_check and sample calls, refines run's read, grind and sample arms",
+  "claim": "TW.result is a whole-program refinement of leanVM's Rust verifier transcript (crates/verifier/src/transcript.rs, d3228718). A program is a tree of calls (next_scalar, grind_check(bits), sample), each continuing on its answers. For every program with grinds 1 <= bits < 2^32 and every Transcript with n_pending <= 4 and stream_offset <= len: if the Rust run is Ok(a, t'), t' keeps that invariant and the spec run returns a at the abstraction of t'; an Err or panic at any depth means the spec rejects. From Transcript::new(iv, public_input), the Rust accept (answer, finish's stream check) equals the spec's from the seeded sponge, for every proof stream. Limits: run's arms in step form, not verbatim run; no .commit roots or .query; the program tree is ours, not verify_execution.\n\nThe obstacle is the sequence, which the transcript record (TF.result, one call from one state) does not reach: the induction over the program carries the invariant across reads, grinds and samples, sends a failure at any depth to a spec rejection, and closes with finish's stream_offset == len against runProof's stream.isEmpty. TF.result is applied at every read and grind (conjunct 1) and at the end (conjunct 2); sample and new use the record's sampleSim and newSim. Given those, the induction itself is mechanical (a standard simulation lift); what is new is the program-level statement, which no single-call theorem can express, its failure propagation, and the end-to-end accept equality from Transcript::new to finish.\n\nspec is `drive none` over run's .read/.grind arms (D0's step) and .sample arm (sStep); impl is `drive` over D0's rCall (next_scalar, grind_check(bits as u32)) and sample (rSampleT). drive is one recursor over the tree, shared by both sides. The seed is pr-76's seedInput, as in runProof.\n\nWhy not verbatim run: by the verifier's dependency rule (only a dependency's selected-theorem closure is trusted), a statement over verbatim run, VerifierProgram and an interpreter renders 326,819 B (247,941 B with own copies), ten times the 32,768 B cap; the query arm and compiled matches dominate. This form is 23,014 B.",
+  "novelty": "Against the transcript record (pr-133, TF.result): it proves one call from one state; this proves every program of calls, from Transcript::new to finish, and the accept equality, which no single-call theorem states. Against the sponge (pr-76): one sponge operation. Credited pr-82 composes stages of the spec's duplex transcript (flush points), #102 counts the transcript draws of the WHIR query sampler, and the spec-only transcript records (pr-2, pr-7, pr-9, pr-20, pr-41, pr-44, pr-45, pr-49) model the Lean side; none drives the Rust Transcript through a sequence of calls. Searched the track's PRs to #133: no rival states a whole transcript run.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation: new (L115-123), sample (L131-133), next_scalar (L154-158), grind_check (L166-177), finish (L240-249), through the transcript record's transcription."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification: run's .read, .sample, .grind arms (L265-277) in step form and runProof's accept (L294-297)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+      "relationship": "The dependency (transcript record, bundle 4dce6a6aba56688b...): one call from one state. This record proves the program-level induction and the accept equality over it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited sponge record, reached through the transcript record (seedInput, Transcript::new)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/82",
+      "relationship": "Credited: stage composition of the spec's duplex transcript at flush points; spec-side, no Rust."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/102",
+      "relationship": "Open: the WHIR query sampler's rows and transcript draw count; one routine, not a run."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/a40855fdad6122155d200b776e59119016c0d8a8/formal/LIMITATIONS.md#L17",
+      "relationship": "Upstream's stated gap (also issue #872): the Rust verifier is not proved against the Lean statement. This covers its transcript run without Merkle."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement): the verifier's transcript run, program by program, over the transcript record.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routine simulated; its code and license (MIT OR Apache-2.0) remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Lean specification), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "run's arms and runProof's accept; copyright (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+        "title": "Transcript call refinement (dependency)",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "The dependency this record lifts from one call to whole programs.",
+        "priority_evidence": "Bundle 4dce6a6aba56688bf804350bb1fa548e41770eae779e75a7230fb94e1fda6028."
+      }
+    ],
+    "discovery_basis": "The sponge record's jury cap ('not the full verifier run'); upstream formal/LIMITATIONS.md L17 and issue #872. Searched the track's PRs to #133 and leanVM's formal/ tree."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/transcript-whole-run.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/transcript-whole-run.json --lean (six-kernel check of TW.result, dependency fetched by hash)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-133-b74b59df301f-8f34a0092fac",
+      "use": "TF.result conjunct (1) is applied at every next_scalar and grind_check of the program, conjunct (2) at finish; the record's sampleSim and newSim give sample and Transcript::new. Its types (RT, VState, Call, step, rCall, absT, Inv) are this statement's.",
+      "importance": "Every next_scalar and grind_check of the program, and finish's stream check, is the transcript record's TF.result; sample and new are its sampleSim and newSim. Without it the induction would re-prove each arm against run, which this record does not do."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. Rust code and specification: leanEthereum."
+  },
+  "limitations": "The spec is run's .read, .grind and .sample arms in step form (step, sStep); the transcript record's run_arms ties them to verbatim run, outside this statement. .commit (two reads and a root) and .query (Merkle openings) are not in the program tree: the verbatim form with them does not fit the statement cap. The tree and its interpreter are ours, not verify_execution. Grinds with bits 0 are excluded (the Rust returns Ok, the spec consumes a nonce); bits >= 2^32 are unexamined. Hand transcription at d3228718, checked mode; replay mode and Keccak stay out; leanVM #1024 rewrites the reading arms after the pin."
+}
