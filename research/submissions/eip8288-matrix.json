@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "EIP-8288 DEPS_HASH vs leanVM claimListDigest: a concrete preimage and hash-choice gap",
+  "claim": "A line-cited byte-level comparison of EIP-8288 master 7188434f and leanVM d3228718 shows that EIP-8288's get_deps_hash cannot be identified with leanVM's claimListDigest without changing both the hash function and the preimage. EIP-8288 defines DEPS_HASH as BLAKE2s in current tooling (BLAKE3 the leading replacement) and hashes data_hash || verification_key_hash after sorting the full (scheme, data_hash, verification_key_hash) triples; leanVM uses Keccak-256 and hashes publicKey || message, preserves list order, and publishes a five-component statementDigest with an IV, separate leanXMSS and leanSPHINCS list slots, a DA digest, and deferred-claim words. For one leanSPHINCS dependency with H = 0x11...11 and P = 0x00...00, the EIP preimage is H || P while leanVM's is P || H; Keccak-256(H || P) = 0x5c75...6f0a and Keccak-256(P || H) = 0x8e4b...681f, while the current EIP hash gives BLAKE2s(H || P) = 0x08aa...20b2. The mismatch is structural, not a collision. The note also identifies a scheme-tag omission in get_deps_hash: the digest drops scheme even though deduplicate_and_sort orders on it, so once LEANSTARK_SCHEME = 0x11 receives a definition the same digest can commit to either verifier. It states six necessary adapter conditions and the negative result that no adapter changing only the hash name or only the field order can work. This matters because the EIP header and the leanVM recursive proof cannot be tied together by a one-line hash substitution; they need a defined adapter statement or a change to the EIP public-input layout.",
+  "novelty": "The research branch contains a formal EIP-8288/leanVM bridge (guest-8288-conformance, commit ff68511c), but its own limitations keep H, the key encoders, and the word encoder abstract; it does not pin DEPS_HASH or claimListDigest to concrete functions. Its scheme-aliasing result concerns filterDiscards/depPair64, not the get_deps_hash preimage. ve5-aggregation-tree-binding explicitly says the README's exact-conformance question between claimListDigest and EIP-8288 DEPS_HASH is not addressed, and eip8504-account-forward-compat explicitly excludes the leanVM public-input encoding. This note fills that stated gap with concrete pins, exact byte strings, two reproducible hash values, the scheme-tag omission, and the outer-public-input mismatch. It does not restate the formal tree binding or the account-interface result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve5-aggregation-tree-binding.json",
+      "relationship": "Its limitations state that the README's second bullet, exact conformance between claimListDigest and EIP-8288 DEPS_HASH, is not addressed. This note addresses that specific gap at the byte level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/commit/ff68511c",
+      "relationship": "The formal EIP-8288/PR #12787 to leanVM bridge. It keeps H, the key encoders, and the word encoder as abstract parameters, so it does not fix the concrete DEPS_HASH or preimage-order issues analyzed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/28",
+      "relationship": "The EIP-8504 account-forward-compatibility note. Its limitations explicitly say it does not cover the leanVM public-input encoding; this note covers that excluded layer."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md",
+      "relationship": "Pinned EIP-8288 text. Source for the triple layout, TBD/BLAKE2s statement, get_deps_hash, sorting, public inputs, and the reserved 0x11 scheme."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+      "relationship": "Pinned leanVM statement. Source for claimBytes, claimListDigest, statementPreimage, statementDigest, and the five-component public-input layout."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanSphincs.lean",
+      "relationship": "Pinned leanSPHINCS key encoding: PK.seed || PK.root, each 16 bytes via littleEndianBytes, used to compare the EIP verification_key_hash layout."
+    }
+  ],
+  "research_direction": "EIP-8288 vs leanVM public-input encoding: concrete DEPS_HASH/claimListDigest conformance and adapter conditions",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md",
+        "title": "EIP-8288: In-mempool signature and proof aggregation",
+        "authors": [
+          "EIP-8288 authors"
+        ],
+        "relationship": "The normative draft compared here. Lines 37-44, 60-76, 88-117, 159-174, and 570-578 are cited in the note.",
+        "priority_evidence": "Upstream ethereum/EIPs master at commit 7188434f, fetched 2026-12-06; the file remains a draft and DEPS_HASH is TBD."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM NodeStatement and public-input encoding",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the byte-level claim and statement encoding used by the aggregator at the pinned commit.",
+        "priority_evidence": "Pinned leanVM commit d3228718029c792de015f75f469624ba2ac8f080 referenced by the verified-ethereum README."
+      }
+    ],
+    "discovery_basis": "Read all notes and every research-note/formal submission on the verified-ethereum research branch; checked the native contribution titles; found the explicit unaddressed statement in ve5-aggregation-tree-binding, the abstract-H limitation in guest-8288-conformance, and the leanVM-encoding exclusion in eip8504-account-forward-compat. Then compared the pinned EIP and leanVM sources line by line and computed the two Keccak-256 values with viem."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/eip8288-matrix.md",
+    "reproduce": "Run pnp format research/submissions/eip8288-matrix.json, then pnp check research/submissions/eip8288-matrix.json. The note's hash values are reproducible with viem.keccak256 over 0x + 11*32 + 00*32 and 0x + 00*32 + 11*32, and with Python hashlib.blake2s(digest_size=32) over the first byte string."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAfc7333a001d06FBCe97D77CdBB43411c36eDb31",
+    "contributions": "Read the pinned EIP and leanVM sources, designed the byte-level comparison, computed the two hash vectors, identified the scheme-tag omission and outer-public-input mismatch, and wrote the note and submission with AI coding assistance."
+  },
+  "limitations": "This is a specification audit, not a formal proof and not a Rust or Python refinement. Line numbers hold only at the two pinned commits; EIP-8288 is a draft and DEPS_HASH is still TBD. The note does not prove that a particular deployed circuit uses BLAKE2s or Keccak-256; it follows the EIP's own statement at L577 and leanVM's source at L87/L113. It does not analyze recursive STARK soundness, the AGGREGATED_VK trust model, gas, mempool policy, or the filterDiscards path beyond distinguishing it from the digest issue. The six adapter conditions are necessary for byte equality, not a claim that they are sufficient for end-to-end proof-system soundness."
+}
