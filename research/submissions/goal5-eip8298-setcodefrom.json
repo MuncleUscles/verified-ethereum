@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8298 SETCODEFROM pending-codeHash state machine and irreversible ECDSA retirement",
+  "claim": "Theorem `Contribution.result` proves, machine-checked in Lean 4.36/Mathlib (axioms propext, Classical.choice, Quot.sound only; no sorry, no native_decide), that once an Ethereum account is committed to a nonempty code template whose runtime contains no SETCODEFROM byte (opcode 0xA7), neither EIP-3607 ECDSA transaction origination nor EIP-7702 authorization-list re-delegation is possible for that account during any well-formed execution — even for an adversary holding the original secp256k1 key, since the impossibility depends only on the account's code state. The contribution formalizes EIP-8298's pending-codeHash state machine as an explicit inductive machine over abstract states (addresses/bytes/hashes as naturals, code content-addressed by its byte list), transcribed from ethereum/EIPs EIPS/eip-8298.md (draft) and EthLib@212d502f EthLib/Execution/Evm/Delegation.lean, covering: rejection of recording under DELEGATECALL/CALLCODE frames and static contexts, child-frame revert discard of pending code hashes, CREATE/CREATE2 exceptional halt on nonempty return data with a pending hash, adoption on empty return data, and the end-of-transaction commit that replaces an EIP-7702 delegation indicator with regular adopted code. Scope limits: gas, storage, balances, transient state and block-level access lists are out of scope; the SETCODEFROM-freedom of the template is certified by byte containment, a sound over-approximation of instruction executability; and the well-formedness predicate constrains only that own-frame SETCODEFROM attempts occur on own code actually containing the opcode byte and that creation frames target empty-code accounts. Companion machine-checked lemmas give each stage: record_rejects_foreign_frame, revert_discards, create_nonempty_return_halts, create_empty_return_writes_pending, commit_writes_and_clears, commit_replaces_delegation, the step/invariant preservation over arbitrary well-formed event lists, and migration_retires for the EOA-migration scenario.",
+  "novelty": "First machine-checked formalization of EIP-8298's pending-codeHash semantics and of its ECDSA-retirement irreversibility claim. The EIP itself (L95) states the property in prose only; neither ethereum/EIPs nor the pinned EthLib@212d502f (whose Evm/Delegation.lean formalizes only the delegation indicator syntax) nor leanVM@d3228718 contains any state-machine or irreversibility proof for SETCODEFROM. New work: the inductive Event/Machine model with frame-nested revert semantics, the WF well-formedness predicate that ties own-frame recording attempts to actual opcode presence, the preservation invariant over arbitrary event lists, and the two impossibility lemmas for EIP-3607 and EIP-7702 derived from it.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EIPs EIPS/eip-8298.md (draft, SETCODEFROM opcode 0xA7)",
+      "relationship": "Specification formalized here: parameters (L34), source validity (L42-47), own-code frame condition (L51-61), revert semantics (L67), deferred effect (L71), creation rules (L85-89), ECDSA origination and re-delegation impossibility in prose (L95), immutability of instruction-free code (L61, L155)."
+    },
+    {
+      "reference": "ethereum/EthLib@212d502f EthLib/Execution/Evm/Delegation.lean",
+      "relationship": "Pinned upstream EIP-7702 delegation-indicator syntax (DELEGATION_MARKER L26, DELEGATION_SIZE L30, delegationIndicator L34-36, isValidDelegation L39-41) mirrored as DELEGATION_MARKER/DELEGATION_SIZE/isValidDelegation in this artifact."
+    },
+    {
+      "reference": "EIP-3607 and EIP-7702 (ethereum/EIPs)",
+      "relationship": "Define the two excluded control paths (code-holding senders; authorization processing for non-empty non-indicator authority code), encoded as eip3607AllowsEcdsaOrigination and eip7702RedelegationAllowed."
+    },
+    {
+      "reference": "leanEthereum/leanVM@d3228718 and ethereum/EIPs #12604/#12672 etc.",
+      "relationship": "Checked for any existing SETCODEFROM/delegation-revocation formalization; none exists upstream (see discovery_basis)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #30 (merged 2026-12-05) research/notes/eip8298-ecdsa-retirement-closure.md",
+      "relationship": "Merged non-formal research note arguing retirement permanence across code-writing paths and version-dependent immutability of EIP-8298 (06f4e92e vs parent c00232c6). It contains no machine-checked proof; this contribution supplies the first formal (6-kernel-verified) proof of the no-SETCODEFROM irreversibility claim and models the same own-frame/revert/commit semantics the note describes in prose."
+    }
+  ],
+  "research_direction": "Formal state-machine semantics of draft-EVM opcode EIP-8298 SETCODEFROM, with machine-checked irreversibility of ECDSA retirement against EIP-3607/EIP-7702.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM Code Reuse Instruction (draft)",
+        "authors": [
+          "Liyi Guo",
+          "Ben Adams",
+          "Carlos Perez",
+          "Nicolas Consigny"
+        ],
+        "relationship": "Primary specification transcribed: the inductive Event/Machine model and all six stage lemmas follow its L34, L42-47, L51-67, L71, L85-89 and L95 clause by clause; the irreversibility theorem proves its L95 prose claim.",
+        "priority_evidence": "Draft EIP with no reference implementation and no formal specification; the pinned README (goal 2) lists this exact formalization as open with no competing formal PR."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416 (EthLib/Execution/Evm/Delegation.lean)",
+        "title": "EthLib Evm.Delegation: the EIP-7702 delegation indicator",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Upstream Lean definitions mirrored byte-for-byte for the delegation marker/size/validity used to model delegation indicators and the 0xEF source exclusion.",
+        "priority_evidence": "Pinned EthLib commit 212d502f contains only syntax-level delegation-indicator definitions; no state-machine or SETCODEFROM semantics exist anywhere in the pinned repository."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-3607.md",
+        "title": "EIP-3607: Reject contracts from ECDSA originations (with EIP-7702's indicator exception)",
+        "authors": [
+          "ethereum/EIPs contributors"
+        ],
+        "relationship": "Defines the excluded ECDSA-origination path for accounts holding code (eip-3607 AllowsEcdsaOrigination), jointly with EIP-7702's authorization processing for the re-delegation path (eip7702RedelegationAllowed); eip-8298.md L95 cites both.",
+        "priority_evidence": "EIP-3607 and EIP-7702 specify the two control paths in prose; neither carries a formal model, and eip-8298.md L95 states the retirement consequence without proof."
+      }
+    ],
+    "discovery_basis": "Searched (2026-12-05) the open PRs of MuncleUscles/verified-ethereum (gh pr list --state open: numbers 28, 25, 23, 22, 13, 12 — none claims EIP-8298 SETCODEFROM), the track README goal table (goal 2 listed open), the pinned ethereum/EIPs draft eip-8298.md in full, pinned EthLib@212d502f (only Delegation.lean touches EIP-7702, syntax-level), and pinned leanVM@d3228718 formal/ (no EVM state-machine content). No existing formalization of SETCODEFROM's pending-codeHash semantics or its irreversibility property was found; the search was limited to these pinned sources and the track's open PR list."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/goal5-eip8298-setcodefrom.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/goal5-eip8298-setcodefrom.json, then run the hosted pnp preflight PR_NUMBER --wait (or comment Open-Mathematics-Check) for the isolated six-kernel check before signing."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9F35e0Df254Af69603922DEa13D805330B110452",
+    "contributions": "Authored the inductive CodeState/Event/Machine model, the WF well-formedness predicate, all six stage lemmas, the preservation invariant, and the irreversibility and migration theorems; transcribed clause-by-clause from the pinned eip-8298.md draft and EthLib Delegation.lean. Prepared with AI assistance for the wallet holder."
+  },
+  "limitations": "Abstract model, not an implementation refinement: addresses/bytes/hashes are naturals and code is content-addressed by its byte list, so Keccak-256 hashing, gas accounting, storage, balances, transient storage, EIP-6780 deletion, EIP-8141 frame transactions and BAL encoding are outside the model. SETCODEFROM-freedom of the template is certified by byte containment (sound over-approximation: executability implies containment, and PUSH-immediate exclusion is only needed in the other direction). WF constrains own-frame recording attempts to opcode-containing own code and creation frames to empty-code accounts; behavior of the abstract machine outside WF is unconstrained. The theorem covers the code-state aspects of EIP-3607 and EIP-7702 only (the full EIPs also involve signatures, nonces and balances). Holds for the draft eip-8298.md as pinned; later draft revisions may change the semantics."
+}
