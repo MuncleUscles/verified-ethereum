@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Three costs of one leanSPHINCS verifier: 491 hash calls, 515 permutations, and the 879-call SUF-CMA budget",
+  "claim": "Reconciles the pinned cost figures for one leanSPHINCS verification: EthLib's exact 491 hash calls (and 515 Keccak-f[1600] permutations) against leanVM's 879-call verifier budget inside the SUF-CMA theorem. The 879 is a sound syntactic bound, not the cost: it charges 192 chain steps per layer instead of the 64 forced by the target-sum code, and 10 path nodes per layer instead of the real 8, 8, 10, so it exceeds 491 by exactly 388 = 3*128 + 4. The same unit split explains key generation's 264193 calls (keygenHashCost) against 271361 permutations (spec section costs): the gap 7168 = 1024*(8-1) is the top tree's 1024 T_v calls, each 1 call but 8 permutations. Upstream already proves verification_chain_steps (sum(3-x_i) = 64) and compressions_otsLeaf (the tight 64), so the intermediate constant can be restated from 265072 to 264684; the end statement's 2^19 slack is unchanged. A 941-byte script recomputes every number from the parameter tuple. The distinction matters for EIP-8504/EIP-8288 cost accounting, which must use the deployed 515 permutations, not the reduction budget.",
+  "novelty": "First exact reconciliation of the three units used for leanSPHINCS verification cost across the two pinned artifacts, and the first identification of the 388-call slack in leanVM's h26_layered_adversary constant. The credited note PR #19 records 515 and 491 as upstream facts while auditing the Wave 2 brief, but does not compare EthLib's proved 491 calls with leanVM's 879-call budget, derive the 388 gap, or observe that the two upstream lemmas needed for the tight restatement are already proved. Credited PR #152 proves the FORS component's 265 calls and 268 permutations as a Rust-to-EthLib refinement and explicitly disclaims the full-verifier 515; it does not treat the verifier total or the security budget. Concurrent open PR #62 audits EthLib's early-exit permutation counts and does not treat the security theorem's call budget or key generation. No credited track record mentions 265072, 264193 or 271361; verifyCalls and the 491/515 figures occur only in PR #19, which does not discuss the 879 budget or the slack.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Unforgeability/VerifyQueries.lean",
+      "relationship": "Upstream theorem reconciled here: verifyCalls = 2 + 265 + 3*66 + 26 = 491, at most 491 on every path and exactly 491 on accepting signatures."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_sphincs/FORS/Certificates/VerifyCost.lean",
+      "relationship": "Defines the syntactic verifier budget verifyCalls and proves verify_calls; the object of the tightness remark. Its otsLeaf_calls and verifyLayers_calls are where the 388 slack enters."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/doc/lean_sphincs/main.tex",
+      "relationship": "Normative document quoting 515 permutations and 271361 key-generation permutations in section costs, and c = 265072 = 264193 + 879 in section security."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/152",
+      "relationship": "Credited formal refinement of leanVM's Rust fors_recover against EthLib: proves the FORS component's 265 hash calls and 268 permutations with an ordered query trace and explicitly disclaims the full-verifier 515. This note uses that row and addresses the full verifier total and leanVM's 879-call security budget, which #152 does not treat."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/19",
+      "relationship": "Credited research note that records 515 and 491 as upstream facts in a Wave 2 brief audit; it does not discuss the 879 budget, the 388 slack, or the key-generation call/permutation split."
+    }
+  ],
+  "research_direction": "Audit the units and tightness of the cost constants in pinned post-quantum verification proofs.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_sphincs",
+        "title": "Pinned leanSPHINCS security proof: cost model, verifier, and end statement",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines verifyCalls and keygenHashCost, proves verification_chain_steps and compressions_otsLeaf, and instantiates 264193 + 879 in h26_layered_adversary.",
+        "priority_evidence": "All definitions and theorems are present at commit d3228718."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs",
+        "title": "Pinned EthLib leanSPHINCS verifier and its exact call and permutation counts",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Defines verifyCalls and VERIFY_PERMUTATIONS and proves the 491-call bound for verifyWith, giving the tight side of the comparison.",
+        "priority_evidence": "The 491-call theorem and the 515-permutation definition predate this note at commit 212d502f."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/19",
+        "title": "Wave 2 brief audit against pinned upstream",
+        "authors": [
+          "verified-ethereum contributor"
+        ],
+        "relationship": "Credited note that already lists 515 and 491; this note extends it to the security theorem's budget and key-generation unit split.",
+        "priority_evidence": "Merged into research before this submission and credited on chain."
+      }
+    ],
+    "discovery_basis": "Read the track README, policy, all open and merged PR titles, and the pinned leanVM and EthLib sources at the stated commits. Grepped the research branch for the constants: 265072, 264193 and 271361 have no occurrence; verifyCalls and the 491/515 figures occur only in the credited wave-2 audit (PR #19), and the FORS row's 265/268 occur in the credited refinement PR #152, which explicitly disclaims the full-verifier total. Both are cited as prior art. The search is limited to the pinned artifacts and the track's public PRs; no external literature was needed because every figure is an arithmetic identity over pinned definitions."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/sphincs-cost-ledger.md",
+    "reproduce": "Run the 941-byte Python block in the note's Reproduction section: it uses only integer arithmetic, asserts every figure and prints 491 515 879 264193 271361 265072 264684 259604. Then run pnp check research/submissions/sphincs-cost-ledger.json for schema and artifact validation."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfDa4770C2026164f0dAb4FbD4b54869C392D7b8B",
+    "contributions": "Identified the 879-call budget, derived the 388 = 3*128 + 4 verifier gap and the 7168 = 1024*7 key-generation gap, located the upstream lemmas (verification_chain_steps, compressions_otsLeaf, layerHeight_le, encode_valid) that supply the tight restatement, wrote and ran the reproduction script, and prepared the note. Prepared with AI assistance (Claude, Anthropic); all upstream results are cited in place and no upstream theorem is claimed as new."
+  },
+  "limitations": "Written audit of pinned sources, not a machine-checked result; no Lean build was run. The 491 figure for leanVM's verifier is argued from its hash schedule and from upstream's verification_chain_steps and compressions lemmas, not reproved as an IsQueryBoundP, so 264684 is a proposed restatement of h26_layered_adversary, not a theorem. Covers the verifier and key-generation cost only; signing's expected cost, the proof's other constants and the quantum statement are untouched. The 879 bound is not claimed wrong, only loose and not the deployed cost. The reading of doc/lean_sphincs is limited to sections parameters, costs and security."
+}
