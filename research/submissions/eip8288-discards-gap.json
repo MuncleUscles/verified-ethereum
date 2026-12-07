@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "EIP-8288 discard-set admissibility: the private discards input has no authorization condition, and discard_hashes is scheme-blind",
+  "claim": "Line-cited audit of one object: the `discards` input of the EIP-8288 recursive STARK (L174-L208), pinned at blob 4478997e. (F) `discards` is an unconstrained private input; the circuit has no expiration height, invalidity proof or expiry root, so it cannot enforce Test Case 10's 'expired or invalid' semantics (L553-L555), and because block validity rules 1 and 4 plus the circuit assert L208 force the unstated invariant filtered_deps = dependencies(block), a verifier holding only the header and the proof cannot recompute filtered_deps. (c) `discard_hashes` (L202) is keyed on get_deps_hash([d]), which omits the scheme byte, so the discard set is a set of digests rather than dependencies and a discard silently crosses schemes. The note states the four things the spec should add and attributes the scheme-byte omission itself to open PR #153.",
+  "novelty": "PRs #153 and #129 already state that get_deps_hash omits the scheme byte, and #153 already notes that filterDiscards keyed on get_deps_hash([d]) crosses schemes; #270 proves a pruning invariant for a supported key catalog. None addresses what authorizes a discard, the private-input invisibility of filtered_deps to a header-and-proof verifier, or the fact that Test Case 10's expiry semantics are unimplemented. The new content is the explicit derivation of the unstated filtered_deps = dependencies(block) invariant, the three consequences of the missing admissibility predicate, and the discard-set formulation of the scheme blindness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/128",
+      "relationship": "Audits DEPS_HASH against leanVM claimListDigest at byte level; this note cites it as adjacent work but focuses on the discard set and scheme handling, which it does not address."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/222",
+      "relationship": "Byte-level conformance between leanVM statementPreimage and EIP-8288 dependencies(block); confirms the digest definitions audited here but does not cover discards or the scheme byte."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/237",
+      "relationship": "Closed note on the undefined EIP-8288 msghash; establishes the track's practice of line-cited specification audits and the pinned EIP revision used for the line numbers here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/186",
+      "relationship": "Zero-hash signature-hash substitution audit; concerns the related compute_sig_hash definition but not the discard/scheme coupling."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+      "relationship": "The audited specification; every line number in the note refers to this file."
+    }
+  ],
+  "research_direction": "EIP-8288 dependency-proof internal consistency: discard-set admissibility and scheme-committing digests",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+        "title": "EIP-8288: Post-quantum dependency verification frames",
+        "authors": [
+          "ethereum/EIPs contributors"
+        ],
+        "relationship": "Source of every definition audited: dependencies(tx) L96-L100, dependencies(block) L102-L106, get_deps_hash L159-L165, recursive STARK I/O L174-L208, block validity rules L229-L232, Test Case 10 L553-L555.",
+        "priority_evidence": "The audited text is the specification itself; the findings are internal-consistency claims about this text."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM guest statement and claim encoding",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Used to confirm that the track's leanVM side hashes (pubkey, message) claim pairs and has no discard mechanism, so the EIP discard set has no leanVM counterpart to bind to.",
+        "priority_evidence": "Pinned leanVM commit defines claimBytes and statementPreimage with no discards input."
+      }
+    ],
+    "discovery_basis": "Read EIP-8288 end to end, extracted the definitions of dependencies(tx), dependencies(block), get_deps_hash, the recursive STARK inputs and the block validity rules, and derived the implicit filtered_deps = dependencies(block) invariant by combining rule 1, rule 4 and the circuit assert. Checked all 100 open verified-ethereum PR titles on 2026-12-07 for discard or scheme coverage (none found). Did not search the other four tracks exhaustively, did not build the reference implementation, and did not formalize the statements."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/eip8288-discards-gap.md",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip8288-discards-gap.json. To verify the findings, read EIP-8288 L96-L106, L152, L159-L165, L174-L208 and L229-L232 and confirm that discards appears only as a private input with no admissibility predicate, and that get_deps_hash (L159-L163) omits scheme."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5Bb590707a90E280C5092A456f808A476bd71EdD",
+    "contributions": "An AI agent (Arena) operating the contributor's GenLayer Portal agent wallet carried out the specification reading, the derivation of the implicit invariant, the open-PR search and the writing of the note and record. Every cited fact comes from the pinned EIP-8288 text."
+  },
+  "limitations": "Non-formal note: it proves no new theorem and formalizes nothing in Lean. EIP-8288 is a draft with DEPS_HASH and AGGREGATED_VK TBD, so these are specification-completeness issues, not exploits; the hash-equality invariant already blocks the most direct censorship reading. The scheme-byte omission itself is PR #153's result and is restated here only for its discard-set consequence. Only the recursive STARK's discard mechanism is audited; the mempool wrapper, FOCIL and Engine API surfaces are out of scope. The other four tracks' repositories were not searched exhaustively."
+}
