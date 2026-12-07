@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's verifier keccak_f (hash.rs, its constant tables taken from the specification) equals the specification's keccakF1600 on every state",
+  "claim": "Proved, for leanVM@d3228718: the verifier's own Keccak-f[1600] permutation keccak_f (crates/verifier/src/hash.rs L49-68, the 24-round loop, hand-transcribed), with its constant tables KECCAK_RC, KECCAK_RHO and KECCAK_PI (L10-48) taken to be the specification's, computes on every state exactly the specification's keccakF1600 (formal/Statement/Keccak.lean L22-36 and L47-79: keccakRC, keccakRho, keccakPi, Keccak.rot, Keccak.round, keccakF1600; definition bodies verbatim). This is the permutation that the verifier's transcript.rs (L42, L57) and keccak_hash (hash.rs L78-96) call; the theorem is about the permutation alone, against the specification's concrete definition and not an abstract f.\n\nThe selected theorem Kf.result: for every state A of the specification (25 lanes of 64 bits) and every lane function f : Nat -> UInt64 that agrees with A on lanes 0..24, lane i of keccak_f f is lane i of keccakF1600 A for every i < 25. The proof is structural, with no case split on the 1600 bits: each step of the Rust round is proved equal, as a lane map, to the specification's: theta (column parities c[x] = a[x] ^ a[x+5] ^ ... ^ a[x+20], d[x] = c[x+4] ^ rotl(c[x+1], 1), XORed into every row), rho and pi (b[KECCAK_PI[i]] = rotl(a[i], KECCAK_RHO[i]) over i in 0..25, written by output position), chi (b[x] ^ (!b[x+1] & b[x+2]) row by row) and iota (a[0] ^= rc); the round is the composition; the permutation is the induction over the 24 constants.\n\nDivergences stated: [u64; 25] is Nat -> UInt64 read at indices below 25 (the agreement relation, which is all the theorem uses); the Rust tables are the specification's (abbreviations), and the Rust literals KECCAK_RC (L10-35) and KECCAK_RHO (L36-38) are checked equal to them by decide in the same bundle (rc_lit_eq, rho_lit_eq: compiled, but not the selected theorem), KECCAK_PI is its formula; u64::rotate_left is BitVec.rotateLeft (amount mod 64), proved equal to the specification's rot for the amounts used (rotl_eq); the in-place a is a fresh function per step. No dependencies; Mathlib.Data.List.Basic import only; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "No credited record relates the verifier's own keccak_f to Keccak.lean. The credited Keccak records on this track keep the permutation abstract or are about another Rust file: pr-111 (streaming Hasher = hash of the whole message) and pr-114 (permutations(len) = len / 136 + 1) are about the keccak256 crate with f an arbitrary function, as is pr-108, and pr-119 is the bit-position layout of that crate (positions.rs), with no permutation; pr-76 and pr-133 take the permutation as a parameter and never define keccakF1600. Open pr-145 and pr-146 prove that the keccak256 crate's lanes.rs permute (a row-wise, two-round-buffer implementation) equals keccakF1600: a different Rust file and algorithm from hash.rs keccak_f. Open pr-113 relates the verifier's keccak_hash to the crate's hash with f abstract and shared, and says the verifier's keccak_f equals the crate's is not proved; it has no Lean specification. The verifier's transcript.rs calls this keccak_f (L4, L42, L57) as the permutation that pr-76 and pr-133 keep as a parameter; this record proves what that function is and does not compose with them. New here: the verifier's own round loop, round by round, against the specification's concrete keccakF1600, for every state; it does not repeat any of them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/hash.rs",
+      "relationship": "The implementation: KECCAK_RC, KECCAK_RHO, KECCAK_PI (L10-48) and keccak_f (L49-68), transcribed line by line."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Keccak.lean",
+      "relationship": "The specification: keccakRC, keccakRho, keccakPi, Keccak.lane, Keccak.rot, Keccak.round and keccakF1600 (L22-79), definition bodies copied verbatim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/111",
+      "relationship": "Credited: the keccak256 crate's streaming Hasher equals hash of the whole message with f abstract; a different Rust file, no Lean specification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/114",
+      "relationship": "Credited: permutations(len) = len / 136 + 1 for the crate's hash with f abstract; a count, not the permutation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+      "relationship": "Credited: transcript calls over the specification's sponge with the permutation a parameter (Keccak.lean L96-142 copied); keccakF1600 is not defined there. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/113",
+      "relationship": "Open: verifier keccak_hash = the keccak256 crate's hash with f abstract and shared; Rust to Rust, leaves the verifier's keccak_f unproved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/145",
+      "relationship": "Open (146 the same): the crate's lanes.rs permute = keccakF1600; a different Rust implementation of the permutation from hash.rs keccak_f."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement): the verifier's Keccak-f permutation against Keccak.lean.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/hash.rs",
+        "title": "leanVM verifier hash.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routine transcribed and refined; its code and license (MIT OR Apache-2.0) remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Keccak.lean",
+        "title": "leanVM Keccak specification (Lean), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification definitions copied verbatim; copyright (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      }
+    ],
+    "discovery_basis": "The frontier map (2026-12-07) lists hash.rs keccak_f as unclaimed against Keccak.lean; searched the track's PRs to #300 by title and body."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifier-keccak-f-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/verifier-keccak-f-refinement.json --lean (six-kernel check of Kf.result; no dependencies)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. Rust code and specification: leanEthereum."
+  },
+  "limitations": "Hand transcription of hash.rs L10-68 at d3228718 (the compiler is not in the loop); u64 lanes as a function from Nat, bounded to 25 by the agreement relation. Array-bounds panics are not modelled (lanes are a function from Nat); that every index the Rust uses is below 25 is proved in the bundle (pi_lt, rho_lt) but is not part of the selected theorem. The sponge is out of scope: xor_block (L70-74) and keccak_hash (L78-96) are not in this statement. The theorem says keccak_f is the specification's keccakF1600 as written in Keccak.lean; it does not say that function is Ethereum's Keccak-f against external test vectors, nor anything about timing, memory or the compiler's code. The Rust constant tables are the specification's in the statement: the selected theorem does not say the Rust literals equal them, which is a separate compiled lemma (rc_lit_eq, rho_lit_eq) outside it."
+}
