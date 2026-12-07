@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust statement_digest hashes upstream's statementPreimage; AggregateProof::verify runs the verifier on its digest, with a deferred claim that Holds",
+  "claim": "One Lean theorem, Agg.result, for leanVM@d3228718. It transcribes the Rust AggregateProof::verify (crates/aggregation/src/proof.rs L62-74) with what it runs short of the hash and verify_execution: is_sorted, recompute, to_words, statement_digest, claim_list_digest, claim_cells, cell_hash, pack_16_bytes, cell_bytes, the IV, verifier::da::digest, hash_to_scalars, public_input_bytes (files and lines in the artifact's header). It relates them to upstream's formal/Statement definitions: statementPreimage (LeanVmGuest.lean L102; statementDigest, L112, is its keccak256), claimListDigest, claimBytes, daClaimDigest, zeroDigest, digestBytes, littleEndianBytes, both PublicKey.toBytes, E.toBytes, fiatShamirIv, BytecodeClaim.Holds.\n\nFor every function in place of Keccak-256, every membership-challenge function, every verify_execution and every stacked bytecode:\n1. Preimage. The cells statement_digest hashes, written out by cell_bytes, are exactly statementPreimage (fiatShamirIv bytecode) s, where s is the statement the Rust values denote: the two claim lists decoded claim by claim; as DA digest, zeroDigest without a root, else daClaimDigest of the root with its challenge; as deferred claim, the proof's point with the recomputed value. The decoding is exact: claimBytes of a decoded claim is the Rust key's to_bytes followed by the message, and 32-byte arrays and Digest256 values correspond one to one through digestBytes.\n2. verify returns false when either list fails is_sorted; otherwise it panics exactly when recompute panics; otherwise it returns verify_execution's verdict on digestBytes (statementDigest (fiatShamirIv bytecode) s), the digest that the acceptance event of upstream's AggregateSound (Corollaries.lean L47-64) names.\n3. recompute. Away from the all-zeros point it panics exactly when the point has 64 or more coordinates or the table does not have 2^len entries. When it returns a value and the table has 2^len entries, the value is multilinearEval of the table at the point, which is BytecodeClaim.Holds. This includes the leaf shortcut stacked_bytecode()[0] at the all-zeros point.\n\nSo if verify returns true on a table of 2^len entries, then both lists pass is_sorted, verify_execution accepted statementDigest (fiatShamirIv bytecode) s, and s's deferred claim holds: the two conditions AggregateSound's event places on the statement.",
+  "novelty": "No PR on the track, open or closed (342 searched on 2026-12-07), relates the Rust statement_digest or AggregateProof::verify to upstream's statementPreimage. Upstream's formal/LIMITATIONS.md (L14-16) says the Rust verifier is tested against the Lean, not proved equal to it, and names AggregateProof::verify. The credited neighbours each treat one callee against a statement of their own: pr-117 the claim-list layout, pr-206 da::digest against the guest's DA cells, pr-254 the IV over a concrete sponge, pr-122 the proof envelope, pr-228 Bytecode::evaluate, pr-163 the deferred sumcheck; pr-17 and pr-66 prove binding over Lean copies and have no Rust side. New here: the entry point composed from these routines against the named upstream definitions; the exact decoding between Rust byte arrays and upstream's bit vectors and digests; the public-input identity (hash_to_scalars then public_input_bytes returns the digest's bytes). Not new: that the multilinear extension at the all-zeros point is the first entry (pr-163 for its own evalMle; open #221). It is re-proved here for pr-228's multilinearEval so that recompute's leaf branch meets Holds. Open #273 (injectivity facts about statement.rs, Lean only) and #221 do not state this refinement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/proof.rs",
+      "relationship": "The implementation, with statement.rs, deferred.rs and cells.rs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+      "relationship": "The specification: statementPreimage and the digests it calls, L74-113."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Corollaries.lean",
+      "relationship": "AggregateSound's event (L47-64), whose conditions on the statement the consequence matches. Not proved or used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/228",
+      "relationship": "Credited dependency, another account: Bytecode::evaluate against multilinearEval."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/117",
+      "relationship": "Credited, another account: claim_list_digest's byte layout. Same Rust lines; it needs Mathlib.Tactic, under which pr-228 changes, so it cannot be imported beside pr-228. That layer is transcribed again and not claimed as new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/163",
+      "relationship": "Credited, another account: the deferred.rs sumcheck, with the all-zeros leaf value for its own evalMle. Re-proved here for pr-228's multilinearEval; not claimed as new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/271",
+      "relationship": "Credited, this account: walk, which verify_execution calls, refines verifyExecution. Not composed here."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement): the aggregate's public statement and the outer verifier's entry point.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/statement.rs",
+        "title": "leanVM aggregation crate (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM node statement (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Definitions copied, fields as arguments; (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/228",
+        "title": "Refinement of Bytecode::evaluate (pr-228)",
+        "authors": [
+          "TS-mfon"
+        ],
+        "relationship": "Extended: its evaluator is recompute's general branch.",
+        "priority_evidence": "Credited id pr-228-4ddef9032c4f-e06ee16d3c01."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md L14-16; the task brief's statementPreimage conformance item; a survey of the track's PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aggregate-verify-statement-digest-refinement.json",
+    "reproduce": "pnp check research/submissions/aggregate-verify-statement-digest-refinement.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-228-4ddef9032c4f-e06ee16d3c01",
+      "use": "BytecodeGrouped.result is applied to recompute's call of Bytecode::evaluate and gives its panic condition and its value. evaluate and multilinearEval in the statement are its definitions.",
+      "importance": "Without it the deferred claim would hold only for an assumed evaluator."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2. Rust code and specification: leanEthereum. Bytecode::evaluate: TS-mfon (pr-228). First proofs of the claim-list layout: JspIIV (pr-117); of the all-zeros leaf value: nh0cksh0ck02 (pr-163)."
+  },
+  "limitations": "Hand transcription, not an extraction. Keccak-256 is an arbitrary function; both Rust hash functions (keccak256::hash, verifier keccak_hash) are taken to return its digest's 32 bytes. verify_execution (bytecode and proof fixed), membership_challenge and the derived order on claims are parameters: nothing is proved about them, and no consequence of sortedness is derived. An F128 or verifier::E is modelled by the field element it denotes with its two u64 fields; that an element with zero fields is zero, and the semiring laws pr-228 needs, are hypotheses that hold for upstream's E.\n\nUpstream's structures (NodeStatement, NodeClaims, BytecodeClaim, DaClaim, both PublicKey types) appear as their fields in order, because the rendered statement is capped; both key types become one pair type, so the theorem checks field order and widths, not names. multilinearEval is pr-228's copy of upstream's. fiatShamirIv is stated on the bytecode's 64-bit lanes.\n\nNot covered: from_bytes and its length check (the table size is a hypothesis of item 3), the relation between unified_guest()'s stacked bytecode and bytecodeWords guestProgram, and the proof's wire format (pr-122). AggregateSound is upstream's statement, neither proved nor used; the consequence only matches the conditions its event places on the statement. That verify_execution's acceptance is that event's accepted outcome is the subject of pr-255 and pr-271, under their hypotheses."
+}
