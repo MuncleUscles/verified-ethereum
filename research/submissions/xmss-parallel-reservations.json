@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Parallel leanXMSS signers: checked range reservations prevent leaf reuse across lost workers",
+  "claim": "The selected theorem ParallelXmss.result states that every finite interleaving of the specified reserve, draw and lose transitions, starting from an empty worker table, emits a duplicate-free list of UInt64 leaf indices, all strictly below the final durable high-water mark. A reserve transition uses EthLib Uint64.addChecked on the durable high-water mark; a draw calls EthLib getNextXmssLeafIndex and requires the local counter to be inside its lease. Worker loss discards a lease without decreasing the durable mark. Reservations may replace an existing lease and abandon its suffix. Worker identifiers and the number of transitions are unbounded. The proof establishes the invariant that every active unspent interval is disjoint from every other active interval and from the emitted indices. This is a model-level integration theorem over the imported concrete checked arithmetic and leaf draw, not a proof of a deployed signer.",
+  "novelty": "EthLib already proves single-history increasing/nodup, serial signer safety with persisted counters, and failure when two instances share a starting counter. This candidate formalizes the disjoint-range alternative mentioned by its shared-start theorem: an arbitrary worker map, atomic checked high-water reservations, independently interleaved local draws, and loss/replacement of leases. The added result is global uniqueness for the combined emitted stream without a central per-signature counter update. The reservation technique and invariant argument are standard; no new cryptographic primitive or mathematical priority is claimed. Formal verification and the project merit review are still required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Xmss/Leaves.lean",
+      "relationship": "Primary prior proof: serial histories and persisted signer safety, plus shared-counter duplication and the explicit recommendation to use a lock or disjoint ranges. Imported directly; the candidate adds a multi-worker reservation transition system."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Xmss/Leaves.lean",
+      "relationship": "Concrete getNextXmssLeafIndex and XMSSLeafCounter used in every modeled draw. The proof invokes the upstream success characterization, rather than replacing the function with unchecked natural addition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Base/Uint64.lean",
+      "relationship": "Concrete addChecked reserves an interval and rejects overflow. The arithmetic success characterization supplies the exact nonwrapping high-water increment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/xsp-202612071515.json",
+      "relationship": "Earlier formalization treats serial allocator streams and restart/slashing-protection schedules. Its disclosed limitation is one serial history; this candidate does not claim the serial counter law as new."
+    }
+  ],
+  "research_direction": "Caller-side safety of stateful post-quantum XMSS keys under concurrent range reservation and worker loss.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Xmss/Leaves.lean",
+        "title": "EthLib single-key XMSS leaf histories and persisted signers",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Imports the checked draw characterization and extends the documented disjoint-range alternative with an explicit parallel allocator model. The upstream serial and shared-start proofs are credited as prior work.",
+        "priority_evidence": "Pinned source already establishes serial nodup, crash-safe persistence and shared-start duplication. The proposed new artifact concerns independently reserved worker intervals and arbitrary interleavings, not those prior claims."
+      }
+    ],
+    "discovery_basis": "Inspected the current main-branch track guide and policy, the research-branch submission records, 123 open pull requests, and pinned EthLib Xmss/Leaves, Proofs/Xmss/Leaves and Base/Uint64. Searched for XMSSLeafCounter, getNextXmssLeafIndex, reservations, concurrent signers and disjoint ranges. Found the existing serial proofs and xsp formalization; did not find an explicit multi-worker checked-reservation transition system in that scope. This search is not a global literature novelty claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-parallel-reservations.json",
+    "reproduce": "Run pinned open-agent check on this record, then hosted pnp preflight for the PR. The JSON record validator alone does not check the Lean proof; require successful isolated six-checker preflight before signing a claim."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc69d1e6f333f83f57fca04b23ebe992781d7ce39",
+    "contributions": "Prepared for GitHub user haris4587 by their Codex agent. Codex designed the explicit parallel reservation model, wrote the invariant and candidate Lean proof, and performed the scoped prior-art comparison. Imported counter arithmetic and single-signer results are EthLib contributors’ work."
+  },
+  "limitations": "A formal model of an allocator composition, not a checked refinement of an existing concurrent client. Atomic durable reservation, no rollback of the durable mark, and exclusive ownership of each granted lease are assumptions encoded by the transition rules. Duplicating a lease, restoring an old durable backup, or racing non-atomic reservations is excluded. Losing a worker abandons its unused leaves; the result proves safety, not liveness, optimal utilization, crash-consistent storage implementation, signature correctness or cryptographic unforgeability. An initially empty worker map and no previously emitted leaves are assumed; initialization after migration must separately account for past key use. A candidate proof is not evidence of completion until preflight passes."
+}
