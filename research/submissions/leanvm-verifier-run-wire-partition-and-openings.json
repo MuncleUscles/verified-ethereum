@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM VerifierProgram.run: an accepted run splits the proof into logged scalars, unread bytes and back-read openings; each opening climbs to a committed root",
+  "claim": "Closes the enrolled milestone `ve-leanvm-verifier-wire-and-merkle` (statement_hash `9267db1cf0706de3a5c16ec7fd5cd8f4978f59e9f38140284acb1344a66372e9`, self_defs = 0) with the policy's verbatim statement `run_verifierProgram_wire_partition_and_openings`, over the imported module `Statement.Verifier.Transcript` (leanEthereum/leanVM@b813e679). The rendered statement is 5,486 B and has that hash under the pinned `full_lean.export.semantics` (checked locally).\n\nStatement. For every type α, every map π on the Keccak state, every `program : VerifierProgram α` (Transcript.lean L108-122), seed and proof bytes: if upstream's `run` (L335-373) in the `Id` monad over π, from the state `⟨⟨seed, [], none⟩, proof, [], {}⟩`, returns `some (out, finalState)`, then\n(a) `finalState.sponge.pending.length ≤ rateScalars` (= 4, L44);\n(b) there is `backBytes` with `proof = finalState.read.scalars.flatMap E.toBytes ++ finalState.proof ++ backBytes`: the bytes consumed at the front are exactly the 16-byte encodings (Statement/Field.lean L108-109) of the logged scalars, in order (each read, each proof-of-work nonce, the two halves of each root); `finalState.proof` is the unread middle; what follows it was consumed from the back by openings;\n(c) for every batch in `finalState.read.openings` there is `(root, height, width, row) ∈ finalState.roots` such that every opening `op` of the batch has `op.path.length = height`, and `climb` (L276-281) from `merkleLeafDigestWith op.leaf` (L272) at `op.leafIndex` along `op.path` equals `root`.\n\n`run`, `VerifierProgram`, `VerifierProgramState`, `Read`, `Opening`, `climb`, `merkleLeafDigestWith`, `rateScalars` and `E.toBytes` are the imported upstream constants; the statement has no definition of this bundle.\n\nProof, all inside the bundle (no dependencies; 19,606 B of source): the three conjuncts are an invariant of `run` from any state (`run_inv`, by induction over the program), using (i) decode-then-encode for scalars, `takeScalar bytes = some (x, rest) → bytes = E.toBytes x ++ rest`; (ii) the pending bound through `absorb`, `squeeze` and `absorbNonce`; (iii) `openWith_ok` for upstream's pruned multi-opening `openWith` (L308-326): what it leaves is a prefix of its input, and each returned opening has a path of length `height` that climbs to the root. (iii) rests on `pairUp_ok` (strictly ascending nodes give strictly ascending pairs, and `find?` returns each node's pair with the node on the side of its parity) and `climbLevels_ok` (induction on the height; the sibling list of a node is its sibling at this level followed by its parent's list).",
+  "novelty": "Upstream first. leanVM #1024 (TomWambsgans, merged 2026-12-06) introduced the byte proof with pruned openings and, with it, formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean, which proves the opening part for a hash-parametric copy (`openWithHash`): `openWithHash_id` (L626), `openOneWithHash_id_iff` (L656), `pairUp_paired` (L265), `climbLevelsWithHash_some` (L445), `takeScalar_eq_some` (L62); WithHashBridge.lean links `openWith` to it (L71). So conjunct (c) for one `openWith` call, and the decode-then-encode fact for a scalar, are upstream's results. They are proved again here because the `lean_vm` project is not on the hosted verifier's import path (only `Statement.*` and twelve small `LeanVM.*` modules are): directly over `openWith` in `Id`, in about 12 KB against upstream's 26 KB, following upstream's decomposition (prefix facts, ascending pairs, level induction) and adapting its `nodup_eraseDups`. That part is formalization, not new mathematics.\n\nWhat upstream does not state (formal/ at the pin searched for `read.scalars`, `flatMap E.toBytes`, `read.openings`): the run-level theorem. (a)-(c) as one invariant over every `VerifierProgram`, with front and back reads interleaved, repeated queries of one commitment and the `Read` log tied to `roots`, is new as a checked statement.\n\nOn the track (332 PRs against research, searched 2026-12-08): no open or merged PR states this milestone, `run_verifierProgram_wire_partition_and_openings`, or its hash; PR #348 enrolled it. The nearest is #356 (open, dldw1314, same pin): the pending bound and a length-only cut `initial.proof = front ++ final.proof ++ back` with `front.length = 16 * (scalars added)`; by its own record it does not prove that the front bytes are the scalars' encodings and excludes authentication paths. Everything else on the subject (#76, #133, #158, #141, #297, #337, #340, #347, #351) is about the Rust code or the previous pin d3228718, where the proof was a structure, not bytes read from both ends.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification, imported and not copied (leanEthereum contributors): VerifierProgram (L108-122), run (L335-373), openWith (L308-326), pairUp (L255-266), climb (L276-281), climbLevels (L285-295), siblingIn (L298-301), takeScalar (L219-222), absorb, squeeze, absorbNonce (L80-97)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "Upstream's proofs about an opening read off the bytes, for the hash-parametric copy openWithHash: openWithHash_id (L626), openOneWithHash_id_iff (L656), pairUp_paired (L265), climbLevelsWithHash_some (L445), takeScalar_eq_some (L62), nodup_eraseDups (L161). Not importable on the hosted verifier. This bundle's openWith_ok, pairUp_ok, climbLevels_ok and takeScalar_eq re-prove the needed parts directly over openWith, following this file's decomposition. Credit for the opening result is upstream's."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1024",
+      "relationship": "Merged upstream PR (TomWambsgans, 2026-12-06), 'proofs as bytes, with pruned Merkle openings': the source of the run and openWith definitions at this pin and of OpenWithHash.lean and WithHashBridge.lean (openWith_eq_withHash L71, climb_eq_withHash L58)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/356",
+      "relationship": "Open, another account (dldw1314), same pin and module: run_byte_partition and runProof_exact_cut, the pending bound and a length-only front-back cut of the proof for accepted runs. Its record says it does not prove scalar serialization equality and excludes authentication-path validity. Overlaps conjunct (a) and the length content of (b); not the milestone statement. Independent work; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/348",
+      "relationship": "The operator's PR that enrolled the four milestones, including this statement and its hash. The statement proved here is that text, unchanged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/158",
+      "relationship": "Credited, another account (acastellana), previous pin d3228718: the Rust transcript run through programs of next_scalar, grind_check and sample refines run's read, grind and sample arms; with pr-76 and pr-133, the sponge's rate invariant on the Rust side. Adjacent to (a); a Rust-to-spec refinement, not an invariant of run, and without the commit and query arms."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/297",
+      "relationship": "Open, another account (acastellana), previous pin: the Rust Transcript::merkle and MerklePath::root against a pure-form rewrite of the earlier climb and openOne. Adjacent to (c), for the per-query openings of the previous pin (openOne, openPhase), which leanVM #1024 replaced by the pruned openWith."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/141",
+      "relationship": "Credited, another account (banse), an earlier pin: the Rust proof-wire reader and writer against a Lean model of the pruned read and unpruning. About the Rust wire format of the earlier proof object, not VerifierProgram.run on bytes."
+    }
+  ],
+  "research_direction": "Milestone ve-leanvm-verifier-wire-and-merkle: invariants of the imported VerifierProgram.run on proof bytes and pruned Merkle openings.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript statement (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Verifier.Transcript; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+        "title": "leanVM: an opening read off the bytes (Lean proofs)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Prior proofs of the opening facts for openWithHash, read and adapted (decomposition, nodup_eraseDups); not imported and not copied verbatim. MIT OR Apache-2.0.",
+        "priority_evidence": "leanVM #1024, merged 2026-12-06; pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/README.md",
+        "title": "Enrolled ResearchV6 milestone registry",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "The statement and its statement_hash, set by the track operator (PR #348).",
+        "priority_evidence": "Enrolled 2026-12-08."
+      }
+    ],
+    "discovery_basis": "The track README's milestone registry (ve-leanvm-verifier-wire-and-merkle); a local truth check of the statement against upstream's lean_vm proofs before writing the self-contained proof; a search of the track's 332 PRs, of upstream's formal/ tree at the pin and of upstream's pull requests."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifier-run-wire-partition-and-openings.json",
+    "reproduce": "pnp check research/submissions/leanvm-verifier-run-wire-partition-and-openings.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2 (proof design, the run invariant, assembly) and Claude Fable and Opus subagents (the three opening lemmas in parallel, the track survey). Statement: the track operator's enrolled milestone (MuncleUscles, PR #348). Definitions, and the prior proofs of the opening facts in OpenWithHash.lean that the opening lemmas follow: leanEthereum (TomWambsgans and contributors, leanVM #1024)."
+  },
+  "limitations": "The statement is the operator's milestone statement, unchanged; its choice is not this bundle's. It is about upstream's Lean `run` in the `Id` monad over a function π: nothing is proved about the Rust verifier, and the oracle instance used in upstream's security games is not covered. It says nothing about rejected runs.\n\n(b) is a partition, not a parse of the back part: `backBytes` is existential, and its division into rows and sibling digests per opening is not stated. `finalState.proof` need not be empty; `runProof`'s final check that every byte was read (L377-380) is outside the statement.\n\n(c) is the verifier-side check only. It gives membership of the tuple in `roots`, not that it is the commitment the query named (the proof establishes `roots[i]?`; the statement asks less). It does not state that a leaf has `width` words or its zero padding, that `leafIndex < 2^height`, that the openings of a batch are those of the queried positions in order, or anything about `width` and `row`. No collision resistance is used or claimed: that two different leaves cannot both climb to one root is a separate cryptographic step.\n\n(a) is a length bound; it says nothing about what was absorbed or squeezed.\n\nThe opening lemmas re-prove upstream results of OpenWithHash.lean in a shorter direct form (see novelty); the decomposition is upstream's. The bundle imports `Mathlib.Tactic` beside the statement's module, for tactics only; the statement hash is unchanged by it. Checked locally with the pinned Lean 4.36, the verifier's baseline and namespace audit and six kernels before the hosted preflight."
+}
