@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's bus fingerprint over the pinned prodE and dot: unequal tuple multisets give equal grand products on at most N/2^128 of the challenges",
+  "claim": "leanVM's bus check compares two grand products of fingerprints. This record proves, in Lean, how often that check can be fooled: if the pushed and pulled tuples are not the same multiset, the two products agree for at most a max(|push|, |pull|)/2^128 fraction of the verifier's challenges. The bound is not new: upstream leanVM proves it for its own protocol model (Theorem 5.1, card_sideProduct_collision_le, at the same pin). What is new is where it is stated: directly over prodE and dot of the pinned verifier specification (formal/Statement/Verifier), the library the track's phase-soundness records (#427, #439, #445) are stated over, for every tuple width, with a proof from Mathlib plus one CompPoly cardinality lemma (CompPoly.Extension.Ext.nat_card_ext, used only for |E| = 2^128) and no definition of its own.\n\nStatement (leanVM@b813e679, E = GF(2^128)). bus_fingerprint_multiset_sound: for every m and all lists push, pull of length-m tuples over E with not (push.Perm pull), the challenges c = (weights, beta) in E^m x E with prodE (push.map fun t => beta + dot weights t) = prodE (pull.map fun t => beta + dot weights t) satisfy count * 2^128 <= max(|push|, |pull|) * (2^128)^(m+1). It names only imported constants: prodE and dot (Multilinear.lean L40, L77) and E (Field.lean L80).\n\nThe quotable number. The pinned verifyBusBalance (Bus.lean L188-196) draws m = 2^busBits = 16 slot weights and beta after requiring push depth mu < 64, so a side has at most N = 2^mu leaves and the error per challenge draw is 2^mu/2^128. That is the bound busGrindingBits' docstring states without a proof in Statement (\"unequal push and pull multisets passing the product check with probability at most 2^mu / |E|\", Bus.lean L72-73), and the reason the grind before the fingerprint is sized by 2^mu (L74). Credited #439 bounds wrong grand-product roots through the GKR walk; this is the step before it: equal roots over unequal multisets.\n\nProof. Put beta in variable 0 and the weights in variables 1..m of MvPolynomial (Fin (m+1)) E. A tuple v gives L v = X_0 + sum_i C(v_i) X_{i+1}, of total degree at most 1, and P = prod_push L - prod_pull L has total degree at most max(|push|, |pull|). Under MvPolynomial.finSuccEquiv, L v is the monic linear X - C(-(sum_i C(v_i) X_i)) over the domain MvPolynomial (Fin m) E, so equal products have equal root multisets (Polynomial.roots_multiset_prod_X_sub_C); v -> sum_i C(v_i) X_i is injective, so P = 0 would make push a permutation of pull. Mathlib's MvPolynomial.schwartz_zippel_totalDegree bounds the zeros of P, and |E| = 2^128 is CompPoly's Ext.nat_card_ext. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Low on the mathematics, and said so: this is the textbook multiset-equality check (Schwartz-Zippel on a product of linear forms), and upstream leanVM already proves the bound at the same pin for its own model (LeanVM.Protocol.Fingerprint: card_sideProduct_collision_le, sideProduct_collision_ratio_le, sideProduct_poly_eq_iff), which its end-to-end proof uses. New against upstream: the statement is over Statement.Verifier's prodE and dot with lists, any width m and E-valued tuples; upstream's is over its own sideProduct on Multiset (Vector K 16), in the lean_vm library, which the track's image holds only as unbuilt source (not importable). The proof was written before reading upstream's and goes another way (roots of a product of monic linear polynomials after finSuccEquiv, not unique factorization of grandProductPoly); it imports no upstream lemma. New on the track: no verified-ethereum record states a multiset-to-product (fingerprint) bound. gh pr list --state all --search on MuncleUscles/verified-ethereum for fingerprint, multiset, grand product, Schwartz, busGrindingBits, unbalanced and prodE (2026-12-09, 09:51 UTC) returns #17, #170, #188, #189, #190, #229, #246, #253, #262, #296, #420, #439, #445 and #446; none states it. #439 assumes the roots are or are not the grand products, #445 starts from the bus totals, and #262, #296, #420 and #446 are Rust refinements with no probability.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Fingerprint.lean",
+      "relationship": "Upstream proves the same bound for its own model at the same pin: Theorem 5.1 in counting form, card_sideProduct_collision_le (L166-172), for multisets of width-16 K-valued tuples and its sideProduct; also the ratio form (L176), Lemma 5.2 sideProduct_poly_eq_iff (L126) and the form with padding leaves (L140). Not imported (the track's image does not build lean_vm); this record restates the bound over Statement's prodE and dot, any width, E-valued tuples, with its own proof."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/BusSecurity.lean",
+      "relationship": "Upstream's round-by-round soundness of the bus phase charges the challenges (alpha, beta) the error 2^mu_bus/|E| using that lemma's padded form; its end-to-end random-permutation theorem (EndToEnd/Sound/Theorem.lean L122-125) counts the same group. Its own model, not the Statement verifier program; nothing is imported or connected here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean#L72-L74",
+      "relationship": "busGrindingBits: its docstring states the 2^mu/|E| bound for unequal push and pull multisets, with no proof in the Statement library. This record proves that bound over the Statement definitions; the theorem does not name busGrindingBits."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+      "relationship": "prodE (L40) and dot (L77), the two imported functions the theorem is about; E is Statement/Field.lean L80. Imported from the track's image, not copied."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/439",
+      "relationship": "Credited (using-system): bus GKR walk soundness, from wrong grand-product roots to the leaf extensions. This record is the step before it (equal roots, unequal multisets). Independent: nothing shared or imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/445",
+      "relationship": "Credited (using-system): table phase soundness, starting from the bus totals; #427 (instasamer) is the sumcheck. Different phases of the same verifier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/296",
+      "relationship": "Credited, this account; with #262 (dldw1314), #420 and open #446 (pyggie): Rust-side bus refinements, no soundness bound."
+    },
+    {
+      "reference": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Algebra/MvPolynomial/SchwartzZippel.lean",
+      "relationship": "Mathlib's Schwartz-Zippel lemma (schwartz_zippel_totalDegree), which does the counting; the mathematics is DeMillo-Lipton 1978, Schwartz 1980 and Zippel 1979."
+    }
+  ],
+  "research_direction": "Per-phase soundness over the pinned leanVM verifier specification: the bus fingerprint step, restated over Statement.Verifier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Fingerprint.lean",
+        "title": "leanVM lean_vm library: fingerprints and the products of the bus (Theorem 5.1), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Upstream's proof of the same collision bound for its own model; the result is theirs, this record restates it over the Statement definitions with an independent proof.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+        "title": "leanVM verifier specification: the bus phase, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "busGrindingBits' docstring (L72-73) states the bound; verifyBusBalance (L188-196) gives m = 16 and mu < 64. Code and license (MIT OR Apache-2.0) remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+        "title": "leanVM verifier specification: verifier arithmetic (prodE, dot), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The definitions the theorem is about, imported from the track's Policy v7 image.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Algebra/MvPolynomial/SchwartzZippel.lean",
+        "title": "Mathlib: the Schwartz-Zippel lemma",
+        "authors": [
+          "Bolton Bailey",
+          "Yaël Dillies",
+          "Andrew Yang"
+        ],
+        "relationship": "The counting lemma the proof applies to the difference of the two product polynomials.",
+        "priority_evidence": "Mathlib at fc4f59e577feb1a4956671bc04ac18aaaf8cd842, the track's pin, predates this submission."
+      }
+    ],
+    "discovery_basis": "Credited #439's claim starts from wrong grand-product roots and the pinned busGrindingBits docstring states the 2^mu/|E| multiset bound without a proof in Statement; searching the track's PRs (all states) for fingerprint, multiset, grand product, Schwartz, busGrindingBits, unbalanced and prodE on 2026-12-09 found no record of it. Upstream's own proof in lean_vm (Fingerprint.lean) was found while writing the disclosure, after this proof was finished."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-bus-fingerprint-multiset-sound.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/ve-bus-fingerprint-multiset-sound.json --lean (Policy v7 image, LeanVM@b813e679; six-kernel check of bus_fingerprint_multiset_sound, no dependencies)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Fable 5.2. The verifier specification (prodE, dot, E, the bus phase) and the bound itself, which upstream proves for its own model as Theorem 5.1 (card_sideProduct_collision_le), are leanEthereum's; Mathlib's Schwartz-Zippel lemma is by Bolton Bailey, Yaël Dillies and Andrew Yang; the cardinality of E is CompPoly's (Verified-zkEVM)."
+  },
+  "limitations": "(1) Upstream's card_sideProduct_collision_le (formal/lean_vm/LeanVM/Protocol/Fingerprint.lean L166-172, leanVM b813e679) already proves this bound for upstream's own model, so it is not a new bound; upstream also has the ratio form (L176) and the form with padding leaves (L140), and its end-to-end random-permutation theorem counts this error group (EndToEnd/Sound/Theorem.lean L122-125). This record re-proves it over the Statement.* definitions. It does not connect the two models and gives no new security level. (2) A counting bound over uniform challenges for tuples fixed before (weights, beta) are drawn, as committed tables are. The transcript, the grind and adaptivity are not modelled: no Fiat-Shamir or random-permutation claim. (3) It is about lists of equal-width tuples and the products prodE (beta + dot weights t). The deployed fingerprints use weights.take k with a domain separator in slot 0 (fingerprints, Bus.lean L142-146; blockForm, L150-153), which equals the width-16 dot of the zero-padded tuple; that step, the bus layout, the padding leaves (they hold 1; upstream's padded form covers them, this record does not), the count tree and the leaf decomposition (accumulateSide) are not covered. (4) The theorem does not mention verifyBusBalance or busGrindingBits: m = 16 and N = 2^mu are read off the pinned program, not proved about it. (5) The bound is trivial once max(|push|, |pull|) >= 2^128."
+}
