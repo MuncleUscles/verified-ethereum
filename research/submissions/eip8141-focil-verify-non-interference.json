@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 VERIFY frames are non-interfering with arbitrary FOCIL prefix transactions",
+  "claim": "Self-contained Lean 4.36.0 formalization (no Mathlib import, six-kernel checked) of when an EIP-8141 VERIFY frame that reads mode-4 proof data through FRAMEPARAM/FRAMEDATACOPY and ends in APPROVE can be invalidated by prefix transactions of a FOCIL block. (1) Opcode layer: the state-touching subset {FRAMEPARAM, FRAMEDATACOPY, SLOAD, SSTORE, APPROVE} with a small-step machine; a program containing no SSTORE never changes world state (`run_state_eq`), and its stack and approval payload are determined by its own calldata plus the initial values of the slots it SLOADs (`run_congr`); equivalently the frame outcome factors through its read set (`outcome_factors`). (2) Block layer: transactions are state transformers; if every prefix transaction is the identity on the frame's read slots (`Preserves`), then composing any two such prefixes leaves those slots unchanged (`applyPrefix_agrees`) and the frame's APPROVE decision and payload are identical for both prefixes, whatever their length, content or order (`focil_verify_non_interference`). (3) FOCIL ordering: any permutation of the prefix leaves the approval unchanged (`focil_inclusion_reorder`), so inclusion-list reordering or replacement cannot flip a VERIFY frame that satisfies the access condition. (4) Tightness: a concrete probe frame [SLOAD 0; APPROVE] whose payload is the loaded word, with one prefix transaction writing slot 0, flips the approval from 0x00..00 to 0x00..07 (`probe_outcome_zero`, `probe_outcome_interfered`, `interference_witness`) and provably violates `Preserves` (`witness_breaks_preserves`), so the read-disjointness precondition is necessary, not cosmetic. The theorem is about ordering and state-access interference only; it deliberately does not model gas, nonces, balances or the FOCIL inclusion-list consensus rule.",
+  "novelty": "The verified-ethereum tree contains no machine-checked statement about FOCIL prefix-transaction interference: the only FOCIL mention in research/ is inside the limitations text of a prose note, and the merged EIP-8141 work (eip8141-approve-batch-invariants) covers APPROVE scope monotonicity, atomic batch rollback and VERIFY/PROOF isolation within one transaction, not invariance of a VERIFY frame under arbitrary reordering of other transactions in the block. Open PR #162 is a prose note about eliding a VERIFY frame, the opposite direction (does the frame matter), and gives no access condition. This contribution supplies the missing sufficiency direction with an explicit, provably necessary read-disjointness precondition, at both the opcode and block-composition layer.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 Frame Transactions: defines VERIFY frames, FRAMEPARAM, FRAMEDATACOPY and APPROVE, the opcode surface this artifact models."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12672",
+      "relationship": "EIP-8504 draft defining the 96-byte mode-4 (0x10, data_hash, pk) proof tuples that a VERIFY frame reads via FRAMEDATACOPY; only the byte-source side of these tuples is in scope here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-7805.md",
+      "relationship": "EIP-7805 FOCIL: defines the inclusion list whose ordering this artifact treats as an arbitrary prefix, supplying the reordering threat model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/162",
+      "relationship": "Open prose note on EIP-8141 VERIFY-frame elision (whether a frame can be dropped); it does not state or prove an access condition, and this artifact takes the complementary direction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/28",
+      "relationship": "Credited prose audit of the EIP-8141/8504/8288 read interfaces, which motivates which slots a frame may read but gives no ordering-invariance theorem."
+    }
+  ],
+  "research_direction": "Access-set preconditions that make EIP-8141 VERIFY frames and FOCIL inclusion lists order-independent, with tightness witnesses",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Ethereum EIPs maintainers"
+        ],
+        "relationship": "defines VERIFY frames, FRAMEPARAM, FRAMEDATACOPY, APPROVE",
+        "priority_evidence": "primary normative text for the opcode layer"
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-7805.md",
+        "title": "EIP-7805: Fork-choice enforced Inclusion Lists (FOCIL)",
+        "authors": [
+          "Ethereum EIPs maintainers"
+        ],
+        "relationship": "defines the inclusion list whose ordering is the interference source",
+        "priority_evidence": "primary normative text for the ordering threat model"
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/162",
+        "title": "Add EIP-8141 VERIFY-frame elision research note",
+        "authors": [
+          "verified-ethereum contributor"
+        ],
+        "relationship": "adjacent open note on frame elision; motivates the complementary access-condition question",
+        "priority_evidence": "only other VERIFY-frame-scope contribution in the track"
+      }
+    ],
+    "discovery_basis": "Chose the published blueprint node EIPAA.FocilFrameIsolation, whose statement asks for exact opcode and state-access conditions under which a VERIFY frame reading mode-4 triples cannot be invalidated by arbitrary prefix transactions in a FOCIL block. Checked the open and merged contribution sets for overlap: the merged EIP-8141 lemma covers intra-transaction APPROVE scope and batch rollback, and the only FOCIL mention in research/ is a limitations sentence, so the ordering-invariance statement was unclaimed. Modelled the minimal opcode surface that can read proof-frame data and write state, then lifted it to block composition over arbitrary prefixes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-focil-verify-non-interference.json",
+    "reproduce": "Extract source from the artifact (imports are empty) and run `lake env lean FocilFrameIsolation.lean` with lean4:4.36.0; or use the platform preflight, which re-checks the same bundle with leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron. Axioms of focil_verify_non_interference and focil_inclusion_reorder: propext and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "contributions": "Formalized the EIP-8141 VERIFY-frame opcode subset (FRAMEPARAM, FRAMEDATACOPY, SLOAD, SSTORE, APPROVE) as a small-step machine, proved state-freedom of SSTORE-free programs and read-set determinacy of the APPROVE payload, lifted this to block-composition non-interference over arbitrary FOCIL prefixes, derived permutation invariance of the inclusion list, and built the tightness witness showing one prefix write flips the approval payload; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Model scope: only {FRAMEPARAM, FRAMEDATACOPY, SLOAD, SSTORE, APPROVE} are modelled; branching, CALL/DELEGATECALL/CREATE, hashing, memory expansion and gas are out of scope, so the theorem speaks about frames whose behaviour is that opcode subset. APPROVE is modelled as approving the current stack top, which is how a frame turns a state read into an approval payload; the real EIP-8141 approval encoding and its validation by the block producer are not formalized. Prefix transactions are arbitrary state transformers subject to the explicit read-disjointness hypothesis, so balances, nonces, self-destruct special cases and access-list warm/cold effects are not modelled; the theorem therefore does not claim that real EVM execution satisfies the hypothesis, only that the hypothesis is sufficient and, by the probe witness, necessary for the decision to be invariant. FOCIL is used only as the source of arbitrary prefix orderings: the inclusion-list consensus rule, the 8 kB list bound and the fork-choice enforcement are not formalized. No EthLib module is imported, so this is a specification-level result rather than a refinement of EthLib.Execution.Evm code."
+}
