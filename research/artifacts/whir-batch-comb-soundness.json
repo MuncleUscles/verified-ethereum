@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "Mathlib.Algebra.Polynomial.Roots",
+    "Mathlib.Data.Finset.Card",
+    "Mathlib.Tactic"
+  ],
+  "source": "namespace WhirBatchCombSoundness\n\nopen Polynomial Finset\n\ntheorem bad_batch_challenges_card_le {F : Type*} [Field F] [DecidableEq F]\n    (k : Nat) (hk : 0 < k) (err : Fin k -> F) (herr : Exists fun j => err j ≠ 0)\n    (S : Finset F) :\n    (S.filter (fun alpha => (Finset.univ.sum fun i : Fin k => err i * alpha ^ (i : Nat)) = 0)).card <= k - 1 := by\n  let Q : Polynomial F := Finset.univ.sum fun i : Fin k => Polynomial.C (err i) * Polynomial.X ^ (i : Nat)\n  have hQ_ne : Q ≠ 0 := by\n    rcases herr with ⟨j, hj⟩\n    intro h0\n    have hc : Q.coeff (j : Nat) = 0 := by rw [h0]; simp\n    have hc2 : Q.coeff (j : Nat) = err j := by\n      simp [Q, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]\n      rw [Finset.sum_eq_single j]\n      · simp\n      · intro i _ hij\n        have : (j : Nat) ≠ (i : Nat) := fun h => hij (Fin.ext h.symm)\n        simp [this]\n      · intro h; exact absurd (Finset.mem_univ j) h\n    exact hj (hc2.symm.trans hc)\n  have hdeg : Q.natDegree <= k - 1 := by\n    refine Polynomial.natDegree_sum_le_of_forall_le _ _ ?_\n    intro i _\n    calc (Polynomial.C (err i) * Polynomial.X ^ (i : Nat)).natDegree\n        <= (Polynomial.C (err i)).natDegree + (Polynomial.X ^ (i : Nat)).natDegree := Polynomial.natDegree_mul_le\n      _ <= 0 + (i : Nat) := by simp [Polynomial.natDegree_C]\n      _ <= k - 1 := by have := i.isLt; omega\n  have hsub : S.filter (fun alpha => (Finset.univ.sum fun i : Fin k => err i * alpha ^ (i : Nat)) = 0) ⊆ Q.roots.toFinset := by\n    intro alpha halpha\n    rw [Finset.mem_filter] at halpha\n    rw [Multiset.mem_toFinset, Polynomial.mem_roots hQ_ne, Polynomial.IsRoot]\n    change (Polynomial.evalRingHom alpha) (∑ i : Fin k, Polynomial.C (err i) * Polynomial.X ^ (i : Nat)) = 0\n    rw [map_sum]\n    simp [halpha.2]\n  calc (S.filter (fun alpha => (Finset.univ.sum fun i : Fin k => err i * alpha ^ (i : Nat)) = 0)).card\n      <= Q.roots.toFinset.card := Finset.card_le_card hsub\n    _ <= Q.roots.card := Multiset.toFinset_card_le Q.roots\n    _ <= Q.natDegree := Polynomial.card_roots' Q\n    _ <= k - 1 := hdeg\n\nend WhirBatchCombSoundness\n",
+  "theorem": "WhirBatchCombSoundness.bad_batch_challenges_card_le",
+  "dependencies": []
+}
