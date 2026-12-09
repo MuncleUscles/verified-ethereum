@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's bytecode share is sound: a wrong share survives bytecodeShare's slot sumcheck and the step-8 evaluation for at most 8/2^128",
+  "claim": "Selected theorem BytecodeShareSound.bytecodeShare_sound, over the pinned leanVM b813e679 verifier and E = GF(2^128), in credited #427's interactive model play (an adaptive prover answers each read from the challenges seen so far; samples come from a uniform tape; grinds pass).\n\nThe phase. In the bus phase, bytecodeShare (Statement/Verifier/Bus.lean) reads the program's share of a bytecode leaf (the term the bus fingerprint adds to the bytecode tuple, fingerprints), runs a four-round degree-2 sumcheck over the 2^busBits = 16 tuple slots, reads a value and requires the final claim to be dot (eqKernel slotPoint) weights * value; it returns the point bytecodeLow ++ slotPoint and the value, which step 8 of verifyExecution checks: computedBytecodeValue requires multilinearEval bytecode point = value (Lib.lean).\n\nThe statement. For every bytecode (a list of K words), every 16 slot weights, every bytecodeLow, every transcript prefix and every prover: if the share sent is not the program's share, dot weights [P(bytecodeLow ++ bits(x)) for x < 16], P = multilinearEval of the bytecode and bits(x) slot x's four bits low first, then the slot tapes in E^4 on which bytecodeShare accepts AND its value passes step 8's check number at most 2*busBits*(2^128)^(busBits-1): probability <= 8/2^128. Nothing is assumed about the value read: step 8 forces it. Only the weights' length (16) is assumed.\n\nProof. #427's sumcheck_sound, applied as a dependency to g(x) = W(x) * P(bytecodeLow ++ x), W the weights' multilinear extension, from the transcript prefix. New lemmas: multilinearEval is affine in each coordinate of the point for every table and point length (so g has degree <= 2 per variable); the verifier's dot (eqKernel x) weights is W(x) (eqKernel peels its first coordinate as adjacent pairs); the plain cube sum of W * F is the weights' inner product with F at the slots' bit points; an accepted run of bytecodeShare; the sumcheck's point has one coordinate per round. The transcript-prefix shift (a run after a prefix is a run from the start for a prover that sees the prefix) is the fact #439, #445 and #460 prove for their phases, re-proved here by induction on the program. No definitions. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No verified-ethereum record bounds bytecodeShare. gh pr list --state all --search on MuncleUscles/verified-ethereum for bytecodeShare, bytecode share, slot sumcheck, bytecode value and computedBytecodeValue (2026-12-09) returns #434 (instasamer: the Rust product_sumcheck is complete, no bound), #221 and #371 (deterministic facts about the deferred bytecode claim), #421 (completeness of bytecode-claim batching), #446 (open, a Rust simulation of verifyBusBalance). On pinned terms, soundness exists for the sumcheck itself (#427), the bus GKR walk (#439), the table phase (#445) and the Keccak openings (#460); this is the bus phase's bytecode term, the last sumcheck of verifyBusBalance, closed with step 8's check rather than an honest-value hypothesis. Against upstream: leanVM's lean_vm library proves the same fact in its own oracle model (EndToEnd/Front/BusShare.lean: shareFamily_sound, 2/|E| per round, over CompPoly tables), which the track's image holds as unbuilt source; this record is an independent counting proof over Statement's bytecodeShare and computedBytecodeValue through #427, not a port.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/427",
+      "relationship": "Credited (instasamer), declared dependency: its selected theorem sumcheck_sound is applied to the slot sumcheck; play, cubeSum, LowDeg, wt and its run lemmas (play_bind, play_round, play_read, play_sample) are used by name."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/460",
+      "relationship": "Credited (instasamer): the same pattern (#427 applied to a phase's sumchecks) for the Keccak openings, a different phase. Its play_shift (also in #439 and #445) is the transcript-prefix shift this record re-proves as run_prefix; shared too: #427."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/439",
+      "relationship": "Credited (using-system): the bus GKR walk, whose point's prefix is bytecodeLow; and #445 (credited, using-system), the table phase after the bus. Neither is used; both prove the same transcript-prefix shift (play_shift) this record re-proves as run_prefix."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited (instasamer): the Rust product_sumcheck is complete against the pinned sumcheck; completeness, no bound. #421 (using-system): completeness of bytecode-claim batching; #221 and #371: deterministic facts about the deferred bytecode claim; #391 (milestone): multilinearEval as an eqKernel inner product, not imported (dot_eqKernel here is our own)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/420",
+      "relationship": "Other merged records over the pinned functions this statement uses, none bounding the bytecode share: #420, #423 and #430 (pyggie, Rust verify_gkr_grand_products, verify_layer and verify_keccak simulations), #435 (block boundaries of multilinear folding), #470 (hrishikeshio, multilinear Lagrange interpolation, one-step table folding and a Schwartz-Zippel ceiling, merged 9 Dec: generic, no verifier phase), #131 and #345 (Rust eq_kernel, multilinear_eval and padding refinements), #228 (grouped bytecode evaluation), #296 (ours, the Rust bus side loop), #255 and #271 (the Rust walk refining verifyExecution). All deterministic refinements or identities; none is used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/EndToEnd/Front/BusShare.lean",
+      "relationship": "Upstream's proof of the same fact in its own oracle-relation model (shareCheckSpec, shareFamily_sound: a wrong share survives a round with probability <= 2/|E|), over CompPoly tables. Not importable in the image; neither imported nor restated."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+      "relationship": "bytecodeShare and the sumcheck verifier (Bus.lean), computedBytecodeValue (Lib.lean), multilinearEval, foldPairs, eqKernel and dot (Multilinear.lean): the pinned definitions of the statement. Imported, not copied."
+    },
+    {
+      "reference": "https://doi.org/10.1145/146585.146605",
+      "relationship": "Lund, Fortnow, Karloff and Nisan (J. ACM 1992): the sumcheck protocol; its soundness is #427's, applied here."
+    }
+  ],
+  "research_direction": "Soundness of the pinned leanVM verifier programs over GF(2^128): the bus phase's bytecode share, through its slot sumcheck and step 8",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://doi.org/10.1145/146585.146605",
+        "title": "Algebraic methods for interactive proof systems",
+        "authors": [
+          "Carsten Lund",
+          "Lance Fortnow",
+          "Howard Karloff",
+          "Noam Nisan"
+        ],
+        "relationship": "The sumcheck protocol whose soundness bounds the slot sumcheck.",
+        "priority_evidence": "Published in J. ACM 39(4), 1992."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+        "title": "leanVM verifier specification: bytecodeShare, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The phase (bytecodeShare, Bus.lean) and step 8 (computedBytecodeValue, Lib.lean), imported from the track's Policy v7 image.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/427",
+        "title": "Multi-round soundness of leanVM's sumcheck verifier (verified-ethereum #427)",
+        "authors": [
+          "instasamer"
+        ],
+        "relationship": "Declared dependency; its selected theorem is applied.",
+        "priority_evidence": "Credited on the track before this submission."
+      }
+    ],
+    "discovery_basis": "Reading verifyBusBalance (Bus.lean) for phases no record bounds: the bytecode share's slot sumcheck is the one sumcheck of the bus phase without a soundness record. Searching the track's PRs (all states) for bytecodeShare, bytecode share, slot sumcheck, bytecode value and computedBytecodeValue on 2026-12-09 found none; upstream's EndToEnd/Front/BusShare.lean was read for the disclosure."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-bytecode-share-sound.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/ve-bytecode-share-sound.json --lean (Policy v7 image, LeanVM@b813e679; dependency pr-427-de7aef3b10b2-8e66c36925f9; six-kernel check of BytecodeShareSound.bytecodeShare_sound)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-427-de7aef3b10b2-8e66c36925f9",
+      "use": "Its selected theorem sumcheck_sound is applied to the slot sumcheck with g(x) = W(x) * P(bytecodeLow ++ x) and a prover shifted to the transcript prefix; it also supplies play, cubeSum, LowDeg, wt, run lemmas (play_bind, play_read, play_sample, play_round, bind_def, pure_def) and two_E, foldl_add_acc by name.",
+      "importance": "Essential: the 8/2^128 bound is #427's sumcheck bound; without it the round-by-round counting would have to be re-proved."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. The verifier specification (bytecodeShare, sumcheck, computedBytecodeValue, multilinearEval, eqKernel, dot, E) is leanEthereum's; the sumcheck bound applied is credited #427 (instasamer); the sumcheck protocol is Lund, Fortnow, Karloff and Nisan's."
+  },
+  "limitations": "(1) Interactive public-coin model of #427 (play over uniform tapes, grinds pass): no Fiat-Shamir or random-permutation claim. (2) The share is bound to P = the bytecode's multilinear extension at bytecodeLow ++ bits(x); that this is the fingerprint the bus needs (fingerprints, the bytecode tuple) and that bytecodeLow is the GKR point's prefix are verifyBusBalance's wiring, not re-proved; no composition with #439, #445 or the leaf decomposition. (3) The deferred (aggregate) verifier, claimedBytecodeValue, is covered only through the same final condition: a deferred claim that holds (BytecodeClaim.Holds) is that condition. (4) The weights are assumed to be 16 entries, as verifyBusBalance samples them. (5) Upstream's lean_vm proves the same per-round bound in its own model (see novelty); this record does not connect the two models."
+}
