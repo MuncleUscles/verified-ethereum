@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 signature table: per-scheme gas and the signer/msg well-formedness rules",
+  "claim": "Self-contained Lean 4.36.0 transcription (no imports; axioms propext) of the EIP-8141 signature rules that are decided before any frame runs. (1) `sig_gas_total`: `signature_gas` is total on the three defined schemes with exactly the EIP's charges — secp256k1 2800, p256 6700, arbitrary 100; there is no fourth scheme. (2) `sig_gas_le_p256`: 6700 is the maximum per-signature charge, so `p256` dominates the signature gas of any well-formed transaction. (3) `signer_len_rule` / `arbitrary_signer_empty`: `signer` is empty or a 20-byte address for the ECDSA schemes, and must be empty for `arbitrary`, so an arbitrary signature cannot carry metadata that a verifying contract might mistake for an address. (4) `msg_len_rule` / `zero_digest_rejected`: `msg` is either empty or a 32-byte digest, and a 32-byte digest is never the all-zero word, so the empty signature hash and an explicit zero digest cannot be confused. The results are bundled as `signature_table_spec`. Signature scheme cryptography, `compute_sig_hash`, the per-scheme verifier costs inside EVM execution, and the frame-side `SIGPARAM` accessor are out of scope.",
+  "novelty": "Existing contributions compare EIP-8504/EIP-8288 signature encodings across drafts and formalize leanSPHINCS carriers, but none transcribes the EIP-8141 signature object rules (the `signature_gas` function, the signer-length rule, and the empty-or-32-byte non-zero `msg` rule) as a proved statement. This artifact covers that static boundary, which decides validity before any frame executes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 `##### Signature object`, `#### Constraints` and `signature_gas`, formalized here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/research/submissions/eip8141-approve-batch-invariants.json",
+      "relationship": "Merged EIP-8141 frame-execution lemma; it does not model the signature table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/264",
+      "relationship": "Sibling static-constraint bundle for frames; disjoint fields, no overlap."
+    }
+  ],
+  "research_direction": "Static signature-table well-formedness for EIP-8141 frame transactions",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Ethereum EIPs maintainers"
+        ],
+        "relationship": "normative signature object rules and signature_gas table",
+        "priority_evidence": "primary normative text for the signature table"
+      }
+    ],
+    "discovery_basis": "Read the EIP-8141 signature object description, its constraints block (`assert len(sig.signer) == 0 or len(sig.signer) == 20`, the `msg` length/zero rules) and the `signature_gas` function, then modelled the three fields and proved the table is total with the exact charges, that 6700 bounds the charge, the signer length rules, and the msg rules. Checked the contribution set: existing work compares signature encodings across EIP drafts rather than stating these static rules."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-signature-table-rules.json",
+    "reproduce": "Extract `source` from the artifact (no imports) and run `lake env lean SignatureTable.lean` with lean4:4.36.0. Axioms of signature_table_spec: propext."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "contributions": "Transcribed the EIP-8141 signature object rules into Lean, proved the per-scheme gas table total with the exact EIP charges, bounded the per-signature charge by the P-256 value, derived the signer-length rules including the empty signer for arbitrary schemes, and proved the msg rule that a 32-byte digest is never the zero word; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Only the statically decidable signature fields are modelled: scheme, signer length, msg length and whether the msg word is zero. The cryptography of each scheme, `compute_sig_hash`, the raw signature bytes (which the EIP deliberately makes non-introspectable), the per-scheme execution cost of verification inside the EVM, and the frame-side SIGPARAM accessor are outside the model. Gas values are transcribed from the EIP's `signature_gas` function rather than derived from EIP-7623."
+}
