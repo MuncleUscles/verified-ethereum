@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust WHIR prover level loop (whir::open with fold_rounds on Dense, sample_queries, induce_basis, product_sumcheck) equals the imported levelsA",
+  "claim": "One Lean theorem, Wp.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Prover.Whir` and no dependency. A line-cited hand transcription of the Rust WHIR prover's level loop, `open` (crates/stable_prover/pcs/src/whir.rs L261-321), written as a prover script, equals upstream's Lean prover `levelsA μ config f w` (formal/Statement/Prover/Whir.lean L251-276), imported unchanged: the same messages, grinds, challenges, commitments and openings in the same order, at every level.\n\nStatement. For every μ, every non-empty ladder `config` (a list of Whir.Level) and all tables f, w of 2^μ entries: if `shape μ config` holds, then `open`, given config's folds, rate exponents and query counts, f and w, and a first oracle of 2^(μ - fold_0 + rate_0) rows, is `levelsA μ config f w`. `shape` asks that the folds sum to at most μ and that every level's rate exponent r has 1 <= r and μ + r <= 64. Second conjunct: every ladder that `Whir.ladder μ R` returns has this shape. So the equality holds for all deployed parameters, in particular on upstream's `stackTableA` and `basisTableA`, where `levelsA` is the level part of the Lean prover `openingFast`.\n\nScope restriction: level 0's fold rounds are run as `Dense` on (f, w), like the deeper levels'. The Rust runs them on `LaneRounds`, a projected form that is not covered.\n\nTranscribed, with the lines the bundle's comments cite (the bundle is above 32,768 B, so its source is not shown to reviewers). In whir.rs: pairs8 and fold_pairs (L39-54), dot_par (L57-66), fold_rounds (L177-188), Dense with xf8, table and fold (L193-241), sample_queries (L247-257), open (L261-321). xmul.rs: constants and x_coef (L35-55). whir_induce.rs: induce_basis, tensor, novel_basis_at (L17-63). primitives/src/multilinear.rs: interp, fold, product_sumcheck (L13-51), eq_table and eq_table_serial (L75-97). primitives/src/field/mod.rs: powers (L39-47), dot (L73-83). pcs/src/lib.rs: collect_chunks (L21-25). fiat_shamir_prover/src/transcript.rs: add_scalars (L69-73), add_round_poly (L95-104), grind (L110-114). The eight-lane chunks, the pool's tasks of 4,096 and the zero-padded reads are modelled as the Rust writes them.\n\nThis relates the deployed WHIR prover's Rust to the Lean prover that upstream's completeness statements are about.",
+  "novelty": "New in this bundle:\n1. The Rust `open` equal to the imported `levelsA` at every level, final and non-final. No credited or open result states a Rust WHIR prover routine equal to a Statement.Prover definition.\n2. Seven differences between the Rust and the Lean, each proved to change nothing:\n- Dense::table's sums (pool tasks of 4,096 pairs, steps of eight, eight accumulator lanes, zero-padded reads) and dot_par against `sumRange`;\n- x_coef (no constant when c is odd, trailing_zeros, constants built from the verifier's subspace_roots) against `mulXA` (xmulConsts built from vanRow, Nat.log2 (c xor (c - 1)));\n- induce_basis (two half tensors of the verifier's Subspace::at, weights λ^(q+2)) in `w += λ eq + induced` against `glueTablesA` over `queryTableA` (one tensor of hatAt, weights λ^q, scales λ and λ^2);\n- eq_table (serial below 16 variables, else a 10-variable table times a recursive one) against `eqTable`;\n- sample_queries (a while loop, `as usize`, a mask) against Script.follow of the verifier's `sampleQueries`;\n- product_sumcheck on (p, w) with scale 1 against `tailA` on (w, p);\n- mu read as ilog2 of the weight's length against μ minus the folds.\n3. The ladder fact (second conjunct).\n\nNot new: the facts that concern only upstream's Lean definitions (vanRow, hatAt, subspaceRoots, subspaceAt, tensorA, eqTable, sumRange) are proved again here after upstream's proofs, which cannot be imported. Open #447 and #449 (another account) state one Dense round against their own formulas.\n\nUse: with misaka-eth's open Lean-only completeness results for `levelsA` (#527, #549) this would give completeness of the Rust levels.",
+  "limitations": "Hand transcription, not an extraction: its fidelity rests on inspection of the cited lines. Level 0 is run as Dense, not as the Rust's LaneRounds with the projected weight (whir_lanes.rs, stack_open/basis.rs); upstream's test projected_lane_rounds_match_the_dense_rounds (stack_open.rs L181) checks that step informally. Identified, not proved: commit_ext with add_root is Script.commit of upstream's levelWordFast (the encoder and the Merkle root are not modelled); add_merkle_opening(oracle.open(..)) is Script.query; each ProverState call is its Script move. Callees in the verifier crate are taken as the imported Lean definitions: subspace_roots as subspaceRoots, Subspace::at as subspaceAt (equal by credited pr-494), grinding_bits as grindingBits (pr-409). Modelling choices: F128 and F64 are upstream's E and K with exact arithmetic, so unreduced accumulators are field sums; usize is a natural number; a pool runs its tasks in order; each while loop is run for a bounded number of turns that suffices; assertions and index panics are not modelled (an index reads with a default). The result is about an honest prover's script, not soundness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+      "relationship": "The implementation, by leanEthereum contributors (the file credits succinctlabs/flock), transcribed by hand with the line ranges given in the claim; with xmul.rs and whir_induce.rs beside it, crates/stable_prover/primitives/src/multilinear.rs and field/mod.rs, and crates/fiat_shamir_prover/src/transcript.rs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+      "relationship": "The specification, imported and not copied: glueTablesA, tensorA, queryTableA (L84-98), xmulConsts, trailingZeros, mulXA (L171-190), dotA, halfA, roundTableA, foldLanesA, foldRoundA, foldRoundsA (L195-237), tailA and levelsA (L242-276); with eqTable, foldPairsA, sumRange, prodRound, prodFold (Prover/Mle.lean), hatAt (Prover/Ntt.lean), Script (Prover/Script.lean) and the verifier's sampleQueries, subspaceRoots, subspaceAt (Verifier/Whir.lean)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Whir/SubspaceAt.lean",
+      "relationship": "Upstream's Lean proofs about the same definitions, not importable under the track's policy and none about the Rust. Proved again here after them: verifier_subspaceRoots_eq and subspaceAt_eq (this file); vanRow_getD and hatAt_eq (Prover/Ntt.lean); K.ofBits_xor and K.ofBits_mod (Parameters/Field.lean); subspaceRoot_eq, trailingZeros_two_pow_mul_odd, foldl_xmul and getD_mulXA (Protocol/Whir/Complete/Rounds.lean); sumRange_eq, toList_eqTable and size_eqTable (Prover/Mle.lean); queryTableA_aux and tensorA_aux (Prover/WhirTables.lean)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/447",
+      "relationship": "Open PRs #447 and #449 by busrolana1212: one round of Dense::table and of Dense::fold with fold_pairs against the direct inner products and folded lanes, formulas of their own over a commutative semiring. Not against the imported Lean prover, and no levels."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/511",
+      "relationship": "Lean-only results by misaka-eth about the Lean prover, none about the Rust: credited pr-511 (the gluing step of levelsA matches the verifier's), open #527 (mulXA and foldRoundsA complete), #535 (basisTableA), #536 (fold rounds sound) and #549 (the stacked opening complete through the Fiat-Shamir compiler). With this bundle they would apply to the Rust levels."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/505",
+      "relationship": "My credited pr-505, on pr-494: the Rust verify_whir simulates the imported verifyWhir, the verifier's side of the same levels. Not a dependency. pr-494 proves the Rust Subspace::at equal to subspaceAt and my pr-409 the Rust grinding_bits equal to grindingBits, which this model takes as callees; credited pr-175 (acastellana) covers subspace_roots at the earlier commit d3228718."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited pr-434 (instasamer): the Rust product_sumcheck at width 1 is accepted by the Lean sumcheck verifier. Here the same routine is proved equal to the Lean prover's tailA instead. Credited pr-181 (nh0cksh0ck02) proves a tensor factorization for whir_induce at d3228718 against its own definitions."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open proof about the compiled RV64IM image of the Rust verifier. It covers the verifier, not the prover crates; a proof from compiled code would be stronger than the hand transcription used here."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust WHIR prover's levels against the Lean prover, towards completeness of the deployed prover.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+        "title": "leanVM stable prover, WHIR opening (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; Apache-2.0 OR MIT.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/multilinear.rs",
+        "title": "leanVM stable prover, multilinear helpers (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+        "title": "leanVM WHIR prover (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.Whir; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A survey of formal/Statement/Prover against the Rust prover crates at the pinned commit, a search of the track's credited and open PRs for levelsA, foldRoundsA, fold_rounds, induce_basis and Dense, and a measurement of the rendered statement before any proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-whir-prover-open-with-dense-rounds-equals-levelsa.json",
+    "reproduce": "pnp check research/submissions/rust-whir-prover-open-with-dense-rounds-equals-levelsa.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code, specification and the upstream Lean proofs followed for the facts about upstream's own definitions: leanEthereum contributors (whir.rs credits succinctlabs/flock)."
+  }
+}
