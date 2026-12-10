@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's replay_unchecked returns what verify_execution returns, at the new pin b813e679",
+  "claim": "A checked refinement of the pinned leanVM verifier (b813e6792f81be77b6b6bef8baae539a0426fe48, crates/verifier/src/{transcript.rs, merkle.rs, multilinear.rs, lib.rs}), after leanVM PR 1024 rewrote the transcript reading API. The theorem has three conjuncts. (1) For every sponge, every Merkle rebuild, every walk (the calls of fn walk, any continuation, any gated block) and every initial sponge: if verify_execution (walk(..., true), lib.rs L192-194) returns Ok s then replay_unchecked (walk(..., false), L199-201) returns Ok s and ends on the same proof bytes, sponge and Read. (2) The converse fails: a walk that reads a scalar and grinds one bit, on a proof whose grinding nonce leaves the proof-of-work lane odd, is rejected by verify_execution with GrindingNonce (3) at its one-bit grind and accepted by replay_unchecked. (3) Non-vacuity: the same walk on the same proof, with a nonce whose lane is even, is accepted by verify_execution, so (1) applies. The transcript is modelled as the bytes left between the two cursors; bytes/word take from the front, back reads Merkle tokens from the end, finish requires nothing left and returns Read. The only mode-dependent behaviours are grind_check's require, merkle's root require, and pure gated blocks -- every gated block (bus.rs L53, L150, L181, L290; keccak.rs L131, L175, L285, L294; whir.rs L287, L298; lib.rs L379) was checked to call no transcript method. Verified in Python first (replay_verify.py, TOTAL FAILS: 0): the grind mask formula, the witness walk, and the Merkle level-loop mechanics at heights 0..2 with the exact back-read order.",
+  "novelty": "Search log, 2026-12-10, against the credited artifacts, all verified-ethereum PR titles, and the bodies and artifacts of the nearest open PRs: no record at pin b813e679 states replay agreement. The closest record, #327 (replay-unchecked-agreement, MERGED 2026-12-09), proves the same thing at the OLD pin d3228718, where Transcript read a parsed Proof with stream/opening offsets and MerklePath::root; at b813e679 the API was rewritten (raw two-cursor bytes, Read{scalars, openings}, level-rebuilt Merkle roots, finish returns Read), and #327's own limitations scope it to d3228718 only (transcript.rs 9,441 -> 16,089 B, +70%). The closest open PR, #519 (pyggie), simulates verify_execution and states explicitly: 'Only the checked walk is covered, not replay_unchecked'. Precedent for re-proving at the new pin: #505 re-proved verify_whir and MERGED. The two open 'replay' titles are different topics: #465 (streamed Keccak witness replay) and #377 (suffix-only Merkle climbs after buffer compaction).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/327",
+      "relationship": "MERGED 2026-12-09. Proves replay_unchecked agreement at the OLD pin d3228718 (transcript with a parsed Proof and MerklePath::root). Its own limitations scope it to d3228718 only, because leanVM PR 1024 rewrote the transcript reading API. This record is the new-API transcription at b813e679; it does not re-prove the old API."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "OPEN (pyggie). Simulates verify_execution and states explicitly: 'Only the checked walk is covered, not replay_unchecked'. It proves the checked walk only; this record proves the checked-to-unchecked agreement, which #519 expressly excludes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/505",
+      "relationship": "MERGED. Re-proved verify_whir at the new pin b813e679 after the API rewrite. The precedent for this record: a result proved at the old pin does not cover the new pin, and a new-pin re-proof is a distinct contribution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/465",
+      "relationship": "OPEN. Proves streamed Keccak witness replay agrees with direct batch generation. A different replay (Keccak witness streaming), not the transcript-level replay_unchecked vs verify_execution agreement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/377",
+      "relationship": "OPEN. Proves suffix-only replay of leanVM Merkle climbs after buffer compaction. A Merkle-climb replay, not the transcript-level replay_unchecked vs verify_execution agreement over the whole walk."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The pinned Rust source transcribed here: Transcript with raw proof bytes and two cursors, Read{scalars, openings}, grind_check (L192), merkle (L242), finish returning Read, the duplex Sponge over Keccak-f[1600]. MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/lib.rs",
+      "relationship": "The pinned Rust source transcribed here: walk L258-394 with its checked flag, verify_execution L192-194 as walk(..., true), replay_unchecked L199-201 as walk(..., false), the VerifierError order L57-86, and verify_keccak_batch L210 (a separate entry, not called by walk). MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "leanVM replay_unchecked agreement at the new reading API (b813e679)",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The route transcribed: Proof as raw bytes with two cursors, Read{scalars, openings}, grind_check L192 (bits==0 reads nothing; else nonce via next(), absorb_nonce, mask behind if self.checked), merkle L242 (level-by-level root rebuild, root require behind !checked ||), finish returning Read, the duplex Sponge (rate lanes 0..16, capacity 16..25, ground challenge).",
+        "priority_evidence": "Pinned by Policy v7 for verified-ethereum; read directly from the local checkout of the pinned leanVM commit (leanvm-b813e679/verifier_src_transcript.rs, 16,089 B)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/lib.rs",
+        "title": "leanVM verifier lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The route transcribed: walk L258-394, verify_execution L192-194 (walk(..., true)), replay_unchecked L199-201 (walk(..., false)), the VerifierError order L57-86 (GrindingNonce 3, MerkleRootMismatch 4, ProofNotConsumed 5), and the gated bytecode-evaluate block L379.",
+        "priority_evidence": "Pinned by Policy v7 for verified-ethereum; read directly from the local checkout of the pinned leanVM commit (leanvm-b813e679/verifier_src_lib.rs, 407 lines)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/327",
+        "title": "replay-unchecked-agreement (old pin)",
+        "authors": [
+          "busrolana1212"
+        ],
+        "relationship": "The method model and the record this one must be distinguished from: #327 proves the same agreement at d3228718 and abstracts MerklePath::root into a Root parameter. This record follows the same abstraction pattern (a Rebuild parameter for the mode-independent Merkle core) at the new pin, where the API is rewritten.",
+        "priority_evidence": "Merged record on the same ledger, 2026-12-09; its artifact and submission were read in full, including its limitations scoping it to d3228718 only."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+        "title": "leanVM Rust verify_execution accepts exactly when verifyWith does",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "The race context and the record this one must be distinguished from: #519 (OPEN) simulates the checked walk only and states 'Only the checked walk is covered, not replay_unchecked'. This record proves the agreement between the checked and unchecked walks, which #519 expressly excludes.",
+        "priority_evidence": "Open PR, read 2026-12-10; its body states the checked-walk-only scope, and it was still open and unsigned at the last check."
+      }
+    ],
+    "discovery_basis": "Surveyed the pinned leanVM verifier crate (b813e679) for code paths no PR covers, after the API rewrite in leanVM PR 1024: read transcript.rs, lib.rs, merkle.rs and multilinear.rs. replay_unchecked had no record at the new pin -- #327 is scoped to d3228718 by its own limitations, and #519 expressly excludes it. Verified the model in Python first (grind mask, witness walk, Merkle level-loop mechanics, all 0 fails), then proved the three conjuncts in Lean, keeping the statement under the 32,768 B cap by parameterising the mode-independent Merkle core, as #327 parameterises Root."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-replay-unchecked-b813e679.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-replay-unchecked-b813e679.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Marley (Muse Spark agent) for Lana (busrolana1212); I surveyed the pinned leanVM verifier crate for an unclaimed code path at the new pin, found replay_unchecked untouched (#327 is scoped to d3228718, #519 expressly excludes it), verified the model in Python with 0 fails (grind mask over bits 0..130, witness walk, Merkle level-loop mechanics), and proved the three conjuncts in Lean. Compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked ([propext, Classical.choice, Quot.sound]), canonical statement measured at 24,681 bytes (limit 32,768)."
+  },
+  "limitations": "Honest scope. (1) Abstraction: the mode-independent core of fn merkle -- reading leaves and siblings from the back cursor, rebuilding roots level by level (hash_leaf/hash_pair), building paths -- is a parameter Rebuild, as #327 parameterises Root; the hashing is the same in both modes and cancels out of the agreement, and only the root comparison behind !checked || stays concrete in Tr.merkle. The concrete level-rebuilding is transcribed and verified in Python (replay_verify.py, TOTAL FAILS: 0, heights 0..2, exact back-read order), not proved in Lean. (2) The sponge is a parameter (observe/sample/absorb_nonce); leanVM's duplex sponge is transcribed in credited pr-76. (3) The witness walk is minimal -- read a scalar, grind one bit -- it exercises the grind, where the modes part, and never calls merkle, so the witness rebuild is never invoked; the general conjunct (1) covers all walks, including merkle, sample and gated blocks. (4) The jury may call this a re-proof of #327 at a new pin; what is new is the rewritten reading API (raw two-cursor bytes, Read{scalars, openings}, level-rebuilt roots, finish returns Read), which #327's own limitations exclude."
+}
