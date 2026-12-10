@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Merkle commitment is binding: an accepted pruned multi-opening returns the committed paths, or a named pair of byte strings collides under Keccak",
+  "claim": "One Lean theorem, Mb.result, for leanVM at commit b813e679 (the commit this track pins): the deployed Rust Merkle commitment is binding, for every Keccak permutation π. If the Rust verifier's Transcript::merkle (crates/verifier/src/transcript.rs L202-261, checked mode) accepts a pruned multi-opening at the root of a tree the Rust prover built, it returns one path per query, in order, and each path is the committed one (the committed leaf and, at every level, the tree's sibling node), or a named pair of distinct byte strings has one keccak256With π digest. The pair is among the height + 1 pairs the statement lists (`inputs`): what the verifier hashed on that path beside what the tree hashed at the same place, computed from the returned path and the tree. There is no bare \"a collision exists\".\n\nThree cases:\n1. any tree MerkleTree::from_leaves (crates/stable_prover/pcs/src/merkle.rs L53-65) builds from the hashed rows of a matrix;\n2. the stacked commitment `commit` (pcs/src/whir.rs L103-129): the leaf at q is 64 - n zeros, then row q of the returned codeword;\n3. a level commitment `commit_ext` (L132-154): the leaf at q is row q of its codeword.\n\nThe Rust is not transcribed again: the verifier, tree and commitments are the models of my credited pr-366, pr-545 and pr-563, which equal the imported openWith and buildTreeM. keccak256With is imported unchanged.\n\nHypotheses: every query is below 2^h, the number of leaves (\"as sampling makes it\", transcript.rs L201); h < 64 and row_words ≤ leaf_words (pr-366's); in cases 2 and 3 the Rust's shape assertions (pr-563's).\n\nThis is the soundness side of the policy item \"pruned multi-Merkle openings\" for the code both parties run.",
+  "novelty": "New:\n1. Binding of leanVM's pruned multi-opening (sorted, deduplicated positions, shared siblings) against a committed tree, the collision named. No credited result at this commit has it.\n2. It holds for the deployed Rust on both sides and both PCS commitments, by composing pr-366 with pr-563 and pr-545.\n3. The committed leaf is tied to the rows of the Rust codeword, the verifier's 64 - n zeros included.\n\nProved again, not new: that every path of an accepted openWith climbs to the root is upstream's openWithHash_id (formal/lean_vm, not importable) and part 3 of credited pr-360 (another account). The descent from the root is the standard argument, as in credited pr-112 (another account, commit d3228718: single paths, an abstract hash, own definitions). The open draft PR 537 (another account) states binding of openWith against buildTreeM in Lean only; this bundle has the same core and adds the Rust.\n\nUse: with credited pr-517's collision bound a later result can bound the chance that a non-committed opening is accepted.",
+  "limitations": "Deterministic, for a fixed permutation: no probability is stated. Joining it to pr-517 needs a lemma, not proved here, that hashes computed in the lazy random-permutation experiment agree with a run over a fixed permutation. The Rust side is the hand transcriptions of pr-366, pr-545 and pr-563 with their modelling choices: keccak_hash and the prover's hashes are taken to be keccak256With over the same π, and the other choices stated there. Checked mode only; a replay skips the root test. A query at or above 2^h is outside the theorem. Binding is against a tree the Rust prover built from known rows; no tree is extracted from a root an adversary chose. Nothing is said about whether the accepted proof bytes are the honest opening's, or which positions are queried.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation, by leanEthereum contributors: Transcript::merkle (L202-261), with MerkleTree::from_leaves and root (crates/stable_prover/pcs/src/merkle.rs L53-69) and commit, commit_ext (crates/stable_prover/pcs/src/whir.rs L103-154). Not transcribed here; reached through the models of pr-366, pr-545 and pr-563."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification, imported and not copied: pairUp, climbLevels and openWith (L255-326), with buildTreeM of Prover/Run.lean (L87-90) and keccak256With of Keccak.lean (L131-133). The proof works on these; the statement names only keccak256With."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "Upstream's Lean proofs, not importable under the track's policy: openWithHash_id (every opening an accepted read returns passes the single-opening check) and, in Protocol/Extraction/Merkle.lean, descend_of_openOne (without collisions an accepted opening's leaf is what a descent through the hash log finds). The climb is proved again here in 60 lines; the binding against a built tree and the Rust are not there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited pr-360 (another account), a milestone result at this commit: in a run of the Lean verifier every opening's path climbs to its root (its part 3). Lean only and, by its own text, no binding. The same fact for one openWith call is proved again here, not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Credited pr-112 (another account), for commit d3228718: its own models of from_leaves, open and the single-path MerklePath::root over an abstract hash; two paths at one index that reach one root have the same leaf bytes or give a collision. No multi-opening, no imported specification, not the current verifier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/537",
+      "relationship": "Open draft by another account (not claimed when this was written): binding of the imported openWith against buildTreeM, in Lean only, with the same case split. This bundle shares that core, proved independently, and differs by the Rust verifier, the Rust tree and the two Rust commitments. Its author's credited pr-516 is the completeness direction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/517",
+      "relationship": "Credited pr-517 (another account): keccak256With over a lazily sampled permutation has a collision with probability at most 2Q²·2^-256. Not used here; the named pairs are meant for it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "My credited pr-563, pr-545 and pr-366: the Rust commitments, tree and verifier equal the imported stackWordFast, levelWordFast, buildTreeM and openWith. pr-366 and pr-563 are the declared dependencies; pr-545 comes with pr-563."
+    }
+  ],
+  "research_direction": "Soundness of the deployed leanPCS commitment: binding of pruned multi-Merkle openings for the Rust verifier and prover, over imported Statement.*.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript, Transcript::merkle (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The verifier routine the theorem is about, through the transcription of pr-366; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+        "title": "leanVM stable prover, commit and commit_ext, with MerkleTree of merkle.rs (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The prover routines the theorem is about, through the transcriptions of pr-545 and pr-563; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM compiled verifier transcript (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module, with Statement.Prover.Run and Statement.Prover.Ntt; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A survey of the track's credited and open PRs up to #611 and of upstream's formal/lean_vm for Merkle binding, and evaluation of the statement's definitions on honest openings of small trees before proving."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-merkle-commitment-binding-committed-path-or-named-collision.json",
+    "reproduce": "pnp check research/submissions/rust-merkle-commitment-binding-committed-path-or-named-collision.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-366-aa3ce3f8c5df-9ba12275c7f5",
+      "use": "Mk.merkle is the Rust verifier in the statement. Mk.result turns its acceptance into an accepted run of the imported openWith, on which the climb to the root is proved; its lemmas about pairUp and climbLevels are reused.",
+      "importance": "Without it the theorem would be about the Lean openWith only, not about the Rust verifier."
+    },
+    {
+      "id": "pr-563-42a69c80573c-e7301f53a6bc",
+      "use": "Cr.commit and Cr.commit_ext are the Rust commitments in cases 2 and 3; Cr.result gives their codeword rows and their tree as buildTreeM. Through it pr-545's Mp.from_leaves and Mp.root are the tree and root in the statement, and Mp.result and its tree lemmas give the tree's equations.",
+      "importance": "Without it the committed side would be the Lean buildTreeM, not the Rust prover's tree and codeword."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  }
+}
