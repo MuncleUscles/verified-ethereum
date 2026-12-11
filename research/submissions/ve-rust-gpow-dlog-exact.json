@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's stable prover answers discrete logs exactly as the pinned Dlog.log, and its bounded_dlog equals boundedDlog to 80 bits and wraps by 64 bits from 81",
+  "claim": "Selected theorem GpowDlogExact.gpow_dlog_exact, over the pinned leanVM b813e679 specification (formal/Statement/Prover/Execute.lean: Dlog, Dlog.empty, grow, note, log, boundedDlog, bsgs, baby, giant, resolve; K, g, K.lane). Deterministic: no probability.\n\nThe Rust model is a hand transcription, in the record, of the stable prover's discrete logs, crates/stable_prover/lean_vm_core/src/cpu/hints.rs at b813e679: GPow (pow, index, coarse; MAX_INDEX = 2^30), GPow::new, grow_to, note, resolve, log_below with log2_ceil_usize, and bounded_dlog (2^17 baby steps noted into a GPow, giant step (g * g^(2^17-1))^-1, max_giant = 1u64 << (nbits - 17) with a release build's shift, answer (a << 17) | j). Its invariant GInv: 0 < pow.len <= 2^30, pow[i] = g^i, and index and coarse map a lane w only to k < 2^30 with lane(g^k) = w. The Lean DInv: noted and coarse the same, top = g^cover. IsLogBelow b x r: r = some k iff k < b and g^k = x.\n\n(1) GPow::new u (u < 2^30) returns a table with GInv; grow_to and note, when they return, keep it. (2) For every table with GInv, x : K and bound <= 2^30, log_below x bound returns (no panic), keeps GInv, and its answer r has IsLogBelow bound x r. (3) Dlog.empty has DInv; grow n and note k (n, k < 2^30) and log x bound (bound <= 2^30) keep it, and (D.log x bound).1 has IsLogBelow bound x. So for every Rust table with GInv, every Dlog with DInv and bound <= 2^30, log_below x bound and D.log x bound give the same answer, whatever either side was told. (4) bounded_dlog x nbits = boundedDlog x nbits for nbits <= 80, and = boundedDlog x (nbits - 64) for 81 <= nbits <= 144; for 81 <= nbits <= 127, at x = g^(2^(nbits-64)) bounded_dlog gives none and boundedDlog gives some 2^(nbits-64). (5) orderOf g = 2^64 - 1.\n\nProof, all in this record: g's order by Lagrange and its seven prime cofactors evaluated by the kernel; baby-step giant-step correctness over any table with the baby invariant (boundedDlog and bounded_dlog are the least exponent below 2^17 times their giant count); the pinned bsgs reached through a table-generic copy the kernel matches step for step. No dependency. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No verified-ethereum record states anything about the stable prover's discrete logarithms or the pinned executor's Dlog. A whole-word search of the titles and bodies of all verified-ethereum PRs numbered up to 643 (2026-12-11) found none naming GPow, log_below, bounded_dlog, boundedDlog, bsgs or Dlog.log. The other stable-prover records, among them #604, #605, #608 and #598, model other modules (the Keccak witness, table filling, the bus grand-product GKR, read counters). The pinned executor's documentation says in prose that the deployed count of giant steps wraps from 81 bits; this record proves where the two answers agree (to 80 bits), what the Rust one is from 81 bits (the Lean answer 64 bits lower) and a point where they differ for every nbits in 81..127, and that every log_below query of the deployed table is the exact discrete logarithm below its bound, the Lean executor's answer. Upstream leanVM's lean_vm proves the Lean Dlog sound and complete and g's order (Prover/ExecuteDlog.lean, Prover/ExecuteCompleteLog.lean, Parameters/Generator.lean); it says nothing of the Rust GPow, is not importable on the track's image, and is not used: the order certificate and every proof here are written independently, lemma names kept apart.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/604",
+      "relationship": "Credited (Lord-Bogdanoff): the stable prover's bit-sliced Keccak witness conforms to the pinned Lean. Another stable-prover module; nothing about discrete logs. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/605",
+      "relationship": "Credited (Lord-Bogdanoff): the stable prover's opcode table-fill conforms to the pinned Lean. Table filling after execution; the g-power table is not modelled there. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/598",
+      "relationship": "Open (Lord-Bogdanoff): the stable prover's u32 lookup counters (execute.rs, layout.rs, tables.rs). Read counters, not discrete logs. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/615",
+      "relationship": "Credited (pyggie): the verifier's Rust K and E arithmetic equals the imported BF64 and Ext. The stable prover's F64::inv calls that verifier K::inv; the prover's F64 product, mul_by_g and div_by_g are taken as K's here (limitation 2). Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/617",
+      "relationship": "Credited (zakazaka95): the Lean executor's witness-stream extension invariance. Another executor fact, about streams. Not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover",
+      "relationship": "Upstream lean_vm (not a track record): ExecuteDlog.lean and ExecuteCompleteLog.lean prove the Lean Dlog sound and complete below 2^30, and Parameters/Generator.lean proves orderOf g = 2^64 - 1. The Lean side only; not importable on the track's image; this record re-proves what it needs independently and adds the Rust model, the agreement and the divergence."
+    }
+  ],
+  "research_direction": "Conformance of the deployed leanVM stable prover's executor to the pinned Lean executor",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/hints.rs",
+        "title": "leanVM stable prover: GPow and bounded_dlog, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust code hand-transcribed.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean",
+        "title": "leanVM executor specification: Dlog and boundedDlog, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Lean side, imported from the track's Policy v7 image.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      }
+    ],
+    "discovery_basis": "A coverage map of the stable prover's Rust functions and the pinned Prover/*.lean definitions against every verified-ethereum PR's title and body: cpu/hints.rs (GPow, log_below, bounded_dlog) and Execute.lean's Dlog, boundedDlog and bsgs are named by none."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-rust-gpow-dlog-exact.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/ve-rust-gpow-dlog-exact.json --lean (Policy v7 image, LeanVM@b813e679; no dependency; six-kernel check of GpowDlogExact.gpow_dlog_exact)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. The stable prover's discrete logs (GPow, log_below, bounded_dlog) and the executor specification (Dlog, boundedDlog, bsgs, K, g) are leanEthereum's; that the verifier's Rust K arithmetic, which the prover's F64::inv calls, is K's is credited #615 (pyggie)."
+  },
+  "limitations": "(1) A hand transcription with line citations, not an extraction: HashMap<u64, u32> is modelled by its lookups (the hasher plays no part in the answers), the OnceLock as the table it holds, grow_to's assert! past MAX_INDEX (a panic) as no result, and pow[k] as Lean's pow[k]! (every read is inside the grown range, so the Rust index panic never arises). (2) Field words are K: the prover's F64 product, mul_by_g, div_by_g and inv are taken as K's product, multiplication by g and by g^-1, and K's inverse (F64::inv calls the verifier's K::inv, #615's); gf2_64.rs is not modelled. (3) Part (4) is the release build (overflow checks off: 1u64 << s shifts by s mod 64); a debug build panics there instead. (4) The interpreter around these calls (execute.rs) is not modelled: the record is about the table's answers for any sequence of calls within the stated bounds."
+}
