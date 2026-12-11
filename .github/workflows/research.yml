@@ -22,23 +22,22 @@ permissions:
   actions: read
   packages: read
 jobs:
-  process:
+  # Runs outside the executor queue. A comment-triggered run with nothing to do stops here.
+  gate:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'created' && github.event.issue.pull_request && (startsWith(github.event.comment.body, 'Open-Mathematics-Claim: ') || startsWith(github.event.comment.body, 'Open-Mathematics-Process: ') || startsWith(github.event.comment.body, 'Open-Mathematics-Retry: '))))
     environment: protocol
-    concurrency:
-      group: research-executor
-      cancel-in-progress: false
-      queue: max
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: protocol
     env:
       OPEN_MATH_PROBLEM_DIR: ${{ github.workspace }}/problem
+    outputs:
+      work: ${{ steps.gate.outputs.work }}
     steps:
       - name: Read this exact reviewed problem configuration
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -50,7 +49,52 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: MuncleUscles/pnp.fun
-          ref: 217b78330e896dec299e4ba996dc8e47f3790163
+          ref: 2721681181c33ead8a4f251b5c167d7055a16a0c
+          path: protocol
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.22.0
+          cache: npm
+          cache-dependency-path: protocol/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Check for work before queueing for the executor
+        id: gate
+        run: node github/open-select.mjs --gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STUDIO_API_KEY: ${{ secrets.STUDIO_API_KEY }}
+  process:
+    needs: gate
+    # The gate is only a filter: selection is repeated under the lock, and a failed gate lets the run through.
+    if: >-
+      ${{ !cancelled() && needs.gate.result != 'skipped' &&
+      (needs.gate.result != 'success' || needs.gate.outputs.work != 'false') }}
+    environment: protocol
+    concurrency:
+      group: research-executor
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    defaults:
+      run:
+        working-directory: protocol
+    env:
+      OPEN_MATH_PROBLEM_DIR: ${{ github.workspace }}/problem
+      OPEN_WORKER_PIPELINE: ${{ vars.OPEN_WORKER_PIPELINE || '' }}
+    steps:
+      - name: Read this exact reviewed problem configuration
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: problem
+          persist-credentials: false
+      - name: Read the pinned protocol implementation
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: MuncleUscles/pnp.fun
+          ref: 2721681181c33ead8a4f251b5c167d7055a16a0c
           path: protocol
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -65,6 +109,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           STUDIO_API_KEY: ${{ secrets.STUDIO_API_KEY }}
+          # The gate already waited for the wallet submission outside the lock.
+          OPEN_SELECT_INTAKE_POLL: ${{ needs.gate.result == 'success' && '0' || '1' }}
       - name: Free runner disk space
         if: steps.claim.outputs.comment_id != '' && steps.claim.outputs.needs_lean != 'false'
         run: |
@@ -85,6 +131,8 @@ jobs:
           VERIFIER_SIGNING_KEY: ${{ secrets.VERIFIER_SIGNING_KEY }}
           EXECUTOR_SIGNING_KEY: ${{ secrets.EXECUTOR_SIGNING_KEY }}
           STUDIO_API_KEY: ${{ secrets.STUDIO_API_KEY }}
+      # A run that holds the lock drains the queue with or without its own claim.
+      # A failed claim step still ends the run here, as before.
       - name: Batch-drain pre-verified claims
         run: node github/open-batch-drain.mjs
         env:
@@ -93,44 +141,9 @@ jobs:
           VERIFIER_SIGNING_KEY: ${{ secrets.VERIFIER_SIGNING_KEY }}
           EXECUTOR_SIGNING_KEY: ${{ secrets.EXECUTOR_SIGNING_KEY }}
           STUDIO_API_KEY: ${{ secrets.STUDIO_API_KEY }}
-  accounts:
-    needs: process
-    if: >-
-      always() && !cancelled() && needs.process.result != 'skipped' &&
-      github.ref == 'refs/heads/main'
-    environment: protocol
-    concurrency:
-      group: research-executor
-      cancel-in-progress: false
-      queue: max
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: protocol
-    env:
-      OPEN_MATH_PROBLEM_DIR: ${{ github.workspace }}/problem
-    steps:
-      - name: Read this exact reviewed problem configuration
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.sha }}
-          path: problem
-          persist-credentials: false
-      - name: Read the pinned protocol implementation
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: MuncleUscles/pnp.fun
-          ref: 217b78330e896dec299e4ba996dc8e47f3790163
-          path: protocol
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 22.22.0
-          cache: npm
-          cache-dependency-path: protocol/package-lock.json
-      - run: npm ci --ignore-scripts
+      # Same executor key as the worker, so it runs inside this job instead of re-entering the queue.
       - name: Reconcile native GitHub identity and points
+        if: ${{ !cancelled() }}
         run: node github/sync-accounts.mjs ../problem
         env:
           GITHUB_TOKEN: ${{ github.token }}
