@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Bound calls to hash_leaf and hash_pair in leanVM's Merkle phase decoder",
+  "claim": "At the pinned read_phase bounds, decoding one Merkle phase invokes hash_leaf at most 256 times and hash_pair at most 6,399 times. The Lean proof models the exact vacant-entry rule of parents.entry(p >> 1).or_insert_with in the Rust loop: the hash callback runs once per distinct parent key, even when both children are visited. For an arbitrary processing order at each level, the cost is bounded by the number of occupied unsigned-shift prefixes. The bound counts hash function invocations, independent of their outputs. A separately instrumented model attains both maxima on the same valid set of 256 leaf positions at height 32.",
+  "novelty": "PRs #38 and #39 count serialized authentication helpers for a proposed shared LeanDA proof format. Here the metric is actual decoder-side hash invocations, including recomputation of parents whose two children are already available, from the deployed leanVM proof wire format. PR #112 proves single-path root correctness. This work accounts for the shared BTreeMap insertion schedule and derives the worst-case count at the exact decoder caps. The per-parent sibling accounting and sampled sibling-read totals are supporting evidence rather than the selected main claim.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/wire.rs#L101-L153",
+      "relationship": "Pinned read_phase parser. Its leaf map hashes each distinct leaf, its parent map calls the hash lazily upon vacant insertion, and its path reconstruction reuses the recorded siblings."
+    },
+    {
+      "reference": "https://doc.rust-lang.org/std/collections/btree_map/enum.Entry.html#method.or_insert_with",
+      "relationship": "The callback is evaluated for a vacant entry, providing the map operation whose call count is modeled."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/39",
+      "relationship": "Related occupied-tree reasoning about the size of a proposed LeanDA authentication field."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Related leanVM single-path Merkle root proof."
+    }
+  ],
+  "research_direction": "Bound resource use of the pinned verifier's multiproof decoding on valid query shapes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/wire.rs#L101-L153",
+        "title": "leanVM Merkle phase decoder",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Source of the query bound, the height bound, and the exact lazy insertion and sibling consumption operations.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this formalization."
+      }
+    ],
+    "discovery_basis": "Inspected the pinned Rust parser and compared the finite-set count of occupied prefixes to an independent reconstruction and instrumentation of vacant parent insertions. Reviewed nearby public LeanDA multiproof sizing and leanVM single-path conformance results."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-merkle-decode-hash-cost.json",
+    "reproduce": "Use the isolated Policy v6 verifier on LeanVMMerkleDecodeCost.pinned_parent_cost. Independent Python instrumentation passed 65,809 exhaustive nonempty subsets of small trees and 256 fixed-seed cases. At height 32, input positions i * 2^24 for i in 0..255 produced 256 leaf hashes, 6399 parent hashes, and 6144 missing-sibling digest reads."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4903792a8a9d61d6702e3987ba696a8d926a57b0",
+    "contributions": "The owner's Codex agent transcribed the relevant lazy-insertion and level-projection behavior, drafted the proof, and tested the resource accounting against independent instrumentation."
+  },
+  "limitations": "The formal model counts only hash_leaf and hash_pair invocations in one read_phase. Smaller parsed heights form an initial segment of the same nonnegative 32-level count. It assumes the Rust BTreeMap entry contract; it does not establish wall time, internal hash costs, parser canonicality, root correctness, or cryptographic soundness. The concrete extremal witness and the total sibling-read count were checked by the independent model."
+}
