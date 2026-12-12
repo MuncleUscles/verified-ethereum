@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove the reference snapshot invariant for leanVM copy removal",
+  "claim": "The pinned leanVM optimizer keeps one ordered Refs snapshot while remove_copies considers later instructions. CopySweep.result proves that one accepted edit changes an outside cell’s live reference list only by deleting read entries, and preserves hint membership. The deleted copy also reads the cell containing one. The companion theorem CopySweep.sweep_refs composes the result over any prefix of accepted edits and cells outside all touched endpoints. Writer counts and run membership are preserved. CopySweep.guards proves that a true cached Propagate or Retarget guard for untouched endpoints stays true against fresh references. CopySweep.sweep_steps bounds accepted deletions plus the remaining live count by the initial live count.",
+  "novelty": "The theorem establishes the reference invariant used by the touched check in remove_copies and derives guard preservation for both rewrite directions, including the auxiliary one operand. PR #234 verifies block boundaries used by the guards, PR #232 verifies the remap after deletions, PR #231 verifies subsequent frame compaction, and PR #239 studies remaining tail copies. This result supplies the missing link from the per-sweep cached reference lists to the current live lists.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L22-L43",
+      "relationship": "Defines per-operand roles and the two reads and destination of LOp::Copy."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L214-L255",
+      "relationship": "Builds Refs from live instructions, expands runs, and defines hint, run and writer queries."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L287-L342",
+      "relationship": "Pins both guards, the single snapshot, the touched condition, and the iteration to a fixed point."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/234",
+      "relationship": "Formalizes block boundaries and the least later block start cited by the propagate guard."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/232",
+      "relationship": "Proves the old-to-new index map when removing dead instructions after this pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/231",
+      "relationship": "Proves address and run properties of the frame compaction pass that follows copy removal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/239",
+      "relationship": "Formalizes the separate next-frame copies rewrite applied after the removal sweeps."
+    }
+  ],
+  "research_direction": "Verified Ethereum, leanVM zkDSL optimizer conformance for the cached Refs used by remove_copies.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L22-L43",
+        "title": "leanVM zkDSL optimizer operand roles",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The pinned Copy has source and one reads followed by a destination occurrence. The proof uses the exact roles.",
+        "priority_evidence": "The pinned optimizer publishes the operand visitor and roles before this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L172-L186",
+        "title": "leanVM rename and copy_of",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The visitor renames one cell to the other at the chosen instruction indexes, and deletion applies to a live hint-free copy.",
+        "priority_evidence": "Both source routines are published in the cited upstream revision."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L214-L255",
+        "title": "leanVM per-cell reference snapshot and counts",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The code collects ordered references and expands run operands, then derives writer counts and run membership.",
+        "priority_evidence": "The upstream query interface and snapshot builder predate this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L287-L342",
+        "title": "leanVM remove_copies sweep and fixed-point loop",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "This is the implementation whose cached guards, touched endpoints and dropped-copy measure the theorem models.",
+        "priority_evidence": "The source states and implements the two rewrite guards before this proof."
+      }
+    ],
+    "discovery_basis": "Read the pinned optimizer and the Rust visit and caller_writes definitions. Searched the current track catalog for copy propagation, retargeting, reference snapshots, and optimizer passes. Related submissions cover other passes and block boundaries. The new proof establishes what the actual guard can infer from a preserved snapshot after earlier instructions are marked dead."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/zkdsl-copy-snapshot.json",
+    "reproduce": "Run pnp check research/submissions/zkdsl-copy-snapshot.json, then pnp preflight PR_NUMBER --wait. The selected theorem is CopySweep.result and compiles with Lean 4.36 using the core library."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6104e7dd06e06d8405a2a14f907983154d0b7d80",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared with Codex. Modeled the live reference visitor, proved conservative guard reuse and the deletion bound, and executed Lean fixtures for propagation and retargeting that share the auxiliary read."
+  },
+  "limitations": "This is a source-level model of the ordered operand occurrences and hint cells emitted by visit and visit_hint. An admitted edit acts on a live, hint-free copy and assumes scalar rename endpoints, with run ranges already expanded in the occurrence list. Frame constants, caller-written cells, and block endpoints are held fixed during the sweep. The theorem concerns the reference snapshot, guard implication and live-row measure. Instruction-value preservation, Rust execution refinement, and post-deletion jump remapping are separate obligations."
+}
