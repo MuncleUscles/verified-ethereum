@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanXMSS public-key and signature wire formats (scheme.rs) refine EthLib's Serialization bijectively",
+  "claim": "A checked bidirectional refinement of leanVM's Rust leanXMSS public-key and signature wire formats against the EthLib specification, with no hypothesis on hashes: the routines only move bytes and encode or decode little-endian leaf indices. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_xmss/src/scheme.rs and lib.rs: LeanXmssPublicKey::to_bytes (L22-27) and from_bytes (L29-34) for PUB_KEY_SIZE = 32 (lib.rs L61, N = 16, PUBLIC_PARAM_LEN = 16 in hash.rs L23-27); LayerSignature::parts (L59-65) and read (L68-74); slice consumer take<L>(&mut &[u8]) (L78-82, split_first_chunk advancing tail slice rest); LeanXmssSignature::to_bytes (L97-110, cursor put into a zeroed 2404-byte buffer ending at at = 2404 = SIG_SIZE) and from_bytes (L112-122, little-endian LeafIndex from take::<4>, two LayerSignature::read calls, and rest = [] for debug_assert!(rest.is_empty())). Specification side, transcribed from EthLib 212d502f EthLib/Cryptography/Xmss/Serialization.lean (L25-107), Constants.lean (L106-117), and Base/ByteOrder.lean (toLE, ofLE, L26-77): encodePublicKey, decodePublicKey, encodeLayerSignature, decodeLayerSignature, decodeLeafIndex, encodeSignature, decodeSignature, and signatureIndex. The selected theorem XmssWire.xmss_wire_refines proves all eight parts of a complete two-sided canonical wire bijection: (1)-(2) well-formed 32-byte public keys and arbitrary 32-byte strings refine encodePublicKey/decodePublicKey and mutually invert each other directly in Rust; (3) for every well-formed signature, to_bytes equals (encodeSignature, 2404); (4) on every 2404-byte input, from_bytes drains rest to [], agrees with decodeSignature and signatureIndex, and re-serializes to the exact input; (5) for every well-formed signature, from_bytes inverts to_bytes directly in Rust with empty remainder; (6)-(8) non-32-byte public keys and non-2404-byte signatures are rejected, and signatureIndex matches the encoded leaf index. Pure Core Lean (imports: []) using only baseline axioms. Refinement of a hand transcription of Rust, not a compiled binary.",
+  "novelty": "Advances ETHPQ verified-ethereum serialization conformance to the entire leanXMSS wire layer (both public keys and two-layer 2404-byte signatures, plus leaf-index extraction), establishing both round-trips directly on the Rust implementation model rather than only EthLib-to-EthLib. Upstream EthLib/Cryptography/Proofs/Xmss/Serialization.lean proves bijectivity strictly inside EthLib's Lean functions without modeling Rust; leanVM tests lean_xmss serialization only via known-answer vectors. On 2026-12-07 we inspected all 144 merged records (ve-research) and all 126 open PR titles on verified-ethereum: PR #214 (sphincs-signature-wire-rust-refinement) refines lean_sphincs signatures (big-endian counters, FORS, flat 26-node paths) and omits public keys and signature-to-bytes-to-signature directly on Rust; PRs xmss-address-rust-refinement, xmss-codeword-rust-refinement, xmss-tree-rust-refinement, leanvm-xmss-index-dispatch, PR #91, PR #105, PR #126, and note leanxmss-conformance-audit cover hashing addresses, WOTS codewords/chains, Merkle trees, cache pruning, or host-guest index hints. No merged or open PR covers lean_xmss/src/scheme.rs public-key or signature to_bytes/from_bytes or EthLib Xmss/Serialization.lean. Shares no definitions or proofs with any PR.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/scheme.rs",
+      "relationship": "LeanXmssPublicKey::{to_bytes, from_bytes}, LayerSignature::{parts, read}, take, and LeanXmssSignature::{to_bytes, from_bytes}, transcribed and refined; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Serialization.lean",
+      "relationship": "EthLib specification: encodePublicKey, decodePublicKey, encodeLayerSignature, decodeLayerSignature, decodeLeafIndex, encodeSignature, decodeSignature, signatureIndex (plus Constants.lean and Base/ByteOrder.lean), transcribed on lists and UInt32."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Serialization.lean",
+      "relationship": "Upstream Lean-to-Lean bijection of EthLib's Xmss serialization; does not mention Rust lean_xmss and is not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/214",
+      "relationship": "Merged (sphincs-signature-wire-rust-refinement): wire refinement for lean_sphincs/src/scheme.rs signature using offset cursor and BE counters. Related technique for the sister scheme; different crate, format (LE leaf index, slice-tail consumer, public key, two-layer layout, signatureIndex), and no shared definitions or proofs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-xmss-index-dispatch.json",
+      "relationship": "Merged (leanvm-xmss-index-dispatch) & peers xmss-address/codeword/tree-rust-refinement: refine hash.rs, wots.rs, tree.rs, and guest hints; none covers scheme.rs serialization."
+    }
+  ],
+  "research_direction": "Serialization conformance of a pinned implementation routine: the leanXMSS public-key and signature wire formats of crates/lean_xmss",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/scheme.rs",
+        "title": "leanVM lean_xmss public key and signature wire serialization (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined (scheme.rs L16-123, lib.rs L61-93, L117-121, hash.rs L23-27); code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Serialization.lean",
+        "title": "EthLib leanXMSS Serialization, Constants, and ByteOrder specifications, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions transcribed (Xmss/Serialization.lean L25-107, Xmss/Constants.lean L106-117, Base/ByteOrder.lean L26-77).",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-07."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-07: verified-ethereum README, AGENTS.md, all 144 merged research submissions, all 126 open verified-ethereum PR titles, leanVM d3228718 crates/lean_xmss/{lib,hash,scheme,tree,wots}.rs, and EthLib 212d502f Xmss/{Constants,Types,Serialization}.lean, Base/ByteOrder.lean, and Proofs/Xmss/Serialization.lean. The formalization, definitions, and proofs are newly authored in pure Core Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-signature-wire-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/xmss-signature-wire-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the isolated six-checker verification of XmssWire.xmss_wire_refines (Core Lean 4.36.0, zero external Mathlib imports). Axioms: none beyond standard Lean Core (at most propext, Classical.choice, Quot.sound)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDC7E06533C35eA66d0998c34691a4fc9Da856c6D",
+    "contributions": "Surveyed all merged and open ETHPQ verified-ethereum PRs, transcribed the pinned Rust lean_xmss wire routines and EthLib specification, designed the bidirectional statement, and authored the Core Lean 4.36.0 artifact with AI coding assistance (Antigravity) under the contributor's direction."
+  },
+  "limitations": "The Rust implementation is a hand transcription with line citations, not an automated extraction (hax/Aeneas) or compiled-binary verification; fidelity to crates/lean_xmss/src/scheme.rs is by inspection. Fixed-size Rust arrays, ByteArray, and Vector are modelled as List UInt8 with explicit length hypotheses WFpk and WFsig. Digests, randomizers, and public parameters are modelled as 16-byte lists rather than Keccak.Lanes2 lane pairs (EthLib Proofs/Xmss/Serialization.lean already proves Lanes2.read/bytes are bijections with 16 raw bytes). Rust from_bytes accepts fixed-size references &[u8; 32] and &[u8; 2404], so its callers enforce lengths statically while decodePublicKey, decodeSignature, and signatureIndex also reject wrong lengths explicitly (dropping the structured XmssError payload into Option none). Mutual inverse proofs establish byte-level canonical serialization only; signing, verification, key generation, expanded cache serialization, and cryptographic security are not covered."
+}
