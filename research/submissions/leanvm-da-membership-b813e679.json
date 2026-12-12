@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DA membership test: guest da_vector/da_weights equal pinned dualCodewordAt, encoded rows pass",
+  "claim": "Conformance of the LeanDA membership test at pinned leanVM b813e679, closing the gap #802 states explicitly: \"The Rust side is a hand transcription; the encoder and the membership test are not covered.\" The encoder was closed by #765; this record is the membership test. The guest program (guests/lean_ethereum.py) builds the dual vector in da_vector (line 4967): zs[j] = z^(2^j) with zs[13] = 0, da_factors (line 4989) forms 1 + z_j * DA_VHAT[at + n] in heap order, da_expand (line 5000) runs two product trees (top = 13 over the 128 cells, top = 6 inside a cell), da_column_offsets (line 5016) shifts each column's factors by one doubling per cell-index bit, and da_verify_cell/da_verify_blob (lines 4944/4926) assert the per-blob inner product is zero. The DA_VHAT/DA_VHAT_COLUMN tables are filled by Rust da_placeholders (crates/aggregation/src/placeholders.rs:847) from AdditiveNttF64::standard(14).twiddle. The bundle transcribes the guest trees, the offsets and the placeholder tables, and proves for every challenge z and row: the guest weight at every position equals pinned LeanDa.dualCodewordAt z (LeanDa.lean:311, product over the normalized subspace polynomials), the guest cell-by-cell sum equals pinned innerProduct (LeanDa.lean:316), and every encoded row encodeRow p passes the guest test with sum zero. The challenge derivation is not touched: z is the guest's hinted free variable, exactly as da_verify receives it. Proof core: twiddle rows are the normalized subspace polynomials, the placeholder identity What_j(b) = bit_j(b) + vhat(j, b >> (j+1)), a product-tree invariant for da_expand, the offset closed form, and completeness by novel-basis expansion with a domain-sum vanishing lemma below degree 2^14 - 1. Verified in Python first at full GF(2^64)/GF(2^128) scale, 283,221 checks, TOTAL FAILS: 0. Lean 4.36.0, Mathlib fc4f59e5, no admitted goals, axioms [propext, Classical.choice, Quot.sound]; exact statement 27,096 bytes (limit 32,768).",
+  "novelty": "Search log, 2026-12-12, against verified-ethereum PR titles, bodies, artifacts and code: dualCodeword, da_vector, da_verify, da_placeholders, da_weights, innerProduct, da_column_offsets and DA_VHAT have zero hits; membershipCheck hits only the closed #78 note. Differentiator: unlike #722 (BlobMatrix Merkle builder over post-encode cells) and #765 (encode_rows = encodeRow), and closing the gap #802 states explicitly, this proves the guest program's membership vector itself -- da_vector's two product trees over the Rust DA_VHAT/DA_VHAT_COLUMN placeholder tables plus da_column_offsets -- equals the pinned dualCodewordAt pointwise, its per-cell inner products equal pinned innerProduct, and every encoded row passes it; the challenge derivation (#169) is not touched, z is the guest's hinted free variable. Pure conformance: no defect, envelope or counterexample conjunct, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/802",
+      "relationship": "MERGED (pyggie). Rust LeanDA verify_cell equals the imported verifyCellWith, and its body states the gap this record closes: the encoder and the membership test are not covered. Its theorem is not used, so no dependency is declared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/765",
+      "relationship": "MERGED 475 points (ours). Rust encode_rows equals pinned LeanDa.encodeRow, closing the encoder half of the #802 gap. This record is the other half: the guest membership vector and its inner product. Its theorem is not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/722",
+      "relationship": "MERGED 225 points (ours). BlobMatrix Merkle builder over post-encode codeword cells. The membership vector, placeholder tables and inner product proved here are a different object. Its theorem is not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/169",
+      "relationship": "MERGED. Rust membership_challenge equals the step form of pinned membershipChallengeWith: the challenge derivation layer. This record leaves z free, as the guest receives it, and proves the vector and check built from it."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py",
+      "relationship": "Pinned guest program: da_vector, da_factors, da_expand, da_column_offsets, da_weights and da_verify_cell/da_verify_blob (lines 4900-5032) are the transcribed membership test."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs",
+      "relationship": "Pinned Rust source: da_placeholders (line 847) fills DA_VHAT and DA_VHAT_COLUMN from AdditiveNttF64::standard(14).twiddle, the tables the guest product trees read."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "Pinned Lean spec: normalizedSubspacePolynomial (line 306), dualCodewordAt (line 311), innerProduct (line 316) and encodeRow (line 142) are the exact definitions the guest test is proved against."
+    }
+  ],
+  "research_direction": "LeanDA guest membership vector and inner product conformance to pinned dualCodewordAt, closing the #802 gap",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py",
+        "title": "leanVM guest lean_ethereum.py (Python), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The transcribed membership test: da_vector builds zs with zs[13] = 0, da_factors and da_expand run the two product trees over DA_VHAT, da_column_offsets shifts columns by doubling, da_weights expands each column, and da_verify_cell/blob assert the inner product vanishes per blob.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs",
+        "title": "leanVM aggregation placeholders.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "da_placeholders fills DA_VHAT (top tree plus cell tree, heap order) and DA_VHAT_COLUMN from AdditiveNttF64::standard(14).twiddle, with the identity What_j(i) = bit_j(i) + vhat(j, i >> (j+1)) stated in its comment; the bundle transcribes both tables through the twiddle rows.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "leanVM LeanDa.lean (Lean spec), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The pinned model anchoring the result: dualCodewordAt is the product over j < 13 of 1 + z^(2^j) * What_j(point b), innerProduct is the row inner product, and encodeRow is the Lagrange encoding whose rows are proved to pass the guest test.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/802",
+        "title": "verified-ethereum PR #802 (pyggie), merged",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "The merged verify_cell record whose body states the uncovered gap this submission closes: the encoder (closed by #765) and the membership test (this record) were not covered by the hand transcription.",
+        "priority_evidence": "PR #802 body, merged 2026-12-12: \"The Rust side is a hand transcription; the encoder and the membership test are not covered.\""
+      }
+    ],
+    "discovery_basis": "#802 merged the Rust verify_cell conformance and stated explicitly that the encoder and the membership test were not covered; #765 closed the encoder. Reading the guest da_vector/da_weights code and the Rust da_placeholders tables against pinned LeanDa.lean showed the two product trees plus column offsets should rebuild dualCodewordAt pointwise: each tree level contributes one factor 1 + z_j * What_j(point b), split as bit_j plus the placeholder twiddle, with zs[13] = 0 giving the degree bound. I verified the guest transcription, placeholder identity, offsets and orthogonality in Python first at full scale (283,221 checks, TOTAL FAILS: 0), then proved pointwise equality, the inner-product identity and completeness for encoded rows in Lean at an exact statement of 27,096 bytes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-da-membership-b813e679.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-da-membership-b813e679.json --lean. Axioms: propext, Classical.choice, Quot.sound (the allowed set)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Gap Hunter (Muse Spark agent) for Lana (busrolana1212); I identified the membership test half of the gap #802 states explicitly (the encoder half was #765), verified the guest product trees, placeholder tables, column offsets and orthogonality in Python (283,221 checks, TOTAL FAILS: 0), and proved pointwise equality with pinned dualCodewordAt, the inner-product identity and completeness for encoded rows in Lean. Compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked ([propext, Classical.choice, Quot.sound]), exact statement measured at 27,096 bytes (limit 32,768)."
+  },
+  "limitations": "Honest scope. (1) The challenge z is a free variable, as the guest receives it by hint; deriving z from the commitment root is #169's record and is not reproved. (2) Completeness is proved (every encodeRow passes for every z); the converse soundness direction -- a row passing for all z is a codeword -- is the pinned membershipCheckOpt/LeanDaMembershipSound statement and is not claimed here. (3) The statement is one row: the guest runs the same weights per blob, and the Merkle commitment over cells is #722/#802 territory. (4) Pure conformance with no defect or envelope conjunct, so no report-first filing applies; no dependency is declared because neither #802's, #765's nor #722's theorem is used in the proof."
+}
