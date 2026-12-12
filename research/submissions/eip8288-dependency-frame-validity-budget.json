@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8288 dependency frame validity is not frame-local: exact 96k/3000k budget, reserved-scheme and absent-target separations",
+  "claim": "Core-only Lean 4.36 formalization (imports []) of the EIP-8288 dependency verification frame (ethereum/EIPs eip-8288.md, Constants, Dependency Verification Frame validity constraints, and Gas Accounting): mode 5, payload 96*k bytes of triples (31 zero padding bytes, scheme byte, data_hash, verification_key_hash), every scheme byte LEANSPHINCS_SCHEME = 0x10 with LEANSTARK_SCHEME = 0x11 reserved and invalid, 1 <= k <= MAX_DEPENDENCIES_PER_FRAME = 256, target absent (None, not the zero address), value and flags zero, no atomic-batch membership, limits.execution equal to the per-triple gas sum (3000 per leanSPHINCS triple, 30000 otherwise), limits.state = 0. Main theorem DepFrameValidity.dep_frame_validity_laws proves: (1) exact budget of every valid frame: 96*k data bytes and 3000*k execution gas with 96*gas = 3000*bytes, at most 24576 bytes and 768000 gas, receipt gas (3000*k, 0), and the gas formula's 30000 branch is unreachable under validity; (2) validity is not frame-local: the identical frame is valid after an ordinary frame and invalid after an atomic-batch frame, so no predicate on the frame alone decides validity; (3) a single 0x11 triple frame with the gas formula's 30000 limit is gas-correct but invalid, so gas-correctness does not imply validity; (4) with sender 0, target = some 0 resolves to the same target as the valid absent-target frame but is invalid, so validity reads the representation, not the resolved value; (5) a single valid frame can declare 256 distinct leanSPHINCS deps, sixteen times MAX_SIGS_PER_TX = 16, so frame validity does not imply the per-transaction mempool cap.",
+  "novelty": "The independent obstacle is the interaction between clauses that are usually read separately: the gas formula charges the reserved scheme 30000 while the scheme clause invalidates it, making that branch dead under validity and forcing the exact 3000*k budget; atomic-batch membership makes validity depend on the preceding frame, refuting every frame-local decision predicate; absent target versus zero address separates representation from resolved value; and the per-frame cap 256 versus the per-transaction deduplicated cap 16 shows the two limits are independent constraints. Each separation is witnessed by an explicit frame checked against all clauses.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8504-account-forward-compat.json",
+      "relationship": "Credited: account forward compatibility of the dependency declaration across EIP-8504 and EIP-8288 drafts at the read interface. It does not characterize frame validity clauses, the exact gas budget, or atomic-predecessor dependence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8288-scheme-free-digest.json",
+      "relationship": "Credited: get_deps_hash without the scheme byte, sound up to collision or cross-scheme key coincidence. Digest-level scheme omission in the recursive circuit, not the frame-level reserved-scheme validity clause or its dead gas branch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/guest-8288-conformance.json",
+      "relationship": "Credited: EIP-8288 to leanVM sorting, discards and stripping bridge. Guest claim conformance, not dependency frame validity or its byte/gas budget."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/264",
+      "relationship": "Open: EIP-8141 static frame constraints, atomic batches never contain VERIFY frames. EIP-8141 VERIFY frames, not EIP-8288 dependency frames or their validity budget."
+    }
+  ],
+  "research_direction": "Verified Ethereum EIP-8288 dependency frames: exact validity conformance, byte/gas budget, and context dependence of frame validity.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Screened credited submissions (450 on the research branch) and open pull requests on verified-ethereum for dependency frame validity, atomic-batch dependence and frame gas budget; closest items are distinguished in prior_art. Specification clauses transcribed from ethereum/EIPs eip-8288.md Constants, Dependency Verification Frame and Gas Accounting.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+        "title": "EIP-8288 dependency aggregation",
+        "authors": [
+          "ethereum contributors"
+        ],
+        "relationship": "Defines DEP_VERIFY_FRAME_MODE = 5, the 96-byte triple payload, every validity constraint including reserved LEANSTARK_SCHEME, absent target, atomic-batch exclusion and the limits.execution gas formula; transcribed clause by clause in the source header.",
+        "priority_evidence": "EIP-8288 specification text."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8288-dependency-frame-validity-budget.json",
+    "reproduce": "Run pnp preflight PR_NUMBER --wait for the hosted 6-checker verification of DepFrameValidity.dep_frame_validity_laws; the source is core-only Lean 4.36.0 with imports [] and also compiles standalone with lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the clause-interaction separations in the EIP-8288 dependency frame validity constraints, designed the exact budget, non-locality, reserved-scheme, absent-target and cap-gap statements with explicit witness frames, proved them in core-only Lean 4.36.0, and screened credited and open prior art; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Frame data is presented as its list of 96-byte chunks with the raw byte length carried separately, so a non-multiple-of-96 length is expressible and invalid, but byte-level parsing beyond chunk boundaries is not remodelled. Hash fields are the 32-byte lists themselves with bytes abstracted to natural numbers. No claim about EIP-8141 frame execution, receipts beyond the stated gas fields, or recursive STARK verification."
+}
