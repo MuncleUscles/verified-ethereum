@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's prover FiatShamirState: observe, sample, grind_from simulate the Lean sponge; grind_from is the least nonce given first_nonce and find_first specs",
+  "claim": "FsP.result proves that observe, sample and grind_from of the prover's FiatShamirState in leanVM (crates/fiat_shamir_prover/src/lib.rs L103-199 and the state L69-77, hand-transcribed at d3228718) simulate the Lean sponge (Transcript.lean L38-95, pr-76's copy) from any related state (grind_from given specifications of first_nonce and find_first); the constructor new is not covered. The prover keeps the permutation INPUT in place (waiting scalars in lanes 0..16); the specification keeps the last output and a pending list. Rel fs sp: fs.state = duplexInput sp, n_pending is the pending length (at most 4), same grind challenge. For every permutation pi and related pair:\n(1) observe returns a state related to the spec's absorb, full-queue permutation included, and panics exactly when a ground challenge waits.\n(2) sample returns challengeOf of the permuted input, state related to the spec's duplex; a waiting ground challenge is returned without permuting.\n(3) grind_from(bits, from): bits >= 64 panics; bits = 0 changes nothing; with a ground challenge waiting it panics; and if a passing nonce exists within the fuel it returns the least nonce >= from whose spec absorbNonce passes powOk (low bits bits of lane 2 zero), state related to absorbNonce's. first_nonce (keccak256 lanes.rs L404) and find_first are parameters constrained by FNSpec and SSpec (each returns the least hit of its range: assumed, not proved).\n(4) For pr-133's verifier transcript t with Inv t and next stream scalar x: if the prover's observe of x succeeds, the verifier's next_scalar returns Ok with a sponge related to the prover's; if it panics, the verifier errs (TF.result conjuncts 1 and 3).",
+  "novelty": "No credited or open record touches FiatShamirState, ProverState or grind_from (332 PRs searched, 2026-12-07). pr-76 refines the VERIFIER's sponge and leaves fiat_shamir_prover unclaimed; pr-133 and pr-158 are the verifier's Transcript. The sponge specification and its absorb equations are pr-76's, not re-proved. New: the prover's in-place input lanes related to the pending list; the least-nonce property of the batched, windowed grind_from, which has no verifier counterpart; and the match with next_scalar, a short composition with TF.result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited: the VERIFIER's sponge (crates/verifier); its limitations leave fiat_shamir_prover unclaimed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+      "relationship": "Credited: the verifier's next_scalar and grind_check against run's arms; TF.result is applied."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement): the prover's Fiat-Shamir state against the Lean sponge.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/fiat_shamir_prover/src/lib.rs",
+        "title": "leanVM fiat_shamir_prover lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routine transcribed and refined; code and license (MIT OR Apache-2.0) are upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Lean specification), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The sponge specification, via pr-76's copy; copyright (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      }
+    ],
+    "discovery_basis": "pr-76's limitations leave fiat_shamir_prover unclaimed. Track PRs (332) searched 2026-12-07 for FiatShamirState, ProverState, grind_from: none."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fiat-shamir-prover-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/fiat-shamir-prover-refinement.json --lean (six-kernel check of FsP.result, dependency fetched by hash)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-133-b74b59df301f-8f34a0092fac",
+      "use": "TF.result conjuncts 1 and 3 are applied at Call.read (next_scalar). Its types (RT, Inv, rCall) and, through it, pr-76's Sponge, duplexInput, absorb, duplex, absorbNonce and abs are this statement's.",
+      "importance": "Conjunct (4) is TF.result at one call; pr-76's Sponge, duplexInput, absorb, absorbNonce and the types RT, Inv, rCall come through it as trusted constants."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. Rust code and specification: leanEthereum."
+  },
+  "limitations": "Hand transcription by inspection. E is pr-76's carrier (c0, c1); other provers' fields are out. keccak_f is the parameter pi. first_nonce and find_first are hypotheses (FNSpec, SSpec), not proved against lanes.rs or the pool; FNSpec uses the full permutation; first_nonce batches it on SIMD lanes, its last round on row 0 only. The nonce loop is a fuel; (3) assumes a passing nonce within it and below 2^64 - 64. For bits < 10 Rust searches batch by batch; the model uses windows of one batch (same result under SSpec). Rel assumes n_pending <= 4, which new gives and every method keeps; new is not proved, so there is no initial-state theorem. Not covered: new, from_label, capacity_cells, sample_vec, ProverState: the core transitions, not the whole crate. The verifier match is for observe and next_scalar only."
+}
