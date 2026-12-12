@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 static frame constraints: atomic batches never contain VERIFY frames and never approve",
+  "claim": "Self-contained Lean 4.36.0 transcription (no imports; axioms propext, Quot.sound) of the EIP-8141 `#### Constraints` block for frame lists, with its intended consequences proved. (1) `batch_opener_not_verify` and `batch_successor_not_verify`: a frame carrying ATOMIC_BATCH_FLAG (0x4) is not a VERIFY frame, and neither is the frame it batches with, so a batch never contains a VERIFY frame. (2) `batch_opener_scope_empty` and `batch_successor_scope_empty`: both members of the batch have an empty approval scope (`flags & 0x3 = 0`), which is the constraint the EIP states for every frame of a batch. (3) `approve_impossible_in_batch`: consequently `approvedExecution` is false for a batch opener, so APPROVE — and hence setting the payer — cannot happen inside an atomic batch, which is the reason EIP-8141 gives for the validation prefix never ending inside a batch. (4) `approve_needs_sender_target`: APPROVE_EXECUTION requires the frame target to be unset or equal to the transaction sender. (5) `last_frame_not_batch`: a single-frame transaction cannot carry ATOMIC_BATCH_FLAG, since the flag requires a subsequent non-VERIFY frame. The frame predicate is the EIP loop written as `adjacentOk` plus per-frame checks (flags < 8, value bound, value: SENDER-only, approval target rule), and the results are bundled as `static_constraints_spec`. Gas metering, dynamic frame entry, the signature table and the introspection opcodes are out of scope.",
+  "novelty": "The merged EIP-8141 artifacts model frame execution, APPROVE scope monotonicity and atomic batch rollback; none of them formalizes the static constraint block itself, so the derived claim that a batch can never contain a VERIFY frame and can never approve is not stated anywhere in the tree. This artifact supplies that derivation from the constraint block, together with the approval-target rule and the last-frame rule, and it is independent of the open PRs on introspection and FOCIL framing.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 Frame Transactions: `#### Constraints` block (frame loop, ATOMIC_BATCH_FLAG rules, approval-target rule) and `### Validation prefix and execution body`, both formalized here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/research/submissions/eip8141-approve-batch-invariants.json",
+      "relationship": "Merged EIP-8141 lemma on APPROVE scope and batch rollback; it assumes the static constraints rather than proving them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/162",
+      "relationship": "Open prose note on VERIFY-frame elision; separate concern, no overlap with the static constraint block."
+    }
+  ],
+  "research_direction": "Static well-formedness of EIP-8141 frame transactions as a proved specification obligation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Ethereum EIPs maintainers"
+        ],
+        "relationship": "normative constraint block for frame transactions",
+        "priority_evidence": "primary normative text for the frame validity rules"
+      }
+    ],
+    "discovery_basis": "Read the EIP-8141 constraint block and the validation-prefix paragraph, extracted the frame loop assertions (mode set, flags < 8, value rule, approval-target rule, ATOMIC_BATCH_FLAG rules with the explicit comments 'must not be last frame' and 'batches never contain VERIFY frames', and the empty-scope rule for batch members), rewrote the loop as an inductive predicate over the frame list, and derived the batch-containment and approval-impossibility facts. Checked the existing contribution set: the merged batch artifact starts from an already well-formed batch, and the open work covers introspection, FOCIL framing and code forwarding, so the static block was unclaimed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-static-frame-constraints.json",
+    "reproduce": "Extract `source` from the artifact (no imports) and run `lake env lean FrameConstraints.lean` with lean4:4.36.0. Axioms of static_constraints_spec: propext, Quot.sound; approve_needs_sender_target is axiom free."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "contributions": "Transcribed the EIP-8141 static constraint block into a Lean predicate over frame lists, proved that atomic batch openers and their successors are never VERIFY frames, that both carry an empty approval scope, that APPROVE is therefore impossible inside a batch, that APPROVE_EXECUTION needs the target to be unset or the sender, and that a single-frame transaction cannot open a batch; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Only the statically checked fields are modelled: mode, flags, value, target, frame count and the frame loop. Gas accounting (FRAME_TX_INTRINSIC_COST, FRAME_TX_PER_FRAME_COST, TX_MAX_GAS_LIMIT), signature validation, target resolution, the introspection opcodes and dynamic rollback behaviour are outside the model. The frame loop is rewritten as `adjacentOk` (a recursive predicate over adjacent pairs) rather than a Nat-indexed loop; this is the same set of assertions but the object-level indexing is not re-proved equivalent. Mode is an inductive type with the three modes the EIP lists, so 'mode is one of the allowed values' is typed rather than proved."
+}
