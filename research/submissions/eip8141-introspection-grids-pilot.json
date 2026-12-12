@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 introspection definedness boundary, compact pilot bundle: TXPARAM and FRAMEPARAM on their published grids",
+  "claim": "Self-contained Lean 4.36.0 formalization (imports Mathlib.Data.List.Basic; axioms propext, Classical.choice, Quot.sound) of the EIP-8141 introspection opcodes TXPARAM (0xb0) and FRAMEPARAM (0xb3), read off the normative parameter tables and bundled as `introspection_spec`. (1) `txparam_none_iff`: TXPARAM is defined exactly on its eleven documented parameters (`txparam st p = none ↔ p ∉ txGrid`), so `txparam_defined` yields a value for every documented parameter and every other parameter halts. (2) `frameParam_at_none`: a frame index that does not resolve (`frameAt st.frames i = none`) halts FRAMEPARAM. (3) `frameParam_off_grid`: off the published twelve-parameter grid and off the receipt-derived parameters, FRAMEPARAM halts. (4) `frameParam_receipt_current`: the receipt-derived parameters (`status` 0x05, `gas_used.execution` 0x0A, `gas_used.state` 0x0B) halt for the currently executing frame and for any later frame. (5) `step_length` and `run_length`: every instruction of the modelled instruction set pushes exactly one word, so a program that runs to completion leaves exactly one word per instruction and never grows the stack implicitly. Gas, memory, calls, target resolution and the concrete byte encoding of the values are out of scope.",
+  "novelty": "No contribution in the verified-ethereum tree formalizes the EIP-8141 introspection opcodes. The merged eip8141-approve-batch-invariants artifact models frame execution, APPROVE scope monotonicity and atomic batch rollback but leaves the introspection tables (TXPARAM 0xb0, FRAMEDATALOAD 0xb1, FRAMEDATACOPY 0xb2, FRAMEPARAM 0xb3) unmodelled, and the open #162 prose note discusses eliding a VERIFY frame. This artifact supplies the halt/definedness boundary of the two table-driven introspection instructions, which is exactly the boundary a frame must respect to avoid an exceptional halt, plus the one-word-per-instruction discipline that makes those reads well typed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 Frame Transactions, 'Introspection' section: the normative TXPARAM/FRAMEPARAM parameter tables and their halt conditions, formalized here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/research/submissions/eip8141-approve-batch-invariants.json",
+      "relationship": "Merged EIP-8141 lemma on APPROVE scope and batch rollback; it does not model the introspection parameter grids."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/162",
+      "relationship": "Open prose note on VERIFY-frame elision; orthogonal to the introspection definedness boundary."
+    }
+  ],
+  "research_direction": "Definedness and halting behaviour of the EIP-8141 introspection surface as a specification obligation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "Ethereum EIPs maintainers"
+        ],
+        "relationship": "normative parameter tables and halt rules for TXPARAM and FRAMEPARAM",
+        "priority_evidence": "primary normative text for the introspection surface"
+      }
+    ],
+    "discovery_basis": "Read the EIP-8141 'Introspection' section and extracted the two table-driven opcodes: TXPARAM with eleven documented parameters (undefined values halt) and FRAMEPARAM with twelve documented parameters, a frame-index bound and three receipt-derived parameters that are unavailable for the current or any later frame. Checked the merged and open contribution sets for overlap; the merged EIP-8141 artifact stops at frame execution and APPROVE, so the definedness boundary was unclaimed. Modelled the two tables as partial evaluators over an explicit transaction state and proved totality on the grids, halting off them, the receipt-availability condition, and the stack discipline."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-introspection-grids-pilot.json",
+    "reproduce": "Extract `source` from research/artifacts/eip8141-introspection-grids-pilot.json, wrap it in `namespace <bundle hash>` after `import Mathlib.Data.List.Basic`, and run `lean --trust=0` with lean4:4.36.0, or run the platform preflight, which re-checks the bundle with leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Transcribed the EIP-8141 TXPARAM and FRAMEPARAM parameter tables into a Lean partial evaluator over an abstract transaction state, proved totality on the documented grids and halting off them, the unresolved-frame-index case, the receipt-availability condition for status and gas-used parameters, established the one-word-per-instruction stack law and lifted it to whole programs, and bundled the results as introspection_spec; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Model scope: TXPARAM and FRAMEPARAM only, over an abstract transaction state whose fields are uninterpreted natural numbers. The concrete byte encodings, gas accounting (the documented cost 2 per instruction), memory effects of FRAMEDATACOPY/FRAMEDATALOAD, call semantics and target resolution are not modelled. Frame lookup is modelled by the total function `frameAt` on the frame list rather than by an in-bounds index plus a subtype, so an unresolved index is the halting case. The value returned for an in-grid FRAMEPARAM parameter is modelled as an abstract combination of the frame's fields, so the theorems speak about the definedness and availability boundary, not about the concrete values the EVM would return. Receipt-derived values are modelled as fixed fields, so the EIP rule that a later refill may change `gas_used.state` is only reflected in the availability condition. No EthLib module is imported: this is a specification-level result, not a refinement of EthLib.Execution.Evm. This pilot bundle keeps the specification small enough for the 32768-byte pilot statement limit."
+}
