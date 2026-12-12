@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's KECCAK table row pushes exactly the leanISA KECCAK step: its 28 bus pairs are the 13 cell reads in either lane layout and the cells it writes",
+  "claim": "Selected theorem KeccakTableRowExact.keccakTableRow_exact, over the pinned leanVM b813e679 specification (formal/Statement/Verifier/Layout.lean keccakColumns, flushesKeccak, layoutLimb, memoryIf, Form.evaluate; Statement/LeanIsa.lean executeWith, keccakInputCellOffset, cellLanes, stateOfCells, cellsOfState, KeccakCellsRelation, busEntry, keccakOutputFlags) and E = GF(2^128). Deterministic: no probability.\n\nThe step. The verifier's bus (its step 3) balances the tuples each instruction table pushes and pulls. Credited #514 links five tables' flushes to the leanISA step and leaves out KECCAK, the sixth: 92 columns, 28 push/pull pairs, thirteen cells read and thirteen written, each cell's two limbs taken from the 25 in or 25 out lanes in the even or odd layout a 0/1 column selects (layoutLimb), a free limb for the read cell that holds no lane, and writes past the first gated by out_two and out_all (memoryIf).\n\nThe statement. Take a KECCAK row of K words r, with the operands, the layout flags layoutFlagWord inOdd and layoutFlagWord outOdd, and (out_two, out_all) = keccakOutputFlags outCells of an instruction keccak om otail ob8 ocap oout inOdd outOdd outCells; in lanes holding a state sIn (K.ofLane of Keccak.lane), out lanes a state sOut, and any free word and counters. Evaluate flushesKeccak's forms on the row. (1) It has 28 pairs: the state pair pulls (pc, fp) and pushes registers.next; the bytecode pair carries pc and busEntry of the instruction, its pull counter cnt_bc and its push g * cnt_bc. (2) Pair 2 + c (c < 13) reads the cell fp * keccakInputCellOffset c, pull counter its count and push g times it; its limbs are the in lanes cellLanes inOdd c names, the free word where it names none, and those 13 cells X have stateOfCells X inOdd = sIn. (3) Pair 15 + c writes cellsOfState sOut outOdd c at fp * g^c * oout; its push counter is g times its count when c < outCells.cellCount and the count itself otherwise, so the pair cancels and touches no cell. (4) For every memory read with read(fp * keccakInputCellOffset c) = some (X c) for all c, and sOut = keccakF1600 sIn (what the Keccak reduction checks of the out lanes, credited #521): executeWith read registers (keccak ...) = some registers.next iff read(fp * g^c * oout) = some (cellsOfState sOut outOdd c) for every c < outCells.cellCount, the cells the row writes.\n\nProof, all in this record: Form.evaluate is additive through addTerm and Form.sum; layoutLimb at a 0/1 flag picks the even or odd lane (2 = 0 in E); cellLanes is decided cell by cell in both layouts; K maps into E by a ring hom. No definitions, no dependency. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No verified-ethereum record says what the KECCAK table's bus tuples are. Credited #514 (misaka-eth) proves that the XOR, MUL, SET, DEREF and JUMP rows push exactly the leanISA step and says so with '(not KECCAK)'; credited #415 (dldw1314) is the leanISA KECCAK instruction's read contract alone, with no table; credited #235 (banse) equates the Rust and Lean transcriptions of the tables' coefficient lists, KECCAK's among them, without saying what a tuple means. The KECCAK table is the one whose rows hold no computation of their own: its out lanes are the Keccak reduction's claim (#521, #544), and its cells pack two lanes each in a layout a column selects. This record closes the instruction tables' link to leanISA: a row's 28 pairs are the instruction's state step, its bytecode entry, its thirteen reads and its first one, two or thirteen writes, and with the reduction's out lanes the instruction accepts exactly when the written cells hold them. A search of the titles and bodies of all verified-ethereum PRs (2026-12-10) for flushesKeccak, keccakColumns, KECCAK table, cellLanes, stateOfCells and cellsOfState found none. Upstream lean_vm at the pin has a parallel in its own arithmetization (refFlush_eval: the six tables' verifier flushes, KECCAK's included, equal its own instance's; KeccakRefines links that instance to execution); this record instead states the row over the pinned Statement's flushesKeccak and leanISA executeWith, which the track's image checks, and neither imports nor copies upstream's proofs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/514",
+      "relationship": "Credited (misaka-eth): the XOR, MUL, SET, DEREF and JUMP table rows push exactly the leanISA step, 'not KECCAK'. This record is the KECCAK table, a different object (layouts, free limb, conditional writes). Neither imported nor copied."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/415",
+      "relationship": "Credited (dldw1314): the leanISA KECCAK instruction's exact read contract. The ISA side only; this record links the verifier's table to it. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/235",
+      "relationship": "Credited (banse): the five tables' Rust and Lean transcriptions agree coefficient by coefficient, with KECCAK's (keccak_table) compared separately. Transcription, not meaning. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/521",
+      "relationship": "Credited (PowerVANO): verifyKeccak is sound end to end; with #544, the out lanes are Keccak-f of the in lanes but for a small error. Part (4) takes that equation as its hypothesis. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/573",
+      "relationship": "Credited (Renktkt): placementsOf is an aligned partition, q_keccak slots included; #220 and #492: build_layout. Where the columns sit, not what the tuples mean. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/443",
+      "relationship": "Other records over spec functions this record names, none about the KECCAK table: #443 (pixelcircuits: Copy scalar-use propagation from executeWith), #145, #146, #257 and #546 (Rust Keccak-f backends and leanSPHINCS verify against keccakF1600), #175 (ours), #388 and #586 (field and ring-switch identities through ofK), #255, #271, #477, #501, #513, #524 and #530 (verifyExecution walks, phases and counts); open #597 (pixelcircuits: Copy substitution across a basic block, Keccak rows excluded); our open #304 (Rust keccak_f equals keccakF1600) and #539 (aggregation tree); open #600 (pyggie: Rust keccak_f and keccak_hash equal keccakF1600 and keccak256) and #598 (Lord-Bogdanoff: the prover's u32 read counters reproduce the opcode row tables), Rust-side, saying nothing of flushesKeccak or executeWith. Not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/EndToEnd/Complete/Flushes.lean",
+      "relationship": "Upstream lean_vm's parallel in its own arithmetization: refFlush_eval equates every opcode table's verifier flushes, KECCAK's included, with lean_vm's instance's, and Arithmetization/Tables/Keccak.lean (KeccakRefines, keccak_refines_of) links that instance to execution. Source only on the track's image (no build), so it does not import there. This record states the row over the pinned Statement definitions instead, written independently; lemma names kept apart. Neither imported nor copied."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+      "relationship": "keccakColumns, flushesKeccak, layoutLimb, Flushes.memoryIf, Form.evaluate (Layout.lean); executeWith, cellLanes, stateOfCells, cellsOfState, busEntry (LeanIsa.lean): the pinned definitions of the statement. Imported, not copied."
+    }
+  ],
+  "research_direction": "Conformance of the pinned leanVM verifier's instruction tables to the leanISA instructions they arithmetize",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+        "title": "leanVM verifier specification: the instruction tables and their bus flushes, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The KECCAK table (keccakColumns, flushesKeccak) and the leanISA KECCAK instruction (LeanIsa.lean), imported from the track's Policy v7 image.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/514",
+        "title": "leanVM's XOR, MUL, SET, DEREF and JUMP table rows push exactly the leanISA step (verified-ethereum #514)",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "The five other tables; its '(not KECCAK)' is the gap this record fills.",
+        "priority_evidence": "Credited on the track before this submission."
+      }
+    ],
+    "discovery_basis": "A coverage map of the pinned Statement's definitions against every verified-ethereum PR's title and body: the KECCAK table's definitions (flushesKeccak, keccakColumns, cellLanes, stateOfCells, cellsOfState) are named by none, and #514 excludes KECCAK in its own text."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-keccak-table-row-exact.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/ve-keccak-table-row-exact.json --lean (Policy v7 image, LeanVM@b813e679; no dependency; six-kernel check of KeccakTableRowExact.keccakTableRow_exact)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "acastellana, with Claude Opus 5.5. The verifier and leanISA specification (keccakColumns, flushesKeccak, layoutLimb, executeWith, cellLanes, stateOfCells, cellsOfState, keccakF1600) is leanEthereum's; that the out lanes are Keccak-f of the in lanes, part (4)'s hypothesis, is credited #521 (PowerVANO)."
+  },
+  "limitations": "(1) One row: that the bus balances (every pull met by a push) is the bus argument's soundness, not this record; that the out lanes are Keccak-f of the in lanes is the Keccak reduction's (#521), taken as the hypothesis of part (4). (2) The row's words are K words and its flags 0 or 1, as the honest table writes them; a row breaking that is not covered. (3) The padding row and the q_keccak slots the committed columns ride (keccakSlotOf, #573) are not covered. (4) Keccak-f is a black box here: no gate bound and no RMFE (keccak-proving's ground)."
+}
