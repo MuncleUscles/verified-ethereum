@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for roundsOf in MuncleUscles/verified-ethereum (total=0) and leanEthereum/leanVM (total=0) on 2026-12-13, comparison of the pinned Lean roundsOf drop/take saturation against the Rust fixed 24-round Keccak with no partial-rounds API, generalisation to the exact saturation law, Lean proof and this record. Upstream issue filed by inescz-cyber before this PR, as the model-bug rule requires. No deployed impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover columns (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.Columns, and pins the exact out-of-envelope behaviour of roundsOf (formal/Statement/Prover/Columns.lean:31-33), documented as e rounds of keccakF1600 from round start. The definition is ((keccakRC.drop start).take e).foldl Keccak.round a over the 24-element keccakRC list, so drop/take truncate silently: (1) saturation, for every start e a with 24 - start <= e, roundsOf start e a = roundsOf start (24 - start) a, i.e. asking for more rounds than remain runs only the remaining ones with no signal; (2) start at least 24 gives roundsOf start e a = a for every e, the identity, although the docstring promises e rounds; (3) roundsOf 0 (24 + e) a = keccakF1600 a and roundsOf 12 (12 + e) a = roundsOf 12 12 a for every e. The Rust code at the same pin makes the request inexpressible instead: crates/keccak256/src/lib.rs fixes ROUNDS = 24 with RC: [u64; ROUNDS] and a fixed 24-round keccak_f, with no partial-rounds API that could ask for a 25th round, and crates/stable_prover/keccak_gkr/src/witness.rs asserts ROUNDS is a multiple of the segment depth. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1153. No deployed impact is claimed: every real caller is in-envelope (roundsOf 0 12 and roundsOf 12 12 in midStates/outStates), so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at witnesses.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-roundsof-saturation-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: Open-Mathematics-Check preflight (6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Artifact imports only Statement.Prover.Columns, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact roundsOf saturation laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned roundsOf definition itself, for arbitrary start, e and state. Every real caller is in-envelope (midStates roundsOf 0 12, outStates roundsOf 12 12, layer masks with start in {0,12} and e at most 12), so no live prover or soundness consequence is claimed. The defect is envelope-only: the start + e <= 24 precondition is enforced by construction at the call sites and by the fixed ROUNDS = 24 array in Rust, but not in the Lean definition, which silently runs fewer rounds than its docstring promises and is the identity from round 24 on. There is no Rust panic counterpart: Rust makes the out-of-envelope request inexpressible rather than failing on it, and that asymmetry is stated plainly. The suggested upstream fixes, asserting start + e <= 24 or documenting the saturation, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned Rust source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the exact saturation law for roundsOf itself: rounds past the 24 round constants are silently dropped (roundsOf start e = roundsOf start (24 - start) whenever 24 - start <= e), start at least 24 is the identity for every e, and roundsOf 0 (24 + e) = keccakF1600, where the docstring promises e rounds from round start and Rust fixes ROUNDS = 24 with no way to ask for more. Search-first 2026-12-13: GitHub search for roundsOf returns total=0 in both MuncleUscles/verified-ethereum and leanEthereum/leanVM.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1153: roundsOf silently drops rounds past the 24 Keccak round constants and is the identity from round 24",
+      "relationship": "Upstream report filed by inescz-cyber before this record's PR, as the model-bug rule requires. It gives the saturation witnesses against the Rust fixed 24-round Keccak, and concedes no deployed impact and no Rust panic counterpart. This record is the Lean-checked counterexample over the pinned definitions, as general laws."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Columns.lean:31-33 (roundsOf) and formal/Statement/Keccak.lean:22-28 (keccakRC, 24 constants)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.Columns, not transcribed. The docstring promises e rounds from round start, which drop/take over a 24-element list cannot deliver out of envelope."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/keccak256/src/lib.rs (ROUNDS = 24, RC: [u64; ROUNDS], fixed keccak_f)",
+      "relationship": "The Rust code the Lean model formalises: exactly 24 rounds, no partial-rounds (start, e) API, so a 25th round cannot be requested. The pinned Lean definition instead accepts the request and silently runs fewer rounds."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover (2026-12-13): roundsOf is documented as e rounds of keccakF1600 from round start but is drop/take over the 24-element keccakRC, so it saturates silently and is the identity from round 24, whereas Rust at the same pin fixes ROUNDS = 24 with no partial-rounds API. Generalised to the exact saturation law. Search-first for roundsOf returned total=0 in both verified-ethereum and upstream leanVM on 2026-12-13.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Upstream issue filed before this record, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1153",
+        "relationship": "Upstream issue filed before this record, giving the concrete witnesses and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "roundsOf silently drops rounds past the 24 Keccak round constants and is the identity from round 24"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, formal/Statement/Prover/Columns.lean roundsOf.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+        "relationship": "Pinned source imported by the artifact; not transcribed.",
+        "title": "leanVM pinned formal model"
+      }
+    ]
+  },
+  "research_direction": "leanVM jumpConstraints short-row zero fabrication versus Rust indexing panic, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM roundsOf saturation defect: rounds past the 24 Keccak round constants are silently dropped, start at least 24 is the identity"
+}
