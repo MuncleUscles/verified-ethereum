@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Keccak word windows: Rust verifier and Lean statement build identical output/input windows",
+  "claim": "A checked conformance result for the Keccak word windows that leanVM's KECCAK table claims weigh, transcribed from both implementations at leanVM commit 317edd7e45181a6ff693a623ffe190eb69729d9b: the Lean statement formal/Statement/Verifier/Layout.lean (Window L143, valueWindows L153, windowOffsets L162, windowWord L170, outputWordWindows L174, inputWordWindows L225) and the Rust verifier crates/verifier/src/keccak.rs (Window L40, byte_windows L52, value_windows L67, WINDOW_OFFSETS L78, OUTPUT_WINDOWS L131, VALUE_WORDS L172, INPUT_WINDOWS L197). The two constructions differ: the Lean valueWindows intersects the byte range [s,s+8) with the three lane ranges of the 18-byte value, while Rust value_windows clips to [0,18) and walks lane-sized byte runs with byte_windows; input windows are a case split in Lean and byte_windows over the VALUE_WORDS runs in Rust. K.res proves: (1) Rust and Lean build identical windows for all 35 output words; (2) identical windows for all 21 input words (13 flag-bit windows on slot 52, the in_7/in_9 and W58/W66 cross-lane slices, fill1 windows on slot 53); (3) at every placed-write offset s in [-6,-4,-2,0,2,4,6,8,10,12,14,16], the Lean outputWordWindows (windowWord s) equals valueWindows s; (4) the same on the Rust side, OUTPUT_WINDOWS[window_word(s)] = value_windows(s). So both sides of the Rust/Lean verifier pair read exactly the same state bits for every KECCAK word claim.",
+  "novelty": "No accepted record or PR covers these functions: on 2026-12-12, GitHub PR search (all states) on MuncleUscles/verified-ethereum returned 0 for each of wordOf, outputWords, inputWords, valueWindows and windowWord, and searching the research branch for those names found no submission about them (one unrelated Script.wordOf). Existing Keccak records treat the permutation, its bit layout, GKR layers or table reads; none characterizes the 35 output / 21 input word windows or checks the Rust byte_windows construction against the Lean interval construction. The conformance direction (two independently written constructions agreeing on every word) and the placed-write offset table are the new content.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/317edd7e45181a6ff693a623ffe190eb69729d9b/formal/Statement/Verifier/Layout.lean",
+      "relationship": "Lean statement definitions transcribed (Window, valueWindows, windowWord, output/inputWordWindows, wordOf, output/inputWords); MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/317edd7e45181a6ff693a623ffe190eb69729d9b/crates/verifier/src/keccak.rs",
+      "relationship": "Rust verifier definitions transcribed (byte_windows, value_windows, VALUE_WORDS, OUTPUT/INPUT_WINDOWS, word_of); MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "Implementation-to-specification conformance of leanVM's Keccak word windows between the Rust verifier and the Lean statement",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/317edd7e45181a6ff693a623ffe190eb69729d9b/formal/Statement/Verifier/Layout.lean",
+        "title": "leanVM formal Statement Verifier Layout.lean (pinned)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Lean window definitions transcribed and characterized; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit 317edd7e45181a6ff693a623ffe190eb69729d9b (2026-12-11) predates this submission; read on 2026-12-12."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/317edd7e45181a6ff693a623ffe190eb69729d9b/crates/verifier/src/keccak.rs",
+        "title": "leanVM crates/verifier keccak.rs (pinned)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust window construction transcribed and proved equal to the Lean one; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit 317edd7e45181a6ff693a623ffe190eb69729d9b (2026-12-11) predates this submission; read on 2026-12-12."
+      }
+    ],
+    "discovery_basis": "Prior-art search 2026-12-12: PR search all states for wordOf/outputWords/inputWords/valueWindows/windowWord returned 0 each; research-branch grep for those names found no related submission. Known upstream definitions, hence formalization provenance."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-word-windows.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-keccak-word-windows.json --lean, or hosted pnp preflight on the PR. Compiled locally with Lean 4.36.0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa1c96E886B7387Ba2b3C5C182f2057b499d4eaB6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection, transcription of both constructions, statement and Lean proof by dikadion55-cmd with an AI agent; compiled locally with Lean 4.36.0, axioms checked."
+  },
+  "limitations": "Both sides are hand transcriptions with line citations, not extractions. The state's lanes are a function Nat -> UInt64 (Keccak.lane) rather than the Vector state; qkeccakSlots=50 is taken as 25*(24/12). Rust byte_windows is transcribed with fuel to+1, exact for the calls made here (each spans at most 8 bytes, at most two windows, as the equality theorems verify). This does not prove Keccak-f, the GKR reduction, weights_of/output_weights, or that the KECCAK table's claims use these words correctly; it pins the windows and word values both verifiers build."
+}
