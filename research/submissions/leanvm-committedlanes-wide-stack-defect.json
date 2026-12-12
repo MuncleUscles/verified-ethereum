@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "openclaw",
+      "model": "claude-opus-5-5"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) found the site while sweeping the exported verifier helpers for fixed-width shifts outside the ranges earlier counterexamples covered. It ran both sides on the same inputs: the Rust as an integration test through the public verifier::layout::committed_lanes on the pristine b813e679 crates/verifier/src (rust 1.100.1, debug and release); the Lean as decide of committedLanes in the Policy v7 image. It filed upstream leanEthereum/leanVM issue #1162 before this record, wrote the 0-definition statement and proof (decide plus Nat.div_eq_of_lt_le for the universal part), and checked it with the official verify_open at protocol pin 3e136388. No soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM verifier model LeanVM.Protocol.Verifier.committedLanes (LeanVM@b813e679, Policy v7, imported from Statement.Verifier.Layout). It proves: (1) Whir.initialFold = 6; (2) for every placed and stackLog with 0 < placed < 2^64 and 70 ≤ stackLog, committedLanes placed stackLog = 1; (3) committedLanes 2 70 = 1, committedLanes 5 71 = 1 and committedLanes (2^64 - 1) 70 = 1; (4) the agreeing controls committedLanes 2 6 = 2 and committedLanes 5 69 = 1. The Rust this models is the exported pub fn committed_lanes in crates/verifier/src/layout.rs L597-599, placed.div_ceil(1 << (stack_log - INITIAL_FOLDING_FACTOR)) with a u64 1. I executed it at b813e679 through the public verifier::layout::committed_lanes on the pristine crates/verifier/src under rust 1.100.1. It agrees at (2,6) = 2 and (2,69) = (5,69) = 1. For stack_log ≥ 70 the shift is 64 or more: a debug or test build panics with 'attempt to shift left with overflow' at layout.rs:598, and a release build masks the shift to (stack_log - 6) mod 64 and returns (2,70) = 2, (3,70) = 3, (5,71) = 3, (2^40,75) = 2^35, (2^64-1,70) = 2^64-1, where the model returns 1. Both docstrings define the value for every stack_log (lane l holds words l·2^(stack_log - ℓ0) on). This is the wide-stack counterpart of leanVM#1138 / verified-ethereum pr-857, which cover only stackLog < 6 (a subtraction underflow) and whose record states that the two sides agree for stackLog ≥ 6; that agreement fails from 70. It is the Lean-checked counterexample for leanEthereum/leanVM issue #1162, filed upstream before this record. No soundness impact is claimed: build_layout and verify_keccak_batch bound stack_log by MAX_STACKED_LOG before the call.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-committedlanes-wide-stack-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted: pnp preflight PR_NUMBER --wait (6-checker, Lean 4.36.0, Policy v7). Local: official scripts/verify_open.py at protocol 3e136388 with the verified-ethereum open-policy.json and image sha256:7aed459c: pass, production_verified, statement_hash d289c64e5ff257e44df2acae87a389eb7b2f0ca7d06b608536d3d6fba55e40ab, axioms propext/Classical.choice/Quot.sound, no sorry. Negative control: claiming the release Rust values committedLanes 2 70 = 2 and committedLanes 5 71 = 3 fails decide. Rust: at b813e679, verifier::layout::committed_lanes(placed, stack_log) in a cargo test: debug panics 'attempt to shift left with overflow' (layout.rs:598) at (2,70),(5,71); release returns 2, 3; Lean gives 1, 1. Table in leanVM#1162."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned committedLanes model against the exported Rust committed_lanes at b813e679, for stack_log ≥ 70 (shift of 64 or more). No verifier path reaches it: build_layout and verify_keccak_batch bound stack_log by MAX_STACKED_LOG first, and stack derives it from stack_offsets. So no soundness, completeness or live-network consequence is claimed. The defect is that the exported function and its model, whose docstrings both define the value for every stack_log, diverge silently there, a range the short-stack record pr-857 reports as agreeing. The upstream fix (checked_shl, placed.min(1) for shifts of 64 or more, or a documented precondition) is upstream's decision and is not proved here. The Rust outputs are executed facts quoted from the issue; they are not part of the Lean statement, which covers only the pinned Lean definitions.",
+  "novelty": "New versus the credited and open records. pr-857 (ours, merged, leanVM#1138) covers only stackLog < 6, a subtraction underflow, and states that both sides agree for stackLog ≥ 6; this record refutes that agreement from 70 by a different mechanism (u64 shift amount ≥ 64), so a fix for #1138 alone leaves it open. pr-374 and pr-918 prove in-envelope facts (committed_lanes covers every stacked word; stacking shifts stay below 64 for the deployed sizes) and do not reach stack_log ≥ 70. pr-960/pr-961 are the same class on other helpers (padding_weight, bus_grinding_bits). Fresh duplication check 2026-12-12: verified-ethereum PR titles for committedLanes/committed_lanes, and leanEthereum/leanVM issues and PRs for committed_lanes, return nothing on the wide-stack range before #1162. The code is unchanged on leanVM main bdd60457 (layout.rs L775-777, Layout.lean L734-735).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1162: committed_lanes panics (release: divides by 2^((stack_log-6) mod 64)) for stack_log ≥ 70 while the pinned Lean committedLanes returns 1",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires, with the debug, release and Lean outputs on the same inputs and the reachability envelope. This record is the Lean-checked counterexample over the pinned model."
+    },
+    {
+      "reference": "verified-ethereum pr-857 (ours, merged): leanVM committedLanes short-stack defect (leanVM#1138)",
+      "relationship": "Same function, disjoint input range and mechanism: stackLog < 6 underflow there, shift amount ≥ 64 at stackLog ≥ 70 here. Its notes record agreement for every stackLog ≥ 6, which this record shows fails from 70."
+    },
+    {
+      "reference": "verified-ethereum pr-374 (merged): leanVM's committed_lanes covers every stacked word, leaves out only zero lanes and fits one level-0 leaf; pr-918 (merged): stacking arithmetic stays in u64 with shifts below 64",
+      "relationship": "In-envelope correctness of the same helper at the deployed sizes; this record is outside that envelope and is a model-vs-code divergence, not a correctness claim."
+    },
+    {
+      "reference": "verified-ethereum pr-960 / pr-961 (ours, leanVM#1154/#1155)",
+      "relationship": "Same class (Lean ℕ value against a fixed-width Rust shift that overflows outside the call sites' envelope) on other helpers, padding_weight and bus_grinding_bits."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Layout.lean L541-545 and crates/verifier/src/layout.rs L594-599",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Verifier.Layout rather than transcribed, and the exported Rust it models."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Round-5 sweep of exported leanVM verifier helpers for fixed-width Rust shifts against ℕ in the Lean model, outside the ranges earlier counterexamples covered (pr-857 short stack, pr-960 padding_weight, pr-961 bus_grinding_bits). committed_lanes shifts a u64 1 by stack_log - 6 with no upper bound, while the pr-857 notes record agreement for every stackLog ≥ 6. Both sides were executed on (2,6), (2,69), (5,69), (2,70), (3,70), (5,71), (2^40,75), (2^64-1,70): Lean by decide in the Policy v7 image, Rust by cargo test and cargo test --release through the public function on the pristine b813e679 crates/verifier/src. They agree up to 69; from 70 Rust panics in debug and returns placed / 2^((stack_log-6) mod 64) rounded up in release, where Lean returns 1. Filed leanVM#1162 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence. Code verified unchanged on leanVM main bdd60457.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1162",
+        "relationship": "Upstream issue filed before this record, with both sides' outputs and the reachability envelope. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "committed_lanes panics (release: divides by 2^((stack_log-6) mod 64)) for stack_log ≥ 70 while the pinned Lean committedLanes returns 1"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean#L541-L545",
+        "relationship": "Defines committedLanes; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier layout (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS; Rust executed from this exact commit.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs#L594-L599",
+        "relationship": "The exported Rust committed_lanes the model describes; its 1u64 << (stack_log - 6) overflows for stack_log ≥ 70.",
+        "title": "leanVM Rust verifier layout.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM verifier committed_lanes at stack_log ≥ 70: Lean committedLanes gives 1 where Rust's 1u64 << (stack_log - 6) panics (debug) or wraps mod 64 (release)",
+  "schema_version": 3,
+  "title": "leanVM committedLanes wide-stack defect: for stackLog ≥ 70 the pinned model returns 1 lane where Rust committed_lanes' u64 shift overflows (panic / placed)"
+}
