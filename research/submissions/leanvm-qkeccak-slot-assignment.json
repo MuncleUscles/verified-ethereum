@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM q_keccak slots: Rust qkeccak_slot equals the Lean keccakSlot on every column, is injective, and slot windows tile q_keccak's block",
+  "claim": "A checked refinement of how leanVM's verifier (Rust d3228718, crates/verifier/src/layout.rs; Lean statement daa95928, formal/Statement/Verifier/Layout.lean) places the KECCAK table's input lanes and spare-slot columns inside the committed column q_keccak instead of giving them blocks of their own. Transcribed: log2_ceil/log2Ceil, the column lists, KECCAK_IN/OUT/CNT/CNT_BC, TABLE_WIDTHS, GLOBAL_COLUMN_BASES, spare_local, QKECCAK_SLOTS/QKECCAK_SPARE (parametric in the depth), the const guard (L416-427), qkeccak_slot (L430-436, spare slots tried first), column_kappas (L531-544) and the placement index offsets[QKECCAK] + (slot << kappa) (L601-604); on the Lean side keccakSegments, qkeccakSlotBits, qkeccakSlots, qkeccakSpare, keccakCommitted, keccakSlotOf (input lanes tried first) and keccakSlot. The selected theorem Ks.qkeccak_slots proves: (1) the KECCAK table starts at global column 66, q_keccak has 2^6 = 64 slots, 50 for the two committed states and 14 spare, identical on both sides, and the Rust compile-time guard holds; among the divisors of 24 it holds exactly at depths 6, 12 and 24, which makes precise the source comment that it holds 'at this depth, not at every divisor of 24'; (2) qkeccak_slot c = keccakSlot c for every natural c, so the two lookup orders agree; (3) a column has slot s exactly when s < 25 and it is input lane in_s (global 81 + s), or 50 <= s < 64 and it is global 66 + (s - 50), i.e. pc ... out_all; free, the output lanes, the read counts and every other table's column have none, and slots 25..49 (the mid-permutation state) are no column's; (4) no two columns share a slot; (5) every slot column's kappa in column_kappas is the KECCAK height h and q_keccak's is h + 6, so the index offset + (slot << h) puts the column's 2^h words inside q_keccak's block [offset, offset + 2^(h+6)), disjoint from every other slot column's window.",
+  "novelty": "Upstream leanVM proves three narrower facts about the same definitions in its own library (formal/lean_vm at daa95928): keccakSlotOf_disjoint (the two key ranges of keccakSlotOf do not overlap), keccakSlot_lt (a slot is below 64) and the rfl literal keccakSlotOfLit. None of these proves injectivity of the slot map, the exact set of columns and slots, agreement of the Rust lookup (spare-first, via find over spare_local) with the Lean one (lane-first, via idxOf? over keccakCommitted), the kappa match that makes a slot window exactly 2^h words inside q_keccak's 2^(h+6) block, or the depth classification of the guard. On this track, checked on 2026-12-06 by fetching every PR head and the research branch: PR 118 (open) proves stack_offsets alignment for the stacked blocks, which excludes exactly the slot columns treated here; no record or open PR treats qkeccak_slot, QKECCAK_SPARE or spare_local.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+      "relationship": "qkeccak_slot, spare_local, the const guard, column_kappas and the placement closure transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Verifier/Layout.lean",
+      "relationship": "The Lean statement's keccakSlotOf, keccakSlot, keccakCommitted and slot constants transcribed and proved equal to the Rust lookup."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/lean_vm/LeanVM/Facts/Verifier.lean",
+      "relationship": "Upstream keccakSlotOf_disjoint; with keccakSlot_lt (LayoutBound.lean) and keccakSlotOfLit (Ram/Extractor/Rewrites.lean) the narrower facts this record extends."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/118",
+      "relationship": "Open record on stack_offsets for the stacked blocks; complementary, it covers the columns without a q_keccak slot."
+    }
+  ],
+  "research_direction": "Concrete refinement of leanVM's verifier layout: the q_keccak slot columns that the stacked-block layout leaves out",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+        "title": "leanVM verifier layout.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Verifier/Layout.lean",
+        "title": "leanVM formal statement Verifier/Layout.lean, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification side of the refinement.",
+        "priority_evidence": "Pinned commit daa959283d51d0c63bb85b475db02f271df5ba84, the track's pinned upstream reference."
+      }
+    ],
+    "discovery_basis": "Read the Layout.lean doc claim that the first qkeccakSpare (14) committed columns ride spare slots 50..63 and the Rust guard comment; searched upstream formal/ for keccakSlotOf facts and every verified-ethereum PR head for qkeccak_slot, QKECCAK_SPARE and spare_local; found only the narrower upstream lemmas and PR 118 on the complementary stacked blocks."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-qkeccak-slot-assignment.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-qkeccak-slot-assignment.json --lean. Core Lean only, no imports; axioms propext, Classical.choice, Quot.sound; the export passes leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron; rendered formal_statement 21,629 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Target selection, the Rust and Lean-statement transcriptions with line citations, the theorem statement and its Lean proof are this record's work; compiled with Lean 4.36.0 and kernel-checked by the six pinned checkers locally. The transcribed definitions and the three upstream lemmas named in novelty are leanEthereum's."
+  },
+  "limitations": "Hand transcription with line citations, not an extraction; the u64 range of columns and of the shifted index is not tracked. Both sides take KECCAK_IN = 15 and KECCAK_CNT = 65 from the Rust column list rather than recomputing the Lean statement's columnIndexByName string lookups (upstream's own rfl lemma keccakSlotOfLit fixes the same values). The stacked blocks, stack_offsets and the offset of q_keccak itself are not treated (see PR 118); clause 5 holds for any offset. The depth classification is over the divisors of 24 only. Says nothing about the Keccak reduction's claims on the slots."
+}
