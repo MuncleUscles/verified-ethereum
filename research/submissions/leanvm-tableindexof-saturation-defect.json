@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for tableIndexOf and columnAt in MuncleUscles/verified-ethereum (total=0 for both) and leanEthereum/leanVM (total=0 for both) on 2026-12-13, comparison of the pinned Lean threshold chain against the Rust N_COLUMNS column vectors, generalisation to the exact saturation laws, Lean proof and this record. Upstream issue filed by inescz-cyber before this PR, as the model-bug rule requires. No deployed impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover columns (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.Columns, and pins the exact out-of-envelope behaviour of tableIndexOf (formal/Statement/Prover/Columns.lean:65-68), documented as the opcode table of a global column from 5 on (by globalColumnBases), and of columnAt (Columns.lean:74-90), the column of global number c. The instance has 158 global columns (colsOf, Columns.lean:92-97): five framework columns and six opcode tables at globalColumnBases [5, 18, 31, 38, 52, 66], the KECCAK table 92 wide, so the last global column is 157. But tableIndexOf is a chain of thresholds with no upper bound, and columnAt routes by it: (1) for every c >= 66, tableIndexOf c = 5, the KECCAK table, with no bound at 158 or anywhere else; (2) for every c < 18, tableIndexOf c = 0, including the framework columns 0..4 that no opcode table owns and that the docstring's 'from 5 on' excludes; (3) for every memory image, rows, log-heights, mid/out states and every c >= 158, columnAt img acc logs mids outs c = tableColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) (c - 66): a global column that does not exist is assigned local column c - 66 of the KECCAK table, an index past that table's 92 columns, instead of being rejected; (4) that fabricated column has size 2^(logs.getD 5 0), the KECCAK table's full height, so it is indistinguishable in shape from a real column (its cells are cellAt's missing-cell zeros wherever the KECCAK rows have no such cell); (5) tableIndexOf 158 = 5, tableIndexOf 1000000 = 5 and tableIndexOf 0 = 0. The Rust code at the same pin has exactly N_COLUMNS = GLOBAL_COLUMN_BASES[last] + TABLE_WIDTHS[last] columns (crates/stable_prover/lean_vm_core/src/cpu/layout.rs:13-14, bases in crates/verifier/src/layout.rs GLOBAL_COLUMN_BASES): the column vectors are built at that length (col_kappa_sources allocates vec![..; N_COLUMNS] and fills each table's base..base+width range; the output-lane buffers enumerate 0..N_COLUMNS), so a global column at or past N_COLUMNS has no entry and indexing one panics, and no function maps it into the KECCAK table. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1161. No deployed impact is claimed: the only caller, colsOf, asks for c < 158 by construction (Array.ofFn (n := 158)), so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at witnesses.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-tableindexof-saturation-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: Open-Mathematics-Check preflight (6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Artifact imports only Statement.Prover.Columns, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact tableIndexOf/columnAt saturation laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned tableIndexOf and columnAt definitions themselves, for an arbitrary global column number c. The only real caller is in-envelope (colsOf builds exactly the 158 columns, c < 158, where the thresholds agree with globalColumnBases [5, 18, 31, 38, 52, 66] and the KECCAK width 92), so no live prover or soundness consequence is claimed. The defect is envelope-only: the c < 158 precondition is enforced by colsOf's Array.ofFn bound and by Rust's N_COLUMNS-length vectors, but not in the Lean definitions, whose threshold chain saturates at the KECCAK table and fabricates a full-height column for every nonexistent global column. The fabricated column's cells are the KECCAK rows' cells at local index c - 66 where such a cell exists in the (arbitrary) rows array and cellAt's zero where it does not; the record proves the routing and the shape, not that every cell is zero for arbitrary rows. There is no Rust panic counterpart function to state: Rust makes the nonexistent column inexpressible through N_COLUMNS-length vectors rather than failing in a mapping function, and that asymmetry is stated plainly. The suggested upstream fixes, bounding tableIndexOf/columnAt to c < 158 (an Option or a Fin 158) or documenting the saturation, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned Rust source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the exact saturation law for tableIndexOf/columnAt themselves: every c >= 66 is assigned to the KECCAK table (tableIndexOf c = 5) and every nonexistent global column c >= 158 is routed to KECCAK local column c - 66 at the table's full height 2^(logs.getD 5 0), where the docstrings promise the opcode table of a global column from 5 on and the column of global number c among the instance's 158, and Rust allocates exactly N_COLUMNS columns so such a column has no entry. Search-first 2026-12-13: GitHub search for tableIndexOf and for columnAt each return total=0 in both MuncleUscles/verified-ethereum and leanEthereum/leanVM.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1161: tableIndexOf/columnAt assign every global column from 66 on to the KECCAK table, past the 158 columns that exist",
+      "relationship": "Upstream report filed by inescz-cyber before this record's PR, as the model-bug rule requires. It gives the saturation witnesses against the Rust N_COLUMNS column vectors, and concedes no deployed impact. This record is the Lean-checked counterexample over the pinned definitions, as general laws."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Columns.lean:65-97 (tableIndexOf, columnAt, colsOf)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.Columns, not transcribed. The docstrings promise the opcode table of a global column from 5 on and every column of the instance (158 of them), which the unbounded threshold chain cannot deliver for c >= 158."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/stable_prover/lean_vm_core/src/cpu/layout.rs (N_COLUMNS, col_kappa_sources) and crates/verifier/src/layout.rs (GLOBAL_COLUMN_BASES, TABLE_WIDTHS)",
+      "relationship": "The Rust code the Lean model formalises: the global columns are exactly N_COLUMNS = last base + last width, allocated as vectors of that length and filled per table range, so a column past the end has no entry. The pinned Lean definitions instead accept any c and saturate into the KECCAK table."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover columns (2026-12-13): tableIndexOf is documented as the opcode table of a global column from 5 on and colsOf as every column of the instance, 158 of them, but tableIndexOf is an unbounded threshold chain saturating at the KECCAK table and columnAt routes every c >= 158 to KECCAK local column c - 66 at full height, whereas Rust at the same pin allocates exactly N_COLUMNS columns. Generalised to the exact saturation laws. Search-first for tableIndexOf and columnAt returned total=0 in both verified-ethereum and upstream leanVM on 2026-12-13.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Upstream issue filed before this record, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1161",
+        "relationship": "Upstream issue filed before this record, giving the concrete witnesses and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "tableIndexOf/columnAt assign every global column from 66 on to the KECCAK table, past the 158 columns that exist"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, formal/Statement/Prover/Columns.lean tableIndexOf/columnAt.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+        "relationship": "Pinned source imported by the artifact; not transcribed.",
+        "title": "leanVM pinned formal model"
+      }
+    ]
+  },
+  "research_direction": "leanVM tableIndexOf/columnAt unbounded KECCAK saturation versus Rust N_COLUMNS, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM tableIndexOf/columnAt saturation defect: columns past the 158 that exist fabricate a KECCAK column"
+}
