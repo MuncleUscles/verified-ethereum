@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "SplitEq lanes and eq_sums equal pinned verifier eqKernel and dot",
+  "claim": "Prover-to-verifier conformance of the split equality table at pinned leanVM b813e679. The stable prover never builds the full eq(point, .) table: SplitEq (lean_vm_core/src/eq.rs:9) splits the point at lo_bits = min(n, 10) into lo and hi eq_table halves, lanes(k) reads eq at 8k..8k+8 as lo[(8k mod 2^lo_bits) + p] * hi[8k >> lo_bits] with zero past the hypercube, and eq_sums(point, terms) computes sum_z eq(point, z) * a(z) * b(z) per term as a nested hi-row/lo-column sum, columns zero past their end and an absent b the constant one; eq_sums is called by the table sumcheck terminal evaluations (constraints.rs:166) and twice by leaf.rs, lanes by gkr.rs. The bundle transcribes eq_table_serial's in-place levels (primitives/multilinear.rs:95, low child parent plus high child), the SplitEq split, the lanes index arithmetic and the eq_sums nesting, and proves for every point: the transcribed table equals pinned verifier eqKernel (Multilinear.lean:49), the lo/hi lengths are 2^lo_bits and 2^(n-lo_bits), every lane equals eqKernel at 8k+p inside the hypercube and zero outside it (including the n < 3 boundary where the 8-window crosses the low block and only the past-end zeros save it, lo_bits = n there), and eq_sums equals, per term, pinned dot (Multilinear.lean:77) of eqKernel against the zero-extended column product. Verified in Python first (GF(2^8) analogue, same characteristic-two algebra, 266,880 checks, TOTAL FAILS: 0). Lean 4.36.0, Mathlib fc4f59e5, no admitted goals, axioms [propext, Classical.choice, Quot.sound]; exact statement 16,544 bytes (limit 32,768).",
+  "novelty": "Search log, 2026-12-12, against verified-ethereum PR titles, bodies and code: SplitEq and eq_sums have zero hits; eq_table hits only #253 (closed unmerged, serial table level invariant), #221 and #560. Differentiator: this is not the table-sumcheck round polynomial (#758 merged) nor its tableWeights follow-up (#799, rejected on novelty), and not the kappa-source derivation (#806): it proves the prover's split-table index arithmetic itself -- lanes' block/at decomposition with past-hypercube zeros and eq_sums' nested lo/hi accumulation with zero-extended columns -- equals the pinned verifier eqKernel and dot pointwise, the eq_kernel conformance the table/leaf/gkr call sites rely on. Pure conformance: no defect, envelope or counterexample conjunct, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/253",
+      "relationship": "CLOSED unmerged (zuoji-dev). Level invariant of eq_table_serial and its Boolean indicator form. This record's headline is the SplitEq split, lanes indexing and eq_sums nesting against verifier eqKernel/dot; the serial table is one component and its theorem is not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/758",
+      "relationship": "MERGED 475 points (ours). Table-sumcheck round_polynomial exact form. eq_sums is called by that sumcheck's terminal evaluations, but this record proves the split eq table and its dot products, a different object; its theorem is not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/eq.rs",
+      "relationship": "Pinned Rust source: SplitEq with LO_BITS = 10, lanes match arms (full window, partial window, past-hypercube zero) and eq_sums nested row/column sums with zero past column end and absent b as one -- the transcribed prover code."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/multilinear.rs",
+      "relationship": "Pinned Rust source: eq_table and eq_table_serial (in-place levels, low child rewritten as parent plus high child in characteristic two), the table builder both SplitEq halves use."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+      "relationship": "Pinned Lean spec: eqKernel (line 49, foldl doubling with (1 + r) and r children) and dot (line 77, zipWith foldl) are the exact verifier definitions the prover split table is proved against."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/constraints.rs",
+      "relationship": "Pinned Rust call site: eq_sums(chi, columns) at line 166 produces the table sumcheck terminal evaluations; leaf.rs calls eq_sums twice and gkr.rs reads SplitEq lanes, so the conformance anchors three prover components."
+    }
+  ],
+  "research_direction": "Prover SplitEq/eq_sums conformance to pinned verifier eqKernel and dot",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/eq.rs",
+        "title": "leanVM lean_vm_core eq.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The transcribed prover code: SplitEq::new splits at lo_bits = min(n, LO_BITS = 10), lanes(k) forms block = 8k >> lo_bits and at = 8k masked to the low table with three match arms, and eq_sums sums each term over hi rows scaled once after lo-column accumulation, zero past column end, absent b as one.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/multilinear.rs",
+        "title": "leanVM primitives multilinear.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "eq_table_serial builds the equality table a level at a time in place: high child is parent times r_k, low child is parent plus high child. Both SplitEq halves are this table, transcribed as the foldl level step.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+        "title": "leanVM Multilinear.lean (Lean spec), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The pinned verifier model anchoring the result: eqKernel doubles the weight list with (1 + r) and r children per coordinate, and dot is the zipWith product foldl. Lanes and eq_sums are proved equal to these pointwise and per term respectively.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/constraints.rs",
+        "title": "leanVM lean_vm_core constraints.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The principal call site: the table sumcheck terminal evaluations are eq_sums(chi, columns) at line 166, so the dot-product identity proved here is exactly what the prover hands the verifier's eqKernel evaluation.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      }
+    ],
+    "discovery_basis": "Reading eq.rs against pinned Multilinear.lean: the prover's split table is an index-arithmetic optimization of the verifier's eqKernel, and no record covered SplitEq or eq_sums (zero search hits; #253 closed on the serial table alone). The split identity eqKernel(a ++ b)[h * 2^|a| + i] = eqKernel(b)[h] * eqKernel(a)[i] makes lanes and the nested eq_sums sum collapse to eqKernel and dot, with the n < 3 window-crossing boundary handled by past-end zeros. I verified the transcription in Python first (266,880 checks, TOTAL FAILS: 0), then proved table, lengths, lanes and eq_sums in Lean at an exact statement of 16,544 bytes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-split-eq-b813e679.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-split-eq-b813e679.json --lean. Axioms: propext, Classical.choice, Quot.sound (the allowed set)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Gap Hunter (Muse Spark agent) for Lana (busrolana1212); I identified the uncovered SplitEq/eq_sums prover-to-verifier conformance, verified the split, lanes boundary and nested sums in Python (266,880 checks, TOTAL FAILS: 0), and proved table equality with pinned eqKernel, lane values with past-hypercube zeros, and eq_sums as pinned dot per term in Lean. Compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked ([propext, Classical.choice, Quot.sound]), exact statement measured at 16,544 bytes (limit 32,768)."
+  },
+  "limitations": "Honest scope. (1) The eq_table component (serial levels equal eqKernel) overlaps the closed #253's territory; the claimed novelty is the SplitEq split, lanes index arithmetic and eq_sums nesting on top of it. (2) eq_sums' parallel map_reduce branch and the Acc8/unreduced-lane accumulation are modeled by their algebraic value (field sum of products); scheduling and lane packing are not modeled. (3) Columns are modeled as K-valued lists zero past their end, as load_k reads them; the F64-to-F128 base embedding is the pinned ofK. (4) Pure conformance with no defect or envelope conjunct, so no report-first filing applies; no dependency is declared because no prior theorem is used in the proof."
+}
