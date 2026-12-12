@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's pending-scalar lane encoding is injective exactly on the u64 tag domain: round trip, rate block and the 2^64 truncation counterexample",
+  "claim": "Self-contained Lean 4.36.0 formalization (imports Mathlib.Data.List.Basic; axioms propext, Quot.sound) of leanVM's pending-scalar lane map, transcribed from formal/Statement/Verifier/Transcript.lean at b813e679: `rateScalars := 4` (L44), `pendingLanes pending = pending.flatMap fun (x, tag) => [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]` (L56-57), and the rate block `duplexInput` that reads `(pendingLanes sponge.pending).getD i 0` on lanes 0..16 and keeps the capacity (L59-61). The bundle provides the inverse `readPending`, which refuses a nonzero third lane and returns the tag as `t.toNat`, and `Lane.result` proves seven facts.\n\n(1) `pendingLanes_length`: a pending queue of n entries occupies exactly 4n lanes. (2) `pendingLanes_bounded`: at most 4 waiting entries occupy at most 16 lanes, the whole rate. (3) `readPending_pendingLanes`: the round trip `readPending (pendingLanes ps) = some ps` holds for every queue all of whose tags are below 2^64 - the encoding loses nothing on that domain, limbs included. (4) `pendingLanes_injective`: on the same domain equal lane blocks imply equal pending queues, so the verifier's lane block is a faithful encoding of the waiting queue. (5) `nonzero_lane_refused`: any block whose third lane is nonzero is rejected by the reader, so the zero lane is load-bearing rather than decorative. (6) `rateBlock_split`: the 16-lane rate block is the pending lanes followed by `16 - 4n` zero lanes, which is exactly `duplexInput`'s `getD i 0` padding, so the lanes past the queue are the zeroed rate the Rust `duplex` writes. (7) `not_injective_unbounded`: without the tag bound the map is not injective: tags `2^64` and `0` give the same four lanes, because `Nat.toUInt64` truncates modulo 2^64.\n\nThe only assumption any of this uses is `tag < 2^64`, and (7) shows it cannot be dropped. Rust enforces it by typing tags as `u64` (crates/verifier/src/transcript.rs L18-19 RATE_SCALARS = 4, L50-59 duplex writing `[value.c0, value.c1, 0, tag]` into lanes 4i..4i+4 after zeroing the rate), while the Lean specification keeps tags as Nat and truncates them into the lane. The pair therefore identifies the specification's valid input domain exactly, which is what an implementation-to-specification conformance claim about this map needs.",
+  "novelty": "No artifact in the verified-ethereum tree gives the inverse of the pending lane map or states its injectivity domain. The merged rust-sponge-refinement submission relates the Rust duplex input to the specification's `duplexInput` (that both permute the same block) but never reads the block back, so it says nothing about whether distinct pending queues can share one lane block, and the merged leanvm-claims-codec artifact is a different codec (aggregate claims bytes), not the sponge's rate lanes. This artifact supplies the decoder, the round trip, injectivity on the valid domain, the rate-block padding law, and a two-entry counterexample showing the tag bound is exactly where injectivity stops - answering the track's second research question ('Relate the lane encoding to the specification ... prove a round trip on the valid input domain and identify exactly which assumptions the proof uses').",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification transcribed here: rateScalars (L44), pendingLanes (L56-57), duplexInput (L59-61)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The deployed Rust sponge: RATE_SCALARS = 4 (L18-19) and duplex (L50-59) writing the four lanes [c0, c1, 0, tag] per waiting scalar; its u64 tag type is the assumption (3)-(4) need and (7) shows sharp."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/research/submissions/rust-sponge-refinement.json",
+      "relationship": "Merged refinement showing the Rust duplex permutes the specification's duplexInput; it does not invert the lane map or bound its injectivity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/main/research/submissions/leanvm-claims-codec.json",
+      "relationship": "Merged canonical-bijection result for the aggregate claims byte codec; a different encoding (claims bytes, not the sponge's rate lanes)."
+    }
+  ],
+  "research_direction": "Conformance of the verifier's pending-scalar lane encoding, and the exact domain on which that encoding is reversible",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM Transcript specification (duplex sponge over Keccak-f[1600])",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "normative Lean specification of pendingLanes and duplexInput, transcribed here",
+        "priority_evidence": "primary specification the verifier must agree with"
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript (Rust)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "deployed Rust sponge writing the four lanes per waiting scalar",
+        "priority_evidence": "the implementation whose tag type supplies the injectivity domain"
+      }
+    ],
+    "discovery_basis": "Read the track's standing research question on relating the lane encoding to the specification, then read the pinned Lean specification's pendingLanes and duplexInput and the pinned Rust duplex. Modelled the four-lane block, wrote the inverse reader with its zero-lane check, and proved the round trip by induction on the queue; the tag step needs `tag.toUInt64.toNat = tag`, which holds exactly below 2^64, and a two-entry counterexample at 2^64 shows the bound is necessary rather than cosmetic. Checked the merged contribution set: the closest artifact (rust-sponge-refinement) compares duplex inputs but never decodes one."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-pending-lane-roundtrip.json",
+    "reproduce": "Extract `source` from research/artifacts/leanvm-pending-lane-roundtrip.json, wrap it in `namespace <bundle hash>` after `import Mathlib.Data.List.Basic`, and run `lean --trust=0` with lean4:4.36.0, or run the platform preflight, which re-checks the bundle with leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron. Axioms: propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Transcribed the pending-scalar lane map and the rate block from the pinned Lean specification, wrote the inverse reader with its zero-lane check, proved the round trip and injectivity on the u64 tag domain, the rate-block padding law, the zero-lane refusal, and the 2^64 truncation counterexample; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Model scope: the lane map only. The Keccak-f[1600] permutation, the sponge state, the challenge extraction and the transcript schedule are not modelled here; `readPending` is the inverse of the block layout, not a decoder the verifier is claimed to run. Limbs are carried as UInt64 unchanged, so the artifact says nothing about how a scalar is split into limbs upstream (that is `E.limb` in the specification) and nothing about byte order, only that the two limbs and the tag survive the four-lane round trip. The rate block is modelled as a list of 16 lanes rather than as the specification's `Vector` of `STATE_LANES = 25`, so the capacity lanes are represented by omission; the padding law (6) is the statement that the lanes past the queue are zero. Tags are Nats compared after `toUInt64`, so the counterexample (7) is about the specification's truncation, not about Rust, where the type excludes it."
+}
