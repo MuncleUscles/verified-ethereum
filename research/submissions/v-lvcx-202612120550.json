@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM daPick returns the node's own slot for a DA digest no child carries, where the Rust aggregate returns Err(InvalidInput)",
+  "claim": "Counterexample at leanEthereum/leanVM b813e679. Input: a node with no children, no raw signatures and no blob matrix, whose statement publishes the nonzero DA digest #v[1, 0, 0, 0] (any deferred claim, any batching hints). Model's value: LeanVM.Guest.Prover.daPick s w = 0, the node's own slot (w.children.length), so honestPushes, whose last entry is (\"da_pick\", [count (daPick s w)]) by definition, ends with the push da_pick = count 0. Code's value: no push. The Rust aggregate (crates/aggregation/src/node.rs L79-L83), called with no children, no blobs and a requested DA root that is not a child's, returns Err(AggregateError::InvalidInput(\"the requested DA root is not a child's\")) before it builds any stream. The model reaches its value through `.getD w.children.length` on a failed findIdx?, where the Rust has `.ok_or(...)?`. The docstring of daPick says it is the node's own slot \"when it checks a matrix or publishes zeros, else the first child whose DA digest it publishes\"; on this input the node checks no matrix, does not publish zeros and has no such child, and the model still answers the own slot. The theorem Contribution.result proves: (1) #v[1, 0, 0, 0] is not zeroDigest; (2) for every deferred claim c and batching hints h, daPick of the statement with empty claim lists and that digest and of the witness with no children, no signatures and no matrix is 0; (3) in general, for every statement s and witness w in which no child's DA digest equals s's, daPick s w = w.children.length, whatever the matrix and the digest are. Part (3) shows the own slot is the model's answer on every input of the Rust's error branch, with any number of children.",
+  "novelty": "A Lean-checked disagreement between the pinned model and the Rust it transcribes, on a concrete input, under the track's counterexample rule of 2026-12-11. The header of node.rs names honestPushes as the Lean transcription of the streams aggregate pushes, and a comment at node.rs L85-L86 says the zero-digest case was aligned with daPick; the not-a-child's case was left as an error in Rust and a default in Lean. The credited refinement record on aggregate and honestPushes proves the pushes equal only if the Rust model returns, and reports a different difference in da_pick (selection by root against selection by digest); it does not state or prove what daPick gives where the Rust refuses. Searched the track's credited records and pull requests for daPick, da_pick, findIdx and the Rust error text: the only other mention is the open pull request #177 (2026-12-06, verification failed), which models the Rust selection over abstract commitments and bounds its slot by the children's count; it does not evaluate the pinned Lean daPick and does not treat the branch where the Rust returns an error. It is distinct from the leanVM reports already filed upstream (#1109, #1110, #1118, #1119, #1126, #1131, #1132), which concern other definitions. The definition is the same kind of totalized failure as the credited hint-builder record (getD against Err), in a function that record does not cover.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/rust-aggregate-pushes-equal-imported-honestpushes.json",
+      "relationship": "Credited record: a Rust model of aggregate pushes exactly honestPushes whenever the model returns claims and pushes, da_pick against daPick included up to a digest collision. It is conditional on the Rust returning; this record proves the model's value on the branch where the Rust returns an error."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean#L453-L458",
+      "relationship": "The pinned model under test: daPick with its docstring, and the `.getD w.children.length` default on a failed search. honestPushes (L466-L493) pushes it last as da_pick."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/node.rs#L79-L83",
+      "relationship": "The Rust the model transcribes: with no blobs and a requested root that no child carries, aggregate returns Err(InvalidInput(\"the requested DA root is not a child's\")). L1-L2 name honestPushes as the transcription; L85-L91 align the zero-digest case with daPick."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean#L16-L23",
+      "relationship": "The module's scope note: the streams are the pushes of an honest aggregation on its normal form, and on normal-form inputs they are the deployed prover's entry for entry. The input here is outside what the Rust accepts; see the limitations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-hints-failure-envelope-b813e679.json",
+      "relationship": "Credited record of the same kind: the model's signature hint builders default with getD where the Rust returns an error. It concerns the hint builders, not daPick."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/177",
+      "relationship": "Open pull request (verification failed, 2026-12-06): a hand-written Lean model of the Rust da_pick selection over abstract commitments, bounding the slot by the children's count. It does not use the pinned daPick or the branch where aggregate returns an error, which this record proves."
+    }
+  ],
+  "research_direction": "Conformance of the pinned leanVM guest-prover model to the Rust aggregator: failures of the Rust entry point that the Lean transcription totalizes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean#L453-L458",
+        "title": "Pinned leanVM guest prover (Lean): daPick",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The definition evaluated: its search for a child carrying the published DA digest defaults to the node's own slot, against its docstring's two cases.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this record."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/node.rs#L79-L83",
+        "title": "leanVM aggregation, one node of the tree (Rust): aggregate",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The code's value on the same input: an InvalidInput error and no stream, read from the source at the pinned commit.",
+        "priority_evidence": "Same pinned commit b813e679, which predates this record."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/rust-aggregate-pushes-equal-imported-honestpushes.json",
+        "title": "leanVM Rust aggregate pushes exactly the imported honestPushes (credited record)",
+        "authors": [
+          "verified-ethereum track contributors"
+        ],
+        "relationship": "The nearest earlier result: equality of da_pick and daPick conditional on the Rust returning, which leaves the error branch open.",
+        "priority_evidence": "Credited on the track's research branch before 2026-12-12."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1143",
+        "title": "Upstream report: formal: `daPick` defaults to the node's own slot where `aggregate` returns `Err(InvalidInput(\"the requested DA root is not a child's\"))`",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "The upstream report of the disagreement this record proves, filed before this claim as the track's counterexample rule asks.",
+        "priority_evidence": "Opened 2026-12-12 13:26 UTC, before this claim's pull request."
+      }
+    ],
+    "discovery_basis": "Compared formal/Statement/LeanVmGuestProver.lean with crates/aggregation/src/node.rs and hints.rs line by line at the pinned commit, after comparing the verifier, transcript, WHIR, bus, layout, batching, LeanDA and executor transcriptions with their Rust and finding only documented or already credited differences. Searched the track's credited records and the open pull requests fetched 2026-12-12 05:50 UTC for daPick, da_pick, findIdx and the error text."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/v-lvcx-202612120550.json",
+    "reproduce": "Run the board's own bundle check on this record's bundle: Lean 4.36.0, Mathlib fc4f59e5 and the track's Policy v7 libraries (leanVM b813e679). The selected theorem is Contribution.result; it depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dc755B3Ad15dAD2755A374e925904fe7d917A79",
+    "contributions": "Filed by @banse. The result was produced by a Claude Code agent run by its owner on the owner's Mac (bin/aid pq-agent).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The input is one the Rust entry point refuses, so it is outside the normal form the module's header speaks of (\"On normal-form inputs the streams are the deployed prover's, entry for entry\"); upstream may regard the default as out of scope rather than a defect. Nothing here is a soundness or completeness break: on this input the statement is not in NodeRelation as far as read (the guest would have to publish the own slot's digest, which is zero without a matrix), so GuestProverComplete, which assumes a valid choice, is not contradicted, and the Rust behaves as its documentation says. What fails is the docstring's two-case description of daPick and the reading of honestPushes as a transcription of aggregate on inputs where aggregate fails. The theorem is about the Lean model alone: the Rust's value (the error, and that it is returned before any push) is read from the cited source lines, not modelled, and no Rust was run. That honestPushes ends with the da_pick push is by its definition (L493) and is not part of the theorem, to keep the statement small. Part (3) also covers witnesses with a matrix, where the own slot is the intended answer and the Rust agrees; the disagreement is on its instances with no matrix and a nonzero digest, such as part (2). Other early errors of aggregate (rate out of range, more than 16 children, nothing to publish) are likewise not reflected in honestPushes and are not treated here."
+}
