@@ -1,0 +1,89 @@
+{
+  "attribution": {
+    "contributions": "Identified the 3,072-permutation budget, derived the 2,886 = 2,648 + 14 + 0 + 224 verifier gap and the key-generation unit split, located the upstream definitions (Codeword.Valid, keccakHash_cost_le) that supply the tight restatement, wrote and ran the reproduction script, and prepared the note. Prepared with AI assistance (Muse); all upstream results are cited in place and no upstream theorem is claimed as new.",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "claim": "Reconciles the pinned cost figures for one leanXMSS verification: EthLib's exact 172 hash calls (and 186 Keccak-f[1600] permutations) against leanVM's 3,072-permutation verifier budget inside the SUF-CMA theorem. The 3,072 is a sound syntactic bound, not the cost: it charges 174 chain steps per layer instead of the 68 forced by the target-sum code, and 8 permutations for every tweakable hash instead of its real len/136+1, so it exceeds 186 by exactly 2,886 = 2,648 + 14 + 0 + 224. The same unit split explains key generation's 13,434,881 calls (EthLib exact) against 13,893,633 permutations, and leanVM's crude 107,479,041-permutation keygenCost. Upstream already defines the codeword digit sum (Valid) and the length-sensitive keccakHash_cost_le, so the intermediate constant can be restated from 3,072 to 186; the end statement's 2^10 slack at 127 bits is unchanged. A Python script recomputes every number from the parameter tuple. The distinction matters for EIP-8288 cost accounting, which must use the deployed 186 permutations, not the reduction budget.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/xmss-cost-ledger.md",
+    "kind": "research-note",
+    "reproduce": "Run the Python block in the note's Reproduction section (also saved as reproduce.py beside this JSON): it uses only integer arithmetic, asserts every figure and prints 172 186 3072 2886 107479041 72266288057 13434881 13893633 310381343808237865985 310381343808237863099. Then run pnp check research/submissions/xmss-cost-ledger.json for schema and artifact validation."
+  },
+  "kind": "research-note",
+  "limitations": "Written audit of pinned sources, not a machine-checked result; no Lean build was run. The 186 figure for leanVM's verifier is argued from its hash schedule and from upstream's Codeword.Valid and keccakHash_cost_le, not reproved as a query bound, so 186 is a proposed restatement of verifyCost, not a theorem. Covers the verifier and key-generation cost only; signing's expected cost, the proof's other constants and the quantum statement are untouched. The 3,072 bound is not claimed wrong, only loose and not the deployed cost.",
+  "novelty": "First exact reconciliation of the three units used for leanXMSS verification cost across the two pinned artifacts, and the first identification of the 2,886-permutation slack in leanVM's verifyCost constant. The credited note PR #69 states the exact 172/186 figures with the per-layer schedule but never cites the statement-side cost file XmssCost.lean or the 3,072 budget, and does not derive the slack. The credited note PR #151 establishes the same three-cost reconciliation pattern for leanSPHINCS (491/515/879, slack 388), but for a different object with different constants; it does not treat leanXMSS. No credited or open record mentions 3,072, verifyCost, or XmssCost.lean for leanXMSS.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Cost.lean",
+      "relationship": "Upstream theorem reconciled here: verification at most 172 calls and at most 186 blocks, 2*(1+68+8+16); key generation exactly 1+205*2^16 calls and at most 1+212*2^16 blocks."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/common/Common/XmssCost.lean",
+      "relationship": "Defines the syntactic verifier budget verifyCost = 3,072 (thCost 8, otsLeafCost 1,408, layerRootCost 1,536) and proves verify_cost, total_le and sufCmaScheme_verify_cost; the object of the tightness remark. Its otsLeafCost and layerRootCost are where the 2,886 slack enters."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanXmss.lean",
+      "relationship": "Defines the scheme, the codeword (digitSum = targetSum = 106), the verifier schedule (otsLeaf, layerRoot, verify), securitySlack = 2^10 and the 127-bit SUF-CMA end statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/69",
+      "relationship": "Credited research note stating the exact 172/186 verification figures with the per-layer schedule (1 digest + 68 chain + 1 leaf + 16 path) and the 960-byte leaf input; this note cites its figures and reconciles them with leanVM's 3,072 budget, which #69 does not treat."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/151",
+      "relationship": "Credited research note establishing the three-cost reconciliation pattern for leanSPHINCS (491/515/879, slack 388); this note applies the same pattern to leanXMSS, a different object with different constants and a different slack decomposition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Constants.lean",
+      "relationship": "Proves V = 58, CHAIN_LENGTH = 4, TARGET_SUM = 106, LAYER_HEIGHT = 16, and chain_hashes_eq: V*(CHAIN_LENGTH-1)-TARGET_SUM = 68, the forced chain-step count."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the track README, policy, open and merged PR titles, and the pinned leanVM and EthLib sources at the stated commits. Searched the research branch for 3072, verifyCost and XmssCost.lean: no occurrence in any credited or open note; PR #69 states 172/186 but never cites the statement-side cost file, and PR #151 treats leanSPHINCS only. The search is limited to the pinned artifacts and the track's public PRs; no external literature was needed because every figure is an arithmetic identity over pinned definitions.",
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "All definitions and theorems are present at commit d3228718.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080/formal/common/Common",
+        "relationship": "Defines verifyCost and keygenCost, proves verify_cost and total_le, and instantiates 3,072 in sufCmaScheme_verify_cost.",
+        "title": "Pinned leanXMSS cost model and statement: thCost, otsLeafCost, layerRootCost, verifyCost, total_le, securitySlack"
+      },
+      {
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "priority_evidence": "The 172-call and 186-block theorems predate this note at commit 212d502f.",
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss",
+        "relationship": "Proves the 172-call and 186-block verification bounds and the exact key-generation counts, giving the tight side of the comparison.",
+        "title": "Pinned EthLib leanXMSS verifier and its exact call and permutation counts"
+      },
+      {
+        "authors": [
+          "verified-ethereum contributor"
+        ],
+        "priority_evidence": "Merged into research before this submission and credited on chain.",
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/69",
+        "relationship": "Credited note that already lists 172/186 with the per-layer schedule; this note extends it to the statement-side budget and the 2,886 slack.",
+        "title": "leanXMSS conformance audit: exact 172/186 verification schedule"
+      },
+      {
+        "authors": [
+          "verified-ethereum contributor"
+        ],
+        "priority_evidence": "Merged into research before this submission and credited on chain.",
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/151",
+        "relationship": "Credited note whose three-cost structure and Limits posture this note follows, applied to a different scheme.",
+        "title": "Three costs of one leanSPHINCS verifier: pattern model for this reconciliation"
+      }
+    ]
+  },
+  "research_direction": "Audit the units and tightness of the cost constants in pinned post-quantum verification proofs.",
+  "schema_version": 3,
+  "title": "Three costs of one leanXMSS verifier: 172 calls, 186 permutations, and the 3,072-permutation budget of the SUF-CMA bound"
+}
