@@ -1,0 +1,75 @@
+{
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "The 64-bit partition envelope: 512-block splitting doubles the admissible batch",
+  "claim": "Research note, at leanVM@daa95928 witness.rs L14-L81. Let depth d divide 24, L = slot_log(d) = ceil(log2(25*(24/d))). #238 proves a single Shape::new batch accepts at most N_single = 2^(63-L) real instances under the stack_log < usize::BITS = 64 check, with 2^63 committed words at the maximum. #266 proves the minimum-column partition costs exactly 512*ceil(n/512) instance columns and is attained by 512-blocks, while explicitly leaving the usize precondition unmodelled. This note composes the two. A 512-block commits 512*2^L words; if all block stacks are materialised together, the largest number of blocks strictly below 2^64 words is b_max = 2^(55-L)-1, so the exact partition capacity is N_part = 512*b_max = 2^(64-L)-512 = 2*N_single - 512. Every n <= N_part fits in ceil(n/512) <= b_max blocks with the last block partial and the same 512*ceil(n/512) column floor. At n = N_single both costs are 2^63 words; at N_single+1 a single batch is impossible while the partition remains under 2^64. Thus minimum-block splitting extends the 64-bit Shape envelope by N_single-512 inputs, just under a factor two, without ever using more instance columns than one batch for the same n. This is a capacity statement only: no fixed per-proof cost C_proof, byte-memory, runtime, gas or physical-memory claim is made.",
+  "novelty": "#238 establishes the exact single-batch Shape ledger and the largest n_log = 63-L, but does not partition the batch. #266 establishes the minimum 512*ceil(n/512) column partition over every list of parts and states that the usize machine precondition is not modelled; #198/#79 likewise treat the column floor and the single-batch bounds separately. The new increment is the exact composition: the 512-block stack is 512*2^L words, the total-capacity block count is 2^(55-L)-1, and the resulting partition capacity is exactly 2^(64-L)-512 = 2*N_single-512. This identifies the factor-two envelope, the exact endpoint table for all eight depths, and the exact N_single crossover where one batch and the partition both use 2^63 words. It does not claim a new column lower bound, a per-proof fixed cost, or a runtime improvement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/keccak-proving/pull/238",
+      "relationship": "Merged #238 supplies Shape's exact slots/slot_log/stack_log table, the single-batch bound 2^(n_log+L) and the largest accepted n_log = 63-L (largest batch 2^53 at depth 1 and 2^58 at depth 24). This note uses that ledger unchanged and adds a partition capacity; it makes no competing single-batch claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/keccak-proving/pull/266",
+      "relationship": "Open formal result #266 proves the minimum column partition 512*ceil(n/512), attained by 512-blocks, and explicitly says the machine-size precondition is #238's object and is not modelled. This note supplies exactly that missing composition; it does not restate or reprove #266's combinatorial lower bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/keccak-proving/pull/198",
+      "relationship": "Open research note #198 states tight padded-batch bounds, the binary-decomposition partition optimum and crossover thresholds, and separates a fixed per-proof cost C_proof. This note adds the 64-bit total-capacity endpoint and does not claim the per-proof crossover."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/keccak-proving/pull/79",
+      "relationship": "Open #79 covers single-batch least-power-of-two padding, per-permutation [W,2W) bounds and 512-block splits as the minimum in a kernel-checked Lean bundle. This note composes that split with the usize total-capacity guard rather than restating the single-batch bounds."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/crates/stable_prover/keccak_gkr/src/witness.rs",
+      "relationship": "Pinned upstream source for Shape::new (BLOCK=512, n_log, slot_log, slock_log and the usize::BITS assertion), slots and commit_states. It defines the arithmetic composed here but states no capacity theorem."
+    }
+  ],
+  "research_direction": "leanVM Shape capacity under the minimum 512-block partition, separated from per-proof fixed costs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/keccak-proving/pull/238",
+        "title": "Merged Shape committed-stack ledger",
+        "authors": [
+          "Contributors credited in the linked Keccak proving pull request"
+        ],
+        "relationship": "Provides the exact single-batch Shape table, stack_log bound and largest accepted n_log used as the first premise.",
+        "priority_evidence": "Public merged contribution predating this note; exact formulas are retained."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/keccak-proving/pull/266",
+        "title": "Formal minimum 512-block partition",
+        "authors": [
+          "Contributors credited in the linked Keccak proving pull request"
+        ],
+        "relationship": "Provides the minimum column partition and explicitly leaves the usize precondition unmodelled; this note supplies the composition.",
+        "priority_evidence": "Public open formal result with the stated limitation; no capacity composition is claimed there."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/crates/stable_prover/keccak_gkr/src/witness.rs",
+        "title": "Pinned stable Keccak witness Shape",
+        "authors": [
+          "leanEthereum leanVM contributors"
+        ],
+        "relationship": "Defines BLOCK=512, Shape::new, n_log, slot_log, stack_log and the usize::BITS assertion that this note composes with the partition.",
+        "priority_evidence": "Pinned upstream reference commit daa95928; it contains no partition capacity statement."
+      }
+    ],
+    "discovery_basis": "Read the pinned witness.rs Shape::new and commit paths, merged #238, open #266, #198 and #79, and the track README's batch questions. The arithmetic was checked for all eight depths; no exhaustive literature search or runtime measurement was performed."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/partition-machine-envelope.md",
+    "reproduce": "Read the note with the pinned witness.rs and the linked #238/#266/#198/#79 records. No formal badge is claimed; the two identities follow by substituting BLOCK=512, b_max=2^(55-L)-1 and N_single=2^(63-L)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAfc7333a001d06FBCe97D77CdBB43411c36eDb31",
+    "contributions": "The partition-capacity composition, exact endpoint table and caveat separation were prepared for this submission. The Shape ledger, partition floor and prior bounds remain credited to their original authors."
+  },
+  "limitations": "This is a research note, not a formal Lean theorem. It assumes all block stacks are materialised together for the total-capacity comparison; if batches are run sequentially, the per-batch Shape bound applies instead and the total input count is not capped by this arithmetic. It does not model a fixed per-proof cost C_proof, bytes per word, physical memory, runtime, gas or soundness. The usize::BITS check is a word-count guard, not a promise that 2^64 words fit a machine. It makes no new column lower bound and no claim that the factor-two envelope is achievable in wall-clock time.",
+  "schema_version": 3
+}
