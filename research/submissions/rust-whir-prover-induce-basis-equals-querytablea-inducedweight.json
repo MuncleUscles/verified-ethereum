@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover induce_basis equals the imported queryTableA, and its multilinear extension is the weight the verifier induces from the queries",
+  "claim": "One Lean theorem, Induce.result, for leanVM at commit b813e679 (the commit this track pins), with Statement.Prover.Whir imported unchanged. It relates the Rust stable prover's induce_basis (crates/stable_prover/pcs/src/whir_induce.rs L17-42, with tensor L45-53 and novel_basis_at L57-63) to upstream's queryTableA (formal/Statement/Prover/Whir.lean L94-98) and to the verifier's inducedWeight (formal/Statement/Verifier/Whir.lean L126-130).\n\nFor m ≤ 63, any list of query positions and any list of weights of the same length, the Rust returns a table t such that:\n1. t is queryTableA m queries weights and has 2^m entries;\n2. at every point p of length m, the multilinear extension of t, multilinearEval t p, equals inducedWeight m queries weights p;\n3. entry c of t is inducedWeight at the cube point selectorPoint c m.\n\nAt each non-final WHIR level the prover adds to its sumcheck weight the table that induce_basis builds from the sampled query positions (whir.rs L311-319). The verifier never receives this table: its final check evaluates inducedWeight for the same queries. So the Rust prover's table is exactly the weight the verifier reads.\n\nThe Rust does not compute the table as the specification does. It splits the m variables into two halves, builds two small tensor tables per query and accumulates their products in SIMD lanes of eight with zero padding; queryTableA adds one full tensor table per query. Both hypotheses are the Rust's own conditions: it asserts equal lengths (a panic in the model) and computes 1 << m in a usize.",
+  "novelty": "New:\n1. The first proof that the Rust induce_basis equals an imported specification (conjunct 1). No credited record covers the stable prover's whir_induce.rs; upstream checks the routine by a randomized test at four sizes (L87-113).\n2. The Rust prover's query table tied to the verifier's inducedWeight (conjuncts 2 and 3).\n\nReused: pr-511, a dependency. It proves in Lean only that queryTableA has the multilinear extension inducedWeight. Conjuncts 2 and 3 are its item 2 carried to the Rust table through conjunct 1.\n\nAgainst pr-181: it treats the other prover's file, experimental_prover/pcs/src/whir_induce.rs, at the earlier commit d3228718, over its own definitions, and proves three algebraic facts, not a table equality. pr-593 models the experimental prover's transposed-NTT route and pr-156 the verifier's induced_weight, both over their own definitions.\n\nNo difference in values was found; the two sides differ only in the order of computation. A later result on the Rust opening can use conjunct 1 to replace the Rust table by queryTableA.",
+  "limitations": "Hand transcription, not an extraction. A Vec is a list, usize a natural number, F64 and F128 are the imported fields K and E, and mul_base is the product with the embedding ofK.\n\nThe SIMD types F64x8, F128x8 and Acc8 are modelled as eight field elements with field operations; that the unreduced accumulation and its reduce compute these (primitives crate) is assumed. parallel::map_collect and chunks_mut are modelled by their sequential meaning.\n\nSubspace::new and Subspace::at are modelled by the imported subspaceAt, which pr-494 and pr-175 relate to the Rust. The index high[j_hi] is read with a default; it is always in range.\n\nNot covered: the call site, which passes the weights λ^(q+2) (the specification scales queryTableA by λ² instead); the rest of the WHIR opening; any soundness statement. This is prover code: a step toward completeness of the Rust prover against the verifier.",
+  "research_direction": "Rust WHIR prover against the imported Statement.Prover.Whir; next: the fold rounds and the whole opening against levelsA.",
+  "dependencies": [
+    {
+      "id": "pr-511-2e0f747d53a2-fdf34135bb49",
+      "use": "Item 2 of its theorem (queryTableA has 2^μ entries, its multilinear extension is inducedWeight, and its entries are the values at the cube points) gives conjuncts 2 and 3 and the length in conjunct 1. Its lemmas subspaceAt_eq and hatAt_eq show that the values of the Rust Subspace::at are the specification's hatAt values, and tensorA_toList reads tensorA as a list.",
+      "importance": "It is the link from the prover's table to the verifier's inducedWeight. Without it the Rust table would be related to the prover-side specification only."
+    }
+  ],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir_induce.rs",
+      "relationship": "The implementation: induce_basis L17-42, tensor L45-53, novel_basis_at L57-63, upstream's test L87-113. Its caller is whir.rs L311-319 in the same folder; Subspace::new and at are in crates/verifier/src/whir.rs L130-145."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+      "relationship": "The specification, imported: tensorA L90, queryTableA L94-98; hatAt in Prover/Ntt.lean L48-50; subspaceAt L93-94 and inducedWeight L126-130 in Verifier/Whir.lean; multilinearEval L59 and selectorPoint L102 in Verifier/Multilinear.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover/WhirTables.lean",
+      "relationship": "Upstream's own proof about queryTableA (toList_queryTableA L222: it equals upstream's list-level queryTable). Lean against Lean, nothing about the Rust; not importable and not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/511",
+      "relationship": "Credited #511 (misaka-eth): the Lean prover's gluing step against the verifier's glueLevel; its item 2 is queryTableA against inducedWeight. The dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/181",
+      "relationship": "Credited #181 (nh0cksh0ck02): three algebraic facts about the experimental prover's whir_induce.rs at commit d3228718, over its own definitions. Another file and no table equality; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/593",
+      "relationship": "Credited #593 (kirilaa): a scalar model of the experimental prover's transposed-NTT route (induce_basis_via_ntt), over its own definitions. The stable prover's induce_basis does not take that route. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/156",
+      "relationship": "Credited #156 (Perf89): the verifier's induced_weight loops as a fold of a coefficient table, over its own definitions at an earlier commit. Verifier side; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/494",
+      "relationship": "My credited #494 (and #175 by acastellana): the Rust Subspace::new(mu).at equals the imported subspaceAt. This is why the model calls subspaceAt for it. Not a dependency."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+        "title": "The honest WHIR prover on arrays (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir_induce.rs",
+        "title": "leanVM stable prover: induction of a level's query weights (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The track's PRs up to #835, 2026-12-12."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable and Opus agents. Rust code and specification: leanEthereum contributors. pr-511 and its lemmas: misaka-eth."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-whir-prover-induce-basis-equals-querytablea-inducedweight.json",
+    "reproduce": "pnp check research/submissions/rust-whir-prover-induce-basis-equals-querytablea-inducedweight.json --lean"
+  }
+}
