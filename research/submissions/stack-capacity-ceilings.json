@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "leanVM's 2^30 stack bound makes every documented instance cap unreachable: exact ceilings (bytecode 2^29, memory 2^28, KECCAK rows 2^23)",
+  "claim": "At leanVM d3228718 the verifier accepts an announcement only if the stacked-witness log is in 16..=30, and every committed column is a block of that stack. Closed form (checked against the pinned Rust on 20,000 random announcements, on min_execution_stacked_log for every bytecode log 0..30, and on build_layout over real programs): stack_log = max(16, ceil_log2(3*2^m + 2^b + 2^(h+6) + 28*2^h + 13*2^t0 + 13*2^t1 + 7*2^t2 + 14*2^t3 + 14*2^t4)), h = max(t5, 9). Hence the documented caps of 2^30 (memory, rows per table, bytecode instructions) are unreachable: the largest admissible values are bytecode 2^29 (2^30 is announceable but every execution needs stack log 31), memory 2^28, XOR/MUL/DEREF/JUMP rows 2^26, SET rows 2^27, KECCAK rows 2^23, with a stated joint frontier. An independent pure-Python integer re-derivation matches the Rust output exactly.",
+  "novelty": "Merged and open work on the verifier layout proves how blocks are placed (stack_offsets alignment, qkeccak slot assignment, a build_layout refinement); none derives what fits under MAX_STACKED_LOG or the resulting per-resource ceilings. A title and body search of all 907 open and closed PRs on the four Portal-counted tracks for MAX_STACKED_LOG, MAX_LOG_BYTECODE, MAX_TABLE_LOG, MAX_LOG_MEMORY, min_execution_stacked_log, stack log, instance cap and effective ceiling returned no hit on 6 Dec 2026. The prover already refuses oversize runs; this note computes the exact limits and shows the stated caps and MAX_INDEX do not match them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+      "relationship": "The code analysed: caps (L86-94), column_kappas (L531), stack (L558), min_execution_stacked_log (L570), build_layout (L580). MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Protocol/LeanIsa.lean",
+      "relationship": "States Sizes.Admissible with leanIsaμ <= maxMu = 30 and the caps; does not derive the per-resource ceilings this note computes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/220",
+      "relationship": "Open build_layout refinement; notes the caller enforces stack log 30 but does not compute capacity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/118",
+      "relationship": "Credited stack_offsets alignment proof; this note uses its placement semantics only through the pinned code."
+    }
+  ],
+  "research_direction": "Concrete accounting of a pinned verifier routine: the stack-size bound and the effective instance ceilings it implies",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+        "title": "leanVM verifier layout.rs, lib.rs and the prover's cpu/mod.rs and hints.rs at d3228718",
+        "relationship": "The code whose arithmetic is derived, executed and mutation-tested; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit predates this submission; read and run on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Listed every uncovered function of the verifier, lean_da and aggregation crates against the title and body of all 907 PRs and the merged research files, picked layout.rs capacity accounting, then verified it by running the pinned crate. Limit: PR bodies and file names were searched, not every file's full text."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/stack-capacity-ceilings.md",
+    "reproduce": "Append the Rust module in the note to crates/verifier/src/layout.rs at leanVM d3228718; run cargo test --release -p verifier --lib stack_capacity -- --nocapture (recent stable Rust), and pipe the output to the note's check_frontier.py, which prints PASS. Mutation results are listed in the note."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdeb641bd27383c8aE2ac6de9B6Ab3fd0389B217E",
+    "contributions": "Target selection by PR and code search, closed-form derivation, Rust test, independent Python check and mutation testing, and the note were done by an AI agent (Grok Bot) for the contributor wallet; no human edited the arguments."
+  },
+  "limitations": "Hand-derived closed form validated against the pinned Rust, not a Lean proof. Bus blocks are outside the stack and not analysed. Ceilings are one resource at a time with the rest at floors, plus a stated joint frontier. The MIN_LOG_MEMORY mutant survives (equivalent at log granularity). The caps are safe soundness bounds, not a bug; whether to lower or document them is for the maintainers."
+}
