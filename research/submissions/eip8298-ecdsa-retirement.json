@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8298 irreversible ECDSA retirement: machine-checked closure and immutability (Target 2)",
+  "claim": "Theorem Contribution.result proves, for the EIP-8298 V1 (06f4e92e) pending-codeHash state machine transcribed in the artifact (single-account code / pending / frame-stack model; own-code rule by code-hash equality; commit at top-level frame end; revert restores the frame-entry pending value): (1) retirement is permanent and needs no template precondition: from any state whose code is regular deployed code (inR, i.e. nonempty and not 0xEF-prefixed), every reachable state keeps regular code, and both ECDSA transaction origination (EthLib checkSender: code empty or isValidDelegation) and EIP-7702 authorization (EthLib authorityAccepts: code empty or isValidDelegation) are impossible, because isValidDelegation (23 bytes 0xef0100 || address) never holds on regular code and R is closed under every code-writing path (7702 authorization, SETCODEFROM, SETDELEGATE/SETSELFDELEGATE halts, CREATE collision, SELFDESTRUCT); (2) immutability under the brief's precondition, stated precisely as V1 requires: when the account's own code contains no reachable SETCODEFROM (env.hasA7 n = false), the account's code never changes at all, because a SETCODEFROM step requires a frame executing the account's own code (hash-equal, so a DELEGATECALL/CALLCODE library frame cannot write) whose code contains the opcode, and no such step can fire. Formal statement: Contribution.result in the artifact (Lean 4.36.0 + Mathlib fc4f59e5, Policy v6, axioms propext / Classical.choice / Quot.sound only, zero sorry).",
+  "novelty": "First machine-checked proof of Target 2's retirement and immutability. The merged research note #30 states the same closure invariant and the version-dependent immutability finding, but with a finite Python model as evidence, not a Lean theorem. Open PR #22 formalizes only the causal hash provenance of deferred adoption (BAL projection); it does not address retirement, immutability, frame rules, or the EIP-3607/EIP-7702 impossibility. This submission adds the checked state-machine formalization and the two impossibility theorems, pinning EIP-8298 V1 and correcting the brief's DELEGATECALL and commit-point wording per note #30.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/06f4e92e/EIPS/eip-8298.md",
+      "relationship": "Primary pinned source: opcode semantics, own-code rule, commit and revert points."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f/EthLib/Execution/Evm/Delegation.lean",
+      "relationship": "Primary pinned source: isValidDelegation transcribed as isValidDelegation."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "Pinned source: canOriginate and authorityAccepts transcribed from checkSender and authorityAccepts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/22",
+      "relationship": "Complementary machinery half; cited as related work, not re-proved and not a proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/30",
+      "relationship": "Prior non-formal statement of the closure invariant and V1/V0 immutability distinction; this submission is its machine-checked form."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7702",
+      "relationship": "Protocol context for the two impossibility results (EIP-7702 delegation and EIP-3607 origination)."
+    }
+  ],
+  "research_direction": "Target 2: EIP-8298 SETCODEFROM + EIP-7702 + EIP-3607 irreversible ECDSA retirement, specification-level conformance",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/06f4e92e/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM Code Reuse Instruction",
+        "authors": [
+          "Liyi Guo",
+          "Ben Adams",
+          "Carlos Perez",
+          "Nicolas Consigny"
+        ],
+        "relationship": "The pinned specification this proof formalizes: SETCODEFROM opcode semantics, the own-code rule, and the commit and revert points of the pending code-hash model. The state machine and both theorems are transcribed from this revision.",
+        "priority_evidence": "EIP-8298 revision 06f4e92e predates this submission; the proof is a formalization of the specification, not a competing claim to the EIP itself."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f/EthLib/Execution/Evm/Delegation.lean",
+        "title": "EthLib Delegation.lean: isValidDelegation",
+        "authors": [
+          "Thomas Coratger",
+          "Giulio Rebuffo"
+        ],
+        "relationship": "The isValidDelegation predicate transcribed into this proof as isValidDelegation; it defines the 23-byte 0xef0100 delegation indicator that regular code can never satisfy.",
+        "priority_evidence": "EthLib commit 212d502f predates this submission; the predicate is used as a transcribed definition, and the proof cites the exact pinned commit."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/22",
+        "title": "Formalize causal hash provenance for deferred code adoption",
+        "authors": [
+          "zakazaka95"
+        ],
+        "relationship": "Complementary machinery for deferred SETCODEFROM writes (frame-exit commit, revert restore, final BAL projection); cited as related work and not re-proved or used as a dependency.",
+        "priority_evidence": "PR #22 was open before this submission was prepared; it covers the hash-provenance machinery only and does not contain the retirement proof."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/30",
+        "title": "Research note: EIP-8298 ECDSA retirement closure, version-dependent immutability",
+        "authors": [
+          "yoyoblair333-wq"
+        ],
+        "relationship": "The merged research note that first stated the closure invariant and the V1/V0 immutability distinction in prose; this submission is its machine-checked formal proof.",
+        "priority_evidence": "PR #30 merged before this submission was prepared; it is a research note with no formal proof, so this formal result is new work built on its statement."
+      }
+    ],
+    "discovery_basis": "Read EIP-8298 V1 in full, the cited EthLib files at 212d502f, open PR #22 and merged note #30, and the verified-ethereum research branch; checked open/closed PRs on 2026-12-05 and confirmed no formal retirement proof exists. Built the state machine and the two theorems in Lean 4.36.0 + Mathlib (Policy v6)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-ecdsa-retirement.json",
+    "reproduce": "Run `pnp check research/submissions/eip8298-ecdsa-retirement.json --lean` under Policy v6 (Lean 4.36.0, Mathlib fc4f59e5); then `pnp preflight <PR_NUMBER> --wait` on the hosted 6-kernel checker."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6C48210bBB8F9f207E147a0c17a238de1829F0D",
+    "contributions": "Authored the EIP-8298 V1 state-machine model (code classes, own-code rule, frame stack with revert/commit), the EthLib predicate transcriptions, and the machine-checked retirement and immutability theorems (Contribution.result). Prepared with AI assistance; every claim and line number independently checked against the pinned texts.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Model abstractions: code is classified, not byte strings (code-hash equality is value equality; no hash collisions); the EVM is reduced to one account's code / pending / frame stack (no gas, no balances, no multi-account interactions); only EIP-8298 V1 (06f4e92e) is modelled (the V0 immediate-write behaviour is excluded by the pin); the EIP-7851 composition gaps and the application-level permit exposure from note #30 are out of scope (protocol-level retirement only). The proof has not yet passed the hosted 6-kernel preflight; that check must pass before signing. No claim about deployed bytecode or clients."
+}
