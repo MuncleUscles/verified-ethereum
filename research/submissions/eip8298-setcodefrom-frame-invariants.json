@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8298 SETCODEFROM frame invariants: library rejection, revert discard, creation halt, permanent ECDSA retirement",
+  "claim": "Self-contained Lean 4.36.0 formalization (imports: none) of the EIP-8298 SETCODEFROM (0xA7) frame invariants named by blueprint node EIPAA.SetCodeFromSemantics, against the draft at ethereum/EIPs (specification section 'SETCODEFROM', 'Deferred Effect', 'Contract Creation', 'ECDSA Transaction Origination'). (1) Own-code requirement: a frame that does not execute the account's own code (the DELEGATECALL/CALLCODE library case) halts before validating `source`, and neither the account's code hash nor its pending code hash changes (`delegated_frame_halts`). (2) Deferred effect: every execution path leaves each account's code hash unchanged, because only the pending code hash is recorded (`setCodeFrom_code_unchanged`); the write happens at the end of a successful top-level frame (`endTopFrame_writes`) and a frame with no pending hash writes nothing (`endTopFrame_no_pending`). (3) Revert semantics: reverting a frame restores exactly the pending code hashes it was entered with (`revert_discards_pending`), so an adoption performed in a reverted child frame is discarded. (4) Adoption validity: a successful instruction records exactly the source's code as pending, and that code never starts with 0xEF (`adopted_code_regular`), matching the EIP-3541/7702 source restriction. (5) Contract creation: when a pending code hash is recorded and the initcode returns non-empty data, creation halts exceptionally and every state change of the creation frame is discarded (`creation_nonempty_return_halts`); with empty return data the pending hash is adopted (`creation_empty_return_adopts`). (6) Retirement: adopted regular non-empty code blocks both EIP-3607 ECDSA origination and EIP-7702 redelegation (`written_code_retires_account`) and stays blocking under any later adoption (`retirement_preserved_by_adoption`), because every valid source is again non-empty and non-0xEF. The bundled theorem `setCodeFrom_frame_invariants` states (1), (3), (5), (6) and the deferred-effect invariant as one conjunction.",
+  "novelty": "The blueprint node EIPAA.SetCodeFromSemantics has no formal contribution: the only EIP-8298 item in research/ is the prose note PR #30 (version-dependent immutability and composition gaps), which states the EIP-3607/EIP-7702 conclusion in prose and explicitly does not formalize the instruction. Merged formal work on EIP-8141 covers APPROVE scope and batch rollback within a frame transaction, and the merged EIP-8504/8288 lemma covers the mode-4 codec and dependency hashing; neither models SETCODEFROM, pending code hashes, deferred writes, creation completion, or the library-frame rejection. This artifact supplies those frame invariants as machine-checked Lean 4.36.0 theorems with no Mathlib dependency.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8298.md",
+      "relationship": "Draft EIP-8298: SETCODEFROM opcode 0xA7, source validity conditions, pending code hash, deferred write, contract creation rules, EIP-3607/EIP-7702 consequences. Primary source for every definition modelled here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/30",
+      "relationship": "Merged prose research note on EIP-8298 ECDSA retirement closure and version-dependent immutability; states the retirement claim informally and leaves the instruction semantics unformalized."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-3541.md",
+      "relationship": "Reserves the 0xEF prefix, which is why a valid SETCODEFROM source cannot start with 0xEF; modelled as the startWithEF side condition."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-3607.md",
+      "relationship": "Rejects transactions from senders with non-empty code; modelled as OriginationAllowed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7702.md",
+      "relationship": "Accepts only empty code or an existing delegation indicator for a redelegated authority; modelled as RedelegationAllowed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-6780.md",
+      "relationship": "Defines when an account counts as created in the current transaction; modelled as the `created` predicate of source validity."
+    }
+  ],
+  "research_direction": "Frame-level invariants of EIP-8298 SETCODEFROM: own-code restriction, deferred adoption, revert discard, creation halt, and permanent ECDSA retirement",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM Code Reuse Instruction",
+        "authors": [
+          "Liyi Guo",
+          "Ben Adams",
+          "Carlos Perez",
+          "Nicolas Consigny"
+        ],
+        "relationship": "normative text for the instruction, deferred effect, creation completion and retirement",
+        "priority_evidence": "the only specification of SETCODEFROM"
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/30",
+        "title": "Research note: EIP-8298 ECDSA retirement closure, version-dependent immutability and EIP-7851 composition gaps",
+        "authors": [
+          "verified-ethereum contributor"
+        ],
+        "relationship": "prior prose analysis of the retirement consequence, extended here with machine-checked instruction semantics",
+        "priority_evidence": "merged EIP-8298 note in this track"
+      }
+    ],
+    "discovery_basis": "Selected the published blueprint node EIPAA.SetCodeFromSemantics, whose statement asks for EIP-8298 SETCODEFROM semantics over DELEGATECALL/CALLCODE rejection, child-frame revert discard and the CREATE non-empty-return exceptional halt. Read the draft EIP text for those clauses, checked that no merged artifact models the instruction, and formalized the clauses as a small state machine over accounts with code and pending code hash, then composed them with the EIP-3607/EIP-7702 retirement rules."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8298-setcodefrom-frame-invariants.json",
+    "reproduce": "Extract the source from the artifact (imports are empty) and run `lake env lean SetCodeFromSemantics.lean` on lean4:4.36.0, or run the platform preflight, which rechecks the same bundle with leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron. Axioms of setCodeFrom_frame_invariants: propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC2a384BAcFb119344FE85E72b493FC7A0cBBFaEa",
+    "contributions": "Formalized the EIP-8298 SETCODEFROM frame machine (own-code guard, source validity, pending code hash, deferred write, revert, creation completion), proved the library-frame rejection, revert discard, creation non-empty-return exceptional halt, adopted-code regularity, and the EIP-3607/EIP-7702 retirement invariants in Lean 4.36.0 with no imports; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Model scope: code is modelled as a list of words compared by equality rather than by the 32-byte code hash, so the specification's 'compared by hash' clause and hash collisions are not modelled. `pending` stores a code list, not a code hash, so the gas formula that reveals whether a source hash equals the pending hash is out of scope, as is every gas parameter. `startsWithEF` treats any 0xEF-leading code as a delegation indicator, which is coarser than the EIP-7702 indicator encoding (0xEF0100 || address). Source existence, system-contract detection, static context and 'created in the current transaction' are modelled as the Bool predicate `created` and the frame flags `isStatic` and `isSystem`, supplied by the caller rather than derived from block processing; EIP-6780 deletion, EIP-7928 block-level access lists, EIP-8141 frame transactions and their per-frame writes, and EIP-8037/8038 state gas are not formalized. The retirement theorem is about an account that holds adopted regular non-empty code: it proves that ECDSA origination and redelegation stay impossible across further adoptions, but does not prove that no other future opcode could restore a delegation indicator."
+}
