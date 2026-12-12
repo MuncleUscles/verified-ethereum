@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's verifier keccak_hash equals the keccak256 crate's hash on every input, and Digest from_halves inverts halves",
+  "claim": "A checked refinement relating the two Keccak-256 sponges in leanVM's Rust (d3228718) and the verifier's digest limbs. Prover side, crates/keccak256/src/lib.rs (what primitives::hash and the committers use): RATE = 136, absorb (L114-119), block_of (L122-126), final_block (L128-137), digest_of (L139-146), hash (L229-232) and hash_from_state (L254-264). Verifier side, an independent implementation in crates/verifier/src/hash.rs: xor_block (L70-74), keccak_hash (L78-96: whole blocks XORed then permuted, the tail padded with 0x01 after it and 0x80 into byte 135, one more permutation, the first four lanes little-endian) and Digest::words, halves and from_halves (L104-125). The state is modelled as its lanes and Keccak-f[1600] as an arbitrary function f, the same on both sides. The selected theorem Vh.verifier_keccak proves, for every f: (1) keccak_hash(data) = keccak256::hash(data) for every byte string, so a digest the committer computes with the prover crate (Merkle leaves and nodes, statements) is the one the verifier recomputes, as long as both permutations are Keccak-f[1600]; (2) from_halves(halves(d)) = d for every 32-byte digest; (3) halves(from_halves(low, high)) = (low, high) for every four u64 limbs, so the digest's two 128-bit halves, 'the one form a digest travels in', carry it without loss.",
+  "novelty": "No record relates the two implementations or the halves encoding. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for keccak_hash, xor_block, from_halves and Digest::words: the only hit is rust-sponge-refinement, which takes Digest::words as an assumption about Digest256 and does not treat keccak_hash or halves. Each crate tests its own hash against sha3 vectors; neither tests one against the other.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/hash.rs",
+      "relationship": "keccak_hash, xor_block and the Digest limb functions transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "The prover crate's sponge transcribed."
+    },
+    {
+      "reference": "research/submissions/rust-sponge-refinement.json",
+      "relationship": "Credited duplex sponge refinement that assumes Digest::words; clause 2 and 3 are about the halves built from those words."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's verifier Keccak-256 against the prover crate's, and the digest's limb encoding",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/hash.rs",
+        "title": "leanVM verifier hash.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "While refining the PCS Merkle commitment, noticed the committer and the verifier hash with two different Keccak-256 implementations; stated their agreement for every input and checked the limb encoding a digest travels in."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifier-keccak-agreement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-verifier-keccak-agreement.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. keccak_f is abstract and taken to be the same function on both sides: that the verifier's own keccak_f (hash.rs L49-68) and keccak256::keccak_f compute the same permutation is not proved. Clause 1 is close to definitional once both sponges are transcribed; its content is that the two codes do the same block split, padding and lane order. Lanes are naturals and the u64 bound is not tracked; bytes are lists and E is a pair of naturals."
+}
