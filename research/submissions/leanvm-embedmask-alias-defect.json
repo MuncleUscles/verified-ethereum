@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for embedMask in MuncleUscles/verified-ethereum (total=0) and leanEthereum/leanVM (total=0) on 2026-12-13, comparison of the pinned Lean embedMask low-sixteen-bits aliasing against the Rust Rmfe::embed u16 mask type, generalisation to the exact mod-2^16 alias law, Lean proof and this record. Upstream issue filed by inescz-cyber before this PR, as the model-bug rule requires. No deployed impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM Keccak layer (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.KeccakLayer, and pins the exact out-of-envelope behaviour of embedMask (formal/Statement/Prover/KeccakLayer.lean:57-60), documented as the embedding of a mask of sixteen instances, a binary polynomial of degree below 24, the sum over i in mask of emb_i. The definition is embedLow.getD (mask % 256) 0 xor embedHigh.getD (mask / 256 % 256) 0 over a natural-number mask, so only the low sixteen bits are ever read: (1) for every mask, embedMask mask = embedMask (mask % 65536); (2) for every mask and e, embedMask (mask + 65536 * e) = embedMask mask, i.e. setting any bit at or above bit 16 changes nothing, with no signal; (3) embedMask 65536 = embedMask 0 and embedMask (65535 + 65536) = kappaBits, the embedding of all sixteen instances, although the second mask has a seventeenth instance set. The Rust code at the same pin makes the request inexpressible instead: crates/experimental_prover/keccak_gkr/src/rmfe.rs Rmfe::embed takes a: u16 and returns emb_lo[a as usize & 0xff] ^ emb_hi[a as usize >> 8], so a mask with a seventeenth bit cannot be passed at all. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1157. No deployed impact is claimed: every real caller is in-envelope (packMasks builds masks with packBits over 16 instances, so masks fed to embedMask in gCoeffs are below 2^16, and kappaBits is embedMask 0xFFFF), so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at witnesses.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-embedmask-alias-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: Open-Mathematics-Check preflight (6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Artifact imports only Statement.Prover.KeccakLayer, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact embedMask mod-2^16 alias laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned embedMask definition itself, for arbitrary natural-number masks. Every real caller is in-envelope (packMasks masks are packBits over exactly 16 instances, hence below 2^16; gCoeffs maps embedMask over those masks; kappaBits is embedMask 0xFFFF), so no live prover or soundness consequence is claimed. The defect is envelope-only: the sixteen-instance precondition is enforced by construction at the call sites and by the u16 parameter type in Rust, but not in the Lean definition, which silently drops every mask bit at or above bit 16 and aliases masks mod 2^16. There is no Rust panic counterpart: Rust makes the out-of-envelope request inexpressible rather than failing on it, and that asymmetry is stated plainly. The suggested upstream fixes, taking a Fin (2^16) mask or documenting the aliasing, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned Rust source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the exact alias law for embedMask itself: mask bits at or above bit 16 are silently dropped (embedMask (mask + 65536 * e) = embedMask mask for every mask and e, and embedMask mask = embedMask (mask % 65536)), so a seventeenth instance embeds exactly as if absent and embedMask (65535 + 65536) = kappaBits, where the docstring promises the embedding of a mask of sixteen instances and Rust Rmfe::embed takes a u16 so a seventeenth bit cannot be expressed. Search-first 2026-12-13: GitHub search for embedMask returns total=0 in both MuncleUscles/verified-ethereum and leanEthereum/leanVM.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1157: embedMask silently drops mask bits at or above bit 16 and aliases mod 2^16",
+      "relationship": "Upstream report filed by inescz-cyber before this record's PR, as the model-bug rule requires. It gives the alias witnesses against the Rust u16 mask type, and concedes no deployed impact and no Rust panic counterpart. This record is the Lean-checked counterexample over the pinned definitions, as general laws."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/KeccakLayer.lean:57-63 (embedMask, kappaBits)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.KeccakLayer, not transcribed. The docstring promises the embedding of a mask of sixteen instances, which reading only mask % 256 and mask / 256 % 256 cannot deliver out of envelope."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/experimental_prover/keccak_gkr/src/rmfe.rs (Rmfe::embed, a: u16)",
+      "relationship": "The Rust code the Lean model formalises: embed takes a u16 mask and xors the low- and high-byte tables, so a seventeenth instance bit cannot be requested. The pinned Lean definition instead accepts a natural-number mask and silently drops its high bits."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover (2026-12-13): embedMask is documented as the embedding of a mask of sixteen instances but reads only mask % 256 and mask / 256 % 256, so it aliases mod 2^16 and drops every higher bit, whereas Rust at the same pin types the mask u16 in Rmfe::embed. Generalised to the exact alias law. Search-first for embedMask returned total=0 in both verified-ethereum and upstream leanVM on 2026-12-13.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Upstream issue filed before this record, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1157",
+        "relationship": "Upstream issue filed before this record, giving the concrete witnesses and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "embedMask silently drops mask bits at or above bit 16 and aliases mod 2^16"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, formal/Statement/Prover/KeccakLayer.lean embedMask.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+        "relationship": "Pinned source imported by the artifact; not transcribed.",
+        "title": "leanVM pinned formal model"
+      }
+    ]
+  },
+  "research_direction": "leanVM embedMask mod-2^16 alias versus Rust u16 mask, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM embedMask alias defect: mask bits at or above bit 16 are silently dropped, embedMask aliases mod 2^16"
+}
