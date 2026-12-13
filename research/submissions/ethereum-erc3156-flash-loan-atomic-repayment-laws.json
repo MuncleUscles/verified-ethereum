@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-3156 flash loans: atomic repayment, fee and callback-magic laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of the ERC-3156 flash-loan skeleton, proved as one conjunction. A lender holds a per-token pool, a per-token support flag and a fee rate in basis points; the fee is amount * feeBps / 10000 with floor division and repayment is amount + fee. (1) Queries: maxFlashLoan(token) is the pool balance for a supported token and 0 for an unsupported one; flashFee(token, amount) is the fee for a supported token and reverts (none) for an unsupported one. (2) Fee laws: at a rate of at most 10000 basis points the fee never exceeds the principal; it is monotone in amount and in rate; the floor characterisation holds (10000 * fee <= amount * feeBps < 10000 * (fee + 1), with remainder below 10000); amount 0 or rate 0 pays fee 0 and rate 10000 pays the full amount; repayment is never below the principal and equals it exactly when the fee is 0. (3) Atomic admissibility: flashLoan succeeds iff all five checks pass - token supported, amount at most the pool (hence at most maxFlashLoan), onFlashLoan returns the magic value keccak256(\"ERC3156FlashBorrower.onFlashLoan\") = 0x439148f0bbc682ca079e46d6e2c2f0c1e3b820f1a291b069d8882abf8cf18dd9, allowance covers amount + fee, and the borrower's own funds plus callback gain cover the fee - and any single failure reverts the whole loan, so the loaned principal itself never pays the fee. (4) Success conservation: the pool grows by exactly the fee, the borrower keeps own + gain - fee, pool plus borrower equals pool + own + gain, other tokens' pools and the support/fee configuration are untouched; with the other checks in place the profit threshold own + gain >= fee is exact, and a zero-fee loan to a penniless borrower who gains nothing leaves both sides unchanged. (5) Constants and examples: selectors maxFlashLoan 0x613255ab, flashFee 0xd9d98ce4, flashLoan 0x5cffe9de, onFlashLoan 0x23e30c8b; with token 1 supported (pool 1000000), token 2 unsupported and fee 9 basis points, borrowing 10000 costs fee 9 and repayment 10009, a borrower with own 100 ends with 91 and the pool with 1000009, a penniless borrower gaining exactly 9 ends with 0 while gaining 8 reverts, and over-max, unsupported-token, wrong-magic and allowance-10008 loans all revert.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 3156, erc3156, erc-3156, flash loan and flashloan, so there is no competing submission. Distinct from results already in this line: the ERC-20 result covers transfer/allowance conservation with no callback, fee or atomic borrow-repay; the ERC-4626 result covers vault share/asset conversion, not uncollateralised single-transaction loans; the ERC-2612 result covers permit nonce/deadline allowance, whereas here allowance only gates the amount-plus-fee pull after the magic-value callback. No earlier result formalises maxFlashLoan/flashFee queries, the callback magic, or the exact own-plus-gain fee-coverage threshold.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3156",
+      "relationship": "ERC-3156 specifies the flash lender interface maxFlashLoan, flashFee and flashLoan and the borrower callback onFlashLoan, which must return keccak256 of ERC3156FlashBorrower.onFlashLoan; the lender transfers the amount, calls the callback, then pulls amount plus fee. Read for the specification only; no code reused."
+    },
+    {
+      "reference": "https://docs.openzeppelin.com/contracts/5.x/api/finance",
+      "relationship": "OpenZeppelin ERC3156FlashLender documentation cross-checking that maxFlashLoan returns zero for an unsupported token, flashFee reverts for an unsupported token, and a loan reverts unless the callback returns the magic value and amount plus fee can be pulled from the borrower. No code reused."
+    }
+  ],
+  "research_direction": "Ethereum application layer: ERC-3156 flash loans - max/fee queries, basis-point floor fee, callback magic, and atomic amount-plus-fee repayment conservation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-3156",
+        "title": "ERC-3156: Flash Loans",
+        "authors": [
+          "Alberto Cuesta Cañada"
+        ],
+        "relationship": "ERC-3156 specifies the flash lender interface maxFlashLoan, flashFee and flashLoan and the borrower callback onFlashLoan, which must return keccak256 of ERC3156FlashBorrower.onFlashLoan; the lender transfers the amount, calls the callback, then pulls amount plus fee. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-3156 states the lender must transfer the loan amount, call onFlashLoan on the borrower, require the keccak256 ERC3156FlashBorrower.onFlashLoan magic return value, and then pull amount plus fee, reverting otherwise."
+      },
+      {
+        "reference": "https://docs.openzeppelin.com/contracts/5.x/api/finance",
+        "title": "Finance | OpenZeppelin Docs",
+        "authors": [
+          "OpenZeppelin contributors"
+        ],
+        "relationship": "OpenZeppelin ERC3156FlashLender documentation cross-checking that maxFlashLoan returns zero for an unsupported token, flashFee reverts for an unsupported token, and a loan reverts unless the callback returns the magic value and amount plus fee can be pulled from the borrower. No code reused.",
+        "priority_evidence": "The OpenZeppelin ERC3156FlashLender documentation states maxFlashLoan returns zero and flashFee reverts for unsupported tokens, and flashLoan reverts if the callback return value or the amount-plus-fee repayment check fails."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 3156, erc3156, erc-3156, flash loan and flashloan returned zero matches in either set, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc3156-flash-loan-atomic-repayment-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc3156-flash-loan-atomic-repayment-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): maxFlashLoan/flashFee query laws for supported and unsupported tokens, basis-point floor-division fee bounds, monotonicity and floor/remainder characterisation, repayment as principal plus fee, exact five-check admissibility with atomic revert on any failure, success conservation for pool and borrower with other-token locality, the exact own-plus-gain profit threshold, zero-fee penniless neutrality, callback-magic and selector constants, and concrete 9-basis-point examples, assembled as the selected theorem. Design from the published ERC-3156 specification; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the flash-loan accounting skeleton is formalised: tokens, balances, amounts and allowance are abstract naturals (no 160-bit addresses or 256-bit overflow); ERC-3156 leaves the fee formula to the lender, so the basis-point floor fee is the common implementation convention rather than a mandated formula; the callback is modelled only by its return value and a net gain figure, with no reentrancy, token transfer hooks, initiator/data payloads, events or gas; failure is none rather than an EVM revert."
+}
