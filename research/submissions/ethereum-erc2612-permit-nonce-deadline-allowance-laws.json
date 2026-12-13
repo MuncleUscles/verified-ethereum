@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-2612 permit: nonce replay, inclusive deadline and allowance overwrite laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of the ERC-2612 permit accounting skeleton on top of ERC-20 allowances, proved as one conjunction. State is per-owner permit nonces, allowances owner -> spender -> amount, and balances; account 0 is the zero address; a permit carries (owner, spender, value, signedNonce, deadline) plus an abstract signature-validity bit standing for ecrecover of the EIP-712 permit digest returning the owner. (1) Exact admissibility: permit succeeds iff the owner is nonzero, the current time is at most the deadline (boundary inclusive), the signed nonce equals the owner's current nonce, and the signature is valid; at deadline+1 it always fails. (2) Effects: success increments exactly the owner's nonce by one, overwrites allowance[owner][spender] with value (it does not add), leaves every other nonce and allowance pair and all balances unchanged. (3) Replay and ordering: after a successful permit the same signed nonce can never succeed again at any later time or for any spender/value/deadline/signature bit; any stale or future nonce is rejected; two permits signed with consecutive nonces succeed in order (nonce +2, allowance = second value) while presenting the second first fails. (4) Spending: transferFrom succeeds only for a nonzero recipient with amount within both balance and allowance, debits/credits exactly, conserves the owner-plus-recipient total, leaves third accounts and nonces unchanged, is balance-identity for self-transfer, and decrements a finite allowance exactly while the maximal 2^256-1 allowance is infinite and not decremented. (5) End to end: a permit for value immediately enables the spender's transferFrom of any amount <= value covered by the owner's balance, ending with nonce +1, allowance value-amount (finite value) and balances moved by exactly amount. (6) Constants and examples: the Permit type hash 0x6e71edae12b1b97f4d1f60370fef10105fa2faae0126114a169c64845d6126c9 is below 2^256 and maxU256+1 = 2^256; with owner 1 at nonce 5 and balance 80 and account 2 at balance 10, permit at time 100 = deadline for value 50 yields (nonce, allowance, balance) = (6, 50, 80), replay/expired (101)/stale nonce 4/future nonce 6/zero owner/bad signature all fail, permit then transferFrom of 30 yields balances (50, 40), allowance 20 and nonce 6, and a maximal-value permit keeps allowance maxU256 after spending 30.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for word-boundary 2612, erc2612, erc-2612, permit, deadline, allowance, transferfrom and spender; the 14 nonce hits are all leanVM Fiat-Shamir/grinding nonces or a frame-mode nonce sentinel, none a token permit/account nonce, so there is no competing submission. Distinct from results already in this line: the ERC-20 allowance result covers approve/transferFrom by msg.sender with no signature, nonce or deadline; the EIP-712 result covers typed-data hashing and domain separation with no state transition, nonce consumption or allowance write - permit is an application of EIP-712, but the mechanism proved here is the application-layer state machine (signed-nonce equality, +1 consumption killing replay, inclusive deadline expiry, allowance overwrite, then exact spending), not the digest construction; likewise EIP-2/EIP-155 signature-malleability and chain-id replay rules concern transaction signatures, not a per-owner permit nonce counter.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2612",
+      "relationship": "ERC-2612 specifies permit(owner, spender, value, deadline, v, r, s): it sets allowance[owner][spender] to value and increments nonces[owner] by 1 iff blocktime <= deadline, owner is not the zero address, the stored nonce equals the signed nonce, and the secp256k1 signature over the EIP-712 Permit struct is valid; otherwise it reverts. Read for the specification only; no code reused."
+    },
+    {
+      "reference": "https://docs.openzeppelin.com/contracts/5.x/api/token/erc20",
+      "relationship": "OpenZeppelin ERC20Permit documentation cross-checking that permit sets the spender allowance given the owner's signed approval, the signature must use the owner's current nonce, and every successful permit increases that nonce by one, preventing reuse. No code reused."
+    }
+  ],
+  "research_direction": "Ethereum application layer: ERC-2612 permit state machine - nonce replay protection, inclusive deadline, allowance overwrite, exact transferFrom.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2612",
+        "title": "ERC-2612: Permit Extension for EIP-20 Signed Approvals",
+        "authors": [
+          "Martin Lundfall"
+        ],
+        "relationship": "ERC-2612 specifies permit(owner, spender, value, deadline, v, r, s): it sets allowance[owner][spender] to value and increments nonces[owner] by 1 iff blocktime <= deadline, owner is not the zero address, the stored nonce equals the signed nonce, and the secp256k1 signature over the EIP-712 Permit struct is valid; otherwise it reverts. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-2612 states permit sets allowance[owner][spender] to value and increments nonces[owner] by 1 iff blocktime <= deadline, owner is nonzero, the stored nonce equals the signed nonce, and the signature is valid."
+      },
+      {
+        "reference": "https://docs.openzeppelin.com/contracts/5.x/api/token/erc20",
+        "title": "ERC20 | OpenZeppelin Docs",
+        "authors": [
+          "OpenZeppelin contributors"
+        ],
+        "relationship": "OpenZeppelin ERC20Permit documentation cross-checking that permit sets the spender allowance given the owner's signed approval, the signature must use the owner's current nonce, and every successful permit increases that nonce by one, preventing reuse. No code reused.",
+        "priority_evidence": "The OpenZeppelin ERC20Permit documentation states the signature must use the owner's current nonce and every successful permit call increases the owner's nonce by one, preventing a signature being used multiple times."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for word-boundary 2612, erc2612, erc-2612, permit, deadline, allowance, transferfrom and spender returned zero matches in either set, and all 14 nonce matches were leanVM grinding/frame-sentinel topics, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc2612-permit-nonce-deadline-allowance-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc2612-permit-nonce-deadline-allowance-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): exact permit admissibility iff, nonce/allowance/balance effects with locality, replay impossibility for the consumed signed nonce, stale/future nonce rejection, inclusive-deadline boundary, consecutive-nonce sequencing with overwrite, exact transferFrom debit/credit/conservation with finite-vs-maximal allowance decrement, permit-then-spend composition, type-hash constant, and concrete boundary examples, assembled as the selected theorem. Design from the published ERC-2612 specification; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the permit/allowance accounting skeleton is formalised: accounts, amounts, nonces and times are abstract naturals (no 160-bit addresses, 256-bit overflow caps, or block-timestamp semantics beyond the deadline comparison); signature validity is an abstract bit - the EIP-712 digest, domain separator, secp256k1 ecrecover, signature malleability and ERC-1271 contract signers are not modelled, and the signed nonce is passed explicitly whereas on-chain it is read from storage and bound into the digest; the maximal-allowance-is-infinite rule is the common ERC-20 implementation convention, not part of ERC-2612 itself; Approval/Transfer events, front-running/griefing of permit submission, Permit2 and DAI-style bool permits, and gas are not modelled; failure is none rather than an EVM revert."
+}
