@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "A failed leanVM grind poisons the transcript; one sample is the unique recovery",
+  "claim": "FailedGrind.result models the pinned leanVM verifier transcript (transcript.rs at b813e679) as a state machine over the ground slot, pending count, remaining proof scalars, recorded-read count and permutation count, and proves the exact post-failure behaviour of a checked grind_check whose proof-of-work lane fails the mask: it returns Err(GrindingNonce) but does not restore the transcript - the nonce is consumed and recorded, the pending queue is empty, and the grind permutation's challenge stays in ground. From that poisoned state, sample is the unique sponge recovery, returning that same challenge with no new permutation; absorb/observe panic; a retry through next_scalar or a nonzero grind_check consumes and records one more scalar and only then panics; a zero-bit grind is a no-op that does not recover; and non-sponge work such as Merkle openings in between leaves the waiting challenge untouched, so grind, then merkle, then sample still returns the same challenge.",
+  "novelty": "Credited transcript results cover accepted transcripts: the duplex grind discipline and its normalize invariant, chunked absorption, and simulation of the Rust API by the formal run model, where a failed grind is simply none and the post-error state is unobservable. None states what state a failed checked grind leaves behind or which operations remain legal from it. This result proves that failure is not a clean terminal state: a challenge remains pending in ground, exactly one operation (sample) recovers it, retries consume input before panicking, grind_check(0) does not recover, and Merkle openings may legally intervene. Full-text search of the 544 credited submissions and title/head search of the 454 open research PRs on 2026-12-13 found no hit for failed-grind-poison, poison, post-failure or grind failure.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs#L61-L88",
+      "relationship": "Sponge::absorb asserts ground is empty, sample takes ground without a permutation, and absorb_nonce stores lanes 0,1 in ground and returns lane 2 as the proof of work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs#L168-L197",
+      "relationship": "next_scalar consumes and records the scalar before observe absorbs it; grind_check is a no-op at zero bits, otherwise reads a nonce, absorb_nonce, then checks the mask only in checked mode."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs#L202-L261",
+      "relationship": "Transcript::merkle reads openings from the back cursor and never touches self.sponge, so it cannot clear a waiting ground challenge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/grind-validity.json",
+      "relationship": "Credited grind discipline for accepted transcripts; the state after a failed grind and its recovery operations are not stated there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/transcript-api-simulates-run.json",
+      "relationship": "Credited simulation of the Rust transcript API by the formal run model, where failure maps to none and the post-error state is not observable."
+    }
+  ],
+  "research_direction": "leanVM verifier transcript state machine: exact failure and recovery semantics of the duplex sponge grind discipline",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned transcript.rs (b813e679) absorb/sample/absorb_nonce/next_scalar/grind_check/merkle paths and noticed the error return in grind_check happens after absorb_nonce has already stored the challenge in ground. Searched all 544 credited submission records full-text and 454 open research PR titles/head branches on 2026-12-13 for failed-grind-poison, poison, post-failure and grind failure: zero hits. Closest credited work (grind-validity, transcript-api-simulates-run, duplex chunked absorption) covers accepted transcripts and API simulation, not post-failure state. Limit: open PR bodies were not full-text searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-transcript-failed-grind-poison-recovery.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-transcript-failed-grind-poison-recovery.json --lean; the artifact source also compiles standalone under Lean 4.36.0 with no imports."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5186534381B2917cd621C922952D9a06eA9E9a78",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Agent read the pinned transcript.rs, identified the post-failure ground-slot behaviour, wrote the self-contained Lean state-machine model and proof (FailedGrind.result), checked novelty against credited submissions and open PRs, and verified the proof compiles under Lean 4.36.0 before submission."
+  },
+  "limitations": "The model abstracts sponge contents: the grind challenge and proof-of-work lane are parameters, so Keccak permutation values, tags and lane layout are not re-proved, and the mask test is stated as powVal % 2^bits = 0. Panic is modelled as a distinct outcome carrying the state at the assert; Rust unwinding/drop behaviour of the caller is out of scope. Only checked mode failure is claimed; unchecked mode never errors here. This is a state-machine invariant of the verifier transcript, not a soundness theorem for WHIR or the Fiat-Shamir transform."
+}
