@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-5643: subscription NFT renewal base asymmetry, cancel-rebase and authorization laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of ERC-5643 subscription NFTs, proved as one conjunction, with addresses and token ids as Nat and zero as the zero address / nonexistent token. (1) expiresAt and isRenewable succeed iff the token exists and then return the stored expiration and renewability. (2) Authorization is ERC-721 owner-or-approved (owner, per-token approved, or operator, nonzero caller); a stranger can neither renew nor cancel. (3) renewSubscription succeeds, emitting SubscriptionUpdate(tokenId, base+duration), iff the caller is authorized, duration and now fit uint64, renewability holds or the stored expiration is 0, and base+duration does not overflow uint64, where base is now when the stored expiration is 0 and the stored expiration otherwise; effects are exactly the new expiration (at least base, strictly above base for positive duration, unchanged for zero duration), with ownership, approvals, operators, renewability and other tokens untouched. (4) Base asymmetry: a fresh or cancelled subscription (expiration 0) renews from now and ignores a false renewability flag, while a nonzero expiration extends from the old expiry independent of now and requires renewability, so renewing a lapsed subscription by a short duration can leave the new expiration still at or before now; two successive renewals add their durations on the original base. (5) cancelSubscription succeeds, emitting SubscriptionUpdate(tokenId,0), iff authorized; it deletes the expiration to 0 leaving everything else untouched, is idempotent in expiration, and a cancel followed by renewal rebases to the renewal time, escaping both the old expiry and non-renewability. (6) ERC-721 transfer moves ownership and clears the per-token approval but leaves expiration and renewability untouched, and the new owner is authorized. (7) Interface id 0x776ce868 ^ 0x21235083 ^ 0x17c95709 ^ 0xcde317af = 0x8c65f84d, with ERC-721 0x80ac58cd and ERC-165 0x01ffc9a7 inherited and 0xffffffff rejected. (8) Concrete ERC test shape: user 1 owns tokens 1-3; token 1 (no expiration) renewed at 1000 for 2000 expires 3000 with that event; token 2 (expiring 3000) renewed at 2500 for 2000 expires 5000 (extension, not 4500), and renewed at 4000 for 500 expires 3500, still in the past; token 3 (expiring 3000, not renewable) cannot renew, but after cancel to 0 it renews at 4000 for 500 to 4500; stranger renewal/cancel revert, duration 2^64 and overflowing renewal revert, zero-duration fresh renewal sets expiration to now, views on token 99 throw, and transfer of token 2 preserves its 3000 expiration.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 5643, subscription, renewSubscription, cancelSubscription, expiresAt, isRenewable and SubscriptionUpdate, so there is no competing submission. Distinct from the earlier ERC-4907 rental result, which formalises a separate time-limited user role with inclusive expiry boundary and transfer clearing: ERC-5643 has no user role, and its content is the renewal base asymmetry (rebase to now only from expiration 0, otherwise extend the possibly lapsed old expiry), renewability gating only for nonzero expirations, cancel-to-zero rebasing, and uint64 overflow, none of which that result states.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-5643",
+      "relationship": "ERC-5643 extends ERC-721 with subscription NFTs: renewSubscription(tokenId,duration) and cancelSubscription(tokenId) (both payable), expiresAt(tokenId) and isRenewable(tokenId) returning uint64/bool and throwing for an invalid token, SubscriptionUpdate(tokenId,expiration) emitted whenever the expiration changes (0 on cancel), and supportsInterface(0x8c65f84d) required. The reference implementation requires the caller to be owner or approved; on renewal, if the current expiration is 0 the new expiration is uint64(block.timestamp)+duration with no renewability check, otherwise it reverts unless renewable and sets currentExpiration+duration; cancel deletes the expiration. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-721",
+      "relationship": "EIP-721 defines the base non-fungible token whose owner, per-token approval and operator approval ERC-5643 reuses to authorize renewal, cancellation and transfers. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-165",
+      "relationship": "EIP-165 defines supportsInterface interface detection; ERC-5643 requires it to return true for 0x8c65f84d, the XOR of its four function selectors. Read for the specification only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum subscription NFTs: ERC-5643 renewal base asymmetry, renewability gate, cancel-rebase, uint64 overflow.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5643",
+        "title": "ERC-5643: Subscription NFTs",
+        "authors": [
+          "cygaar"
+        ],
+        "relationship": "ERC-5643 extends ERC-721 with subscription NFTs: renewSubscription(tokenId,duration) and cancelSubscription(tokenId) (both payable), expiresAt(tokenId) and isRenewable(tokenId) returning uint64/bool and throwing for an invalid token, SubscriptionUpdate(tokenId,expiration) emitted whenever the expiration changes (0 on cancel), and supportsInterface(0x8c65f84d) required. The reference implementation requires the caller to be owner or approved; on renewal, if the current expiration is 0 the new expiration is uint64(block.timestamp)+duration with no renewability check, otherwise it reverts unless renewable and sets currentExpiration+duration; cancel deletes the expiration. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-5643 (Stagnant, created 2022-09-10) specifies renewSubscription, cancelSubscription, expiresAt, isRenewable, the SubscriptionUpdate event, supportsInterface(0x8c65f84d), and a reference implementation where renewal from expiration 0 uses block.timestamp+duration without a renewability check, renewal from a nonzero expiration requires renewability and adds duration to the old expiration, and cancel deletes the expiration to 0."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-721",
+        "title": "EIP-721: Non-Fungible Token Standard",
+        "authors": [
+          "William Entriken",
+          "Dieter Shirley",
+          "Jacob Evans",
+          "Nastassia Sachs"
+        ],
+        "relationship": "EIP-721 defines the base non-fungible token whose owner, per-token approval and operator approval ERC-5643 reuses to authorize renewal, cancellation and transfers. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-721 is the required base standard of ERC-5643: ownership, approve/getApproved and operator approval determine who may renew, cancel and transfer a subscription NFT."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-165",
+        "title": "EIP-165: Standard Interface Detection",
+        "authors": [
+          "Christian Reitwiessner",
+          "Nick Johnson",
+          "Fabian Vogelsteller",
+          "Jordi Baylina",
+          "Konstantin Kladko",
+          "William Entriken"
+        ],
+        "relationship": "EIP-165 defines supportsInterface interface detection; ERC-5643 requires it to return true for 0x8c65f84d, the XOR of its four function selectors. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-165 interface detection is used by ERC-5643, which mandates supportsInterface(0x8c65f84d) returning true, that id being the XOR of the renewSubscription, cancelSubscription, expiresAt and isRenewable selectors."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 5643, subscription, renewSubscription, cancelSubscription, expiresAt, isRenewable and SubscriptionUpdate returned zero matches in either set, and ERC-5643 is absent from the already-submitted topic list, so the family is unoccupied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc5643-subscription-nft-renewal-cancel-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc5643-subscription-nft-renewal-cancel-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): expiresAt/isRenewable validity; ERC-721 owner/approved/operator authorization and stranger exclusion; renewSubscription success, SubscriptionUpdate event and exact effects with uint64 bounds and overflow; the fresh-versus-extension base asymmetry, renewability gating only for nonzero expirations, the lapsed-renewal trap and additive double renewal; cancel success, event, effects, idempotence and cancel-then-renew rebasing; transfer preservation of the subscription; interface-id selector XOR; and the concrete ERC test shape, assembled as the selected theorem. Design from the published ERC-5643, EIP-721 and EIP-165 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Payment amounts for the payable renew/cancel functions, pricing and refund policy are implementation-specific and not modelled; minting/burning and safe-transfer receiver hooks are not modelled; block.timestamp is a plain Nat with the uint64 fit enforced at renewal rather than modelling the Solidity truncation cast; whether a subscription is 'active' at a given time is left as the expiration comparison, as ERC-5643 defines no active predicate."
+}
