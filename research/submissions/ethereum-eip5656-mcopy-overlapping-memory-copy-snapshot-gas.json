@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-5656 MCOPY: overlapping memory copy snapshot semantics, no-smearing, chunking, 3 + 3-per-word gas",
+  "claim": "Self-contained Lean core formalisation (no imports) of EIP-5656 MCOPY (Cancun), the EVM opcode copying a memory slice within one frame (pops destination offset, source offset, length), modelled with memory as a total Nat-to-Nat function and the copy defined as a snapshot of the source region. Proved as one conjunction: (1) snapshot semantics - destination byte j afterwards equals the pre-copy source byte src+j for every j<len in both overlap directions (shift right by one and shift left by one included), bytes outside the destination region are unchanged, zero-length and self copies are the identity, and copying a region elsewhere and straight back restores the original source bytes; (2) no smearing - the naive forward byte-at-a-time loop that EIP-5656 does not implement repeats the first byte when shifting right by one on the identity memory (positions 1, 2, 4 all read 0) while MCOPY shifts the original slice (position 4 reads 3), so the two differ; (3) chunking - when dst <= src one copy of a+b bytes equals copying the first a bytes then the next b bytes, and a zero-length trailing chunk changes nothing; (4) gas excluding memory expansion - words len = ceil(len/32), copyGas len = 3 + 3*words len, exact values 3/6/6/9/9/99 at 0/1/32/33/64/1024 bytes, copyGas (32*n) = 3+3*n, monotonicity, words len <= w iff len <= 32*w, words len = 0 iff len = 0, len <= 32*words len, splitting a copy never costs less than one copy, a budget bound len <= 32*(budget/3), copies of at most 32 bytes cost at most 6, and copying 30000000 bytes costs at most 2812503; (5) concrete trace on memory i |-> 10*i+7 (copy to offset 100 reads 7/37 at 100/103, offset 104 untouched at 1047, overlapping shifts read 37 and 17, copyGas 4 = 6 and copyGas 100 = 15).",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for 5656, mcopy or selfdestruct-style memory-copy terms; the only memory hits are leanVM memory-bus/columns work and this line's own EVM memory-expansion quadratic gas result, neither of which covers MCOPY semantics. New family relative to the forty results already in this line (code-distance bounds, NTT orthogonality/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix wire codecs, Casper FFG quorum intersection, EIP-1559/EIP-4844 fee markets, DEEP quotient opening, Freivalds, logs Bloom filter, Poseidon2 M4 diffusion, EIP-2/EIP-155 signature canonicality, beacon effective-balance hysteresis, history ring buffer, EVM memory-expansion gas, BLS aggregate rogue-key, fraud-proof bisection, KZG opening binding, Verkle stem/suffix vector commitments, SSZ merkleization generalized indices, beacon swap-or-not shuffle, EIP-150 gas forwarding, EIP-170/EIP-3860 code-size/initcode metering, EIP-2929/EIP-2930 cold-warm access metering, EIP-7623/EIP-7825 calldata floor gas, LMD-GHOST proposer boost, validator churn limit, EIP-1153 transient storage): the MCOPY opcode itself, its snapshot behaviour under overlap, the no-smearing contrast with a forward byte loop, copy chunking, and its 3 + 3-per-word gas.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-5656",
+      "relationship": "Source specification: introduces MCOPY, copying as if through an intermediate buffer so overlapping regions behave as a snapshot, with gas 3 base plus 3 per word copied plus memory expansion. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2929",
+      "relationship": "Background for the warm-access-era gas schedule context of memory opcodes; the 3 + 3-per-word MCOPY price itself is from EIP-5656. Specification text only; no proof reused."
+    }
+  ],
+  "research_direction": "Ethereum execution layer: EIP-5656 MCOPY memory-copy semantics, overlap behaviour and gas metering.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5656",
+        "title": "EIP-5656: MCOPY - Memory copying instruction",
+        "authors": [
+          "EIP-5656 contributors"
+        ],
+        "relationship": "Defines MCOPY stack inputs (destination, source, length), snapshot copy semantics for overlapping regions, and gas as 3 plus 3 per word plus memory expansion, formalised here excluding expansion. No proof code reused.",
+        "priority_evidence": "EIP-5656 specification document."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2929",
+        "title": "EIP-2929: Gas cost increases for state access opcodes",
+        "authors": [
+          "EIP-2929 contributors"
+        ],
+        "relationship": "Gas-schedule background for memory/state access pricing in the Cancun-era EVM. No proof code reused.",
+        "priority_evidence": "EIP-2929 specification document."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for 5656 and mcopy returned zero merged or open matches, and memory/copy hits were leanVM memory-bus work only, confirming no competing MCOPY submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip5656-mcopy-overlapping-memory-copy-snapshot-gas.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip5656-mcopy-overlapping-memory-copy-snapshot-gas.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): memory and snapshot MCOPY definitions, the naive forward byte loop for contrast; snapshot laws (destination reads pre-copy source in both overlap directions, frame property outside the destination, zero-length and self-copy identity, copy-there-and-back restoration); the no-smearing separation from the forward loop on a concrete memory; chunking of a copy into two sequential copies when dst <= src; exact 3 + 3-per-word gas with word-count characterisation, monotonicity, split-copy and budget bounds and concrete values; and a concrete trace, assembled as the selected theorem. Design from EIP-5656; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Memory is modelled as a total Nat-to-Nat function, so byte values are not bounded to 0-255, memory size/expansion and its quadratic gas are excluded (formalised separately in this line), and reading beyond the current memory size expanding it with zeroes is not modelled; chunking is proved only for dst <= src, since sequential chunking genuinely fails for backward-overlapping copies. Only the single-frame copy semantics and base/per-word gas are formalised."
+}
