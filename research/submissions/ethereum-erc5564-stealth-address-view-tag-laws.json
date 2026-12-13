@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-5564: stealth address shared-secret, view-tag filtering and stealth-key laws",
+  "claim": "Lean core formalisation (no imports) of the ERC-5564 stealth-address skeleton (schemeId 1, secp256k1 view tags), as one conjunction. Points are discrete-log scalars modulo the group order; hash h and pubkeyToAddress are abstract; bytes are lists of naturals. (1) Constants: schemeId 1, announcer 0x55649E01B5Df198D18D95b5cc5051630cfD45564, field prime 2^256-2^32-977 above the group order, and 33+33=66. (2) Shared-secret agreement: sender r*P_view and recipient p_view*P_ephemeral coincide, so both hash to the same s_h and tag for any hash. (3) View-tag filtering: the tag (most significant byte of the 32-byte hashed secret) is below 256, equals k exactly on the interval [k*2^248,(k+1)*2^248), the 256 intervals of size 2^248 partition the 2^256 hash space, exactly 1 of 256 tag values matches and 255 mismatch (255/256 skip rate), yet distinct secrets can share a tag: matching is necessary, not sufficient. (4) Stealth keys: the stealth private key p_spend+s_h (modulo the group order) has public scalar P_spend+s_h*G, both are below the group order, distinct hashed secrets mod order give distinct stealth public keys, a 0-mod-order secret degenerates to the spending key, and a valid private key is its own public scalar. (5) Meta-address parsing: length n gives one key for both roles, length 2n splits into first/last n bytes reassembling to the whole, other lengths are rejected, encoding two n-byte keys parses back, and encoding is injective. (6) Metadata layouts: native metadata (tag, 0xeeeeeeee, 20-byte 0xee sentinel, 32-byte amount) and token metadata (tag, 4-byte selector, 20-byte contract, 32-byte amount/id) are each 57 bytes, tag first, fields at specified offsets. (7) Announcement parsing: genuine announcements always pass the view-tag prefilter (no false negatives), failed prefilter proves metadata lacks the genuine tag, checkStealthAddress accepts iff announced equals derived stealth address (hence genuine ones), parsing is prefilter-and-address-check and rejects tag mismatch regardless, and well-formedness (schemeId 1 plus passing tag) is caller-independent; wrong schemeId is never well-formed. (8) Example: spending key 11, viewing key 7, ephemeral key 5 give shared secret 35 on both sides; with a toy hash of tag byte 42 the view tag is 42, stealth private and public scalars are 42*2^248+46, metadata [42,9] passes and [43,9] fails the prefilter, the address check accepts, a 66-byte meta-address of 33-byte keys parses into its halves, 65 bytes is rejected, a 33-byte meta-address serves as both keys, and native metadata has length 57 with head 42.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for stealth, 5564, 6538, view tag, viewtag, meta-address, announcer and ephemeral, so there is no competing submission. Distinct from results already in this line: the EIP-2/EIP-155 and ERC-1271/EIP-6492 results cover ECDSA canonicality and contract signature validation, the EIP-712 result typed-data domain separation, the ERC-2612 result permit allowances, the ERC-20/721/1155 results token transfer conservation and the logs-bloom result filter false positives for event topics; none formalises stealth meta-address parsing, ephemeral/viewing shared-secret agreement, view-tag announcement filtering, or stealth private-key derivation.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-5564",
+      "relationship": "ERC-5564 specifies stealth meta-addresses (length n: one key for both roles; length 2n: first n bytes spending public key, last n viewing public key), schemeId 1 (secp256k1 with view tags), generation via an ephemeral key with shared secret p_ephemeral * P_view hashed to s_h, view tag the most significant byte of s_h, stealth public key P_spend + s_h * G, recipient checking via p_view * P_ephemeral with view-tag skipping, stealth private key p_spend + s_h, and the singleton ERC5564Announcer at 0x55649E01B5Df198D18D95b5cc5051630cfD45564 emitting Announcement(schemeId, stealthAddress, caller, ephemeralPubKey, metadata) with the view tag as the first metadata byte and recommended 57-byte native/token metadata layouts. Read for the specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-6538",
+      "relationship": "ERC-6538 specifies the singleton stealth meta-address registry mapping a registrant and schemeId to stealth meta-address bytes (schemeId 1 being secp256k1 with view tags as in ERC-5564), so senders can look up a recipient's meta-address; the registry itself is not formalised here. Read for the specification only; no code reused."
+    }
+  ],
+  "research_direction": "Ethereum privacy: ERC-5564 stealth addresses, shared-secret agreement, view-tag filtering, meta-address parsing and stealth-key derivation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5564",
+        "title": "ERC-5564: Stealth Addresses",
+        "authors": [
+          "ERC-5564 contributors"
+        ],
+        "relationship": "ERC-5564 specifies stealth meta-addresses (length n: one key for both roles; length 2n: first n bytes spending public key, last n viewing public key), schemeId 1 (secp256k1 with view tags), generation via an ephemeral key with shared secret p_ephemeral * P_view hashed to s_h, view tag the most significant byte of s_h, stealth public key P_spend + s_h * G, recipient checking via p_view * P_ephemeral with view-tag skipping, stealth private key p_spend + s_h, and the singleton ERC5564Announcer at 0x55649E01B5Df198D18D95b5cc5051630cfD45564 emitting Announcement(schemeId, stealthAddress, caller, ephemeralPubKey, metadata) with the view tag as the first metadata byte and recommended 57-byte native/token metadata layouts. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-5564 states that the sender computes the shared secret as p_ephemeral times P_view, hashes it, takes the most significant byte as the view tag, forms P_spend plus s_h times G, and that the recipient recomputes the secret as p_view times P_ephemeral, may skip announcements whose view tag mismatches (255/256 of them), and recovers the stealth private key as p_spend plus s_h."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-6538",
+        "title": "ERC-6538: Stealth Meta-Address Registry",
+        "authors": [
+          "ERC-6538 contributors"
+        ],
+        "relationship": "ERC-6538 specifies the singleton stealth meta-address registry mapping a registrant and schemeId to stealth meta-address bytes (schemeId 1 being secp256k1 with view tags as in ERC-5564), so senders can look up a recipient's meta-address; the registry itself is not formalised here. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-6538 states that its singleton registry stores a stealth meta-address for each registrant and schemeId, with schemeId 1 being the secp256k1 scheme with view tags specified in ERC-5564."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for stealth, 5564, 6538, view tag, viewtag, meta-address, announcer and ephemeral returned zero matches in either set, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc5564-stealth-address-view-tag-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc5564-stealth-address-view-tag-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): discrete-log scalar model modulo the secp256k1 group order, sender/recipient shared-secret and hashed-secret agreement, view-tag interval characterisation with exact 1-of-256 and 255-of-256 filtering counts and a same-tag collision example, stealth-key correspondence, distinctness and degenerate cases, meta-address parsing with round-trip and injective encoding, 57-byte native/token metadata layouts, announcement prefilter/check/parse laws with caller irrelevance, and a concrete spending-11/viewing-7/ephemeral-5 example, assembled as the selected theorem. Design from the published ERC-5564 and ERC-6538 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the protocol skeleton is formalised: curve points are represented by discrete-log scalars modulo the group order, so there is no secp256k1 point arithmetic, compressed-key encoding validity, or ECDH security argument; the hash h and pubkeyToAddress are abstract functions (no keccak256 or address truncation); byte lists are lists of naturals without a <256 bound; the announcer contract's event emission, gas and CREATE2 deployment, the ERC-6538 registry, and the st:eth: address-string format are not modelled."
+}
