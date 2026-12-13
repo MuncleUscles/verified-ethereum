@@ -1,0 +1,61 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "ERC-4337 PackedUserOperation: 128-bit gas packing, 192/64 nonce lanes, validationData, prefund and unused-gas penalty",
+  "claim": "Self-contained Lean core formalisation (no imports) of ERC-4337 (Final) packed EntryPoint arithmetic/byte layout, as one conjunction: (1) accountGasLimits packs verificationGasLimit (high 128 bits) over callGasLimit (low 128 bits) and gasFees packs maxPriorityFeePerGas over maxFeePerGas; division/modulo 2^128 recovers both fields, packing is injective, two uint128 fields fit in 256 bits, every uint256 repacks from its halves, concrete limits 100000/200000, fees 1.5/30 gwei; (2) the semi-abstracted nonce packs a 192-bit key over a 64-bit sequence, is injective and fits in 256 bits, advancing sequence by one increments nonce by one, key unchanged; per-key counters bump only their lane, distinct keys are independent; and makeNonce 1 0 = 18446744073709551616; (3) validationData packs authorizer (160 bits), validUntil (48 bits) and validAfter (48 bits), each field is recovered by shift/mask, packing is injective and fits in 256 bits, 0 is success, 1 is SIG_VALIDATION_FAILED, a zero time window returns the bare authorizer, with concrete 2025/2030 window timestamps extracted exactly; (4) requiredGas is the sum of verification, call, paymaster-verification, paymaster-postOp and preVerification gas, each limit is bounded by the sum, requiredPrefund is that sum times maxFeePerGas and is monotone in the fee, missingAccountFunds is exactly the deposit shortfall below the prefund (zero when covered, deposit plus shortfall equals prefund when not), and the example limits 100000/200000/50000/40000/21000 at 30 gwei give requiredGas 411000 and prefund 12330000000000000 wei (9630000000000000 without a paymaster); (5) the gas price actually paid is min(maxFeePerGas, maxPriorityFeePerGas + baseFee), bounded by both arguments, equal to whichever binds, equal to the fee in the legacy maxFee = maxPriority case, actual cost at that price never exceeds the prefund when gas used stays within requiredGas, and cost plus refund exactly splits the prefund, with 30/1.5 gwei fees pricing at 11.5 gwei under a 10 gwei base fee and capped at 30 gwei under a 40 gwei base fee; (6) the unused-gas penalty is zero while unused execution/postOp gas is at most the 40000 threshold and exactly floor(unused * 10 / 100) above it, the penalty never exceeds a tenth of the unused gas and never pushes charged gas past the limit, with threshold examples penalty(160000,200000)=0, penalty(159999,200000)=4000, penalty(50000,200000)=15000; (7) paymasterAndData splits exactly into paymaster address (20 bytes), paymaster verification gas bytes (16), postOp gas bytes (16) and tail, with those exact lengths and tail length = total - 52 whenever the header is present, a 52-byte value has empty tail, empty means the sender pays, lengths 1..51 are malformed, initCode likewise splits into a 20-byte factory prefix plus data with lengths 1..19 malformed, and a concrete 0xAA paymaster header with postOp limit bytes ending in 1 and tail [0xDE,0xAD] splits as stated.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for 4337, account abstraction, useroperation, userop, entrypoint, bundler, prefund, nonce key, accountgaslimits, preverification, paymasteranddata and packeduseroperation in either set (the single paymaster hit concerns EIP-8141 frame paymasters, a different mechanism). New family relative to the results already in this line (code-distance bounds, NTT/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix codecs, Casper FFG, EIP-1559 base-fee adjustment, DEEP quotient, Freivalds, logs bloom, Poseidon2, EIP-2/EIP-155 signature canonicality, effective-balance hysteresis, history ring buffer, memory-expansion gas, BLS rogue-key, optimistic-rollup bisection, EIP-4844 blob gas, KZG/Verkle, SSZ, shuffle, EOF, return-data, BLAKE2F, BLS12-381 and alt-bn128/modexp precompiles, the EIP-150/170/3860/2929/2930/7623/7825/1153/5656/2565/1014/2200/3529/6780/7/214/145/2718 metering, call-context, deletion, shift and typed-transaction-envelope laws, execution requests, Osaka CLZ/P256VERIFY, LMD-GHOST, validator churn, Altair sync committee and base rewards, Capella withdrawals, EIP-712 typed-data domain separation): ERC-4337 account abstraction itself - PackedUserOperation 128-bit gas/fee packing, the 192/64 semi-abstracted nonce lanes, packed validationData, the five-limit required prefund and missing-funds shortfall, the min(maxFee, priority + baseFee) gas price with refund splitting, the 10%-over-40000 unused-gas penalty, and the paymasterAndData/initCode byte layouts. The EIP-712 result covers typed-data hashing (which ERC-4337 uses for userOpHash, not modelled here); the EIP-1559 result covers base-fee adjustment, not UserOperation pricing; no EIP-7702 delegation is formalised.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4337",
+      "relationship": "Source specification: PackedUserOperation fields with accountGasLimits and gasFees as 16+16-byte concatenations, initCode as factory address plus factoryData or empty, paymasterAndData as paymaster address (20 bytes) plus paymasterVerificationGasLimit (16) plus postOpGasLimit (16) plus paymasterData or empty, the 192-bit key / 64-bit sequence semi-abstracted nonce with per-key sequential validation, packed validationData (authorizer, 6-byte validUntil with 0 infinite, 6-byte validAfter, 1 = SIG_VALIDATION_FAILED), and missingAccountFunds as the amount the account must prefund. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://raw.githubusercontent.com/eth-infinitism/account-abstraction/v0.8.0/contracts/core/EntryPoint.sol",
+      "relationship": "Reference EntryPoint implementation for the accounting constants and formulas formalised here: requiredPrefund = (verification + call + paymasterVerification + paymasterPostOp + preVerification gas) * maxFeePerGas, gas price = min(maxFeePerGas, maxPriorityFeePerGas + baseFee), and the unused-gas penalty of 10 percent (UNUSED_GAS_PENALTY_PERCENT) charged only above the 40000 PENALTY_GAS_THRESHOLD. Implementation read for constants/formulas only; no code reused."
+    }
+  ],
+  "research_direction": "Ethereum account abstraction: ERC-4337 PackedUserOperation packing, semi-abstracted nonce lanes, validationData, prefund and gas accounting.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4337",
+        "title": "ERC-4337: Account Abstraction Using Alt Mempool",
+        "authors": [
+          "Vitalik Buterin",
+          "Yoav Weiss",
+          "Dror Tirosh",
+          "Shahaf Nacson",
+          "Alex Forshtat",
+          "Kristof Gazso",
+          "Tjaden Hess"
+        ],
+        "relationship": "Defines the PackedUserOperation layout, 192/64 nonce, packed validationData, paymasterAndData/initCode encodings and missingAccountFunds formalised here. No proof code reused.",
+        "priority_evidence": "ERC-4337 specification document, Final status, created 2021-09-29, requiring EIP-712 and EIP-7702."
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/eth-infinitism/account-abstraction/v0.8.0/contracts/core/EntryPoint.sol",
+        "title": "EntryPoint.sol (eth-infinitism account-abstraction v0.8.0)",
+        "authors": [
+          "eth-infinitism"
+        ],
+        "relationship": "Reference implementation supplying the required-prefund sum, the min(maxFee, priority + baseFee) gas price, and the 10 percent unused-gas penalty above the 40000 threshold. No code reused.",
+        "priority_evidence": "Tagged v0.8.0 reference EntryPoint source in the eth-infinitism account-abstraction repository."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for 4337, account abstraction, useroperation, userop, entrypoint, bundler, prefund, nonce key, accountgaslimits, preverification, paymasteranddata and packeduseroperation returned zero merged or open matches, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip4337-packed-useroperation-nonce-prefund-gas-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip4337-packed-useroperation-nonce-prefund-gas-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): generic two-field packing with unpack/injectivity/256-bit fit instantiated for accountGasLimits, gasFees and the 192/64 nonce with per-key lane counters, 160/48/48 validationData packing, the five-limit required prefund with missing-funds shortfall, the min(maxFee, priority + baseFee) gas price with cost/refund splitting, the 10%-over-40000 unused-gas penalty threshold law, and the paymasterAndData/initCode byte-layout splitting, assembled as the selected theorem. Design from the ERC-4337 specification and reference EntryPoint constants; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "userOpHash (EIP-712 hashing), signature validation, bundler simulation/reputation rules, stake/deposit management and execution/postOp calls are not modelled; what is proved is the packing arithmetic, nonce-lane independence, prefund/gas-price/refund/penalty inequalities and byte layouts. The paymaster tail may carry the optional paymasterSignature trailer, which is not parsed separately, and the EIP-7702 initCode flag form is not modelled. Arithmetic is over unbounded Nat: the packing results show fields fit in uint256, but overflow of the prefund product itself in the EntryPoint's unchecked Solidity arithmetic for extreme gas limits is not modelled."
+}
