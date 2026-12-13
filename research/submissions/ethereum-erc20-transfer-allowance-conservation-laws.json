@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "ERC-20 transfers and allowances: conservation, atomic transferFrom, infinite-approval and approve-race laws",
+  "claim": "Lean core formalisation (no imports) of the ERC-20 state machine, as one conjunction. Balances map addresses (naturals) to amounts; allowances map (owner, spender) pairs to amounts. transfer moves a from f to t when a <= balance f and otherwise reverts unchanged; approve overwrites one allowance entry; transferFrom atomically requires both balance and allowance, decrementing a finite allowance by exactly the amount spent while the maximal allowance maxUint = 2^256-1 (the conventional infinite approval) is never decremented; increaseAllowance/decreaseAllowance adjust atomically, reverting past the uint256 ceiling or below zero; mint/burn model supply changes. (1) Exact updates: a covered transfer between distinct addresses sets sender to balance-a, recipient to balance+a, leaves every third party unchanged, and preserves the sender+recipient pair sum. (2) Reverts and identities: insufficient balance leaves all balances unchanged; self-transfer (any amount) and zero transfer are the identity. (3) Composition: transferring a from f to t and back restores the original balances exactly, and two same-direction transfers of a and c (a+c covered) equal one transfer of a+c. (4) transferFrom atomicity: on success it is exactly (transfer, spendAllow); failure of the balance guard alone or the allowance guard alone leaves both balances and allowances completely untouched. (5) Finite allowance accounting: spending a of a finite allowance leaves exactly allowance-a and touches no other (owner, spender) entry; two spends a, c with a+c <= allowance <= maxUint leave allowance-(a+c), so cumulative delegated spending is bounded by the approval; a second spend exceeding the remainder reverts leaving the post-first-spend allowance intact. (6) Infinite allowance: with allowance = maxUint, two successive spends of any amounts up to maxUint leave the allowance at maxUint. (7) Approve overwrite and race: approve sets exactly the target entry and no other; spending the whole old finite allowance, re-approving big (finite), and spending big extracts old+big in total and leaves zero, formalising the classic approve race. (8) Atomic adjustment: increaseAllowance within the ceiling adds exactly d and a subsequent decreaseAllowance of d restores the original; increasing past maxUint reverts unchanged; decreaseAllowance within the allowance subtracts exactly d and decreasing below zero reverts unchanged, so the remaining spendable amount is exactly allowance-d. (9) Mint/burn: mint adds exactly a at the recipient and nowhere else; covered burn subtracts exactly a at the sender; mint-then-burn and burn-then-mint (covered) both restore the original balances; uncovered burn reverts unchanged. (10) Concrete tables: balances 100/30 transfer 40 to 60/70 with a third party at 0; transferring 101 from 100 reverts; allowance 50 spends 20 to 30 then 30 to 0; increaseAllowance 50 by 25 gives 75; decreaseAllowance 50 by 60 reverts to 50; mint/burn of 5 on 100 give 105/95.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for erc20, erc-20, allowance, transferfrom and fungible in either set (the only erc/token/approve substring hits are leanVM hypercube/openingTokens and EIP-8141 frame-approval results, unrelated families). New family relative to the results already in this line (code-distance bounds, NTT/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix codecs, Casper FFG, EIP-1559, DEEP quotient, Freivalds, logs bloom, Poseidon2, signature canonicality, effective-balance hysteresis, history ring buffer, memory-expansion gas, BLS rogue-key, optimistic-rollup bisection, blob gas, KZG/Verkle, SSZ, shuffle, EOF, return-data, precompile and EIP metering/call-context/deletion/shift/envelope laws, execution requests, Osaka CLZ/P256VERIFY, LMD-GHOST, validator churn, Altair sync committee and base rewards, Capella withdrawals, EIP-712, ERC-4337, JUMPDEST analysis, beacon slashing, ERC-165, EIP-1967 proxy slots and ERC-4626 vault rounding): the ERC-20 balance/allowance state machine itself - transfer conservation and composition, atomic transferFrom, finite vs infinite (2^256-1) allowance accounting, the approve race, and atomic increase/decrease allowance.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-20",
+      "relationship": "EIP-20 specification of the fungible token standard: balanceOf, transfer, transferFrom, approve and allowance semantics formalised here. Specification read for state-transition semantics only; no code or proof reused."
+    },
+    {
+      "reference": "https://docs.openzeppelin.com/contracts/5.x/api/token/erc20",
+      "relationship": "OpenZeppelin ERC20 implementation documentation: infinite (max uint256) allowance not decremented by transferFrom, and increaseAllowance/decreaseAllowance atomic adjustment. Read for these conventions only; no code reused."
+    }
+  ],
+  "research_direction": "Ethereum token standards: ERC-20 transfer conservation, atomic transferFrom, finite/infinite allowance, approve-race and allowance-adjustment laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-20",
+        "title": "EIP-20: Token Standard",
+        "authors": [
+          "EIP-20 authors"
+        ],
+        "relationship": "Specification of transfer/transferFrom/approve/allowance semantics, formalised here as balance and allowance state transitions with revert-on-insufficient guards. No code reused.",
+        "priority_evidence": "EIP-20 defines transferFrom as moving tokens from an owner using the allowance mechanism, throwing if the allowance or balance is insufficient."
+      },
+      {
+        "reference": "https://docs.openzeppelin.com/contracts/5.x/api/token/erc20",
+        "title": "OpenZeppelin Contracts ERC20 API",
+        "authors": [
+          "OpenZeppelin"
+        ],
+        "relationship": "Documentation of the infinite-allowance convention and increaseAllowance/decreaseAllowance, formalised here as spendAllow/increaseAllow/decreaseAllow. No code reused.",
+        "priority_evidence": "OpenZeppelin's ERC20 does not decrement an allowance set to the maximum uint256 value, and provides increaseAllowance/decreaseAllowance to avoid the approve race condition."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for erc20, erc-20, allowance, transferfrom and fungible returned zero merged or open matches, and erc/token/approve hits were unrelated leanVM/EIP-8141 results, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc20-transfer-allowance-conservation-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc20-transfer-allowance-conservation-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): pointwise transfer update/conservation/composition laws, transferFrom atomicity on both guards, finite allowance decrement and cumulative-spend bound, infinite-allowance persistence, approve overwrite and the approve-race extraction total, atomic increase/decrease allowance with ceiling/floor reverts and restoration, mint/burn exactness and cancellation, and the concrete balance/allowance tables, assembled as the selected theorem. Design from the EIP-20 specification and OpenZeppelin's published ERC20 conventions; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the ERC-20 balance/allowance arithmetic is formalised: addresses are abstract naturals (the zero address is not special-cased), amounts are naturals with the uint256 ceiling enforced only where stated (allowance increase), and events, decimals/metadata, safe-transfer receiver hooks (not part of ERC-20), fee-on-transfer or rebasing token variants, reentrancy, and actual contract bytecode are not modelled. Mint/burn are supply-change models, not part of the EIP-20 interface. The infinite-allowance and increase/decrease conventions follow OpenZeppelin rather than EIP-20 itself."
+}
