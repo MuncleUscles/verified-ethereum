@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-1153 transient storage: transaction-scoped lifecycle, persistent-storage isolation, reentrancy guard, flat 100-gas metering",
+  "claim": "Self-contained Lean core formalisation (no imports) of EIP-1153 transient storage (Cancun): a per-contract slot-to-word store (Nat keys/values modelling 256-bit slots/words) that starts empty (every slot 0) each transaction, is discarded at end of transaction, never touches persistent storage, and whose TLOAD/TSTORE opcodes each cost a flat 100 gas. Proved as one conjunction: (1) slot algebra - fresh reads are 0, a written slot reads back exactly, other slots are unchanged, last write wins, writing 0 clears, writes to distinct slots commute, rewriting the same value is idempotent; (2) transaction lifecycle - end-of-transaction zeroes every slot, a second transaction starts empty regardless of the first transaction's writes, and in the paired (persistent, transient) account state both TSTORE and end-of-transaction leave the persistent component untouched; (3) operation sequences - executing a concatenation is executing the parts in order, a sequence with no write to slot k leaves k unchanged (frame property), a sequence ending in TSTORE k v leaves v at k whatever came before, and a trailing TLOAD changes nothing; (4) reentrancy guard - the standard transient lock (acquire iff slot is 0, setting it to 1) succeeds exactly once, a second acquire fails and changes nothing, release re-arms it, and the depth-counter variant increments on entry, entry-then-exit restores the original depth, and exit at depth 0 saturates instead of underflowing; (5) gas - TLOAD and TSTORE each cost exactly 100, an n-operation sequence costs exactly 100*n, fits budget B iff n <= B/100, the load/store-1/store-0 guard cycle costs exactly 300, and a 30000000-gas budget admits at most 300000 transient operations; (6) concrete trace - slots 7/9 written 42/5 read back 42/5 with slot 8 reading 0, end-of-transaction clears slot 7, and the guard on slot 0 goes acquire/fail/release/acquire.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for 1153, transient, tstore, tload or reentrancy in either set. New family relative to the thirty-nine results already in this line (code-distance bounds, NTT orthogonality/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix wire codecs, Casper FFG quorum intersection, EIP-1559/EIP-4844 fee markets, DEEP quotient opening, Freivalds, logs Bloom filter, Poseidon2 M4 diffusion, EIP-2/EIP-155 signature canonicality, beacon effective-balance hysteresis, history ring buffer, EVM memory gas, BLS aggregate rogue-key, fraud-proof bisection, KZG opening binding, Verkle stem/suffix vector commitments, SSZ merkleization generalized indices, beacon swap-or-not shuffle, EIP-150 gas forwarding, EIP-170/EIP-3860 code-size/initcode metering, EIP-2929/EIP-2930 cold-warm access metering, EIP-7623/EIP-7825 calldata floor gas, LMD-GHOST proposer boost, validator churn limit): the transaction-scoped transient-storage state itself, its isolation from persistent storage, sequence frame/last-write laws, the transient reentrancy guard, and flat warm-access metering.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-1153",
+      "relationship": "Source specification: introduces TLOAD/TSTORE transient storage, discarded at the end of the transaction, each costing the 100-gas warm-access price, and motivates the reentrancy-lock use case formalised here. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2929",
+      "relationship": "Source specification for the warm storage-access cost (100 gas) that EIP-1153 adopts as the flat TLOAD/TSTORE price formalised here. Specification text only; no proof reused."
+    }
+  ],
+  "research_direction": "Ethereum execution layer: EIP-1153 transient storage semantics, transaction lifecycle and gas metering.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1153",
+        "title": "EIP-1153: Transient storage opcodes",
+        "authors": [
+          "EIP-1153 contributors"
+        ],
+        "relationship": "Defines TLOAD/TSTORE, per-transaction lifetime with clearing at transaction end, 100-gas cost, and the reentrancy-lock motivation formalised here. No proof code reused.",
+        "priority_evidence": "EIP-1153 specification document."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2929",
+        "title": "EIP-2929: Gas cost increases for state access opcodes",
+        "authors": [
+          "EIP-2929 contributors"
+        ],
+        "relationship": "Defines the 100-gas warm-access cost adopted by EIP-1153 for TLOAD/TSTORE. No proof code reused.",
+        "priority_evidence": "EIP-2929 specification document."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for 1153, transient, tstore, tload and reentrancy returned zero merged or open matches, confirming no competing transient-storage submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip1153-transient-storage-transaction-scoped-lifecycle.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip1153-transient-storage-transaction-scoped-lifecycle.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): transient store, TLOAD/TSTORE and end-of-transaction definitions; slot algebra (fresh-zero, read-back, frame, last-write-wins, clear-on-zero, distinct-slot commutation, idempotence); transaction lifecycle with second-transaction independence and persistent-component isolation in the paired account state; operation-sequence composition, no-write frame property and trailing-write/trailing-load laws; the transient reentrancy guard (acquire-once, failed re-acquire is a no-op, release re-arms) and saturating depth counter; flat 100-gas metering with exact sequence cost, budget characterisation and concrete bounds; and a concrete trace, assembled as the selected theorem. Design from EIP-1153 and EIP-2929; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Slots and words are modelled as Nat rather than 256-bit words, so overflow/wraparound is not modelled; call-frame scoping within a transaction (transient storage shared across internal calls to the same contract, per-contract separation, and revert journaling of TSTORE) is not modelled - only the single-contract store, its transaction lifecycle, sequence laws, guard pattern and gas are formalised."
+}
