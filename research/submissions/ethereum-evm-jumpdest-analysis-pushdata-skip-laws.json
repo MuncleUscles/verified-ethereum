@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EVM JUMPDEST analysis: PUSH-data skipping scanner, sorted valid destinations, composition laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of the EVM valid-jump-destination analysis, proved as one conjunction: (1) the immediate-data width pushWidth(op) is at most 32, is positive exactly for PUSH1..PUSH32 (0x60..0x7f), recovers the opcode as op = 0x5f + pushWidth(op) on that range and is zero elsewhere, with opcode order JUMP 0x56 < JUMPI 0x57 < JUMPDEST 0x5b < PUSH0 0x5f < PUSH1 0x60 <= PUSH32 0x7f, concrete widths [pushWidth(0x5f,0x60,0x61,0x7f,0x5b,0x56,0x57,0x00)] = [0,1,2,32,0,0,0,0] and gas JUMPDEST=1 < JUMP=8 < JUMPI=10; (2) the two-state scanner (offset, remaining push-data skip, code) satisfies its equations: empty code yields no destinations, a positive skip state consumes one byte silently, a boundary 0x5b records its offset, and any other boundary opcode enters skip state with its push width; (3) every recorded destination lies inside the code (i <= d < i + length from start offset i), the output is strictly increasing, duplicate-free and no longer than the code; (4) skipping s bytes that are present equals restarting at offset i+s past them, while a positive skip covering the whole remaining code records nothing; (5) shifting the start offset by t shifts every destination by exactly t; (6) scanning a concatenation composes through the residual skip state skipAfter left by the first part, which is at most max s 32 from skip state s and at most 32 from a boundary start; (7) PUSHk data is fully hidden for 1<=k<=32: dests((0x5f+k) :: (data ++ rest)) = scan(1+k,0,rest) for any k data bytes, so push data alone has no valid destination at all, a 0x5b immediately after the data is the unique new destination [1+k], and a truncated push with fewer than k data bytes records nothing and leaves residual skip k - length(data); (8) a head JUMPDEST makes 0 valid and destinations of 0x5b::rest are exactly 0 or the destinations of rest scanned from offset 1; (9) n bare JUMPDEST bytes give exactly dests(replicate n 0x5b) = range n of length n; (10) concrete table: dests[]=[], dests[0x5b]=[0], dests[0x5b,0x5b,0x5b]=[0,1,2], dests[0x60,0x5b]=[] (0x5b hidden in PUSH1 data, so 1 is not valid), dests[0x60,0x5b,0x5b]=[2], dests[0x61,0x5b,0x5b,0x5b]=[3], dests[0x5f,0x5b]=[1] (PUSH0 hides nothing), dests[0x56,0x57,0x5b]=[2], truncated dests[0x60]=dests[0x61,0x5b]=[], dests[0x60,0x5b,0x56,0x5b,0x61,0x5b,0x5b,0x5b]=[3,7] and PUSH32 over 32 hidden 0x5b bytes gives [33].",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for jumpdest, valid destination, control flow, 0x5b and scanner in either set; the 22 jump, 9 push and 7 opcode hits are all leanVM/leanISA instruction-row results (plus one EIP-8298 SETCODEFROM title), none formalising EVM bytecode destination analysis. New family relative to the results already in this line (code-distance bounds, NTT/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix codecs, Casper FFG, EIP-1559 base-fee adjustment, DEEP quotient, Freivalds, logs bloom, Poseidon2, EIP-2/EIP-155 signature canonicality, effective-balance hysteresis, history ring buffer, memory-expansion gas, BLS rogue-key, optimistic-rollup bisection, EIP-4844 blob gas, KZG/Verkle, SSZ, shuffle, EOF, return-data, the BLAKE2F, BLS12-381, alt-bn128, modexp, P256VERIFY and legacy hash/identity precompiles, the EIP-150/170/3860/2929/2930/7623/7825/1153/5656/2565/1014/2200/3529/6780/7/214/145/2718 metering, call-context, deletion, shift and typed-transaction-envelope laws, execution requests, Osaka CLZ, LMD-GHOST, validator churn, Altair sync committee and base rewards, Capella withdrawals, EIP-712 typed-data domain separation and ERC-4337 account abstraction): the JUMPDEST validity analysis itself - push-width characterisation, the offset/skip scanner equations, in-bounds strictly-increasing duplicate-free output, skip/shift/concatenation composition through the residual skip state, complete hiding of PUSHk data including truncated pushes, and the bare-JUMPDEST range law.",
+  "prior_art": [
+    {
+      "reference": "https://raw.githubusercontent.com/ethereum/go-ethereum/master/core/vm/analysis.go",
+      "relationship": "Reference client jump-destination analysis: codeBitmap scans bytecode and skips the immediate bytes of PUSH1..PUSH32 so 0x5b bytes inside push data are not marked as valid destinations. Implementation read for the skipping semantics only; no code reused."
+    },
+    {
+      "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+      "relationship": "Ethereum Yellow Paper defining the valid jump destination set (JUMPDEST bytes at instruction boundaries, excluding push data), the JUMP/JUMPI/JUMPDEST/PUSH opcode values and their gas costs formalised here. Specification read only; no proof reused."
+    }
+  ],
+  "research_direction": "EVM bytecode control flow: valid JUMPDEST destination analysis, PUSH immediate-data skipping and scanner composition laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://raw.githubusercontent.com/ethereum/go-ethereum/master/core/vm/analysis.go",
+        "title": "core/vm/analysis.go (go-ethereum)",
+        "authors": [
+          "go-ethereum contributors"
+        ],
+        "relationship": "Reference jumpdest bitmap analysis supplying the PUSH1..PUSH32 immediate-data skipping semantics formalised by the scanner. No code reused.",
+        "priority_evidence": "go-ethereum reference client analysis.go: codeBitmap skips PUSH immediate data when marking jump destinations."
+      },
+      {
+        "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+        "title": "Ethereum Yellow Paper",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Specification of the valid jump destination set, JUMP/JUMPI/JUMPDEST/PUSH0..PUSH32 opcode values and JUMPDEST/JUMP/JUMPI gas costs. No proof code reused.",
+        "priority_evidence": "Yellow Paper valid-jump-destination definition: 0x5b at instruction boundaries only, never in PUSH data."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for jumpdest, valid destination, control flow, 0x5b and scanner returned zero merged or open matches, and all jump/push/opcode hits are leanVM/leanISA rows, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-evm-jumpdest-analysis-pushdata-skip-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-evm-jumpdest-analysis-pushdata-skip-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): push-width characterisation, the offset/skip destination scanner and residual skip state, in-bounds strictly-increasing duplicate-free output bounds, skip/shift/concatenation composition laws, complete PUSHk data hiding including truncated pushes, the head-JUMPDEST characterisation, the bare-JUMPDEST range law and the concrete bytecode table, assembled as the selected theorem. Design from the Yellow Paper destination definition and reference client analysis semantics; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the destination analysis layer is formalised: JUMP/JUMPI execution, stack effects, invalid-destination exceptional halting and gas charging during execution are not modelled beyond the three gas constants. Bytecode is a list of unbounded Nat bytes rather than a bounded byte type, so opcode values above 0xff are treated as ordinary non-push, non-JUMPDEST bytes. EOF (EIP-3540) code sections, which forbid JUMPDEST-based control flow in favour of relative jumps, are not modelled."
+}
