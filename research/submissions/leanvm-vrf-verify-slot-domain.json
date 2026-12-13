@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verify_vrf_proof accepts every u64 slot: exact acceptance domain, routing by slot mod 2^31, leaf binds all 64 bits",
+  "claim": "A Lean-checked defect characterization of the public verifier entry point verify_vrf_proof(root, slot: u64, proof) of leanVM's Rust crate lean_vrf (pinned d3228718, crates/lean_vrf/src/lib.rs L229-237), which performs no slot < 2^31 range check although VRF_TREE_DEPTH = 31 (L30) and layer (L214-221) makes VrfKey::new/pruned reject every range ending above 2^31. For every hash H, secret and 31 siblings, the selected theorem LeanVrfSlotDomain.verify_vrf_proof_slot_domain proves: (1) exact acceptance domain - a u64 slot verifies against a root iff the root is the fold of its full-width LE64 leaf along slot mod 2^31, so every slot below 2^64 has an accepting root with no range check anywhere; (2) the minimal out-of-range witness slot = 2^31 is accepted for the root folded with routing 0; (3) its leaf input differs from slot 0's, because LE64 is injective below 2^64 (proved byte by byte), so routing collides across the congruence class while leaf binding does not; (4) layer s e = none whenever e > 2^31, so no VrfKey can be built for the domain the verifier accepts. Fix: reject slot >= 1<<31 at the top of verify_vrf_proof.",
+  "novelty": "The out-of-range acceptance was noted in prose as Result 2 of the research note leanvm-ethlib-vrf-conformance on this track, with a Python stand-in check; no formal record proves it. Credited pr-93 (leanvm-lean-vrf-tree) proves pruned keys open their in-range slots and same-slot binding, explicitly restricting to slots below 2^31, and pr-110 covers cache reload; neither characterizes the verifier's acceptance domain outside that range. This record formalizes the defect at the supported public entry point with the minimal witness 2^31, the exact iff acceptance characterization for all u64 slots, full-width leaf injectivity, and the layer-side domain rejection, none of which is in pr-93, pr-110 or the note's appendix. Open PRs against research matching vrf were rechecked on 2026-12-13: only #804 (EIP-8530 deposit-key/VRF-root), a different topic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+      "relationship": "The Rust verifier entry point, tree depth, leaf input and layer domain check transcribed and characterized; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "path_fold and hash_pair, which verify_vrf_proof calls for the 31-sibling fold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/93",
+      "relationship": "Credited leanvm-lean-vrf-tree: in-range pruned-key openings and same-slot binding for slots below 2^31; its transcription conventions are followed, no proof reused."
+    },
+    {
+      "reference": "research/notes/leanvm-ethlib-vrf-conformance.md (this track, Result 2)",
+      "relationship": "Prose note identifying the missing slot range check with a Python stand-in; this record is its Lean-checked formalization with exact domain characterization."
+    }
+  ],
+  "research_direction": "Conformance defect at a supported verifier entry point: lean_vrf verify_vrf_proof slot domain vs the 2^31-slot tree specification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+        "title": "leanVM lean_vrf (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The verifier entry point and domain clauses transcribed and characterized; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-13."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+        "title": "leanVM keccak256 helpers, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "path_fold and hash_pair transcribed for the routing characterization.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-13."
+      }
+    ],
+    "discovery_basis": "Surveyed credited lean_vrf records and the track research note for the one verifier behavior left unformalized: acceptance outside the 2^31 specification domain, a supported-entry-point defect under the 2026-12-13 changelog rules with minimal witness slot = 2^31."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-vrf-verify-slot-domain.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-vrf-verify-slot-domain.json, then the hosted pnp preflight PR_NUMBER --wait for the run of LeanVrfSlotDomain.verify_vrf_proof_slot_domain. Source is core Lean 4.36.0 with no imports; axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD050b308155455c6040B3f4D7fAc5dCC7a0eE92e",
+    "contributions": "Target selection, statement and Lean proof by the contributor with an AI agent; compiled locally with Lean 4.36.0 (core only, no Mathlib import), axioms checked.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, following pr-93's conventions, not a hax or Aeneas extraction; fidelity is by inspection against the pinned commit. H is abstract: nothing is claimed about Keccak-256 itself, and no collision disjunct is used - leaf-input distinctness is unconditional below 2^64. Slots are naturals; the u64 bound slot < 2^64 is explicit in the acceptance clause, and le 8 truncates exactly as u64::to_le_bytes. The defect's existence was previously noted in prose on this track (leanvm-ethlib-vrf-conformance Result 2); the contribution claimed is the Lean-checked exact characterization, not first discovery. Whether downstream consensus code can be made to present an out-of-range slot is out of scope; the claim is the verifier/spec domain mismatch at the public entry point."
+}
