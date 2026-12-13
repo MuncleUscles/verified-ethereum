@@ -1,0 +1,10 @@
+{
+  "dependencies": [],
+  "imports": [
+    "Statement.Verifier.Multilinear",
+    "Statement.Field"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nset_option autoImplicit false\n\nopen LeanVM.Parameters\nopen LeanVM.Protocol.Verifier\n\nnamespace LeanVmKToNat\n\n/-- The leanVM verifier's `K = GF(2^64)` wire encoding is exact: `K.ofBits`\nreduces its integer argument modulo `2^64` and `kToNat` reads the 64\npolynomial-basis bits back as a natural number, so `ofBits` inverts `kToNat`\nand `kToNat` inverts `ofBits` up to the exact `2^64` wrap; the same holds for\nthe `UInt64` lane encoding `K.ofLane` / `K.lane`. This pins the exact\nfield-element encoding the verifier's challenge sampling reads, since `eToNat`\nis built from `kToNat` on the two `E` limbs. The proof uses only the pinned\nBF64 `BitVec` round-trips and core `BitVec` lemmas. -/\ntheorem ktonat_exact :\n    (∀ a : K, K.ofBits (kToNat a) = a) ∧\n    (∀ n : ℕ, kToNat (K.ofBits n) = n % 2 ^ 64) ∧\n    (∀ n : ℕ, n < 2 ^ 64 → kToNat (K.ofBits n) = n) ∧\n    (∀ a : K, K.ofLane (K.lane a) = a) ∧\n    (∀ w : UInt64, K.lane (K.ofLane w) = w) := by\n  refine ⟨?_, ?_, ?_, ?_, ?_⟩\n  · intro a\n    have h : BitVec.ofNat 64 a.toBitVec.toNat = a.toBitVec := by simp\n    simp only [kToNat, K.ofBits, h, BF64.ofBitVec_toBitVec]\n  · intro n\n    simp only [kToNat, K.ofBits, BF64.toBitVec_ofBitVec, BitVec.toNat_ofNat]\n  · intro n hn\n    have h : kToNat (K.ofBits n) = n % 2 ^ 64 := by\n      simp only [kToNat, K.ofBits, BF64.toBitVec_ofBitVec, BitVec.toNat_ofNat]\n    rw [h, Nat.mod_eq_of_lt hn]\n  · intro a\n    simp only [K.ofLane, K.lane, UInt64.toBitVec_ofBitVec, BF64.ofBitVec_toBitVec]\n  · intro w\n    simp only [K.ofLane, K.lane, BF64.toBitVec_ofBitVec, UInt64.ofBitVec_toBitVec]\n\nend LeanVmKToNat\n",
+  "theorem": "LeanVmKToNat.ktonat_exact",
+  "version": 2
+}
