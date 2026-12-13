@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's WHIR config arithmetic never wraps: derive_config runs clean on every shape and verify_whir's per-level shifts stay in range",
+  "claim": "Two Lean theorems for leanVM at commit b813e679 (the commit this track pins), Mathlib only, no dependency. `derive_config_arith_safe`: a line-cited transcription of `derive_config`'s loop (whir.rs L66-88, loop L71-81) in which every usize `-` and `+` that would wrap makes the run fail (`sub?`, `add?`), for every shape `whir_queries` admits (log_n in [16, 30], log_inv_rate in [1, 4]) returns `some`, so no subtraction underflows and no addition reaches 2^64, and it returns the closed form: with k = (log_n - 8) / 4, folds 6 followed by k fours and log_inv_rates r, r + 3, ..., r + 3k; every loop turn has at least 6 variables left, so `min 4 remaining` is exactly 4; the residual left in clear is in [2, 5]; the ladder has k + 1 levels, between 3 and 6; no rate exceeds 19. `whir_level_arith_safe`: at every level l <= k, the alphas pushed so far are 6 + 4l, so `mu = log_n - alphas.len()` (L264) does not underflow and is log_n - 6 - 4l, at least 6 below the final level and in [2, 5] at it; the exponent of `block_length = 1 << (mu + level_rate)` (L267) is log_n + r - 6 - l, in [9, 28], so the shift is far below 64 and `log2_strict`'s depth is positive; in `sample_queries` (L95-107) `per_word = 128 / depth` is at least 4, so the `while result.len() < count` loop always gains, and every `chunk * depth` shift of the 128-bit sample is below 128. Supporting lemmas: `loop_run`, `take_foldsAt`, `foldsAt_getElem?`, `ratesAt_getElem?`. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Incremental, and it says so. The closed-form ladder is already proved for the Lean specification in merged pr-1011 ('WHIR ladder geometry is exact: subsequent folds are all 4, rates step by 3, residual in [2,5]') and pr-461; this record does not claim it as new there. What is new is the Rust side's integer arithmetic, which accepted records leave to inspection: pr-115 (derive_config refines the Lean ladder) states 'the no-underflow and no-overflow facts for usize are by inspection, not conjuncts'; the merged whir-level-loop record models the underflow of `log_n - alphas.len()` 'as failure (never reached)' without proving it is never reached; pr-175 needs `mu < 64` for its `1 << i` shifts and says 'call sites are not claimed'. Here the wrap-freedom of derive_config is a theorem, and `mu`, the block-length exponent and sample_queries' per_word and chunk shifts are bounded at every level of every admitted shape. Checked on 2026-12-13 by listing the title and body of every open, merged and closed PR on verified-ethereum (1,827) and searching the Lean sources of 328 open and all merged artifacts for deriveConfig, derive_config, whirQueries, ladderWith, logInvRates and RESIDUAL_MAX_LOG: the nine hits are the refinement and geometry records above, the verify_whir simulation records, and open pr-1089 (transcript accounting for the Lean verifier); none states or proves the Rust arithmetic. It does not touch the open verify_whir level-tail PRs (hN, hF) or the RMFE work.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/whir.rs",
+      "relationship": "derive_config (L66-88), the constants (L11-30), verify_whir's mu and block_length (L264-267) and sample_queries (L95-107) transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+      "relationship": "MIN_STACKED_LOG and MAX_STACKED_LOG (L93-94), the shapes whir_queries admits."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1011",
+      "relationship": "Merged. The closed-form ladder for the Lean specification; this record proves the Rust arithmetic, not that."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/461",
+      "relationship": "Merged. The terminal ladder geometry of the Lean specification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/115",
+      "relationship": "Merged. Rust derive_config refines the Lean ladder; leaves the usize no-underflow and no-overflow facts to inspection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/175",
+      "relationship": "Merged. Needs mu < 64 for its shifts; call sites not claimed. The bounds proved here supply mu in [2, 24] at the call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/200",
+      "relationship": "Merged. verify_whir level loop; models the underflow of log_n - alphas.len() as failure."
+    }
+  ],
+  "research_direction": "Integer-range side conditions of leanVM's Rust verifier that refinement proofs leave to inspection: the WHIR config and its shifts",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/whir.rs",
+        "title": "leanVM verifier whir.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The arithmetic proved wrap-free; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission; read on 2026-12-13."
+      }
+    ],
+    "discovery_basis": "Found by reading the limitations of merged pr-115, the whir level-loop record and pr-175: each leaves a usize no-underflow, no-overflow or shift-range fact of derive_config or its call sites to inspection. Searched all 1,827 PR titles and bodies and the Lean sources of 328 open and all merged artifacts on 2026-12-13 for a proof of it; none."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/whir-config-arith-safe.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/whir-config-arith-safe.json --lean. Axioms: propext, Classical.choice, Quot.sound. Locally: lake env lean on the artifact source, Lean 4.36.0 and Mathlib fc4f59e5."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC0b375B75eAc118b2743D3Edc944Cd73dC39eE43",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "unspecified",
+      "harness": "arc-studio"
+    },
+    "contributions": "Target selection, overlap search, transcription, statement and Lean proof written by an AI agent working for the wallet owner; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked. The Rust is upstream's."
+  },
+  "limitations": "Hand transcription of derive_config's loop and the constants; fidelity is by inspection of the cited lines. The query table `WHIR_QUERIES` is not transcribed, so the final `require(queries.len() == folds.len())` is not covered (pr-115 covers it for every table); the fuel n + 1 is a proof device, shown sufficient. usize is a natural number with each wrap made a failure, so the theorems are the absence of wrap-around, not a model of wrapping. The call-site facts are the arithmetic of L264-267 and of sample_queries' per_word and chunk shifts read off the closed form; the rest of verify_whir (its indexing into `point`, `alphas` and `folds`, and the transcript's own bounds) is not claimed. Nothing is claimed about WHIR soundness or the query counts."
+}
