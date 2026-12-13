@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for finalEvals in MuncleUscles/verified-ethereum (total=0) and leanEthereum/leanVM (total=0) re-run 2026-12-13 immediately before filing, comparison of the pinned Lean finalEvals getD-0 default against the Rust tables.rs column-height assert, generalisation to the exact length/entry law, Lean proof and this record. Upstream issue filed by inescz-cyber before this PR, as the model-bug rule requires. No deployed impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.Table, and pins the exact out-of-envelope behaviour of finalEvals (formal/Statement/Prover/Table.lean:131-132), documented as a table's column evaluations at the end: each folded column's one entry. The definition is F.toList.map (fun col => col.getD 0 0), so it never checks that a folded column has exactly one entry: (1) for every F, (finalEvals F).length = F.size, and entry i is (F[i]?).map (fun col => col.getD 0 0), i.e. always one scalar per column whatever the column's length; (2) for all a b c, finalEvals #[#[], #[a, b], #[c]] = [0, a, c]: the empty column, which has no entry at all, is assigned the fabricated evaluation 0, and the tail entry b of the second column is silently dropped; (3) for all a b, finalEvals #[#[a]] = finalEvals #[#[a, b]] and finalEvals #[#[], #[a]] = finalEvals #[#[0], #[a]]: a column that failed to fold to one entry, and a column that is missing entirely, are indistinguishable on the wire from genuine one-entry columns. The caller tableEvals/tableFast (Table.lean:135-136,164-172) sends exactly this list as every table's column evaluations, so the fabricated zero is what a verifier reading one scalar per column would consume. The Rust code at the same pin makes a wrong-length column inexpressible instead: crates/stable_prover/lean_vm_core/src/tables.rs:231-235 asserts a table's rows fit its cube and assert_eq!(column.len(), self.height) for every column window, so an empty or over-long column panics rather than being read as 0 or truncated. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1170. No deployed impact is claimed: in the real prover flow tableInit builds fixed-width columns and tableFold folds active tables down to one entry before tableEvals is sent, so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws plus witnesses, not only at witnesses. Framing is finalEvals only; tableEvals itself is not claimed.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-finalevals-fabricated-zero-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: Open-Mathematics-Check preflight (6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Artifact imports only Statement.Prover.Table, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact finalEvals fabricated-zero laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned finalEvals definition itself, for an arbitrary array of folded columns; framing is finalEvals only and no claim is made about tableEvals beyond it being the caller that sends finalEvals output. In the real flow tableInit builds each table's columns at fixed width and tableFold folds active tables to one entry before tableEvals is sent by tableFast, so no live prover or soundness consequence is claimed. The defect is envelope-only: the exactly-one-entry precondition is enforced by construction in the fold and by the column.len() == height assert in Rust tables.rs, but not in the Lean definition, whose getD 0 0 default fabricates a zero for an empty column and drops every entry past index 0. The suggested upstream fixes, taking each column as a one-entry type or asserting column size 1, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned Rust source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the exact fabricated-zero law for finalEvals itself: length is always the column count and entry i is column i's getD 0 0, so finalEvals #[#[], #[a, b], #[c]] = [0, a, c], an empty column aliases a genuine 0 column and a two-entry column aliases its one-entry prefix, where the docstring promises each folded column's one entry and Rust tables.rs asserts every column window is exactly the table height. Search-first re-run 2026-12-13 immediately before filing: GitHub search for finalEvals returns total=0 in both MuncleUscles/verified-ethereum and leanEthereum/leanVM.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1170: finalEvals fabricates 0 for an empty folded column and drops tails",
+      "relationship": "Upstream report filed by inescz-cyber before this record's PR, as the model-bug rule requires. It gives the fabricated-zero witnesses against the Rust tables.rs column-height assert, and concedes no deployed impact. This record is the Lean-checked counterexample over the pinned definitions, as general laws plus witnesses."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Table.lean:131-132 (finalEvals)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.Table, not transcribed. The docstring promises each folded column's one entry, which the getD 0 0 default cannot deliver for an empty or over-long column."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/stable_prover/lean_vm_core/src/tables.rs:231-235",
+      "relationship": "The Rust code the Lean model formalises: rows must fit the cube and every column window is asserted to be exactly the table height, so an empty or wrong-length column panics. The pinned Lean definition instead accepts any column array and fabricates or truncates."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover (2026-12-13): finalEvals is documented as each folded column's one entry, but computes F.toList.map (fun col => col.getD 0 0), so an empty column is sent as a fabricated 0 evaluation and entries past index 0 are dropped, whereas Rust at the same pin asserts every column window is exactly the table height in tables.rs. Generalised to the exact length/entry law. Search-first for finalEvals returned total=0 in both verified-ethereum and upstream leanVM, re-run immediately before filing on 2026-12-13.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Upstream issue filed before this record, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1170",
+        "relationship": "Upstream issue filed before this record, giving the concrete witnesses and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "finalEvals fabricates 0 for an empty folded column and drops tails"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, formal/Statement/Prover/Table.lean finalEvals.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Table.lean",
+        "relationship": "Pinned source imported by the artifact; not transcribed.",
+        "title": "leanVM pinned formal model"
+      }
+    ]
+  },
+  "research_direction": "leanVM finalEvals fabricated-zero versus Rust tables.rs column-height assert, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM finalEvals fabricated-zero defect: an empty folded column is sent as a genuine 0 evaluation and tails past entry 0 are dropped"
+}
