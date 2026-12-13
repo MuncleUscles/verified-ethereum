@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for stageTwiddles in MuncleUscles/verified-ethereum (total=0) and leanEthereum/leanVM (total=0) on 2026-12-13, comparison of the pinned Lean stageTwiddles saturating exponent against the Rust AdditiveNttF64 twiddle/transform envelope asserts, generalisation to the exact saturation law, Lean proof and this record. Upstream issue filed by inescz-cyber before this PR, as the model-bug rule requires. No deployed impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover NTT (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.Ntt, and pins the exact out-of-envelope behaviour of stageTwiddles (formal/Statement/Prover/Ntt.lean:54-57), documented as the twiddles of stage i of a transform on 2^N positions, one for each block b < 2^(N-i-1). The definition is Array.ofFn (n := 2^(N-(i+1))) over natural numbers, so the exponent subtraction saturates at zero: (1) for every N and i with N <= i, stageTwiddles N i = #[0], a fabricated one-element stage whose sole twiddle is zero (the only block index is 0 and hatAt i 0 = 0), instead of no stage or a rejection; (2) for every N and i, (stageTwiddles N i).size = 2^(N-(i+1)), so the size saturates at 1 and never reaches 0; (3) stageTwiddles 2 2 = #[0] = stageTwiddles 2 100, i.e. stage 2 and stage 100 of a 4-position transform, neither of which exists, both return the same fabricated zero stage; (4) for every N < kappa, nttTwiddles N kappa still has exactly kappa stages and every stage i with N <= i < kappa inside it is #[0], so asking for more stages than the transform has appends fabricated zero stages with no signal. The Rust code at the same pin rejects the out-of-envelope layer instead: crates/stable_prover/pcs/src/ntt.rs AdditiveNttF64::standard asserts dim <= 63, twiddle(layer, block) computes i = dim - layer - 1 in usize (underflow / slice panic for layer >= dim), and transform asserts start <= log_d with log_d == dim. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1171. No deployed impact is claimed: every real caller is in-envelope (ntt, stackCodes and levelCodes all take tws = nttTwiddles (kappa + R) kappa, so stages i < kappa <= kappa + R = N), so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at witnesses.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-stagetwiddles-saturation-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: Open-Mathematics-Check preflight (6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Artifact imports only Statement.Prover.Ntt, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact stageTwiddles saturation laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned stageTwiddles and nttTwiddles definitions themselves, for arbitrary natural-number N, i and kappa. Every real caller is in-envelope (ntt, stackCodes and levelCodes take tws = nttTwiddles (kappa + R) kappa, so every stage i < kappa <= kappa + R = N; nttStage is only driven from those twiddles), so no live prover or soundness consequence is claimed. The defect is envelope-only: the i < N precondition is enforced by construction at the call sites and by the dim/start asserts plus usize underflow in Rust, but not in the Lean definition, whose natural-number exponent subtraction saturates and fabricates a one-element zero stage for every i >= N. The Lean stage index i and the Rust layer index run in opposite directions (Rust twiddle computes dim - layer - 1); the asymmetry claimed is envelope rejection in Rust versus a fabricated stage in Lean, not an index-by-index correspondence. The suggested upstream fixes, taking i as a Fin N or documenting the saturation, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned Rust source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the exact saturation law for stageTwiddles itself: every stage at or past the transform size is assigned the same fabricated one-element zero stage (stageTwiddles N i = #[0] for all N <= i, stageTwiddles 2 2 = stageTwiddles 2 100 = #[0], and nttTwiddles N kappa with kappa > N appends #[0] stages), where the docstring promises one twiddle per block b < 2^(N-i-1), a count that is not a natural number out of envelope, and Rust twiddle/transform reject layers at or past dim instead. Search-first 2026-12-13: GitHub search for stageTwiddles returns total=0 in both MuncleUscles/verified-ethereum and leanEthereum/leanVM.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1171: stageTwiddles fabricates a zero stage at or past the transform size",
+      "relationship": "Upstream report filed by inescz-cyber before this record's PR, as the model-bug rule requires. It gives the saturation witnesses against the Rust twiddle/transform envelope, and concedes no deployed impact. This record is the Lean-checked counterexample over the pinned definitions, as general laws."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Ntt.lean:54-60 (stageTwiddles, nttTwiddles)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.Ntt, not transcribed. The docstring promises one twiddle per block b < 2^(N-i-1), which saturating natural-number subtraction cannot deliver when i >= N."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/stable_prover/pcs/src/ntt.rs:102-143 (AdditiveNttF64::standard, twiddle, transform)",
+      "relationship": "The Rust code the Lean model formalises: standard asserts dim <= 63, twiddle computes dim - layer - 1 in usize so a layer at or past dim underflows/panics, and transform asserts start <= log_d. The pinned Lean definition instead accepts any stage i and fabricates #[0]."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover (2026-12-13): stageTwiddles is documented as one twiddle per block b < 2^(N-i-1) of stage i of a transform on 2^N positions, but computes Array.ofFn (n := 2^(N-(i+1))) in natural numbers, so the exponent saturates at 0 and every stage i >= N returns the fabricated one-element zero stage #[0], whereas Rust at the same pin asserts dim <= 63 and start <= log_d and its twiddle index dim - layer - 1 underflows for a layer at or past dim. Generalised to the exact saturation law. Search-first for stageTwiddles returned total=0 in both verified-ethereum and upstream leanVM on 2026-12-13.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Upstream issue filed before this record, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1171",
+        "relationship": "Upstream issue filed before this record, giving the concrete witnesses and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "stageTwiddles fabricates a zero stage at or past the transform size"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, formal/Statement/Prover/Ntt.lean stageTwiddles.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Ntt.lean",
+        "relationship": "Pinned source imported by the artifact; not transcribed.",
+        "title": "leanVM pinned formal model"
+      }
+    ]
+  },
+  "research_direction": "leanVM stageTwiddles out-of-envelope saturation versus Rust NTT layer asserts, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM stageTwiddles saturation defect: a stage at or past the transform size fabricates a one-element zero twiddle stage"
+}
