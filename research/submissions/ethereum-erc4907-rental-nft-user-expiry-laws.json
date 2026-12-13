@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-4907: rental NFT user role, expiry boundary, setUser authorization and transfer clearing laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of ERC-4907 rental NFTs, proved as one conjunction, with addresses and token ids as Nat and zero as the zero address. (1) Liveness: userOf is nonzero iff a nonzero user is stored and now <= expires; userOf is zero iff no user is stored or expires < now; userExpires always returns the stored expiry, even after lapse. The boundary is inclusive as in the reference implementation (expires >= block.timestamp): at now = expires the user is still returned, at expires+1 the role is automatically revoked with no second transaction, and remaining seconds (counting the boundary second) go from 1 to 0. (2) Liveness is monotone backwards in time (live later implies the same user live earlier) and expiry is permanent without a fresh setUser. (3) Authorization is ERC-721 _isApprovedOrOwner: owner, per-token approved address, or operator of the owner, on an existing token with a nonzero caller; the user role alone confers no power, so a stored user who is none of those can neither setUser nor transfer. (4) setUser succeeds, and emits UpdateUser(tokenId,user,expires), iff the caller is authorized and expires < 2^64; its effects are exactly the new user record (live precisely up to the new expiry), with ownership, approvals, operators and every other token untouched; the owner can revoke at any time by setting the zero user and zero expiry. (5) Transfer by an authorized caller to a nonzero address moves ownership, clears the per-token approval, leaves operators and other tokens untouched, and deletes the user record (userOf and userExpires both zero at all times) exactly when the owner changes and a user was stored, emitting UpdateUser(tokenId,0,0) in exactly that case; a self-transfer, or a transfer with no stored user, preserves the rental record and userOf at every time. (6) The interface id is the XOR of the three selectors 0xe030565e ^ 0xc2f1f14a ^ 0x8fc88c48 = 0xad092b5c, with ERC-721 0x80ac58cd and ERC-165 0x01ffc9a7 inherited and 0xffffffff rejected. (7) Concrete ERC test shape: Alice (1) owns token 1, Bob (2) is user expiring at 1000; userOf is Bob at 0, 999 and the boundary 1000, zero at 1001 while userExpires stays 1000; Bob is not authorized, his setUser and transfer revert, expires = 2^64 reverts while 2^64-1 succeeds, Alice's transfer to Carol (3) clears the rental and emits UpdateUser(1,0,0), her self-transfer preserves Bob until 1000 with no clearing event, and transfer to the zero address reverts.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 4907, rental, setUser, userOf, userExpires, dual-role and UpdateUser, so there is no competing submission. Distinct from the earlier ERC-721 ownership/approval/transfer conservation result, which formalises the base token: ERC-4907 adds the separate time-limited user role, its inclusive expiry boundary and automatic revocation, setUser authorization with the powerlessness of the user alone, and transfer-time clearing versus self-transfer preservation, none of which that result states.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4907",
+      "relationship": "ERC-4907 extends ERC-721 with a second role, user, and an expiry timestamp at which the role is automatically revoked: setUser(tokenId,user,expires) with expires a uint64 UNIX timestamp, userOf returning the zero address when there is no user or the user is expired, userExpires returning the stored expiry, UpdateUser emitted whenever the user or expiry changes, supportsInterface(0xad092b5c) required, and the reference implementation restricting setUser to the owner or an approved address, returning the user while expires >= block.timestamp, and deleting the user record with UpdateUser(tokenId,0,0) in _beforeTokenTransfer exactly when the owner changes and a user is stored. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-721",
+      "relationship": "EIP-721 defines the base non-fungible token whose owner, per-token approval and operator approval ERC-4907 reuses to authorize setUser and transfers, and whose transfer hook clears the rental record. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-165",
+      "relationship": "EIP-165 defines supportsInterface interface detection; ERC-4907 requires it to return true for 0xad092b5c, the XOR of its three function selectors. Read for the specification only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum NFT rental rights: ERC-4907 user role, inclusive expiry boundary, setUser authorization, transfer clearing.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4907",
+        "title": "ERC-4907: Rental NFT, an Extension of EIP-721",
+        "authors": [
+          "Anders",
+          "Lance",
+          "Shrug"
+        ],
+        "relationship": "ERC-4907 extends ERC-721 with a second role, user, and an expiry timestamp at which the role is automatically revoked: setUser(tokenId,user,expires) with expires a uint64 UNIX timestamp, userOf returning the zero address when there is no user or the user is expired, userExpires returning the stored expiry, UpdateUser emitted whenever the user or expiry changes, supportsInterface(0xad092b5c) required, and the reference implementation restricting setUser to the owner or an approved address, returning the user while expires >= block.timestamp, and deleting the user record with UpdateUser(tokenId,0,0) in _beforeTokenTransfer exactly when the owner changes and a user is stored. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-4907 (Final, created 2022-03-11) specifies the user role with uint64 expires, userOf returning zero for no user or an expired user, userExpires, the UpdateUser event, supportsInterface(0xad092b5c), and a reference implementation where setUser requires owner-or-approved, userOf returns the user while expires >= block.timestamp, and _beforeTokenTransfer deletes the user record when the owner changes."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-721",
+        "title": "EIP-721: Non-Fungible Token Standard",
+        "authors": [
+          "William Entriken",
+          "Dieter Shirley",
+          "Jacob Evans",
+          "Nastassia Sachs"
+        ],
+        "relationship": "EIP-721 defines the base non-fungible token whose owner, per-token approval and operator approval ERC-4907 reuses to authorize setUser and transfers, and whose transfer hook clears the rental record. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-721 is the required base standard of ERC-4907: ownership, approve/getApproved and operator approval determine who may set the rental user and who may transfer, and its transfer path is where the user record is cleared."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-165",
+        "title": "EIP-165: Standard Interface Detection",
+        "authors": [
+          "Christian Reitwiessner",
+          "Nick Johnson",
+          "Fabian Vogelsteller",
+          "Jordi Baylina",
+          "Konstantin Kladko",
+          "William Entriken"
+        ],
+        "relationship": "EIP-165 defines supportsInterface interface detection; ERC-4907 requires it to return true for 0xad092b5c, the XOR of its three function selectors. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-165 is required by ERC-4907 for interface detection, and ERC-4907 mandates supportsInterface(0xad092b5c) returning true, that id being the XOR of the setUser, userOf and userExpires selectors."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 4907, rental, setUser, userOf, userExpires, dual-role and UpdateUser returned zero matches in either set, and ERC-4907 is absent from the already-submitted topic list, so the family is unoccupied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc4907-rental-nft-user-expiry-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc4907-rental-nft-user-expiry-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): userOf liveness characterisation and inclusive expiry boundary; remaining-seconds law; backward monotonicity and permanent expiry; ERC-721 owner/approved/operator authorization and the powerlessness of the user alone; setUser success, UpdateUser event and exact effects with the uint64 expiry bound and owner revocation; transfer effects with approval clearing, rental clearing on owner change versus self-transfer preservation, and the clearing-event characterisation; interface-id selector XOR; and the concrete ERC test shape, assembled as the selected theorem. Design from the published ERC-4907, EIP-721 and EIP-165 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Minting and burning are covered only through the transfer-clearing condition, not as separate operations; safe-transfer receiver hooks, ERC-721 metadata/enumerable extensions, balances and enumeration, gas costs, and block timestamp manipulation bounds are not modelled; expiry is a plain Nat timestamp with the uint64 bound enforced at setUser."
+}
