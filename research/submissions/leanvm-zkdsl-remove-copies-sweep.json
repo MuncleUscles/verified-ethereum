@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM zkDSL remove_copies sweep: kills are snapshot-guarded, endpoint-disjoint, and returning sweeps grow the dead count",
+  "claim": "A checked refinement of one sweep of the zkDSL optimizer's copy removal (pinned leanVM b813e679). Transcribed from crates/zkdsl_compiler/src/opt.rs: Role (L22-43, run lengths dropped -- only run membership and writer status are read), visit/visit_hint expanded to per-instruction (cell, role) callbacks with runs expanded per cell, Refs::new/of/writers/in_run/hinted (L200-255), copy_of (L185-190), block_end (L192-195), is_pinned and the touched set, the Propagate and Retarget guards and rename (L300-342), and optimize_fn's while remove_copies loop (L288-298). An instruction is abstracted to its copy endpoints if it is a Copy, whether it has no hints, and its expanded callbacks; frame size, keep, block starts, hinted cells and caller-written cells are snapshot parameters. The selected theorem Zrc.result proves, for any code, dead flags and parameters, over the snapshot R of live references taken at the sweep's start: (1) the code length is preserved and the final dead flags are exactly the initial ones plus the killed indices, each killed once; (2) every killed copy was live at the start, src != dst, its destination had exactly one writer in the snapshot (writers(R dst, false) = 1), and it satisfied the Propagate guard (destination unpinned, in-frame, read only at the copy or by Use/DerefVal after it inside its block) or the Retarget guard (destination named only at the copy or by runs, unhinted, not caller-written, source written once counting DerefVal, unpinned, in-frame), the mode recorded per kill; (3) killed copies have pairwise-disjoint {src, dst} pairs -- the touched guard -- so no rename in the sweep touches another killed copy's endpoints and every kill is justified by the one snapshot, not by stale references; (4) the sweep returns true (some copy killed, touched nonempty) iff some instruction newly dies, and then the dead count over the code strictly grows, the measure bounding optimize_fn's while loop by the code length.",
+  "novelty": "Credited remove_copies records prove single-edit semantics and state this gap verbatim: leanvm-propagate-no-source-write (#630) limitations: 'This does not model touched-set staleness, copy_of selection, deletion, repeated sweeps, Retarget, next-frame stores, dead-code removal, frame compaction, or bytecode reindexing'; leanvm-propagate-guard (#619) likewise excludes 'touched-set staleness, copy_of selection, mutation/deletion, repeated sweeps'; leanvm-retarget-memory-lift (#779) excludes 'Rust guard/visitor fidelity, branch selection, frontend reachability, repeated sweeps'. Neighbouring-pass records drop_dead (#232), straight blocks (#234) and compact (#231) each state remove_copies is not covered, leaving it the only optimizer pass with no sweep-level record. This record closes the sweep-level part: snapshot-guard justification of every kill, touched-set endpoint disjointness (why one snapshot per sweep is sound for selection), exact dead-flag evolution, and the termination measure for the repeated-sweep loop. Searched 2026-12-14: credited slugs matching zkdsl/copy/propagate/retarget/snapshot are the eight zkDSL pass records plus copy-basic-block, copy-scalar-uses, experimental-replica-copy, propagate-guard, propagate-no-source-write, retarget-memory-lift -- none states sweep selection, touched disjointness, dead-flag evolution or the sweep termination measure; open zkDSL PRs are #239 (store_next_frame_copies, the adjacent pass), #1200 (return layout) and #1129 (shared-expression substitution scope), all disjoint; 'remove_copies' search returns only closed #234/#426/#443, #426 an unmerged snapshot-invariant attempt about reference-list evolution under edits, not kill selection/disjointness/termination; slug absent on research.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/630",
+      "relationship": "Credited: one accepted Propagate edit preserves block execution without a source-write-once premise. Its limitations explicitly exclude touched-set staleness, copy_of selection, deletion and repeated sweeps -- exactly the sweep-level facts proved here; no edit semantics is reproved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/619",
+      "relationship": "Credited: Propagate guard refinement to block/Jump semantics. Excludes touched-set staleness, copy_of selection, mutation/deletion, repeated sweeps and Retarget; this record covers selection and both guards at sweep level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/779",
+      "relationship": "Credited: Retarget semantic kernel (finite-memory witness reconstruction). Excludes Rust guard fidelity, branch selection and repeated sweeps; here the Retarget guard itself is transcribed and every Retarget kill is shown snapshot-justified and endpoint-disjoint from the sweep's other kills."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/232",
+      "relationship": "Credited drop_dead remap soundness; limitations state which instructions are dead (remove_copies) is not covered. This record characterises exactly which copies a sweep kills."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/234",
+      "relationship": "Credited straight-line block structure remove_copies relies on; limitations state the rewrites remove_copies then makes are not covered. Block starts/block_end are parameters here, matching that record's block_end model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/231",
+      "relationship": "Credited compact frame renumbering; limitations list remove_copies among the earlier passes not covered."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L300-L342",
+      "relationship": "remove_copies: snapshot Refs, is_pinned, touched guard, writers(dst, false) = 1, Propagate/Retarget guards, rename, dead marking, return !touched.is_empty() -- transcribed line by line."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L288-L298",
+      "relationship": "optimize_fn: while remove_copies loop whose termination measure (strictly growing dead count, bounded by code length) is clause (4)."
+    }
+  ],
+  "research_direction": "leanVM zkDSL remove_copies sweep: snapshot-guarded kills, endpoint disjointness, dead-flag evolution, termination",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs",
+        "title": "leanVM zkDSL compiler optimizer, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Role, visit/visit_hint, Refs, copy_of, block_end, remove_copies and optimize_fn transcribed at the pinned commit b813e679.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-14."
+      }
+    ],
+    "discovery_basis": "Closing the limitation stated verbatim in credited #630/#619/#779 (touched-set staleness, copy_of selection, deletion, repeated sweeps not modelled) and in the neighbouring-pass records #232/#234/#231 (remove_copies not covered): transcribing the sweep loop over its reference snapshot and proving kill justification, endpoint disjointness, exact dead-flag evolution and the termination measure by fold invariant."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-zkdsl-remove-copies-sweep.json",
+    "reproduce": "pnp check research/submissions/leanvm-zkdsl-remove-copies-sweep.json --lean with the track-pinned tools (Policy v7). No dependencies. Imports: Mathlib.Tactic. Selected theorem Zrc.result; Inv/inv_step/inv_foldl (sweep-prefix invariant), countP_le/countP_lt_of_forall (dead-count measure). Local Lean 4.36.0 compile of the assembled artifact (imports prepended to the source, --trust=0): exit 0, axioms propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Chose the target from the limitations stated in credited #630/#619/#779 and #232/#234/#231, designed the callback-level transcription (copy endpoints, hint emptiness, expanded (cell, role) callbacks; snapshot parameters for frame size/keep/block starts/hinted/caller-written), transcribed both guards and the touched-set loop, proved the sweep-prefix invariant (exact dead-flag evolution, snapshot justification per kill, pairwise endpoint disjointness) and the dead-count termination measure, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription with line citations at the expanded-callback boundary: that visit/visit_hint produce exactly these callbacks for each LOp/Hint, and that Refs::new expands runs per cell as modelled, is read from the code, not proved; run lengths are dropped (only run membership and writer status are read by the sweep). Hinted and caller-written cells are snapshot parameters: rename also renames hint cells in Rust, which affects the next sweep's snapshot, not this sweep's selection. block_end is modelled as the first listed block start above i, which is partition_point's result on the sorted starts block_starts produces; sortedness is not reproved. Indices and cells are natural numbers; u32 overflow is not covered. Single-edit execution semantics of Propagate/Retarget are the credited #630/#619/#779 records and are not reproved; store_next_frame_copies, drop_dead and compact are the neighbouring credited records. The result is sweep selection/disjointness/termination, not whole-program compiler correctness."
+}
