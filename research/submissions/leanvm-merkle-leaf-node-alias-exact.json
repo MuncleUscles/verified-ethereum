@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifier Merkle hashing has no leaf/node domain separation: an 8-word leaf preimage is exactly a node pair preimage, and no other leaf length aliases",
+  "claim": "Exact preimage-aliasing census for the untagged Merkle hashing in leanVM's verifier at pin b813e6792f81be77b6b6bef8baae539a0426fe48. Transcribed from crates/verifier/src/merkle.rs: hash_pair (L6-11) is keccak256 of the 64-byte concatenation left||right with no tag or prefix (copy_from_slice panics unless both sides are 32 bytes), and hash_leaf (L13-15) is keccak256 of the concatenation of each K word's to_bytes (crates/verifier/src/field.rs L66-68: one u64 as 8 little-endian bytes), also with no tag, length field or domain separator. The selected theorem MerkleAlias.merkle_leaf_node_alias_exact proves, for every word list ws and every 32-byte l and r: (1) the leaf preimage has length exactly 8*|ws| bytes; (2) leafEnc ws = pairEnc l r if and only if |ws| = 8 and l, r are the first and last 32 bytes of the leaf preimage; (3) if |ws| != 8 the two preimages always differ, so equal digests at those lengths would be a Keccak collision on different-length inputs. Hence the only leaf/node aliasing is at exactly 8 words, where hash_leaf ws = hash_pair (first 32 bytes) (last 32 bytes) for the same keccak256. Reachability, stated honestly: WHIR openings hash leaves of 64 words at level 0 (1<<6, INITIAL_FOLDING_FACTOR=6) and 32 words at deeper levels (2<<4, SUBSEQUENT_FOLDING_FACTOR=4) in crates/verifier/src/whir.rs L271, so the 8-word alias is not reachable through current WHIR openings; this record is the exact length census and the boundary any future leaf shape must respect, not an attack claim.",
+  "novelty": "No record covers hash_leaf/hash_pair preimage aliasing. Checked 2026-12-13: all 543 research/submissions slugs on the research branch and all 1349 PR titles (open and closed) of MuncleUscles/verified-ethereum searched for hash_leaf, hash_pair, leaf-node alias and Merkle domain separation: 0 hits. Neighbours are distinct: leanvm-pruned-merkle-opening-binding (opening soundness, not preimage aliasing) and leanvm-guest-preimage-overlap (guest statement preimages, not Merkle leaf/node encodings).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/merkle.rs",
+      "relationship": "hash_pair and hash_leaf transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs",
+      "relationship": "K::to_bytes, the 8-byte little-endian word encoding inside hash_leaf."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/whir.rs",
+      "relationship": "Leaf word counts at WHIR levels (64 level 0, 32 deeper), used only for the reachability boundary."
+    }
+  ],
+  "research_direction": "Implementation-to-specification conformance of the leanVM verifier's pruned multi-Merkle opening hashing: exact leaf/node preimage encoding census",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/merkle.rs",
+        "title": "leanVM verifier merkle.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The two hashing routines transcribed and censused; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 is the Policy v7 LeanVM pin; read on 2026-12-13."
+      }
+    ],
+    "discovery_basis": "Neither hash_leaf nor hash_pair carries a tag, prefix or length field, so their preimage languages overlap exactly where 8*|ws| = 64; checked that this is the only overlap and that current WHIR leaf shapes (64/32 words) stay outside it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-merkle-leaf-node-alias-exact.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-merkle-leaf-node-alias-exact.json --lean. Compiled locally with Lean 4.36.0, no Mathlib import needed. Axioms: propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xaE4794554809ab386bCEf931EDe8eD0e2f33D12A",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Candidate selection, novelty check, transcription, statement and Lean proof by an AI agent (Muse Spark in Muse) for the wallet owner; compiled locally with Lean 4.36.0, axioms checked (propext, Quot.sound).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Bytes are modelled as Nat values and words as Nat; the proof uses only the 8-byte length of K::to_bytes, not its little-endian values or the u64 bound, because aliasing is a length-and-split fact. keccak256 is abstracted away: the theorem is about preimages, so digest equality at 8 words follows by congruence and digest inequality at other lengths is stated as a collision implication, not proved. The Rust panic gate |left|=|right|=32 in hash_pair is a hypothesis. The 8-word alias is not reachable through current WHIR leaf shapes (64/32 words); no soundness break is claimed."
+}
