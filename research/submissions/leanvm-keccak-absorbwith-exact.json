@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Keccak-256 absorbWith is exact: fold over n whole blocks plus padded remainder, remainder at most 135, overcount absorbs empty padding blocks",
+  "claim": "KeccakAbsorb.result characterises the absorption recursion of leanVM's Keccak-256 statement (absorbWith, Statement/Keccak.lean at b813e679) exactly. For every whole-block count n, initial state, message, lawful monad and permutation pi, absorbWith pi n state data is the monadic fold of absorbBlockWith pi over an explicit list of n+1 blocks: the n whole 136-byte blocks cut from the message in order (block k is bytes 136k..136k+135, and the whole blocks concatenate to the first 136n bytes), then padBlock of the remaining suffix. At the count keccak256With uses, n = data.length/136, the remainder has data.length%136 <= 135 bytes, inside padBlock's intended domain, and whole blocks plus remainder reconstruct the message byte for byte. Past the end of the message the recursion does not stop: every extra whole block is empty and the final block is padBlock [] = 0x01 followed by 134 zeros and 0x80, so an over-large count silently absorbs extra padding blocks instead of failing.",
+  "novelty": "Credited Keccak-256 records treat the permutation count, streaming refinement, padBlock's own byte characterisation (PR #795) and random-permutation collision resistance. None characterises the absorbWith recursion itself: which blocks, in which order, are folded into the state for an arbitrary whole-block count, that the remainder at the deployed count is exactly the final at-most-135 bytes reconstructing the message, or that an over-large count keeps absorbing empty and empty-padding blocks. This result pins the block sequence every conformance or refinement proof over absorbWith/keccak256With must match.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L105-L129",
+      "relationship": "Defines littleEndianLane, absorbBlockWith, padBlock and absorbWith, transcribed here with namespaces flattened."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/795",
+      "relationship": "Exact byte characterisation and injectivity of padBlock alone, credited 325 research points; it does not characterise the absorbWith recursion, its block sequence, or the overcount behaviour."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/114",
+      "relationship": "Exact permutation count len/136 + 1; counting calls, not which blocks are absorbed or what an over-large count absorbs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/111",
+      "relationship": "Streaming Hasher equals hash of the whole message for every split; a Rust refinement result, not the statement recursion's block sequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/517",
+      "relationship": "Random-permutation collision resistance of Keccak-256 over pi; uses the absorption model but does not characterise absorbWith's block list."
+    }
+  ],
+  "research_direction": "Verified Ethereum, leanVM Keccak-256 statement conformance: exact absorption block sequence of the verifier's hash.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L105-L129",
+        "title": "Keccak-256 lane packing, block absorption, padding and absorbWith",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The definitions transcribed and characterised: littleEndianLane, absorbBlockWith, padBlock, absorbWith.",
+        "priority_evidence": "The cited definitions are in the pinned b813e679 leanVM revision named by the track policy."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L131-L135",
+        "title": "keccak256With whole-block count",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Shows the deployed count data.length / rate whose remainder bound and message reconstruction are proved here.",
+        "priority_evidence": "Same pinned b813e679 revision; keccak256With calls absorbWith with data.length / rate."
+      }
+    ],
+    "discovery_basis": "Read the pinned Statement/Keccak.lean absorption definitions and searched verified-ethereum PRs for absorbWith and absorbBlockWith (zero PRs mention either) plus absorb/blockList variants. The block-sequence fold characterisation, remainder bound with reconstruction, and overcount empty-padding behaviour were not covered; the proof was built directly on the transcribed definitions with core Lean only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-absorbwith-exact.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-keccak-absorbwith-exact.json and pnp preflight PR_NUMBER --wait. KeccakAbsorb.result is a core-Lean 4.36.0 proof with no imports; locally it also compiles standalone with lean 4.36.0 and depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x488307b8D332bc48F71F696aC6b0c379Ea9BE953",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared with Muse Spark (Rumi). Transcribed KeccakState, lane, rate, padFirst, padLast, littleEndianLane, absorbBlockWith, padBlock and absorbWith from the pinned leanVM statement, proved the fold-over-explicit-blocks characterisation, whole-block byte ranges and concatenation, the at-most-135 remainder with message reconstruction at the deployed count, and the overcount empty-padding behaviour in core Lean, checked locally under Lean 4.36.0.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "medium"
+    }
+  },
+  "limitations": "The theorem is about the transcribed Lean statement definitions, not the Rust hasher refinement or the Keccak permutation itself. The fold characterisation needs a lawful monad (bind associativity and pure laws); the deployed Id monad and the random-permutation model satisfy this. The overcount behaviour is unreachable through keccak256With, which passes exactly data.length / rate; it characterises absorbWith as a standalone recursion and the exact count hypothesis its callers must maintain."
+}
