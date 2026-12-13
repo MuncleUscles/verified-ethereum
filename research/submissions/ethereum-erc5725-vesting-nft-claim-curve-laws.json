@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-5725: transferable vesting NFT linear-cliff curve, claim accounting and claim-approval laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of ERC-5725 transferable vesting NFTs for the canonical linear-with-cliff release curve, proved as one conjunction, with addresses and token ids as Nat and zero as the zero address / no token. (1) Curve: vestedPayoutAtTime is 0 before start and before the duration-capped cliff, the full total from start+duration on, never above the total, and monotone nondecreasing in time; vestingPeriod returns (start, start+duration). (2) Accounting: at every time vested+vesting=total, and when claimed does not exceed vested, claimed+claimable=vested and claimed+claimable+vesting=total, where claimable=vested-claimed and vesting=total-vested. (3) Claim authorization is the owner, the per-token claim-approved address, or a claim operator of the owner (nonzero caller); a stranger can never claim. (4) claim succeeds, emitting PayoutClaimed(tokenId,caller,claimable), iff authorized and claimable>0; it sets claimed exactly to the vested amount (paying precisely the newly vested part), leaves claimable 0 so an immediate second claim reverts, never lets lifetime claimed exceed the total over successive claims, and leaves ownership, approvals, schedule, payout token and other tokens untouched. (5) setClaimApproval is owner-only, grants/revokes the per-token claim operator with its ClaimApproval event; setClaimApprovalForAll sets the caller's own claim operators, who may then claim that owner's tokens. (6) ERC-721 transfer moves ownership and clears the ERC-721 approval but carries schedule, claimed history, claim approvals and payout token with the NFT, so claimable is unchanged and a buyer cannot re-claim what the seller already took; conversely a claim-approved operator with no ERC-721 rights can claim but cannot transfer. (7) Interface id: the XOR of the twelve ERC-5725 function selectors is 0xbd3a202b, with ERC-721 0x80ac58cd and ERC-165 0x01ffc9a7 supported and 0xffffffff rejected. (8) Concrete shape: token 1 vests 1200 from t=1000 over 1200 with a 200 cliff (vested 0 at 1199, 200 at 1200, 600 at 1600, 1200 at 2200 and beyond; claimable=vesting=600 at 1600); claim before the cliff and by a stranger revert; owner claim at 1600 pays 600 with that event, immediate re-claim reverts, claim at 2200 brings lifetime claimed to exactly 1200; a claim-approved operator claims to itself but cannot transfer, a non-owner cannot set claim approval, and after claiming 600 and transferring, the new owner faces claimed 600 and claimable 600 at the end; token 2 vests 500 over 100 (250 at t=50, fully claimed at t=100).",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 5725, vesting, claimablePayout, vestedPayout, PayoutClaimed, setClaimApproval, claimable and cliff, so there is no competing submission. Distinct from the earlier ERC-5643 subscription and ERC-4907 rental results, which formalise expiration/renewal and a time-limited user role: ERC-5725 has neither, and its content is the vesting release curve with cliff, the vested/vesting/claimable/claimed accounting identities, claim paying exactly the newly vested amount with no double claim, and a claim-approval layer that grants claiming without transfer rights while the claimed history travels with the NFT on transfer, none of which those results state.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-5725",
+      "relationship": "ERC-5725 (Final) extends ERC-721 with transferable vesting NFTs: claim(tokenId) grants claimablePayout to msg.sender, reverts unless called by owner or approved users, emits PayoutClaimed(tokenId,recipient,claimAmount), and should revert if nothing to claim; claimedPayout, claimablePayout (recommended as vestedPayout minus claimed), vestedPayout, vestedPayoutAtTime (zero before mint, total at type(uint256).max), vestingPayout (vested plus vesting should always be the total payout), vestingPeriod, payoutToken, and a claim-approval layer setClaimApproval/setClaimApprovalForAll/isClaimApprovedForAll/getClaimApproved with ClaimApproval and ClaimApprovalForAll events, separate from ERC-721 approval: an ERC-5725-approved operator may claim but not transfer the NFT. Interface id 0xbd3a202b. The curve is implementation-chosen; we formalise the canonical linear-with-cliff curve. Specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-721",
+      "relationship": "EIP-721 defines the base non-fungible token that ERC-5725 extends: ownership and ERC-721 approval govern transfer of the vesting NFT, distinct from the ERC-5725 claim-approval layer. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-165",
+      "relationship": "EIP-165 defines supportsInterface interface detection; ERC-5725 supports it for ERC-721 compatibility and for its own interface id 0xbd3a202b, the XOR of its twelve function selectors. Read for the specification only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum vesting NFTs: ERC-5725 linear-cliff curve, claim accounting, claim-approval separation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-5725",
+        "title": "ERC-5725: Transferable Vesting NFT",
+        "authors": [
+          "Apeguru",
+          "Marco De Vries",
+          "Mario",
+          "DeFiFoFum",
+          "Elliott Green"
+        ],
+        "relationship": "ERC-5725 (Final) extends ERC-721 with transferable vesting NFTs: claim(tokenId) grants claimablePayout to msg.sender, reverts unless called by owner or approved users, emits PayoutClaimed(tokenId,recipient,claimAmount), and should revert if nothing to claim; claimedPayout, claimablePayout (recommended as vestedPayout minus claimed), vestedPayout, vestedPayoutAtTime (zero before mint, total at type(uint256).max), vestingPayout (vested plus vesting should always be the total payout), vestingPeriod, payoutToken, and a claim-approval layer setClaimApproval/setClaimApprovalForAll/isClaimApprovedForAll/getClaimApproved with ClaimApproval and ClaimApprovalForAll events, separate from ERC-721 approval: an ERC-5725-approved operator may claim but not transfer the NFT. Interface id 0xbd3a202b. The curve is implementation-chosen; we formalise the canonical linear-with-cliff curve. Specification only; no code reused.",
+        "priority_evidence": "ERC-5725 (Final, created 2022-09-08) specifies claim, claimedPayout, claimablePayout, vestedPayout, vestedPayoutAtTime, vestingPayout, vestingPeriod, payoutToken, the setClaimApproval/setClaimApprovalForAll claim-approval layer, PayoutClaimed/ClaimApproval/ClaimApprovalForAll events and interface id 0xbd3a202b, with vested plus vesting equalling the total payout."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-721",
+        "title": "EIP-721: Non-Fungible Token Standard",
+        "authors": [
+          "William Entriken",
+          "Dieter Shirley",
+          "Jacob Evans",
+          "Nastassia Sachs"
+        ],
+        "relationship": "EIP-721 defines the base non-fungible token that ERC-5725 extends: ownership and ERC-721 approval govern transfer of the vesting NFT, distinct from the ERC-5725 claim-approval layer. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-721 is the required base standard of ERC-5725: ownership, approve/getApproved and operator approval govern transfer, while ERC-5725 adds its own separate claim approvals that do not confer transfer rights."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-165",
+        "title": "EIP-165: Standard Interface Detection",
+        "authors": [
+          "Christian Reitwiessner",
+          "Nick Johnson",
+          "Fabian Vogelsteller",
+          "Jordi Baylina",
+          "Konstantin Kladko",
+          "William Entriken"
+        ],
+        "relationship": "EIP-165 defines supportsInterface interface detection; ERC-5725 supports it for ERC-721 compatibility and for its own interface id 0xbd3a202b, the XOR of its twelve function selectors. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-165 interface detection is supported by ERC-5725 for both ERC-721 compatibility and vesting-NFT compatibility via interface id 0xbd3a202b, the XOR of its twelve function selectors."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 5725, vesting, claimablePayout, vestedPayout, PayoutClaimed, setClaimApproval, claimable and cliff returned zero matches in either set, and ERC-5725 is absent from the already-submitted topic list, so the family is unoccupied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc5725-vesting-nft-claim-curve-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc5725-vesting-nft-claim-curve-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the linear-with-cliff vestedPayoutAtTime curve with before-start/before-cliff zero, end saturation, total bound and monotonicity; the vested+vesting and claimed+claimable+vesting accounting identities; owner/claim-approved/claim-operator authorization and stranger exclusion; claim success, PayoutClaimed event and exact effects including no immediate double claim and lifetime claimed bounded by the total; owner-only setClaimApproval with grant/revoke and setClaimApprovalForAll; ERC-721 transfer carrying schedule and claimed history with claimable unchanged; claim approval conferring no transfer right; interface-id selector XOR; and the concrete example, assembled as the selected theorem. Design from the published ERC-5725, EIP-721 and EIP-165 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "ERC-5725 leaves the release curve to implementations; only the canonical linear-with-cliff curve is formalised (exponential/custom curves and the vested-but-locked lockedPayout variant are not modelled). The SHOULD-revert-on-empty-claim is adopted as a revert. Minting/burning, safe-transfer receiver hooks, the underlying payout-token transfer itself, and any revocation/cancellation of a vesting schedule (not in the standard) are not modelled; timestamps are plain Nat."
+}
