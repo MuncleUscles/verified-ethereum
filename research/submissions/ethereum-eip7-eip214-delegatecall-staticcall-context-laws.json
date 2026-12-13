@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-7/EIP-214 DELEGATECALL and STATICCALL: sender/value/storage preservation, static-flag monotonicity, write blocking, depth limit",
+  "claim": "Self-contained Lean core formalisation (no imports) of EVM call-context semantics for EIP-7 DELEGATECALL (0xf4) and EIP-214 STATICCALL (0xfa), contrasted with CALL (0xf1) and CALLCODE (0xf2), proved as one conjunction over abstract frames (code account, storage/address(this) account, msg.sender, msg.value, static flag): (1) the four opcode bytes 241/242/244/250; (2) DELEGATECALL changes only the executing code, preserving storage context, msg.sender, msg.value and the static flag for any supplied value argument, so library code writes the caller's (proxy's) storage and never its own when the accounts differ; (3) any chain of DELEGATECALLs through an arbitrary list of library targets still sees the original sender, value, storage and static flag (sender/value cannot be spoofed by library code), and a two-step chain executes the second library's code in the original context; (4) CALL moves to the target's code and storage with the calling contract as sender and exactly the supplied value, CALLCODE keeps the caller's storage but resets sender and value, and DELEGATECALL equals CALLCODE to the same target exactly when the preserved sender/value already equal the reset sender/value; (5) STATICCALL runs the target's code in the target's storage with the calling contract as sender, zero value, and the static flag set regardless of the parent; (6) a child's static flag is the parent's flag or-ed with being a STATICCALL, hence static is monotone down the call tree: no chain of nested calls of any kinds escapes a static context, and a STATICCALL anywhere makes the rest of the chain static; (7) in a static frame an opcode executes iff it is non-modifying (SSTORE, CREATE, CREATE2, SELFDESTRUCT, LOG and TSTORE blocked; SLOAD, BALANCE, EXTCODESIZE and nested STATICCALL allowed), while a non-static frame executes everything; (8) positive-value CALL/CALLCODE out of a static frame is forbidden, zero-value calls and DELEGATECALL/STATICCALL are never value-blocked, and from a non-static frame every value is allowed; (9) the 1024 call-depth limit: entry exactly below 1024, depth 1023 may call and depth 1024 may not; (10) concrete example: user 1001 calls proxy 2002 with 3 ETH, delegatecalls to libraries 3003 then 3004 keep sender 1001, value 3 ETH and write target 2002, CALLCODE/CALL to 3003 with 999 wei reset sender/value as specified, and a STATICCALL to oracle 4004 carries 0 wei, is static, blocks SSTORE and a 1-wei CALL, and allows SLOAD.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for delegatecall, staticcall, callcode, eip-7, eip-214, homestead and byzantium (the single 'static' hit is an unrelated EIP-8141 frame-constraint PR). New family relative to the results already in this line (code-distance bounds, NTT/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix codecs, Casper FFG, EIP-1559, DEEP quotient, Freivalds, logs bloom, Poseidon2, EIP-2/EIP-155, effective-balance hysteresis, history ring buffer, memory-expansion gas, BLS rogue-key, optimistic-rollup bisection, EIP-4844 blob gas, KZG/Verkle, SSZ, shuffle, EIP-150/170/3860/2929/2930/7623/7825/1153/5656/2565/1014/2200/3529/196/197/1108/6780 metering, precompiles and account deletion, execution requests, Osaka CLZ/P256VERIFY, LMD-GHOST, validator churn, Altair sync committee and base rewards, Capella withdrawals): the EVM call-context rewriting rules themselves - DELEGATECALL sender/value/storage preservation over arbitrary delegation chains, the exact DELEGATECALL/CALLCODE difference, STATICCALL static-flag inheritance and monotonicity, static write/value blocking, and the 1024 depth limit. Gas metering and returndata copying are not modelled.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7",
+      "relationship": "Source specification: DELEGATECALL preserves msg.sender and msg.value while executing target code in the caller's context. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-214",
+      "relationship": "Source specification: STATICCALL sets a static context in which state-modifying operations fail. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+      "relationship": "EVM call semantics, call-depth limit of 1024 and frame fields formalised here. Specification text only; no proof reused."
+    }
+  ],
+  "research_direction": "Ethereum execution layer EVM semantics: EIP-7 DELEGATECALL and EIP-214 STATICCALL call-context rewriting, static-flag inheritance and depth limit.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7",
+        "title": "EIP-7: DELEGATECALL",
+        "authors": [
+          "Ethereum EIP contributors"
+        ],
+        "relationship": "Defines DELEGATECALL sender/value preservation and caller storage context formalised here. No proof code reused.",
+        "priority_evidence": "EIP-7 specification document, Final status, Homestead network upgrade."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-214",
+        "title": "EIP-214: New opcode STATICCALL",
+        "authors": [
+          "Ethereum EIP contributors"
+        ],
+        "relationship": "Defines STATICCALL and the static-context state-modification prohibition formalised here. No proof code reused.",
+        "priority_evidence": "EIP-214 specification document, Final status, Byzantium network upgrade."
+      },
+      {
+        "reference": "https://ethereum.github.io/yellowpaper/paper.pdf",
+        "title": "Ethereum Yellow Paper",
+        "authors": [
+          "Gavin Wood"
+        ],
+        "relationship": "Defines EVM call frames, CALL/CALLCODE context rules and the 1024 call-depth limit. No proof code reused.",
+        "priority_evidence": "Ethereum Yellow Paper formal specification of the EVM and call semantics."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for delegatecall, staticcall, callcode, eip-7 and eip-214 returned zero merged or open matches, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip7-eip214-delegatecall-staticcall-context-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip7-eip214-delegatecall-staticcall-context-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the abstract frame model and the four call-kind context transitions; DELEGATECALL preservation of sender/value/storage/static and caller-storage write targeting; preservation over arbitrary delegation chains by list induction; CALL and CALLCODE contexts and the exact iff characterising their difference from DELEGATECALL; STATICCALL target context with zero value and forced static flag; static-flag inheritance formula and monotonicity over arbitrary nested-call chains; the exact static opcode-execution characterisation with writes blocked and reads allowed; value-transfer blocking out of static frames; the 1024 depth limit; and the concrete proxy/library/oracle example, assembled as the selected theorem. Design from the EIP-7/EIP-214 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only call-context rewriting is modelled, with accounts as abstract identifiers: gas costs and the 63/64 forwarding rule, returndata/returndatacopy, value-transfer balance updates, precompile calls, code-existence and empty-account call rules, revert/rollback of child state, and the exact exception-versus-failure distinction for static violations are excluded."
+}
