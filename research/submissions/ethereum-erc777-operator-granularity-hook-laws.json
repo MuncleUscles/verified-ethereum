@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-777: operator, granularity and send/receive hook laws",
+  "claim": "Lean core formalisation (no imports) of ERC-777, proved as one conjunction. Addresses and amounts are naturals; balances and the explicit/revoked operator tables are pointwise-updated functions, default operators are a predicate, and the tokensToSend/tokensReceived hooks are acceptance predicates (true when no hook is registered). (1) Constants: implied ERC-20 decimals is 18 (10^18 internal units per token) and the ERC777Token, ERC777TokensSender and ERC777TokensRecipient ERC-1820 interface hashes are pairwise distinct and nonzero. (2) Granularity: for granularity at least 1, zero and the granularity itself are multiples, multiples are closed under addition and under subtraction of a smaller multiple, and granularity 1 admits every amount. (3) Operators: an address is always its own operator, a default operator is authorised for every holder until that holder revokes it, an explicit operator is authorised, authorising or revoking oneself reverts, authorising another address (re-authorising a revoked default operator by clearing its revocation, or recording a non-default operator explicitly) makes it an operator, revoking another address removes its operator status, and both operations leave every other (holder, operator) pair unchanged. (4) Send/operatorSend: an authorised operator sending a granularity multiple within balance from a nonzero holder to a nonzero recipient, with an accepting tokensToSend hook and a satisfied recipient-hook gate, succeeds, debiting and crediting exactly, conserving the pair sum, leaving other balances unchanged, preserving granularity of both balances, and leaving all balances unchanged for a self-send or a zero amount; it reverts for an unauthorised operator, a zero holder or recipient, insufficient balance, a non-multiple amount, a rejecting sender hook, a contract recipient with no registered tokensReceived implementer, or a rejecting recipient hook. (5) Mint and burn/operatorBurn: minting a granularity multiple to a nonzero recipient through the recipient-hook gate increases that balance and total supply by the amount and preserves granularity, reverting for a zero recipient, a non-multiple, or an unregistered contract recipient; burning by an authorised operator decreases the holder balance and total supply by the amount, never credits the zero address, preserves granularity, and reverts for an unauthorised operator, a non-multiple, insufficient balance, or a rejecting tokensToSend hook (which sees recipient zero). (6) Concrete walk at granularity 10: default operator 444 is implicitly authorised for holder 111 while 333 is not, self-authorisation reverts, authorising 333 and revoking default 444 take effect, operator 333 sends 300 of 111's 1000 to regular account 222 leaving 700/300, sending 15 reverts on granularity, sending 100 to unregistered contract 555 reverts, minting 500 to 222 raises it to 800 and supply 1000 to 1500, and burning 200 from 111 leaves 800 with supply 800 and zero-address balance 0.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 777, granularity, operator, soulbound and payable, so there is no competing submission. Distinct from the earlier ERC-20 transfer/allowance conservation result (allowances, no operators, hooks or granularity), from the ERC-1820 registry result (the registry itself, not the token that registers ERC777Token/ERC777TokensSender/ERC777TokensRecipient hashes in it), and from ERC-721/1155 ownership results: this is ERC-777 itself - default/explicit/revoked operator authorisation with self-operator irrevocability, immutable granularity multiples, and the tokensToSend/tokensReceived hook gates including the unregistered-contract-recipient revert.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-777",
+      "relationship": "ERC-777 defines operators, send/receive hooks via ERC-1820, and granularity: an address is always its own operator and authorising/revoking oneself reverts; default operators are implicitly authorised for all holders, may be revoked per holder and re-authorised; granularity is immutable, at least 1, and every minted/sent/burned amount and balance is a multiple of it; decimals is implied 18; sends revert for an unauthorised operator, zero holder/recipient, insufficient balance, non-multiple balances, a contract recipient without an ERC777TokensRecipient implementer, or a reverting tokensToSend/tokensReceived hook (sender hook before, recipient hook after the update); mint increases supply and recipient balance through the recipient gate; burn decreases both, never credits zero, and calls tokensToSend with recipient zero; zero amounts are valid; interface hashes are keccak256 of ERC777Token/ERC777TokensSender/ERC777TokensRecipient. Specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-1820",
+      "relationship": "ERC-1820 is the universal registry through which ERC-777 token contracts register the ERC777Token interface and holders/recipients register ERC777TokensSender/ERC777TokensRecipient hook implementers; the registry mechanics themselves are not reproved here. Read for the specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-20",
+      "relationship": "ERC-20 is the backward-compatibility baseline: ERC-777 amounts use an implied decimals of 18, and ERC-20 transfer/transferFrom must still call the ERC-777 hooks when registered. Read for the specification only; no code reused."
+    }
+  ],
+  "research_direction": "Ethereum token standards: ERC-777 operators, default operators, granularity, tokensToSend/tokensReceived hooks, mint/burn supply laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-777",
+        "title": "ERC-777: Token Standard",
+        "authors": [
+          "Jacques Dafflon",
+          "Jordi Baylina",
+          "Thomas Shababi"
+        ],
+        "relationship": "ERC-777 defines operators, send/receive hooks via ERC-1820, and granularity: an address is always its own operator and authorising/revoking oneself reverts; default operators are implicitly authorised for all holders, may be revoked per holder and re-authorised; granularity is immutable, at least 1, and every minted/sent/burned amount and balance is a multiple of it; decimals is implied 18; sends revert for an unauthorised operator, zero holder/recipient, insufficient balance, non-multiple balances, a contract recipient without an ERC777TokensRecipient implementer, or a reverting tokensToSend/tokensReceived hook (sender hook before, recipient hook after the update); mint increases supply and recipient balance through the recipient gate; burn decreases both, never credits zero, and calls tokensToSend with recipient zero; zero amounts are valid; interface hashes are keccak256 of ERC777Token/ERC777TokensSender/ERC777TokensRecipient. Specification only; no code reused.",
+        "priority_evidence": "ERC-777 states an address must always be an operator for itself and authorising or revoking oneself must revert, default operators are implicitly authorised for all holders but may be revoked and re-authorised per holder, granularity must be at least 1 and every minted, sent or burned amount a multiple of it, decimals is implied 18, and sends to a contract without an ERC777TokensRecipient implementer must revert."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1820",
+        "title": "ERC-1820: Pseudo-introspection Registry Contract",
+        "authors": [
+          "Jordi Baylina",
+          "Jacques Dafflon"
+        ],
+        "relationship": "ERC-1820 is the universal registry through which ERC-777 token contracts register the ERC777Token interface and holders/recipients register ERC777TokensSender/ERC777TokensRecipient hook implementers; the registry mechanics themselves are not reproved here. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-1820 states the universal registry at 0x1820a4B7618BdE71Dce8cdc73aAB6C95905faD24 lets any address register which interface it implements, which ERC-777 uses for the token, sender-hook and recipient-hook interfaces."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-20",
+        "title": "ERC-20: Token Standard",
+        "authors": [
+          "Fabian Vogelsteller",
+          "Vitalik Buterin"
+        ],
+        "relationship": "ERC-20 is the backward-compatibility baseline: ERC-777 amounts use an implied decimals of 18, and ERC-20 transfer/transferFrom must still call the ERC-777 hooks when registered. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-20 defines transfer, transferFrom, balanceOf, totalSupply and decimals, the interface ERC-777 remains backward compatible with at an implied decimals value of 18."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 777, granularity, operator, soulbound and payable returned zero matches in either set, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc777-operator-granularity-hook-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc777-operator-granularity-hook-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): decimals-18 and interface-hash constants; granularity multiple closure under addition and subtraction; self/default/explicit operator authorisation with authorize/revoke effects, self-revert and frame laws; send/operatorSend exact debit/credit, pair conservation, self-send and zero-amount invariance, granularity preservation and all revert cases including the unregistered-contract-recipient and rejecting-hook gates; mint and burn/operatorBurn supply and balance laws with zero-address non-crediting; and a concrete granularity-10 walk with holder 111, operator 333, default operator 444, recipient 222 and unregistered contract 555, assembled as the selected theorem. Design from the published ERC-777, ERC-1820 and ERC-20 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the token skeleton is formalised: addresses and amounts are unbounded naturals (no uint256 overflow), keccak256 interface-name hashing is taken as the published constants, hooks and ERC-1820 registration are abstract acceptance/registration predicates rather than external calls with data/operatorData, hook call ordering (tokensToSend before, tokensReceived after the update) and event emission are not modelled, there is no ERC-20 allowance/transfer surface, mint authorisation policy, or gas metering, and granularity preservation is stated for balances that start as multiples, as the standard requires."
+}
