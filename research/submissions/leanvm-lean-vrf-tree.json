@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust lean_vrf tree: VrfKey::new returns compute_vrf_root, every pruned key opens its whole range, and a slot has one secret up to a Keccak collision",
+  "claim": "A checked refinement of the VRF tree of leanVM's Rust crate lean_vrf (the consensus pq feature) against the tree its own specification defines, for every hash H with 32-byte outputs. Implementation side, hand-transcribed from leanVM d3228718: crates/lean_vrf/src/lib.rs VrfKey::new (L65-67), pruned (L71-78), proof (L118-126), uncached (L128-136), with_cache (L138-142), node (L144-158, with its surrogate, cached-layer and subtree branches), secret and surrogate (L160-173), subtree_root (L175-184), secret_input and leaf_input (L192-198), layer (L214-221, the cached level ceil(clog2 R / 2)), leaf (L223-227) and verify_vrf_proof (L229 on); and crates/keccak256/src/lib.rs path_fold (L209 on) and hash_pair (L235 on). Domain tags are the exact ASCII bytes, integers are 8 little-endian bytes and the surrogate level 1 byte, as in the Rust. Specification side: the tree of the module documentation of lib.rs (L1-23), every one of the 2^31 slots a leaf: secret i = H(VRF_SECRET | seed | i), leaf i = H(VRF_LEAF | secret i | i), node = H(left | right); its root is compute_vrf_root(seed). The selected theorem LeanVrf.lean_vrf_tree proves, for every H whose outputs are 32 bytes and every seed: (1) VrfKey::new, which is pruned over 0..2^31 with its cached layer and subtree_root shortcut, returns exactly the specification's root. (2) For every non-empty range s..e with e <= 2^31, pruned returns a key, and for every slot of the range proof returns a 32-element proof that verify_vrf_proof accepts under that key's own root: the surrogates, the cached layer and the recomputed subtrees agree everywhere a proof reads. (3) Binding: two proofs of the same length that verify_vrf_proof accepts for one slot under one root, with different revealed secrets, give two distinct inputs on which H collides. The proof goes through an explicit pruned reference tree P (surrogate outside the range, specification inside) and shows every node the Rust reads equals P's node, by induction over levels; the collision in (3) is found by walking the two folds down to the first level where the hashed inputs differ.",
+  "novelty": "No formal coverage of lean_vrf exists upstream: leanVM's formal/ tree (Statement/ and common/) states leanXMSS and the verifier but has no VRF statement, and the crate is checked by unit tests and known-answer vectors only. Checked on 2026-12-06 by listing every PR title on verified-ethereum, pq-evm-blueprints and post-quantum-signatures and searching the research branches of all three for lean_vrf, VrfKey, compute_vrf_root and VRF_SURROGATE: nothing treats this crate. The closest credited records refine other routines of the same repository: pr-76 the duplex sponge (transcript.rs), pr-84 the leanXMSS address encoder and pr-87 the leanXMSS tree (tree.rs). The VRF tree is a different construction: it prunes the 2^31-leaf tree with seeded surrogates, caches one layer at ceil(clog2 R / 2), recomputes subtrees below it and must still return the specification's root for the full range, which tree.rs does not do; none of the lemmas of pr-87 apply.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+      "relationship": "The Rust routines transcribed and refined, and the module documentation that defines the specification's tree; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "path_fold and hash_pair, which verify_vrf_proof calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/87",
+      "relationship": "Credited refinement of leanXMSS tree.rs, a different Merkle construction of the same repository; nothing reused."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the lean_vrf tree of leanVM's consensus pq feature against its own specified root",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+        "title": "leanVM lean_vrf (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+        "title": "leanVM keccak256 helpers, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "path_fold and hash_pair transcribed.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Surveyed leanVM's crates for routines with no proof upstream or on the tracks; lean_vrf builds a pruned and cached version of a fully specified tree, so whether it returns the specified root and opens every slot is a precise conformance question."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-lean-vrf-tree.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-lean-vrf-tree.json, then the hosted pnp preflight PR_NUMBER --wait for the run of LeanVrf.lean_vrf_tree. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. H is an abstract function with 32-byte outputs standing for Keccak-256; nothing is claimed about Keccak itself, and binding is stated as an explicit collision. Integers are naturals: on the inputs the theorem speaks about (slots below 2^31, levels at most 31) no u32 or u64 operation of the Rust overflows, which is argued and not formalised. uncached's level usize::MAX is modelled as 32, which like usize::MAX equals no level of the tree and exceeds every one. Vectors are lists and out-of-range reads return a default; the theorem's clauses never read out of range. Not covered here: cache_to_bytes and from_cache_bytes (reloading a key from its cached layer) and the secrecy of other slots' secrets; reload is left for a follow-up record that depends on this one."
+}

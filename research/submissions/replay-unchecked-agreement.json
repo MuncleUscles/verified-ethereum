@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's replay_unchecked returns what verify_execution returns on every proof verify_execution accepts; on a bad grinding nonce it diverges",
+  "claim": "A checked refinement-level property of leanVM's deployed Rust verifier at d3228718 that the Lean specification cannot state: Transcript.lean has no replay mode. lib.rs runs one walk (L258-260) as verify_execution (checked = true, L192-194) and as replay_unchecked (checked = false, L199-201), which the aggregation prover uses to read a guest's witness out of a proof. The Rust Transcript is transcribed line by line: Transcript (transcript.rs L106-112) and new (L115-123), sample (L131-133), next and next_scalar (L144-158), grind_check (L166-177, the mask of L173 as 2^bits - 1 mod 2^64), merkle (L183-212), finish (L240-249), MerklePath and Proof (merkle.rs L18-25, transcript.rs L12-15), log2_strict (multilinear.rs L65-68), require (lib.rs L135-137). Transcript reaches its Sponge (transcript.rs L26-90) only through new, observe (L71-73), sample (L75-80) and absorb_nonce (L84-89), so the sponge is a parameter: any state type with those operations (a panic is none), leanVM's included (transcribed in credited pr-76); MerklePath::root is any function. A Walk is walk's body (lib.rs L258-381) as the calls it makes (read true = next_scalar, read false = sample, grind, merkle), any continuation on their answers, check r: a block `if transcript.checked() { ... }` with outcome r (every such block: bus.rs L53, L152, L183, L289; keccak.rs L131, L170, L281, L290; whir.rs L284, and whir.rs L295's early return before a pure terminal check), and done r: an early error, or finish()? (L373) then Ok(summary).\n\nresult, three conjuncts:\n(1) for every sponge, root function, initial sponge, walk and proof: walk ... true = Ok (s, t) implies walk ... false = Ok (s, {t with checked := false}), i.e. if verify_execution returns Ok s then replay_unchecked returns Ok s and ends on the same proof, sponge state, stream_offset and opening_offset (proved for every checked transcript by induction on the walk);\n(2) the converse fails: the walk through every call (read a scalar, sample, grind one bit, open one Merkle phase, a gated check, finish) on a concrete proof whose grinding nonce leaves the proof-of-work lane odd is rejected by verify_execution with GrindingNonce (error 3) and accepted by replay_unchecked;\n(3) non-vacuity: the same walk on the same proof, with the proof-of-work lane even, is accepted by verify_execution, so (1) applies to a run through every call.\nSo replay_unchecked is a faithful reader exactly of proofs that verify, and not a verifier. Mathlib only, no dependency; axioms propext, Classical.choice, Quot.sound; the witnesses by decide +kernel (no native_decide).",
+  "novelty": "No record states anything about replay_unchecked or the checked = false mode as a whole, and the Lean specification has no replay mode, so this is a property of the Rust alone. Credited PR 158 (transcript-whole-run) lifts PR 133's per-call refinement to any program of next_scalar, grind_check and sample in checked mode; its scope says replay mode is out of scope and it has no Merkle step. PR 133 and pr-76 likewise exclude checked = false. Open PR 297 transcribes Transcript::merkle and compares each mode to a separate spec step (queryStep, replayStep); it proves no relation between the two modes and no walk-level statement. Open PR 224 is a non-formal note on discarding decoded Merkle paths, unchecked replay included, Rust to Rust. New here: the mode-agreement theorem (1) for verify_execution and replay_unchecked over every walk, answer and final transcript state included, with merkle, finish and the gated blocks, for every sponge implementation; and kernel-checked witnesses that the agreement is one-sided at grind_check (2) and non-vacuous (3).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation: Transcript (L106-112), new (L115-123), checked (L127-129), sample (L131-133), next (L144-152), next_scalar (L154-158), grind_check (L166-177), merkle (L183-212), finish (L240-249) transcribed line by line; the Sponge (L26-90) enters only through new, observe (L71-73), sample (L75-80) and absorb_nonce (L84-89), taken as parameters. The only reads of checked inside it are grind_check's L172 and merkle's L208."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/lib.rs",
+      "relationship": "verify_execution (L192-194) and replay_unchecked (L199-201) are walk(..., true) and walk(..., false) (L258-260); require (L135-137). The doc comment of replay_unchecked (L196-198) says every check it leaves out is behind Transcript::checked; the Walk type models exactly that, and the gated-block sites listed in the claim were checked by reading to call no transcript method."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/merkle.rs",
+      "relationship": "MerklePath (L18-25) transcribed; MerklePath::root (L28-38, over keccak_hash) is left an arbitrary function, which merkle reads only when checked (L207-210)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited pr-76-ddda5921ede3-2b77fc2d6324 (acastellana) transcribes leanVM's Rust Sponge; it is one instance of this record's sponge parameter, so (1) holds for it. Not imported: the theorem holds for any sponge, and a dependency's undisclosed definitions would exceed the statement budget."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/158",
+      "relationship": "Credited transcript-whole-run (acastellana): any program of next_scalar, grind_check and sample, checked mode, refines run's arms. Replay mode, merkle and finish's opening check are outside it; this record is about the two modes against each other, not against run, and is complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+      "relationship": "Credited transcript-call-refinement (acastellana): next_scalar and grind_check per call against run's arms, checked mode only. Its transcription of the calls is the same Rust lines transcribed here with the checked flag kept."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/297",
+      "relationship": "Open (acastellana): Transcript::merkle against queryStep when checked and a record-defined replayStep when not, each mode separately. No agreement between modes and no walk-level result; this record needs neither its spec nor its hash relation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/224",
+      "relationship": "Open research note: a per-phase root view simulates Transcript::merkle including unchecked replay, Rust to Rust, finite differential tests, no kernel-checked theorem. It motivates but does not state mode agreement."
+    }
+  ],
+  "research_direction": "Pinned leanVM verifier conformance: the Rust transcript's replay mode (replay_unchecked) against verify_execution.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/lib.rs",
+        "title": "leanVM verifier: verify_execution and replay_unchecked",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The implementation whose two modes are related; replay_unchecked's doc comment (L196-198) asserts the property informally.",
+        "priority_evidence": "Pinned commit d3228718."
+      }
+    ],
+    "discovery_basis": "Found by reading lib.rs walk and every transcript.checked() site at d3228718, and searching the titles and bodies of all research PRs (open, merged and closed) on verified-ethereum, pq-evm-blueprints, keccak-proving and post-quantum-signatures on 2026-12-07 for replay_unchecked, checked = false and unchecked replay: none states agreement of the two modes (PR 158 and 133 exclude replay; open PR 297 treats each mode separately; open PR 224 is a non-formal note). Upstream leanVM issues and PRs after the pin were not searched exhaustively."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/replay-unchecked-agreement.json",
+    "reproduce": "Run pnp check research/submissions/replay-unchecked-agreement.json --lean (Policy v6: Lean 4.36.0, Mathlib fc4f59e5), or pnp preflight on the PR. #print axioms result gives propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "Statement, transcription and proofs written by a Claude agent (Anthropic) working for GitHub user DaveDave-infosec. The per-call transcript framing follows PR 133 and PR 158 and the sponge reading pr-76 (acastellana); the Rust code is leanVM's (MIT OR Apache-2.0).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription with line citations, not an extraction. That walk (lib.rs L258-381) is a Walk is not proved: walk is not transcribed; the Walk type covers any sequence of these calls with any continuation, and the reliance is that walk reads checked only through grind_check, merkle and the cited gated blocks, which are pure (checked by reading, and stated by Transcript::checked's own comment, transcript.rs L125-126). The Sponge, Keccak-f and MerklePath::root are parameters, so (1) holds for leanVM's and nothing is claimed about them; the witnesses (2), (3) use a toy sponge whose proof-of-work lane is the nonce's first lane plus 1 or 0, not Keccak. The modelled walk also returns the transcript it ends on, which the Rust drops. An error is its VerifierError variant's position in lib.rs L60-91 (GrindingNonce is 3) and a panic is 31; usize is Nat; a stream entry or Merkle phase is taken with drop/head? rather than indexing (same value). Nothing is claimed about which proofs verify, nor about the aggregation prover's use of the Summary beyond (1); after the pin, leanVM PR 1024 rewrote the transcript's reading API, so this describes d3228718 only.",
+  "dependencies": []
+}

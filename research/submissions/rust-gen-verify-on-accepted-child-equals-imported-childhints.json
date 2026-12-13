@@ -1,0 +1,100 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust gen_verify, on the Summary verify_execution returns for an accepted child, returns exactly the imported childHints; refused only above 8,192 scalars",
+  "claim": "One Lean theorem, Cw.result, for leanVM at commit b813e679 (the commit this track pins). The recursion prover's gen_verify (crates/aggregation/src/child.rs L79-111), which builds the guest's witness for verifying one child proof, is proved equal to upstream's childHints (formal/Statement/LeanVmGuestProver.lean L412-423, imported and unchanged) on the Summary that the Rust verify_execution returns, with nothing about the Summary, the layout or the openings assumed.\n\nStatement. For every bytecode of at least 32 words and every child c that upstream's deferring verifier accepts (childRead is some read) and whose fresh bytecode claim is true (BytecodeClaim.Holds): (1) the Rust verify_execution (crates/verifier/src/lib.rs L193-195, walk L261-394), on the child's proof and statement digest, returns Ok of a Summary; (2) its read is upstream's read, scalar for scalar and path for path; (3) gen_verify on it returns Ok of exactly childHints when the proof sent at most STREAM_CAP = 8,192 scalars, and Err(InvalidChild) otherwise. No panic. So an accepted child is never refused for MU_CAP or by whir_levels; childHints is the child part of upstream's honestPushes.\n\nTranscribed by hand and cited by line: gen_verify with whir_levels (child.rs L15-31) and the caps (L243-244); the prover's layout_of in what gen_verify reads (crates/stable_prover/lean_vm_core/src/cpu/layout.rs L182-263, with table_logs L266-274, col_kappas L170-177, col_kappa_sources L128-148, keccak_value L28-34), placements_of (witness.rs L52-74) and leaf::layout (leaf.rs L90-97); the Summary that walk returns (lib.rs L179-190, L386-393). Taken from credited models: walk (#519), merkle_hints (#601), the two group orders (#631), derive_config (#505).\n\nHypothesis besides those above: Scaled::mul is the field product, as in #519.",
+  "novelty": "New in this bundle:\n1. The whole gen_verify against childHints, from the verifier's own output. #631 and #601 each cover one part of it under shape hypotheses; the verdict on #631 notes it is not complete gen_verify conformance.\n2. The prover's layout_of against upstream's buildLayout: table heights, the sides' block sizes and owners, every committed column's offset, the stack size and lanes. No earlier result treats layout_of.\n3. The Summary. #519 proves only when verify_execution accepts; its three phase lemmas are proved again here (about 250 lines repeated) for a relation that also returns the announced sizes and what was read.\n4. On upstream's Lean alone: an accepted verifyExecution run opens exactly one batch per level of Whir.ladder, a path per query, each as long as its tree is high. This discharges the shape hypotheses of #601.\n5. whir_levels against Whir.ladder; and deferred acceptance with a true claim gives direct acceptance in the same final state (#371 has the verdict only).\n\nDifferences found. Proved: if an accepted child's proof sends more than 8,192 scalars, the Rust refuses it while childHints gives advice; whether such a child exists is not determined. Observed: #631's hypothesis on column offsets does not hold for the Rust's virtual columns (offset 0); its theorem is applied through the committed columns. On a rejected child childHints is empty while the Rust still builds hints.\n\n#715 (busrolana1212; its claim was rejected, award 0) states the equality for its own function, which takes the layout, the read, the sides' sizes and the outcome of whir_levels as arguments. Here gen_verify is the Rust transcribed with line references and childHints is upstream's imported definition, so the equality is not definitional, and those inputs are derived.",
+  "limitations": "Hand transcription, not an extraction, and not run on sample inputs; the bundle is above 32,768 B, so its source is not shown with the claim.\n\nThe aggregator calls replay_unchecked (node.rs L130), not verify_execution. That it returns the same Summary on an accepted proof is credited #327 for commit d3228718 and open #584 for this one; it is not proved here. The checked walk evaluates the bytecode, which is why the fresh claim must be true.\n\nNot modelled: the Summary's bytecode_point and keccak_scalars and a bus Block's fields other than kappa (gen_verify reads none of them); the assert_eq of the two group orders (#631's models have no panic); usize overflow. Taken as upstream's: the table list, log2Ceil, stackOffsets, keccakSlot; from_scalar is the identity.\n\nThe bound of 32 words comes from #631. gen_verify's kbc argument is taken as log2 of the bytecode length minus 4 (the layout's logBytecode); that the aggregator's kbc (node.rs L207, trailing_zeros of the program length) equals it is not proved here. The aggregate entry point is not composed here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/child.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: gen_verify L79-111, whir_levels L15-31, MU_CAP and STREAM_CAP L243-244. With it: crates/stable_prover/lean_vm_core/src/cpu/layout.rs (layout_of L182-263, table_logs L266-274, col_kappas L170-177, col_kappa_sources L128-148, keccak_value L28-34), witness.rs L52-74, leaf.rs L90-97, and crates/verifier/src/lib.rs (Summary L179-190, verify_execution L193-195, walk L261-394)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean",
+      "relationship": "The specification, imported and not copied: childRead (L265-271), merkleHints, colGroupOrder, blockGroupOrder and childHints (L412-423). With it, also imported: verifyExecution, announcedLayoutAndRate and the deferring verifier (Verifier/Lib.lean), run and openWith (Verifier/Transcript.lean), the WHIR levels (Verifier/Whir.lean), buildLayout (Verifier/Layout.lean)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "My credited result, a dependency: verify_execution accepts exactly when verifyWith does. Its walk model, sub-verifier simulations and layout facts are used; its three phase lemmas are repeated for a stronger relation that returns the Summary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/601",
+      "relationship": "My credited result, a dependency: merkle_hints equals merkleHints under hypotheses on the openings' shape. Those hypotheses are proved here for every accepted run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/631",
+      "relationship": "Credited (busrolana1212), a dependency: col_group_order and block_group_order equal upstream's orders, given a Lean layout, its column offsets and block owners as hypotheses. Here these are proved of the Rust layout_of. Credited #135 (huckof1) has helper properties of the same routines at commit d3228718."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/715",
+      "relationship": "Not credited (busrolana1212): its claim was reviewed and rejected with award 0, as largely definitional; the PR is still open. Its rGenVerify is a function of the layout, the read, the sides' sizes and the outcome of whir_levels, and its hint list is a copy of childHints's success branch, not childHints itself. Here gen_verify is transcribed from the Rust with line references, childHints is the imported definition, and the layout, the read and the cap checks are derived from layout_of and from the accepted run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/588",
+      "relationship": "Credited (Renktkt), a dependency: the announced layout and rate do not depend on the sponge; it links the run's announced sizes to announcedLayoutAndRate. Credited #371 (dldw1314) proves that deferred acceptance with a true claim gives direct acceptance; it is proved again here with the final state kept, and is not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/612",
+      "relationship": "My credited result: aggregate pushes honestPushes with gen_verify as a parameter. This bundle is where that parameter can be discharged for accepted children, up to replay_unchecked (credited #327 at commit d3228718, open #584 at b813e679). Credited #540 (using-system) is Lean only. Not dependencies."
+    }
+  ],
+  "research_direction": "Recursive aggregation, prover-to-verifier serialization: the Rust child witness (gen_verify) equals childHints on every accepted child.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/child.rs",
+        "title": "leanVM aggregation, the guest's witness for one child (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations, together with the cited parts of lean_vm_core and of the verifier crate; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean",
+        "title": "leanVM guest prover (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library modules Statement.LeanVmGuestProver and Statement.Verifier.Lib; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The verdict on #631, which names complete gen_verify conformance as not done, and the limitations of #612 and #631; a search of every credited record and of every PR title and text up to #715 for gen_verify, childHints, layout_of, replay_unchecked and the Summary; reading the Rust and the Lean side by side."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-gen-verify-on-accepted-child-equals-imported-childhints.json",
+    "reproduce": "pnp check research/submissions/rust-gen-verify-on-accepted-child-equals-imported-childhints.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-519-94234e3d7964-10ff0d2b4960",
+      "use": "Its walk model (through its opening), its sub-verifier simulations and its layout facts carry the proof that verify_execution returns the Summary of what the accepted run read.",
+      "importance": "Without it the Summary would be a hypothesis."
+    },
+    {
+      "id": "pr-588-4a928725d3af-4e2190c7c7ff",
+      "use": "Its second conjunct turns the run's announced sizes into upstream's announcedLayoutAndRate, which childHints reads.",
+      "importance": "Without it the announced layout of the specification would not be tied to the run."
+    },
+    {
+      "id": "pr-601-f3d3c7758a5e-a707d071de51",
+      "use": "Its merkle_hints model is called by the gen_verify model; its theorem is applied after its shape hypotheses are proved for the accepted run.",
+      "importance": "Without it the Merkle part of the hints would have to be proved again."
+    },
+    {
+      "id": "pr-631-0ba9e7e9ea87-1c2c2b771e5c",
+      "use": "Its two order models are called by the gen_verify model; its theorem is applied to the layout that layout_of is proved to build.",
+      "importance": "Without it the two group orders would have to be proved again."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and subagents. Rust code and specification: leanEthereum contributors. Dependencies: #631 by busrolana1212, #588 by Renktkt. The equations of run are stated once, an idea taken from #371 (dldw1314)."
+  }
+}

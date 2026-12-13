@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust duplex sponge (crates/verifier transcript.rs) refines the Transcript.lean sponge: absorb at the full-rate and grind boundaries",
+  "claim": "A checked refinement of leanVM's deployed Rust Fiat-Shamir duplex against its Lean specification. The Rust Sponge of crates/verifier/src/transcript.rs (L26-90; a fixed array of four (E, u64) slots, n_pending, ground) is transcribed line by line, and the specification Sponge, duplexInput, duplex, absorb, squeeze, absorbNonce, seedInput and powOk of formal/Statement/Verifier/Transcript.lean (L38-95, L65-67, L180) are copied verbatim, both at leanVM d3228718 (same blobs at daa95928). States are related by abs: the live slots pending[..n_pending] with tags as numbers, the state and ground unchanged. The selected theorem shows, under n_pending <= 4 and with one permutation pi on both sides, that the Rust duplex permutes exactly the specification's duplexInput, and that the Rust absorb is the specification's absorb on abs, keeping the invariant, at the full-rate and grind boundaries.\n\nThe selected theorem RustSponge.result proves:\n(1) for every Rust state r with r.nPending <= 4, rDuplexInput r = duplexInput (abs r): the lanes the Rust duplex permutes (copy the state, zero lanes 0..16, write slot i over lanes 4i..4i+3 for i < n_pending) are the specification's, whatever the stale slots at or after n_pending hold (duplex never clears them).\n(2) for all pi, all r with r.nPending <= 4, all scalars x and u64 tags t: if r.ground = none, rAbsorb pi r x t = some r' with r'.nPending <= 4 and abs r' = Id.run (absorb pi (abs r) x t.toNat), including the full-rate boundary n_pending = 4, where the Rust permutes the four live slots, resets the count and writes slot 0 over stale data. If r.ground <> none, rAbsorb pi r x t = none (the Rust assert! panic). So, under n_pending <= 4, rAbsorb returns none exactly when a ground challenge is pending.\nRemark, not proved: by reading Transcript.lean, this is the state in which its run rejects an absorption (read, grind, commit return none if ground is some, L265-284; L77-78). run is not modelled here.\n\nThe same bundle also proves RustSponge.otherOps, compiled by Lean but not the selected theorem (so not in the rendered statement nor the six-kernel audit), kept out to bound the rendered size: Sponge::new is the run's seed <pi (seedInput iv pi_in), [], none>; observe is absorb with dsObserve; sample is squeeze in both branches (a ground challenge is returned without permuting); absorb_nonce panics with a ground challenge and otherwise is absorbNonce, with the same proof-of-work lane 2, including the two-permutation case at n_pending = 4; and grind_check's mask 1u64.checked_shl(bits).map_or(u64::MAX, |b| b - 1) accepts pow exactly when powOk bits pow does, for every bits, including bits >= 64.\n\nCarrier: E is the Rust struct E { c0, c1 } (field.rs L106-108) as (c0, c1), which is the D3/pr-7 carrier E := UInt64 x UInt64 for the specification (upstream lanesEquiv). Mathlib-only, dependencies [], axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Every credited transcript result on this track (pr-2 D3, pr-7, pr-9, pr-20, pr-41, pr-45, pr-49) is a statement about the Lean restatement of Transcript.lean alone, and their records say so: 'not Rust or consensus security', 'not a checked refinement of leanVM's Rust implementation'. This is the first result on the ledger about the deployed Rust: it answers the research README's open question 'Prove a concrete refinement' for the verifier's duplex sponge, with the lane map of the second question as the state relation. What is new is the representation gap the Lean model abstracts away: a fixed four-slot array with a count, stale slots after every duplex, the in-place lane writes and the absorb panic, proved equal to the list-based specification at the full-rate and grind boundaries (selected theorem); the same bundle's otherOps adds new, observe, sample (Option::take), absorb_nonce and the checked_shl mask. Upstream leanVM proves the single-block decode parsePending_duplexOf on the specification side and has LeanDA's own list-valued transcription of the nonce path (WithHash.lean, membershipChallengeM_eq_withHash); neither models crates/verifier's array state. Upstream PR #837 (open, not at the pin) proves machine code of a separate no_std mirror crate; PR #632 (open) targets an older BLAKE2s layout.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation routine: Sponge (L26-32), duplex (L51-60) and absorb (L62-69) are refined by the selected theorem; new (L36-49), observe (L71-73), sample (L75-80), absorb_nonce (L84-89) and grind_check's mask (L173) by the bundle's otherOps. Transcribed line by line, a panic as none. Blob 872512b1 at both d3228718 and daa95928."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification: dsObserve, dsPowNonce, rateScalars, Sponge, pendingLanes, duplexInput, challengeOf, seedInput, duplex, absorb, squeeze, absorbNonce (L38-95) and powOk (L180), copied verbatim with the D3 carrier, instantiated at m := Id. Blob 5d12822f at both revisions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2",
+      "relationship": "Credited D3 anchor (pr-2-b0b657901e70-02639dd4c2b8): its carrier E := UInt64 x UInt64 and lane-level restatement of Transcript.lean are reused here. D3 is a model of the Lean spec only; this result adds the Rust side."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/7",
+      "relationship": "Credited GoalT1 (pr-7-65b86820a05a-1d983952c5d2): decode and stream recovery from permutation inputs in the Lean model. Conjunct (1) shows the Rust permutation inputs equal duplexInput of the abstract state, so pr-7's decoding applies to what the Rust verifier permutes; not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/9",
+      "relationship": "Credited GoalT3 normal form and the later spec-side results (pr-20, pr-41, pr-45, pr-49) characterize Lean-model transcripts; with this refinement they transfer to Rust runs that keep n_pending <= 4. Not imported, no overlap in statements."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Protocol/Compile/Rom/Encoding.lean",
+      "relationship": "Upstream parsePending_duplexOf (L237) proves the single-block lane round trip on the specification side, and lanesEquiv (L372) justifies the (c0, c1) carrier. This result proves the Rust-to-spec direction, which upstream does not."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_da/LeanDa/WithHash.lean",
+      "relationship": "LeanDA's own transcription of this Rust sponge (L67-125) with a list-valued queue, for the nonce path only, bridged by membershipChallengeM_eq_withHash (WithHashBridge.lean L200). It has no n_pending, stale slots, assert, observe or sample; this result covers them."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/837",
+      "relationship": "Open upstream PR (not merged, not at the pin) proving rustc machine code of a separate no_std mirror verifier (formal/native/rustc/vm, SpongeAt in NativeRustcVm/Transcript/Rep.lean) against NativeVm.Model. A different program from crates/verifier; the nearest related work."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement) for the verifier's duplex sponge, with question 2's lane map as the state relation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routine transcribed and refined; its code and license (MIT OR Apache-2.0) remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 (file last changed in d1c9175f, 2026-11-15) predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Lean specification), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification definitions copied verbatim (carrier aside); copyright (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; same blob at daa959283d51, the research README's link."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2",
+        "title": "Credited D3 anchor: leanVM transcript goals and carrier",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Source of the E := UInt64 x UInt64 carrier and of the lane-level restatement convention used for the specification side.",
+        "priority_evidence": "Credited ID pr-2-b0b657901e70-02639dd4c2b8, bundle e50b6d1ea935d54680dae4afc0ca49476a9156c3685b4d0b253cbb17b9d01552."
+      }
+    ],
+    "discovery_basis": "Searched every merged record, artifact and note on the verified-ethereum research branch (head 6940b5f), every open PR against it (#12-#59), and leanVM's formal/ tree at d3228718 for a model of crates/verifier/src/transcript.rs: none models its fixed-array state, and the credited Wave-2 audit note (wave2-brief-upstream-conformance-audit, L69) names a checked Rust refinement as the open gap. Upstream open PRs #632, #736, #837, #864 and #893 were checked: none refines this routine at the pin."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-sponge-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/rust-sponge-refinement.json, then the hosted pnp preflight PR_NUMBER --wait (or comment Open-Mathematics-Check) for the isolated six-kernel check of RustSponge.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. Rust code and specification: leanEthereum; E carrier convention: D3 (pr-2)."
+  },
+  "limitations": "The Rust side is a hand transcription of transcript.rs with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. keccak_f is an arbitrary function pi, the same on both sides, and E is carried as its two u64 limbs (field arithmetic unused); Digest::words is taken as Digest256's four words. The model does not panic where the Rust slice pending[..n_pending] would (n_pending > 4); every statement assumes the invariant n_pending <= 4, which new sets and every operation keeps. The Transcript wrapper (stream offsets, Merkle openings, the replay mode, the bits = 0 skip) and the VerifierProgram run are not modelled; nothing is claimed about cryptographic security, Keccak-f, or other Rust crates (the prover's fiat_shamir_prover)."
+}

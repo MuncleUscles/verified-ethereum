@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust next_scalar and grind_check agree, outcome for outcome, with the read and grind arms of Transcript.lean's run, over the credited sponge",
+  "claim": "leanVM's Rust Transcript calls that read the proof stream (next_scalar and grind_check at d3228718) agree with the matching arms of Transcript.lean's run: from any state with n_pending <= 4 and stream_offset <= len, each is Ok exactly when the arm returns some, with the same answers and a related state again in bounds, and an Err or a panic exactly when the arm returns none. The Rust's stream-then-sponge checks agree with run's joint match in every case. Grinds need 1 <= bits < 2^32: grind_check(0) is Ok and reads nothing, where run's .grind 0 arm never keeps the state. Sponge steps use credited pr-76's theorems, not restated. Limits: hand transcription, not extraction; run's arms in step form, tied to verbatim run by run_arms in the source only; no Merkle (.query); verify_execution's calls not proved.\n\nTF.result, four conjuncts. Call is read | grind bits. step pi c s is run's .read or .grind arm (Transcript.lean L265-266, L273-277) on (sponge, stream), with pr-76's absorb and absorbNonce and powOk. rCall pi c t is next_scalar (transcript.rs L144-158; observe is pr-76's rAbsorb with tag 1) or grind_check(bits as u32) (L166-177) over pr-76's RSponge; Err is .err, a panic .panic. absT t = (abs of the sponge, the stream from stream_offset); Inv t = n_pending <= 4 and offset <= length; Refines o r: o = Ok (as, t) gives Inv t and r = some (as, absT t), and o = Err or panic gives r = none.\n(1) For every pi, c and t with Inv t, c's grind bits in [1, 2^32): Refines (rCall pi c t) (step pi c (absT t)).\n(2) On Inv states, the condition of finish's first require (stream_offset == len, L240-249) is the spec's stream = [] (runProof's stream.isEmpty).\n(3) On Inv states with a grind challenge waiting and a scalar left, next_scalar panics (absorb's assert!) and run's .read arm returns none.\n(4) grind_check(0) is Ok and reads nothing, while run's .grind 0 arm never returns that unchanged state (it consumes a nonce): the hypothesis 1 <= bits is tight (upstream builds grinds with bits >= 1, grindProofOfWork L161).\n\nAlso proved, not selected: sampleSim (sample, L131-133, against run's .sample arm, keeping Inv) and newSim (Transcript::new, L115-123, has Inv and abstracts to run's initial state), both pr-76's otherOps lifted; run_arms (each query-free arm of verbatim run, Transcript.lean L184-297, is the step form followed by its continuation); stepSim ((1) as a lemma); words_fromHalves (the little-endian words of Digest::from_halves are digestFromHalves). Defined with no theorem about them here: VerifierProgram and runProof verbatim over pr-76's carrier (E as two limbs, K as UInt64), and rRun, a program interpreted as these calls (.query through a parameter), with its relation R by Inv and absT. Mathlib only; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "pr-76 is about the Sponge: the fixed array against the spec's list, one operation at a time; its remark says run is not modelled. This record is about the Transcript's calls against run's arms and uses pr-76 for every sponge step. Its selected theorem is the two calls that read the proof stream, next_scalar and grind_check; sample and new, pr-76's otherOps lifted, are proved but not selected. Its own content is what pr-76 has no object for: the stream cursor (proof.stream[stream_offset] against run's list pattern); the order of failure (the Rust tests the stream, then the sponge, where run matches on both at once), agreeing in all four cases, Err and panic included; and grind_check's zero-bit return and u32 bits, which agree with run's .grind arm for 1 <= bits < 2^32 and differ at 0. The result it beats: pr-76 stops at the sponge; this is the first checked statement about the Rust Transcript layer against run. The credited transcript records pr-2, pr-7, pr-9, pr-20, pr-41, pr-44, pr-45, pr-49 are about the Lean specification alone; so are the newest duplex records: pr-82 (stage composition holds iff the cut is a flush point, executable evidence on the spec's transition system), open #52 (permutation-input count, invariant under normalize) and open #43 (normalize's canonical form), each saying it is not a refinement of the Rust. What this adds to all of them is the deployed Rust Transcript's calls against the spec's run, on the credited sponge.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation: Transcript (L106-112), new (L115-123), sample (L131-133), next (L144-152), next_scalar (L154-158), grind_check (L166-177) transcribed line by line, an Err as .err, a panic as .panic; finish's stream check (L240-249) by conjunct (2)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification: run's .read and .grind arms (L265-266, L273-277) in step form in the statement; VerifierProgram (L107-122), VerifierProgramState and run (L200-297) verbatim in the source over pr-76's carrier (E as two limbs, K as UInt64), tied by run_arms."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited pr-76-ddda5921ede3-2b77fc2d6324, the dependency: the Rust Sponge, abs, and its result (absorb, panic) and otherOps (new, sample, absorb_nonce, mask). This record uses them per arm, for the Transcript calls above the sponge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2",
+      "relationship": "Credited D3 anchor pr-2: the E := UInt64 x UInt64 carrier (through pr-76). Spec-only, like pr-7, pr-9, pr-20, pr-41, pr-44, pr-45 and pr-49; none models the Rust transcript."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/82",
+      "relationship": "Credited pr-82: stage composition of the duplex transcript holds iff the cut is a flush point, executable evidence on the spec's transition system; open #52 (permutation-input count) and #43 (normalize canonical form) are Lean duplex-model lemmas over pr-9 and pr-41. None relates the Rust Transcript to run; this record does."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/a40855fdad6122155d200b776e59119016c0d8a8/formal/LIMITATIONS.md#L17",
+      "relationship": "Upstream's stated gap: the Rust verifier is not proved against the Lean statement (also issue #872). This record covers its transcript layer at the track pin."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1024",
+      "relationship": "Open upstream PR rewriting Transcript::merkle and run's reading arms after the pin; the record is about d3228718, the track's pin."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement): the verifier's transcript calls against run's arms, over the credited sponge pr-76.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routine transcribed and simulated; its code and license (MIT OR Apache-2.0) remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Lean specification), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "VerifierProgram, run and runProof copied verbatim over pr-76's carrier (E as two limbs, K as UInt64); copyright (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+        "title": "Credited sponge refinement (pr-76)",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "The dependency this record extends from the sponge to the transcript's calls.",
+        "priority_evidence": "Credited id pr-76-ddda5921ede3-2b77fc2d6324, bundle c7e648ac48f236ca8aadca07b89d698d365e1abf0394375c6914d7f35bff1ed0."
+      }
+    ],
+    "discovery_basis": "The sponge record's own remark ('run is not modelled') and its jury's cap ('not the full verifier run'); upstream formal/LIMITATIONS.md L17 and issue #872. Searched the track's credited records and open PRs and leanVM's formal/ tree at d3228718: none relates the Rust Transcript to run."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/transcript-call-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/transcript-call-refinement.json --lean (six-kernel check of TF.result, dependency pr-76 fetched by hash)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-76-ddda5921ede3-2b77fc2d6324",
+      "use": "RustSponge.result is applied in the read arm (the Rust absorb is the spec's absorb on abs, or panics with a ground challenge) and in conjunct (3); RustSponge.otherOps gives absorb_nonce and the grind mask in (1), and new and sample in newSim and sampleSim. The record's types (RSponge, Sponge, E, KeccakState) are pr-76's.",
+      "importance": "Every sponge step of every call is pr-76's theorem; without it each arm would re-prove the fixed-array sponge against the list spec, which this record does not do."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. Rust code and specification: leanEthereum."
+  },
+  "limitations": "rCall, and rRun (our interpreter of a program as transcript calls, defined in the source), are not verify_execution: which calls the deployed verifier makes is not proved. The theorem is per call and against run's arms in step form; verbatim run is tied to them by run_arms in the source; no theorem here chains calls over a whole program. Merkle openings (.query, Transcript::merkle), commit's from_halves and roots bookkeeping, and finish's opening_offset check are not covered. Replay mode (checked = false) and Keccak (keccak_f as an arbitrary pi) stay out. The Rust is a hand transcription with line citations, not a hax or Aeneas extraction; the scalar source is a list index at the pin. Grinds with 0 bits are excluded, (4) showing the sides differ there; bits >= 2^32 are excluded and not examined. All at leanVM d3228718, the track pin: leanVM PR #1024 (open) rewrites the reading arms (takeScalar). Dead ends: the whole run with VerifierProgram in the statement, and from_halves in the statement (as little-endian words it renders past the 32,768-byte limit; as bytes it is nearly definitional)."
+}

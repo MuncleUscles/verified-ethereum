@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover Merkle tree, root and pruned opening (from_leaves, open) equal the imported buildTreeM, Tree.root and Tree.openingBytes, with no panic",
+  "claim": "One Lean theorem, Mp.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Prover.Run` and no dependency. A line-cited hand transcription of the Rust prover's Merkle commitment, MerkleTree::from_leaves, root and open (crates/stable_prover/pcs/src/merkle.rs L53-76) with the pruned opening `open` and hash_words (crates/fiat_shamir_prover/src/merkle.rs L15-50), returns byte for byte what upstream's Lean prover defines: buildTreeM, Tree.root and Tree.openingBytes (formal/Statement/Prover/Run.lean L30-92), imported unchanged, in the Id monad.\n\nFor every Keccak permutation π, height h, committed matrix `word`, row width and list of positions, with t = buildTreeM π h word:\n1. from_leaves on the 2^h leaf digests hash_words(word q) returns every level of t, each digest as its 32 bytes.\n2. root returns the bytes of t.root, which the Lean prover run (runFrom) sends at a commit.\n3. If every position is below 2^h, open, given the last `row` words of each leaf as its row, returns t.openingBytes row positions, which the Lean run appends at a query.\n4. from_leaves panics exactly when the number of leaves is not a power of two.\n\nItems 1 to 3 include that the Rust does not panic: its assertions hold, every index levels[level][i] is in range, and every list given to binary_search is sorted.\n\nThis relates leanVM's Rust to the imported Lean statements for the two values a prover's commit and query steps put into a proof: the root and the pruned opening.",
+  "novelty": "New in this bundle:\n1. The Rust prover's tree builder against the imported buildTreeM: every level and the root (items 1, 2, 4).\n2. The Rust prover's pruned opening against the imported Tree.openingBytes (item 3). Upstream #1024 rewrote this Rust and Run.lean at this commit; no result related the two.\n3. Proved to change nothing: parents hashed in tasks of 1,024 from flattened bytes against one map with getD; a while loop against recursion on the height; sort then dedup against eraseDups then mergeSort; a binary search for i ^ 1 against `sibling i ∉ nodes`; dedup_by_key(i >> 1) against map (· / 2) then eraseDups; panicking indices against getD.\n4. Observed by evaluation, not proved: at a position of 2^h or more the two differ (the Lean reduces it mod 2^h), hence item 3's hypothesis.\n\nNot new: credited pr-112 (another account) transcribed from_leaves and the earlier open, one path per position, at commit d3228718 against its own specification, not an import. The sort and dedup lemma follows my credited pr-366 (the verifier's side) and is proved again.\n\nUse: with open PR #516 (misaka-eth: openWith accepts Tree.openingBytes), item 3 would give that the verifier accepts the Rust prover's openings.",
+  "limitations": "Hand transcription, not an extraction: its fidelity rests on inspection of the cited lines. Assumed, not proved: keccak256::hash and hash_many compute Keccak-256 as upstream's keccak256With over the same π (hash_many as documented; its vectorised code and length assertion are not modelled). Leaves are hash_words of each leaf's words: the stable prover's LeafHasher, which starts each leaf from a shared sponge state, is not covered, nor is hash_to_scalars. Modelling choices: usize is a natural number; parallel::chunks_mut is its tasks in order; sort_unstable is the sorted list; trailing_zeros of a power of two is log2; the while loop is leaves.len() turns of its body. Item 3 needs every position below 2^h. The result is about an honest prover's bytes in the Id monad, not soundness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/merkle.rs",
+      "relationship": "The implementation, by leanEthereum contributors (the file credits succinctlabs/flock), transcribed by hand: L9 (CHUNK), L53-65 (from_leaves), L67-69 (root), L72-76 (open); with crates/fiat_shamir_prover/src/merkle.rs L15-17 (hash_words) and L24-50 (open). Callees: crates/stable_prover/parallel/src/lib.rs L309-316 (chunks_mut), crates/keccak256/src/lib.rs L231-233 (hash) and lanes.rs L445-447 (hash_many)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+      "relationship": "The specification, imported and not copied: Tree, sibling, Tree.root (L30-41), Tree.openingTokens and Tree.openingBytes (L47-64), leafDigestsM, parentsM, levelsM and buildTreeM (L69-92); runFrom uses them at commit and query (L196-207). Upstream's merged change #1024, 'proofs as bytes, with pruned Merkle openings', introduced these definitions and the Rust `open`."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Compile/Rom/Prover.lean",
+      "relationship": "Upstream's Lean proofs about the same definitions (parentsM_id, levelsM_id_node, root_buildTreeM_id; also Tree.openingBytes_eq in OpenPruned.lean and openWithHash_openingBytes in Compile/Prover.lean). They relate Lean to Lean, are not importable under the track's policy, and none concerns the Rust. The equations of parentsM and leafDigestsM in Id here use the same library lemma, Array.idRun_mapM."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Credited pr-112 (another account), for commit d3228718: a transcription of from_leaves, root and the earlier open, which returned one path per position, against its own specification tree with an abstract hash. Not an import, not the pruned opening, and not this commit's code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+      "relationship": "Open PR by misaka-eth, Lean only: the imported openWith accepts Tree.openingBytes of a tree built by buildTreeM (the same account's open #537 adds binding, and #534 uses it). None concerns the Rust; with item 3, #516 would show that the verifier accepts the Rust prover's openings."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/366",
+      "relationship": "My credited pr-366: the Rust verifier's Transcript::merkle equals the imported openWith, the reading side of the same opening. Not a dependency; its sort and dedup lemma is proved again here for natural numbers and a dedup by key."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited pr-434 (another account): the Rust prover's product sumcheck at this commit is accepted by the Lean verifier. A precedent for prover-side Rust results; it does not concern the Merkle code."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open proof about the compiled RV64IM image of the Rust verifier. It covers the verifier, not the prover crates; a proof from compiled code would be stronger than the hand transcription used here."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust prover's Merkle commitment and pruned opening against the Lean prover run.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/merkle.rs",
+        "title": "leanVM stable prover, Merkle tree (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/merkle.rs",
+        "title": "leanVM prover transcript, Merkle openings (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+        "title": "leanVM prover run (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.Run; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A diff of the track's two pinned leanVM commits for the prover crates and formal/Statement/Prover (upstream #1024 rewrote the openings), a survey of the track's credited and open PRs for from_leaves, buildTreeM and openingBytes, and evaluation of the model against the imported definitions on small trees."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-prover-merkle-tree-and-opening-equal-buildtree-openingbytes.json",
+    "reproduce": "pnp check research/submissions/rust-prover-merkle-tree-and-opening-equal-buildtree-openingbytes.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors (the Merkle tree code credits succinctlabs/flock)."
+  }
+}

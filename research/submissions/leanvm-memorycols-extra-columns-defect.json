@@ -1,0 +1,76 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for memoryCols in MuncleUscles/verified-ethereum and leanEthereum/leanVM (total=0 in both, 2026-12-12 21:45 WIB), comparison of the pinned Lean Flushes.memoryCols definition against the Rust memory_cols two-limb truncation, generalisation to exact 0-hypothesis tuple-length and retained-column laws, Lean proof and this record. Upstream issue leanEthereum/leanVM#1145 is a placeholder in this draft and must be filed before this record is submitted; no deployed soundness impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM verifier layout (LeanVM@b813e679, Policy v7), imported only from Statement.Verifier.Layout, and pins the exact behaviour of Flushes.memoryCols (formal/Statement/Verifier/Layout.lean:182-185), whose docstring says 'memory holding the columns, a missing high limb zero': the values list is columns.map (Form.col ·) ++ List.replicate (2 - columns.length) (Form.const 0), so the Nat subtraction saturates at 0 once columns.length ≥ 2 and every named column is retained. The Rust counterpart it formalises, memory_cols in crates/verifier/src/layout.rs:190-194, instead builds exactly two limbs via std::array::from_fn over columns.get(limb) and passes them to memory(address, count, &values) with values: [Form; 2], so a third or later column is silently dropped and the memory tuple always has length 5. The theorem proves, with 0 hypotheses: (1) for every f, address, count and columns, memoryCols appends exactly one push tuple and one pull tuple, and from empty flushes both tuples have length exactly 3 + max 2 columns.length; (2) that length is 5, the Rust two-limb tuple length, iff columns.length ≤ 2, and for 2 ≤ columns.length the push tuple length is exactly 3 + columns.length, growing without truncation; (3) for every address, count, a, b, c, memoryCols on [a, b, c] pushes [Form.const sepMem, address, Form.col count 1, Form.col a, Form.col b, Form.col c] and pulls the same tuple with Form.col count in place of Form.col count 1, so the third column c is retained as a third limb where Rust drops it; (4) concretely, memoryCols on [0, 1, 2] pushes a tuple of length 6, not 5; (5) the agreement regime is exact at the boundary: [] gives two Form.const 0 limbs, [a] gives Form.col a and a zero high limb, and [a, b] gives exactly Form.col a and Form.col b. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1145 (placeholder in this draft; to be filed upstream before submission). No deployed-verifier soundness impact is claimed: every internal call site passes one or two columns, so this is a statement/model-versus-code accuracy defect in the pinned model, proved as a general law, not only at the concrete witness.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-memorycols-extra-columns-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight 923 --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local format check: pnp check research/submissions/leanvm-memorycols-extra-columns-defect.json. Artifact imports only Statement.Verifier.Layout, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact memoryCols tuple-length and extra-column retention laws for the pinned layout (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned Flushes.memoryCols definition itself, for arbitrary column lists, plus the exact boundary where it agrees with the Rust two-limb form. Every internal call site in the pinned tree passes one or two columns (the arith, set, deref and jump flushes), so deployed runs never pass a third column and no live-network, deployed-verifier soundness, bus-balance or verifyExecution consequence is claimed. The defect is envelope-only: the two-limb precondition exists in the Rust type [Form; 2] and in the docstring's 'missing high limb' phrasing, but not in the Lean definition, which retains extra columns and swells the bus tuple instead of truncating to two limbs or failing. The suggested upstream fixes, truncating with columns.take 2, taking the first two limbs explicitly, or documenting and enforcing a columns.length ≤ 2 precondition, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned layout.rs source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the extra-column retention law for Flushes.memoryCols itself, with 0 hypotheses: the exact tuple length 3 + max 2 columns.length, the iff boundary columns.length ≤ 2 for agreement with the Rust two-limb tuple, and the retained third limb on [a, b, c]. Search-first check 2026-12-12 21:45 WIB: GitHub search for memoryCols returns total=0 in MuncleUscles/verified-ethereum and total=0 in leanEthereum/leanVM; the name must be re-searched immediately before the upstream issue is filed and again before the PR is opened. Neighbouring Layout and defect records concern other definitions (for example Layout.placement in open PR #809 and the foldRow head-taking defect in merged PR #777) and do not state what memoryCols does with a third column.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1145: memoryCols retains columns past the second limb where Rust memory_cols truncates to two limbs (placeholder, to be filed)",
+      "relationship": "Upstream report to be filed before this record is submitted, as the model-bug rule requires; the issue number is a placeholder in this draft. It gives the concrete witness memoryCols on [0, 1, 2] pushing a length-6 tuple against the Rust length-5 tuple, and concedes no deployed soundness impact. This record is the Lean-checked counterexample over the pinned definitions, stated as general 0-hypothesis laws, not only the witness."
+    },
+    {
+      "reference": "verified-ethereum PR #777: leanVM foldRow head-taking defect, too few rounds silently returns the head, not 0 (merged, 325 points)",
+      "relationship": "Same defect shape on a different pinned leanVM verifier function: a truncating list operation (headD there, replicate (2 - length) here) silently diverges from the documented/Rust behaviour outside the matched envelope, characterised exactly with 0 hypotheses and an explicit agreement boundary. No overlap in definitions or statement."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Layout.lean:182-185 (Flushes.memoryCols, Flushes.memory, Flushes.counted, Flushes.pair)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Verifier.Layout, not transcribed. The docstring 'a missing high limb zero' covers only the short-list direction; the long-list direction retains every column."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/verifier/src/layout.rs:179-194 (memory, memory_cols)",
+      "relationship": "The Rust code the Lean model formalises: memory takes values: &[Form; 2] and memory_cols builds exactly two limbs with columns.get(limb), dropping any column past the second and zero-filling a missing high limb. This is the behaviour the pinned Lean definition disagrees with for columns.length ≥ 3."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement verifier (2026-12-12): Flushes.memoryCols pads with List.replicate (2 - columns.length) (Form.const 0), which saturates to no padding for columns.length ≥ 2 while columns.map (Form.col ·) keeps every column, whereas the Rust memory_cols at the same pin builds a [Form; 2] array from columns.get(0) and columns.get(1) only. Generalised the concrete [0, 1, 2] witness (push tuple length 6 in Lean, 5 in Rust) to exact 0-hypothesis laws: tuple length 3 + max 2 columns.length for both push and pull, agreement with the two-limb length iff columns.length ≤ 2, the retained third limb on [a, b, c], and the exact [], [a], [a, b] boundary forms. Search-first for memoryCols returned total=0 in verified-ethereum and total=0 in upstream leanVM on 2026-12-12 21:45 WIB.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "TODO: filing account"
+        ],
+        "priority_evidence": "PLACEHOLDER: upstream issue not yet filed at draft time. Replace #1145, the reference URL, the author and this evidence with the filed issue's number, URL, author and creation time before submitting; the issue must predate the PR.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1145",
+        "relationship": "Upstream issue to be filed before this record, giving the concrete witness and the Rust two-limb comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "memoryCols retains columns past the second limb where Rust memory_cols truncates to two limbs"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum .open-math/open-policy.json (version 7, branch research) checked on the main config branch 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean#L182-L185",
+        "relationship": "Defines Flushes.memoryCols and the memory/counted/pair chain it unfolds through; the theorem is stated over these pinned definitions.",
+        "title": "leanVM formal Statement verifier layout (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Same Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48; layout.rs lines 179-194 read at that commit 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs#L179-L194",
+        "relationship": "Rust memory/memory_cols: exactly two limbs via std::array::from_fn and columns.get(limb), extra columns dropped, missing high limb zero. The comparison target for the counterexample.",
+        "title": "leanVM Rust verifier layout, memory_cols (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM Flushes.memoryCols extra-column retention defect versus Rust two-limb truncation, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM memoryCols extra-column defect: columns past the second limb swell the memory tuple instead of being dropped"
+}

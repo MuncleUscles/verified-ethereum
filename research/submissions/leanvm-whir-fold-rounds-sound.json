@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's WHIR fold rounds are sound: from a false claim, k adaptive rounds of foldRounds end on the honestly folded tables' value w.p. at most 2k/|E|",
+  "claim": "Theorem WhirFoldSound.result is stated over the imported Statement.Verifier.Whir (foldRound, foldRounds, WhirState, FoldRound) and Statement.Prover.Whir (foldLanesA, halfA, mulXA, foldPairsA, dotA) of leanEthereum/leanVM@b813e679. It has no definitions of its own in the statement. (1) The program. Run the pinned foldRounds k st on any proof bytes and any permutation (Compile.run in Id). If it returns ((st', rounds), s1), then rounds has length k, st'.alphas = st.alphas ++ the rounds' alphas, and st'.glued = st.glued. There are k quadruples (u0, w, c0, c1) and k nonces such that s1.read.scalars extends the starting record by u0, w, c0, c1, nonce, round by round. st'.claim is the left fold over those quadruples and the rounds' own (α, β) of the verifier's update u0 + α(u0 + c) + α²w + βc0 + αβ(c0 + c1). Each round's four scalars are read before its challenges are sampled. (2) Interactive soundness. Take tables f with nf coefficients per lane and w with nw ≤ nf, in 2^k lanes (f.size = nf·2^k, w.size = nw·2^k), and a starting claim ≠ dotA w f. Let any adaptive prover choose each round's four scalars as a function P of the challenges so far. For any finite S ⊆ E, count the (α_i, β_i) ∈ (S×S)^k on which the claim ends equal to dotA w_k f_k. Here (f_k, w_k) are f and w folded by those challenges: lanes to G + αF + βXF by foldLanesA/halfA/mulXA, weight by foldPairsA α. That count times |S| is at most 2k·|S|^(2k). With S = E (|E| = 2^128), a false claim survives the k fold rounds with probability at most 2k/2^128, against every prover. Proof. The honest value after a round is the update applied to the honest round table (roundTableA), by the identity of PR 527. The difference of the two updates is (a0 + αa1 + α²a2) + β(p + αq) with a0 = δu0 and a1 = δu0 + δclaim, so (a0, a1) ≠ 0. When (p, q) = 0, each of the ≤ 2 roots α of the quadratic contributes |S| pairs. Otherwise each α admits at most one β, except the ≤ 1 root of p + αq. So at most 2|S| pairs per round. An adaptive union bound over the round where the claim first becomes true gives the k-round count. Size invariants keep the tables at (nf + j)·2^(k-j) and nw·2^(k-j). Part (1) unfolds Compile.run on read, grind and sample through VerifierProgram.brecOn, with no equation lemmas. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The only ledger result on the soundness of the WHIR fold update is PR 478 (merged). It counts, for ONE round with fixed inputs, the (α, β) on which two updates agree, and only when their combined c0 + c1 terms differ. It does not involve a false claim, the honest tables, several rounds or an adaptive prover. Here the bound is unconditional: any scalars, false claim only, 2|S| pairs per round. Truth is defined by the pinned prover's own folded tables, and the k rounds of foldRounds are composed against an adaptive prover. Part (1) ties the pure recursion to the pinned program's run. PR 531 (open) proves that challenge tapes at two query sites are independent across fold rounds, and PR 427 bounds the sumcheck verifier's rounds. Neither touches foldRound's update. PR 527 (same contributor, open) is the completeness side: honest scalars keep claim = ⟨w, f⟩. This result is the matching soundness statement, which PR 527 does not contain. Upstream lean_vm (not importable in the Policy v7 image, not on the ledger) analyses a fold round in Protocol/Whir/Sound/FoldRound.lean. It works in the list-decoding regime (card_foldEsc_le), with the combiner bound FoldRoundBound taken as a hypothesis. This exact-table bound and its proof route are independent of it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+      "relationship": "Upstream verifier: foldRound (four reads, grind, α, β, claim update) and foldRounds are imported unchanged and are the object of the theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+      "relationship": "Upstream honest prover: foldLanesA, halfA, mulXA, foldPairsA, dotA and roundTableA define the honest tables and their value, imported unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Compile.run (read, grind, sample arms and the recorded read scalars) is what part (1) is stated over."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Whir/Sound/FoldRound.lean",
+      "relationship": "Upstream lean_vm (not importable, not on the ledger): fold-round lemma in counting form for the list-decoding invariant, the combiner bound taken as a hypothesis. Different regime and route; disclosed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/478",
+      "relationship": "Credited (Perf89, merged): one round, fixed inputs, agreement of two updates on at most 2q-1 of q² pairs when the c0 + c1 terms differ. Strengthened here to unconditional 2|S| per round against the honest tables, over k adaptive rounds. Not a proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/527",
+      "relationship": "Same contributor, open: honest fold rounds are complete. Its round_claim identity (honest table ↦ ⟨foldPairsA α w, P⟩) is reproved here as a lemma. This is the soundness counterpart."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/531",
+      "relationship": "Credited (open): two-site challenge independence over fold rounds. Different property (challenge distribution, not claim soundness). Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/427",
+      "relationship": "Credited (merged): multi-round soundness of the sumcheck verifier by an adaptive union bound. Same proof pattern, different program (sumcheck, not foldRound). Not used."
+    }
+  ],
+  "research_direction": "Soundness of leanVM's pinned leanPCS/WHIR verifier, step by step: here the affine fold rounds of a WHIR level against an adaptive prover.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+        "title": "leanVM formal Statement/Verifier/Whir.lean and Statement/Prover/Whir.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The verifier's foldRound/foldRounds and the prover's fold tables are the objects of the theorem; Annex B (doc/leanvm) states the fold round of the protocol.",
+        "priority_evidence": "Upstream files at the pinned LeanVM commit b813e679 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "A map of Statement/Verifier/Whir.lean steps against the ledger found soundness results on every step except the fold rounds. That step had only the single-round, conditional collision count of PR 478."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-fold-rounds-sound.json",
+    "reproduce": "pnp check research/submissions/leanvm-whir-fold-rounds-sound.json --lean with TRUSTED_LEAN_IMAGE pinned to the Policy v7 eight-library image (sha256:ba418ed1...). There are no dependencies, and the only import is Statement.Prover.Whir."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) chose the target from a ledger gap: only a conditional single-round collision count existed for the WHIR fold update. It designed the per-round root count, the adaptive union bound, the table size invariants and the equation-lemma-free unfolding of Compile.run. It wrote the Lean source and checked it against the pinned leanVM Statement build and the six Policy v7 kernel checkers. The honest round identity and table helpers are reused from the same contributor's PR 527."
+  },
+  "limitations": "Interactive model. The challenges are uniform over a finite S ⊆ E, not squeezed from the Fiat-Shamir sponge, and grinds are treated as passing; part (1) links the bound to the pinned program's reads but not to the sponge's distribution. The truth is the exact value of committed tables of the stated shapes (the prover's coefficient tables), the unique-decoding regime. WHIR's proximity argument for a committed word far from the code (folding preserves distance, the query checks, OOD) is not covered. That is upstream's list-decoding analysis. Only one level's fold rounds are bounded, from its starting claim; gluing (OOD, queries), later levels and the final sumcheck are not composed. The bound 2k/|E| per level is exact up to the per-round count, which is attained when the c0, c1 errors vanish and the quadratic has two roots in S."
+}

@@ -1,0 +1,11 @@
+{
+  "imports": [
+    "Mathlib.Algebra.Ring.Basic",
+    "Mathlib.Algebra.Group.Basic",
+    "Mathlib.Tactic.Ring"
+  ],
+  "source": "namespace LeanVMIndex\n\nvariable {R : Type*} [CommSemiring R]\n\n/-- Low-bit-first multilinear evaluation of a table indexed from zero.\nFor the characteristic-two verifier, 1 + r is the zero-bit weight. -/\ndef cubeEval : List R → (Nat → R) → R\n  | [], table => table 0\n  | r :: rs, table =>\n      (1 + r) * cubeEval rs (fun i => table (2 * i)) +\n        r * cubeEval rs (fun i => table (2 * i + 1))\n\ntheorem cubeEval_scale (point : List R) (table : Nat → R) (c : R) :\n    cubeEval point (fun i => c * table i) = c * cubeEval point table := by\n  induction point generalizing table with\n  | nil => rfl\n  | cons r rs ih =>\n    simp only [cubeEval, ih]\n    ring\n\n/-- Rust's (result, generator_power) state; square even on the last step. -/\ndef rustStep (state : R × R) (r : R) : R × R :=\n  (state.1 * (1 + r * (1 + state.2)), state.2 * state.2)\n\ndef rustIndex (g : R) (point : List R) (acc : R) : R :=\n  (point.foldl rustStep (acc, g)).1\n\ntheorem rustIndex_dense_aux (point : List R) (g acc : R) :\n    rustIndex g point acc = acc * cubeEval point (fun i => g ^ i) := by\n  induction point generalizing g acc with\n  | nil => simp [rustIndex, cubeEval]\n  | cons r rs ih =>\n    have even : (fun i : Nat => g ^ (2 * i)) = (fun i => (g * g) ^ i) := by\n      funext i\n      rw [pow_mul, pow_two]\n    have odd : (fun i : Nat => g ^ (2 * i + 1)) = (fun i => g * (g * g) ^ i) := by\n      funext i\n      rw [pow_add, pow_mul, pow_two, pow_one]\n      exact mul_comm _ _\n    change rustIndex (g * g) rs (acc * (1 + r * (1 + g))) = _\n    rw [ih]\n    simp only [cubeEval, even, odd, cubeEval_scale]\n    ring\n\n/-- The transcribed Rust fold computes the dense geometric-index table's\nmultilinear evaluation. Instantiate R with the verifier's binary field. -/\ntheorem rustIndex_dense (point : List R) (g : R) :\n    rustIndex g point 1 = cubeEval point (fun i => g ^ i) := by\n  simpa only [one_mul] using rustIndex_dense_aux point g 1\n\nend LeanVMIndex\n",
+  "theorem": "LeanVMIndex.rustIndex_dense",
+  "version": 2,
+  "dependencies": []
+}

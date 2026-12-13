@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verify_gkr_grand_products simulates the imported verifyGkrGrandProducts under run, with no hypotheses; multilinear_eval, eq_kernel, dot, index_mle",
+  "claim": "One Lean theorem, Gk.result, for leanVM at commit b813e679 (the commit this track pins) under Policy v7, with `import Statement.Verifier.Lib` and my credited pr-409 as a dependency. A line-cited transcription of the Rust verify_gkr_grand_products (crates/verifier/src/bus.rs L33-72), the batched grand-product GKR verifier of the bus argument, is related to upstream's Lean program verifyGkrGrandProducts (Bus.lean L118-122, with gkrLayers and gkrStep), imported and unchanged, as run by upstream's `run` in Id. There are no hypotheses on the depth, the proof bytes or the permutation.\n\nSim π s p x v is pr-409's relation: the Rust outcome x simulates the program p from the state s, with value map v. For every continuation k: if x is a panic or an Err, run π (p >>= k) s rejects; if x is Ok(b) leaving the transcript t', run π (p >>= k) s = run π (k (v b)) s' for a state s' that t' holds (the relation Rel of pr-370), with the roots of s.\n\nFor every permutation π, Rust transcript t and state s with Rel t s, and every depth:\n1. verify_gkr_grand_products(depth) simulates verifyGkrGrandProducts depth, with the same triple (count root, point, the three trees' values).\n2. An Ok result has a point of exactly depth coordinates and exactly 3 values. So the model of the `while layer > 0` loop (depth turns of a body that does nothing at layer 0) runs the loop to its end, and a caller may slice the point and index the values.\n3. multilinear_eval(mle, point) returns Ok(multilinearEval mle point) when point.len() < 64 and mle.len() = 2^point.len(), and Err otherwise; for a table of fewer than 512 entries, or for any table if the table multiplication (see below) is multiplication.\n4. dot(l, r) is upstream's dot l r on slices of equal lengths, and a panic (its assert_eq!) otherwise.\n5. index_mle(point) = indexMle point.\n6. eq_kernel(point) returns eqKernel point for fewer than 64 coordinates and panics from 64 on; for at most 8 coordinates, or for any point if the table multiplication is multiplication.\n\nThe table multiplication. Rust multiplies by a fixed challenge through Scaler (multilinear.rs L22-43), which switches to the lookup tables of Scaled (field.rs L250-284) from 256 uses on. Scaled is not transcribed: the model takes its product as an arbitrary function tm, and the theorem holds for every tm. Item 1 needs nothing about tm, because the GKR's tables have 2 or 4 entries.\n\nHow the two sides differ in item 1. Rust has one `while` loop with step = 1 at an odd layer and 2 otherwise, last = (layer == step), and the counts 1 << step and step << last; upstream recurses on the depth with the cases 0, 1 and n + 2. Rust collects the three children by a fallible iterator and folds each table in place with a + (a + b) * r; upstream reads three lists and uses foldPairs with a * (1 + r) + b * r. multilinear_eval can return Err on a size that upstream does not check: the proof shows, from the lengths of the lists read, that this never happens inside the GKR.",
+  "novelty": "New in this bundle:\n1. Item 1: the first result that relates the Rust bus GKR verifier to the imported verifyGkrGrandProducts under upstream's own `run`, at the commit the track pins, with every transcript step proved and no hypothesis. The reads, samples, grinds and both sumchecks are discharged through pr-409 and, below it, pr-370; the layer loop, the product check, the children's tables and multilinear_eval are proved here.\n2. Item 2, and the proof that multilinear_eval's size check cannot fail inside the GKR, from two length facts that pr-409 lacks: next_scalars(n) returns n scalars, and sumcheck returns one challenge per equality factor.\n3. Items 3 to 6 against the imported definitions, with the Rust outcomes (Err, panic) and the Scaler switch.\n\nNot new, reused or proved again:\n- next_scalars, samples, sumcheck and grinding_bits are my credited pr-409 (a dependency), which rests on my credited pr-370. Nothing of them is proved again.\n- pr-188 (another account, credited) covers the same Rust function for the previously pinned commit d3228718, against a step form copied into the bundle, assuming that the sample, grind and sumcheck steps simulate and the ring law of the fold, with `run` transcribed by inspection. The function has changed since only in how a child's product is written. Item 1 proves its fact again without those assumptions, against the imported program.\n- For the previous commit, pr-131 proves eq_kernel and multilinear_eval equal to copied definitions with Scaler::mul as multiplication, and pr-155 relates index_mle to a dense evaluation (other accounts). Items 3, 5 and 6 are these facts again for the imported definitions.\n\nWhy a separate bundle from pr-409: verify_gkr_grand_products is a complete sub-protocol with its own Lean program, the batched GKR of the bus; pr-409 is the layer of loops below it and fills the size limits. It is the first of two parts of verify_bus_balance (see `limitations`).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/bus.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: bus.rs L33-72 (the loop body L40-68); multilinear.rs L7-19 (eq_kernel), L22-43 (Scaler), L45-59 (multilinear_eval), L79-86 (dot), L98-106 (index_mle); field.rs L228-232 (product)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+      "relationship": "The specification, imported: Bus.lean L85-99 (gkrStep), L103-114 (gkrLayers), L118-122 (verifyGkrGrandProducts); Multilinear.lean L40 (prodE), L49-50 (eqKernel), L52-60 (foldPairs, multilinearEval), L77-78 (dot), L90-96 (indexMle); Transcript.lean (run). Upstream: the Rust is tested against this Lean, not proved equal to it (formal/LIMITATIONS.md)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/409",
+      "relationship": "My credited pr-409, the dependency: the Rust next_scalars, samples, sumcheck_round_poly and sumcheck simulate readScalars, sampleChallenges, sumcheckRoundPoly and sumcheck under run; its relation Sim and sequencing lemma are used for every step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/370",
+      "relationship": "My credited pr-370, a dependency of pr-409: the single transcript calls next_scalar, sample and grind_check against the read, sample and grind arms of run. Used here for the two root reads and the combiner."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/188",
+      "relationship": "Credited pr-188 (another account), previous commit d3228718: verify_gkr_grand_products against a copied step form, given simulating sample, grind and sumcheck steps and a ring law. Not imported; see `novelty`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/131",
+      "relationship": "Credited pr-131 and pr-155 (other accounts), previous commit: eq_kernel and multilinear_eval against copied definitions with Scaler::mul as multiplication; index_mle against a dense evaluation. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/296",
+      "relationship": "Credited pr-296 (another account), previous commit: the per-side loop of verify_bus_balance against a copy of accumulateSide. A different part of the bus; not used."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's bus phase against run, sub-protocol by sub-protocol, starting with its GKR.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/bus.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #416 and of upstream's formal/ tree, 2026-12-08."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bus-gkr-grand-products-simulates-run.json",
+    "reproduce": "pnp check research/submissions/bus-gkr-grand-products-simulates-run.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-409-5bee9ce2526d-91e67837619a",
+      "use": "Sc.sumcheck, Sc.next_scalars, Sc.samples, Sc.grinding_bits and Sc.poly_eval are the calls inside the model, Sc.Sim is the relation of the theorem, and Sc.result supplies the simulation of every one of these calls (with pr-370's single transcript calls below it).",
+      "importance": "Without it the GKR would rest on assumed sumcheck and transcript steps, as the earlier result on this function did."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. The field type E and its operations (+, *, ZERO, ONE, GEN, == and square as the product with itself) are upstream's, as in pr-370 and pr-409: field.rs is not transcribed, and Scaled's table product is an arbitrary function (see `claim`). keccak_f is the parameter π. usize is a natural number: the depth is not bounded, 1 << step and step << last have step at most 2, and `layer -= step` is a truncated subtraction that never truncates (step is 1 at an odd layer and 2 at an even positive one). The `while` loop is depth turns of its body, justified by item 2. multilinear_eval's inner loop is a map over the old vector, since it writes cur[i] after reading cur[2i] and cur[2i+1]; eq_kernel's turn rewrites the first 2 << k entries of one vector. Memory limits are not modelled (eq_kernel allocates 2^n entries).\n\nScope. A checked transcript only: in replay mode (`transcript.checked()` false) the Rust skips the product check, which is not covered. Items 3 and 6 beyond 511 entries and 8 coordinates assume that Scaled multiplies correctly, which is not proved. Items 3 to 6 are equations between functions, not simulations.\n\nThis is the first of two parts of verify_bus_balance. The rest (the fingerprint weights, the framework columns' claims, the bytecode share and its sumcheck, the leaf decomposition into forms and totals) is not covered. It needs facts about the layout (block sizes at most the depth, owners and slots in range) and a relation between the Rust's sorted-map forms and upstream's lists, and does not fit one bundle together with this one. A later bundle can depend on this one: items 2 and 4 to 6 are what its slices, indexing and checks need. verify_execution is not covered."
+}

@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verify_execution (walk) accepts exactly when the imported verifyWith accepts, every sub-verifier a proved result",
+  "claim": "One Lean theorem, Wk.result, for leanVM at commit b813e679 (the commit this track pins), importing Statement.Verifier.Lib, with four dependencies of mine (the whole WHIR verifier, the Keccak reduction, build_layout with the bus, the table phase). For every Keccak permutation π, stacked bytecode, public input and proof: the Rust verifier's entry point verify_execution returns Ok exactly when upstream's verifyWith (formal/Statement/Verifier/Lib.lean L161-163, with verifyExecution L90-113, computedBytecodeValue L117-118 and runProof, Transcript.lean L377-380), imported and unchanged, accepts; a panic or an Err is a rejection. One hypothesis: the unmodelled table product Scaled::mul (field.rs), which eq_kernel uses from 256 entries on, is the field product.\n\nThe model, a hand transcription with line citations in the bundle: crates/verifier/src/lib.rs walk L261-394 (steps 1-8: the announced sizes and their checks, build_layout, the root and its out-of-domain sample, the bus, the table phase, the public-input claims, the Keccak reduction, the ring switch, the stack claims, the stacked opening, the bytecode check, finish), verify_stacked_opening L141-166, ColumnClaim::on_stack (bus.rs L118-121) with Placement::stack_point, eq_above and selector_point (multilinear.rs L121-130, L146-148), and Bytecode::new and Bytecode::evaluate (bytecode.rs L35-100: chunks of 2^14 words, each distinct nonzero word with its positions). Every sub-verifier is called as the dependencies' models: build_layout and verify_bus_balance (pr-492, pr-446), table_phase (pr-493), verify_keccak (pr-430), ring_switch and read_ood (pr-409), verify_whir (the whirlevels bundle), the transcript (pr-370), keccak_hash (pr-366). The proof applies their theorems; it assumes none of them.",
+  "novelty": "New:\n1. The first result at b813e679 that the whole Rust verifier does what verifyWith does, Rust Ok exactly when the Lean accepts, with every sub-verifier call a proved, credited result. My #255 and #271 (previous commit d3228718, copied definitions) assumed the sub-verifiers.\n2. The composition's own facts, proved: every stack claim's point has its column's size, so the panics of the claim closures (eq_eval's and ring_weight's assertions, stack_point's and eq_above's subtractions) are unreachable; the panics where the Lean pads (evaluations[5], values[40..65], the placements' expect, public_point[0]) cannot occur; verify_keccak's shape check passes; pr-493's index conditions follow from the bus result.\n3. Findings, proved: the Lean computes the WHIR ladder when it reads the root, the Rust only in verify_whir; for the admitted sizes the ladder exists, so both agree. Bytecode::evaluate's grouped evaluation equals multilinearEval, and its size check passes.\n\nReused: the four dependencies and under them pr-494, pr-446, pr-423, pr-420, pr-409, pr-370, pr-366.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/lib.rs",
+      "relationship": "The implementation, transcribed by hand: L141-166, L193-195, L261-394; bus.rs L118-121, multilinear.rs L121-148, bytecode.rs L35-100."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+      "relationship": "The specification, imported: verifyExecution L90-113, computedBytecodeValue L117-118, verifyWith L161-163; Whir.lean L247-272; Transcript.lean L377-380."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/271",
+      "relationship": "My credited #271, d3228718, copied definitions: the whole walk refines verifyExecution with runProof, given simulating sub-verifiers as hypotheses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/255",
+      "relationship": "My credited #255, d3228718: the walk from read_ood to the stacked opening, given simulating sub-verifiers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/327",
+      "relationship": "Credited #327 (another account), d3228718: replay_unchecked agrees with verify_execution over an abstract walk; no relation to the Lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's Lean specification, imported here: the method."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust leanVM verifier's entry point against verifyWith under run, every step proved.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/lib.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The track's PRs up to #512, 2026-12-09."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verify-execution-accepts-iff-verifywith.json",
+    "reproduce": "pnp check research/submissions/verify-execution-accepts-iff-verifywith.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-430-d7dffe1a07c8-bbd429b2ef12",
+      "use": "Its verify_keccak is called in step 6; its theorem is applied after showing that the shape check passes on walk's inputs.",
+      "importance": "Without it the Keccak reduction would be an assumed contract."
+    },
+    {
+      "id": "pr-492-389ecc368e84-6da4968b94f3",
+      "use": "Its build_layout is called in step 1 and, through it, pr-446's verify_bus_balance in step 3; its theorem gives the layout, the bus simulation and the layout facts used for every index.",
+      "importance": "Without it the layout and the bus would be assumed, and the index conditions of the bus left open."
+    },
+    {
+      "id": "pr-493-c8d80d896069-eb0fb812e9c0",
+      "use": "Its table_phase is step 4 with the claims' extension; its theorem is applied after discharging its index conditions from the bus result.",
+      "importance": "Without it the table sumcheck would be an assumed contract."
+    },
+    {
+      "id": "pr-505-2b2bbf1e224b-3dd845b2c379",
+      "use": "Its verify_whir is called by the model's verify_stacked_opening; its theorem is applied for the stacked opening, from the roots commitStack registered.",
+      "importance": "Without it the whole WHIR opening of the stack would be an assumed contract."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus 5.5 and Fable agents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription: its fidelity is by inspection of the cited lines. The bundle is above 32,768 B, so the jury sees a summary; the model's shape and citations are in the claim.\n\nChecked mode only: replay_unchecked (walk with checked false) is not covered. The Summary that verify_execution returns is not modelled; the theorem is about acceptance.\n\nBytecode::new is modelled without its shape check (is_valid_encoding_of_a_leanisa_program), which only narrows the bytecodes; the theorem holds for every word list.\n\nConventions of the dependencies: keccak_hash as Keccak-256 over π, tables() and the padding rows as upstream's tables, WHIR_QUERIES as upstream's table, K and E as upstream's."
+}

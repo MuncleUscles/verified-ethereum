@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "imports": [],
+  "source": "open _root_.B_c232e64fcc9398b53b2411b372790cbd40ce7f9125b917a1e932dd1a41b54163\nopen _root_.B_e73ef13eb66d961b9068492750828c7ecfaee3f462f69260069e203a4ac623eb\nopen PriorFieldModel\nnoncomputable section\nnamespace RustProduct\n\nprivate theorem scan (a b n off acc : Nat) :\n    (List.range' off n).foldl (fun w i => w ^^^ (if a.testBit i then b <<< i else 0)) acc =\n      acc ^^^ ((cMul n (a >>> off) b) <<< off) := by\n  induction n generalizing off acc with\n  | zero => simp [cMul]\n  | succ n ih =>\n    rw [List.range'_succ, List.foldl_cons, ih]\n    change _ = acc ^^^ (((cond ((a >>> off).testBit 0) b 0) ^^^\n      (2 * cMul n ((a >>> off) / 2) b)) <<< off)\n    rw [Nat.shiftLeft_xor_distrib, Nat.testBit_shiftRight, Nat.add_zero,\n      Nat.shiftRight_add, Nat.shiftRight_one, Nat.xor_assoc]\n    have shift (v : Nat) : v <<< (off + 1) = (2 * v) <<< off := by\n      simp only [Nat.shiftLeft_eq, Nat.pow_succ]\n      ring\n    rw [shift]\n    cases a.testBit off <;> simp\n\nprivate theorem product (a b : Nat) (ha : a < 2^64) (hb : b < 2^64) :\n    Cm.clmul a b = cMul 64 a b := by\n  rw [(Cm.base_mul_correct a b ha hb).2.1, Cm.sb, Cm.fold_filter, List.range_eq_range']\n  simpa using scan a b 64 0 0\n\ndef maskedProduct (a b : Nat) : Nat := Cm.clmul (m64 a) (m64 b)\ndef specProduct (a b : Nat) : Nat := cMul 64 (m64 a) (m64 b)\n\nprivate theorem substitute : maskedProduct = specProduct := by\n  funext a b\n  exact product _ _ (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))\n\n-- Keep the product primitive explicit in both the three-product Karatsuba\n-- multiply and every multiply of the base-field inverse addition chain.\ndef extMulWith (mul : Nat → Nat → Nat) (a b : Nat × Nat) : Nat × Nat :=\n  let p0 := mul a.1 b.1\n  let p1 := mul a.2 b.2\n  let mid := (mul (a.1 ^^^ a.2) (b.1 ^^^ b.2) ^^^ p0) ^^^ p1\n  (rRed (p0 ^^^ p1), rRed (mid ^^^ m128 (p1 <<< 1)))\n\ndef baseInvWith (mul : Nat → Nat → Nat) (a : Nat) : Nat :=\n  let step := fun t n v => rRed (mul (kSqIt t n) v)\n  let t1 := m64 a\n  let t2 := step t1 1 t1\n  let t3 := step t2 1 t1\n  let t6 := step t3 3 t3\n  let t12 := step t6 6 t6\n  let t24 := step t12 12 t12\n  let t48 := step t24 24 t24\n  let t60 := step t48 12 t12\n  let t63 := step t60 3 t3\n  kSqIt t63 1\n\ndef extInvWith (mul : Nat → Nat → Nat) (a : Nat × Nat) : Nat × Nat :=\n  let m := rFrob a\n  let norm := extMulWith mul a m\n  extMulWith mul m (baseInvWith mul norm.1, 0)\n\ntheorem result :\n    (∀ a b, a < 2^64 → b < 2^64 → Cm.clmul a b = cMul 64 a b) ∧\n    ∀ a, Ok a → (extMulWith maskedProduct a (rFrob a)).2 = 0 ∧\n      extInvWith maskedProduct a = ConcreteWire.words ((ConcreteWire.pack a)⁻¹) := by\n  refine ⟨product, fun a ha => ?_⟩\n  rw [substitute]\n  change (rMul a (rFrob a)).2 = 0 ∧ rInv a = _\n  have h := ConcreteWire.result.2.2.2 a ha\n  exact ⟨h.1, h.2.1⟩\n\nend RustProduct\nend\n",
+  "theorem": "RustProduct.result",
+  "dependencies": [
+    {
+      "id": "pr-137-c6e8fec5b37f-662891014bcd",
+      "bundle_hash": "e73ef13eb66d961b9068492750828c7ecfaee3f462f69260069e203a4ac623eb"
+    },
+    {
+      "id": "pr-515-f2760ecf93e9-fc3abf5f6f19",
+      "bundle_hash": "c232e64fcc9398b53b2411b372790cbd40ce7f9125b917a1e932dd1a41b54163"
+    }
+  ]
+}

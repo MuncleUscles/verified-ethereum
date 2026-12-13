@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "From raw Acc8 registers to the leanVM WHIR dot product: portable, NEON, AVX2 and AVX-512 refinement",
+  "claim": "DeferredLanes.result at leanVM b813e679 proves the arithmetic behind two Rust entry points: primitives::field::dot and pcs/whir.rs dot_par, which supplies the out-of-domain scalar sent at line 302. The reference is the imported LeanVM.Protocol.Verifier.dot in E = GF(2^128). The implementation side is a hand translation on pairs of u64s, with two 128-bit polynomials per unreduced lane. No algebraic correctness hypotheses on products, accumulators or reductions.\n\nFor every pair of input slices, on each of four paths, the result is exactly the two lane words of the reference, subject to the actual guards. dot returns zero if either slice is empty, otherwise requires equal lengths. dot_par requires equal lengths even then. Assertion failure is none. The proof covers the eight-way deferred prefix, the horizontal reduction and the separately reduced scalar tail. For dot_par the 4096-element tasks include the last partial task and can be reduced in any permutation, also for zero tasks.\n\nThe internal laws are independently quantified. Before reduction, NEON schoolbook with qword carry and x86 three-multiply Karatsuba agree with the portable four-product pair, and the YMM and ZMM horizontal XOR trees agree with folding eight lanes. For mixed products both destination qwords select the right base word, including the 0x50/0xFA immediates and both AVX-512 index vectors. On all 128-bit coefficients the x86 top-nibble spill lookup and the two high-half NEON PMULL folds equal the scalar reducer. On arbitrary incoming raw states, XOR decodes to addition, Acc8::sum decodes to the sum of the lane values, and any interleaving of full and base products in a lane decodes to its initial value plus the verifier dot with base operands embedded by ofK. For all four backends, explicit eight-lane contracts identify Acc8::reduce, F64x8::product, F128x8::mul and F128x8::mul_base with the corresponding scalar operations in memory order.",
+  "novelty": "Earlier Rust-to-Lean WHIR arguments work above the SIMD arithmetic. For example #976 explicitly assumes the Acc8 sums and reduction implement field arithmetic, and #841 makes the analogous assumption for mixed products. #615 proves the verifier arithmetic but excludes the prover primitives. Even agreement of individual reduced products would not show equality of raw accumulators or implement the vector reduction paths. I prove the raw equalities, including the cross-qword shift and the actual two register reduction orders, derive the four eight-lane contracts, and use the decoding homomorphism to carry chunk boundaries through both loops and the parallel wrapper. This replaces sampled arithmetic comparisons with universal equations, not a new field algorithm.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/615",
+      "relationship": "Credited dependency. Reuse the verifier word semantics and scalar reducer (identical spill formula to gf2_64.rs:134-139). Its emul is the reduced verifier Karatsuba product, not the raw Acc8 or the backend reducers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/976",
+      "relationship": "Dense WHIR rounds assume Acc8 semantics. #841 (induced basis), #1094 (weight projections) and #850 (SplitEq) likewise use algebra-level lanes. #1036 treats the WHIR opening walk. Here the endpoint is the word-level dot and dot_par implementation, not a second opening walk."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/413",
+      "relationship": "PowerField concerns the Keccak GKR power-basis kernels and a different reduction. #346 treats BitFold; #1125 treats gathered NTT tiles. None supplies these two-limb delayed accumulator laws."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/387",
+      "relationship": "Binary tower wire and product algebra precedes this work, as do #137, #225, #335 and #436 on scalar carryless products or their packing. I do not claim novelty for Karatsuba, the tower or the modulus."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/field/lanes.rs#L208-L277",
+      "relationship": "The upstream field_lanes_match_the_scalar_field test already describes the intended agreement on sampled vectors. gf2_64x2.rs:260-272 tests deferred accumulation. Here accumulation length, raw initial state and inputs are arbitrary."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/fast_fields/FastFields/FieldWords.lean",
+      "relationship": "Reuses the upstream qword shift and polynomial encoding injectivity. CompPoly supplies carryLessMul, GF(2) polynomial semantics and BF64 reduction. The x86 lookup and NEON register formulas are not the FastFields compiler replacement."
+    }
+  ],
+  "research_direction": "Rust-to-Lean conformance of the stable prover’s deferred field arithmetic and WHIR parallel dot, from raw 256-bit lanes to verifier values.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/field/mod.rs#L71-L83",
+        "title": "Stable prover field, Acc8 and dot",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Dot loop and guards; module credits succinctlabs/flock (MIT OR Apache-2.0). Relative to this file: gf2_64x2.rs:79-100,225-252 for raw products and XOR, gf2_64.rs:134-139 for reduction. lanes.rs:138-140,171-185 for the product wrappers. lanes/portable.rs:9-19,61-64,88-122 for the bit fold, product and Acc8. lanes/x86.rs:86-91,121-162,348-387,479-490,555-583 for register grouping, lookup, Karatsuba, shift and tree. lanes/neon.rs:68-73,99-150,208-270 for product, high-half folds and schoolbook.",
+        "priority_evidence": "Published at the Policy v7 leanVM pin before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs#L56-L66",
+        "title": "WHIR parallel dot",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "4096-element map_reduce; call site at line 302.",
+        "priority_evidence": "Published at the Policy v7 leanVM pin before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean#L77-L78",
+        "title": "Lean verifier dot",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported unchanged along with Statement.Field.",
+        "priority_evidence": "Published at the Policy v7 leanVM pin before this contribution."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/615",
+        "title": "Verifier field arithmetic",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Credited import Fa.result and supporting lemmas.",
+        "priority_evidence": "Earlier merged formal contribution on the research branch."
+      }
+    ],
+    "discovery_basis": "Reviewed the pinned Rust and formal trees, research submissions and PR titles through #1147, including primitive field, SIMD, WHIR and GKR work. This is an implementation refinement of published algorithms. I found no earlier proof of these Acc8 paths through both dot entry points; the search does not exclude unpublished work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-acc8-backend-refinement.json",
+    "reproduce": "pnp check research/submissions/leanvm-acc8-backend-refinement.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-615-8b866803cc61-90ddc1a3ec9e",
+      "use": "Use Fa.result projections for carryless multiplication, reduction, extension addition, full and mixed products. The proof also uses its word representation, red_xor, ofLane_reduce, ladd and limb injectivity helpers.",
+      "importance": "Identifies the reduced raw Karatsuba and mixed pairs with actual imported E multiplication, decodes the scalar tail and pool addition, and bridges the NEON reduction to the scalar word code."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Hand-transcribed the prover kernels and developed the register, accumulation and whole-loop refinement proofs with AI assistance."
+  },
+  "limitations": "Hand transcription, not compiler extraction or an instruction-set proof. Inputs are already in memory lane order. CLMUL/PMULL mean the imported carryLessMul (the portable bit fold); shuffles, ZIPs and transmutations are modeled by the selected words, not by decoding machine instructions. The broadcast index expressions are checked, not the hardware or LLVM lowering. The lookup computes the indexed byte directly, not a proof of table placement. Lane laws apply pointwise; the horizontal trees are explicit. Scalar tail and reductions use #615 operations where formulas coincide. Slice pairs are zipped before splitting on the checked equal-length branch. Natural-number indices, successful allocation and no machine overflow are assumed in the translation. Parallelism means a permutation of tasks with a sequential reduction, not scheduler correctness. The result does not verify generation of the OOD operands, Fiat-Shamir, other field operations or a whole WHIR proof, nor recheck downstream bundles with replaced definitions."
+}

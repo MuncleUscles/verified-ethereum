@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover's WHIR fold rounds above level 0 (Dense) equal the imported foldRoundsA, and its X-multiplication constants equal xmulConsts",
+  "claim": "One Lean theorem, Dfold.result, for leanVM at commit b813e679 (the commit this track pins), with Statement.Prover.Whir imported unchanged and credited pr-511 as dependency. It relates a hand transcription of the Rust stable prover's fold rounds on Dense lanes (crates/stable_prover/pcs/src/whir.rs: fold_rounds L177-188, Dense L193-197, xf8 L201-207, table L211-230, fold L232-241, pairs8 L39-44, fold_pairs L48-54; constants and x_coef in xmul.rs L35-55) to upstream's foldRoundsA (formal/Statement/Prover/Whir.lean L233-237).\n\n1. For every k, on lanes f and a weight w whose sizes are multiples of s = 2^k, the k rounds from stride s, with the transcript calls add_scalars, grind and sample read as the Script steps sendList, grindBits and sample, are the Script foldRoundsA k s f w: the same scalars, grinds and challenges, the same folded lanes and weight, ending at stride 1. The Rust assertion on the stride never fails.\n2. One round at any even stride dividing both sizes: the bodies of Dense::table and Dense::fold equal roundTableA, foldLanesA (Whir.lean L206-219) and foldPairsA (Prover/Mle.lean L25-27).\n3. The Rust constants A_t equal xmulConsts (Whir.lean L171-173).\n\nThe prover runs these rounds at every WHIR level above 0 (whir.rs L268-275, stride 2^k as in levelsA, L254). The four scalars of each round are the u0, w, c0, c1 that the verifier's foldRound (Verifier/Whir.lean L154-164) reads before the same grind and challenges. So the theorem fixes what the prover writes to the transcript in these rounds: the policy's prover-to-verifier wire serialization for WHIR novel-basis folding. Level 0 runs on other lanes and is #618's subject. No bound on k is needed.",
+  "novelty": "New:\n1. The Rust Dense rounds equal an imported specification, transcript included, for every number of rounds and all sizes divisible by the stride (clause 1). Upstream checks one round by a test at six shapes (whir.rs L378-427).\n2. The Rust constants and x_coef against xmulConsts and mulXA (clauses 3 and 2).\n3. Findings, proved: the table loop reads up to seven pairs past w.len()/2, harmless because they have zero weight; the stride assertion never fires along a level.\n\nEarlier work: our #560 modelled these rounds inside its theorem that the Rust open equals levelsA; it was rejected 0/0/0 as prover code outside the scope and not credited. Prover steps against the imported definitions have been credited since (#618, #758, our #841). #447 and #449 (open) prove one table and one fold against their own formulas.\n\nReused: pr-511, for the roots. A later result can carry #527's completeness of foldRoundsA to the Rust rounds through clause 1.",
+  "limitations": "Hand transcription, not an extraction. A Vec is an array, usize a natural number (no overflow), F128 and F64 are the imported fields E and K, and mul_base is the product with ofK.\n\nF128x8 and Acc8 are modelled as eight field elements with field operations; that mul_unreduced, the Acc8 sums and reduce compute these is assumed (primitives crate). parallel::map_reduce, map_collect and the CHUNK split are modelled by their sequential meaning, trailing_zeros on 64 bits, and subspace_roots by its Lean counterpart subspaceRoots (Verifier/Whir.lean L82-83).\n\nThe transcript calls are read as Script steps. Our credited #558 relates the Rust ProverState to runScript's bytes; no theorem here composes the two.\n\nNot covered: level 0, the rest of the opening, that the caller's sizes are multiples of the stride, and any soundness statement.",
+  "research_direction": "Rust WHIR prover against the imported Statement.Prover.Whir: the fold rounds at every level above 0; next, the level loop against levelsA.",
+  "dependencies": [
+    {
+      "id": "pr-511-2e0f747d53a2-fdf34135bb49",
+      "use": "Its lemmas subspaceRoots_eq and vanRow_spec show that entry t of subspaceRoots 63, from which the Rust computes its constants, is the specification's subspaceRoot t for t < 64. This gives clause 3, which enters clauses 1 and 2 through x_coef.",
+      "importance": "It links the roots the Rust reads to the roots in xmulConsts. Without it the X-multiplication in every round would be related to the specification only up to that unproved step."
+    }
+  ],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+      "relationship": "The implementation: pairs8 L39-44, fold_pairs L48-54, fold_rounds L177-188, Dense L193-241, the call site L268-275, upstream's test L378-427. In the same folder, xmul.rs (constants L35-45, x_coef L49-55) and lib.rs (collect_chunks L21-25)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+      "relationship": "The specification, imported: xmulConsts L171-173, mulXA L182-190, halfA L199-201, roundTableA L206-212, foldLanesA L215-219, foldRoundA L223-230, foldRoundsA L233-237; foldPairsA in Prover/Mle.lean L25-27; the verifier's foldRound in Verifier/Whir.lean L154-164."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/511",
+      "relationship": "Credited #511 (misaka-eth): the Lean prover's gluing step against the verifier's glueLevel. Its lemmas on the subspace roots are the dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/560",
+      "relationship": "Our #560, closed and not credited: the Rust open equal to levelsA, with a model of these Dense rounds inside, large bundle. Rejected 0/0/0 on 2026-12-10 as prover code outside the track's scope. Nothing of it is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/618",
+      "relationship": "Credited #618 (Lord-Bogdanoff): the six projected rounds of level 0 equal foldRoundsA, from the coefficient and term matrices. Level 0 only; the lanes there are not Dense. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/447",
+      "relationship": "#447 and #449 (busrolana1212, open, not credited): one Dense round's table and fold against the direct inner products and folded lanes, their own formulas over a commutative semiring. Not the imported specification, no transcript, one round."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/527",
+      "relationship": "Credited #527 (misaka-eth): in Lean only, mulXA multiplies lanes by X and foldRoundsA beside the verifier's foldRounds keeps the claim true. Nothing about the Rust; not used. Credited #184 (nh0cksh0ck02) treats the experimental prover's xmul.rs at an earlier commit over its own definitions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/558",
+      "relationship": "Our credited #558: the Rust prover transcript writes runScript's proof bytes for any Script. It justifies reading the transcript calls as Script steps; not a dependency."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+        "title": "The honest WHIR prover on arrays (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+        "title": "leanVM stable prover: WHIR opening and its fold rounds (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The track's PRs up to #973, and our own closed PRs, 2026-12-12."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable and Opus agents. Rust code and specification: leanEthereum contributors. pr-511 and its lemmas: misaka-eth."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-whir-prover-dense-fold-rounds-equal-foldroundsa.json",
+    "reproduce": "pnp check research/submissions/rust-whir-prover-dense-fold-rounds-equal-foldroundsa.json --lean"
+  }
+}

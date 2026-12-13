@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanSPHINCS address builder (hash.rs) and its key, tree and FORS call sites refine EthLib's encodeAdrs, keyAdrs and adrsFors byte for byte",
+  "claim": "A checked refinement of the address code of leanVM's Rust leanSPHINCS against the EthLib specification. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_sphincs, with u32, u64 and usize values as natural numbers and the 32-byte address as a list of bytes: hash.rs Adrs::new (L37-42: zero bytes, the layer at 0..4 and the tree at 8..16, big-endian), word (L44-47: four bytes overwritten in place), with_type (L50-53: bytes 20.. filled with zero, then the type at 16), and the setters at 20, 24 and 28; wots.rs OtsKey::of_index (L26-34: the shift by the sum of the lower layers' heights, then a shift and a mask) and OtsKey::adrs (L37-44); scheme.rs node (L195-202); fors.rs fors_adrs, fors_node_adrs (tree index ((c << (FORS_HEIGHT - z)) + j) as u32), and the addresses of fors_secret and fors_key. Specification side, transcribed from EthLib 212d502f: Base/ByteOrder.lean toBE, Sphincs/Address.lean encodeAdrs, adrs, keyAdrs, adrsNode, adrsFors, adrsRoots, adrsFprf, Sphincs/Types.lean Layer and OtsKey.ofIndex, Sphincs/Fors.lean forsTreeIndex. The selected theorem SphincsAdrs.sphincs_adrs_refines proves: (1) for all 32-bit l, t, k, w2, w3 and 64-bit tau, the builder chain new(l, tau).with_type(t) followed by the three setters writes exactly encodeAdrs l tau t k w2 w3; so the mutating builder and the specification's concatenation of six fields are the same 32 bytes, bytes 4..8 included. (2) with_type is setTypeAndClear: applied to any built address it gives the address of the new type with the last three words zero, layer and tree kept. (3) of_index returns the tree and leaf of OtsKey.ofIndex on each of the three layers, for every index. (4) For every key with a 64-bit tree, every type code t and all naturals w2, w3: key.adrs(t) is keyAdrs t K 0 0; with the second and third words set to (w2 as u32) and (w3 as u32) it is keyAdrs t K w2 w3; and node's address is adrsNode. (5) For every 64-bit index, tree c < 24, height z <= 10 and all j, s: fors_node_adrs is adrsFors idx z (forsTreeIndex c z j), the fors_secret address is adrsFprf idx (forsTreeIndex c 0 s), and the fors_key address is adrsRoots idx. The source also proves, outside the selected theorem, wots_sites (the four WOTS+C call sites chain, wots_leaf_hash, wots_secrets and encoder equal adrsChain, adrsPk, adrsPrf and adrsEnc, as instances of clause 4) and fors_cast_exact (for j < 2^(10-z) the cast to u32 in fors_node_adrs does not truncate). This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream and the tracks treat the specification side only. EthLib's Proofs/Sphincs/Address.lean proves the encoding injective (encodeAdrs_inj, adrs_inj, keyAdrs_inj, adrsFors_inj, forsTreeIndex_inj); it does not mention the Rust. leanVM checks its lean_sphincs crate against EthLib by known-answer vectors (crates/lean_sphincs/tests/lean_sphincs/ethlib) and one unit test of the address layout at a single value. The Rust does not compute what the specification writes: the specification concatenates six big-endian fields of a pure function, while the Rust mutates a 32-byte buffer through setters whose order matters (with_type clears the last twelve bytes), casts usize to u32, and derives the key by shifts and a mask. Checked on 2026-12-05 by listing every PR title on verified-ethereum, pq-evm-blueprints, post-quantum-signatures and keccak-proving and searching the research branches for lean_sphincs, with_type, fors_node_adrs, of_index and setTypeAndClear: no record refines the lean_sphincs crate. The nearest records are spec-side: the open verified-ethereum PRs 25 and 62 (EthLib ADRS injectivity; a domain-separation audit) and 80 (signature serialization), and the open pq-evm-blueprints PRs 25 and 61 (tweak-encoding injectivity for the EthLib addresses). The contributor's own pr-84 refines the address encoder of the other crate, lean_xmss, whose address is a different structure (16 bytes of little-endian fields built in one expression, no mutation, no type-and-clear step); this record shares the method and none of the definitions or lemmas. Clause 3 and the toBE transcription restate upstream definitions; the new content is the Rust model and clauses 1, 2, 4 and 5.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/hash.rs",
+      "relationship": "The Rust address type and setters transcribed and refined (Adrs::new, word, with_type, with_key_pair, with_chain, with_tree_height, with_hash, with_tree_index); MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/fors.rs",
+      "relationship": "fors_adrs, fors_node_adrs and the addresses of fors_secret and fors_key, transcribed and refined."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/wots.rs",
+      "relationship": "OtsKey::of_index, tree_adrs, adrs, and the four WOTS+C address call sites, transcribed and refined."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+      "relationship": "The specification of the address: encodeAdrs, adrs, keyAdrs and the per-call-site addresses, transcribed (the type passed as its code)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Address.lean",
+      "relationship": "Upstream spec-side injectivity of the encoding and of forsTreeIndex. Composes with this record: equal bytes on the Rust side inherit that separation. Not reproved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/84",
+      "relationship": "The contributor's credited record on the lean_xmss address encoder. Same method, different crate, structure and proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/25",
+      "relationship": "Open: EthLib leanSPHINCS ADRS injectivity, specification side only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/61",
+      "relationship": "Open: tweak-encoding injectivity for the EthLib XMSS and SPHINCS addresses, specification side only."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the leanSPHINCS address builder and its call sites in crates/lean_sphincs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/hash.rs",
+        "title": "leanVM lean_sphincs address and hashes (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined, with fors.rs, wots.rs and scheme.rs of the same crate; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+        "title": "EthLib leanSPHINCS addresses, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed, with Types.lean, Fors.lean and Base/ByteOrder.lean.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README and AGENTS.md; every PR title of the four pnp tracks and the research branches' files matching the search terms; hash.rs, fors.rs, wots.rs, lib.rs and scheme.rs of crates/lean_sphincs at the pinned leanVM commit; EthLib Sphincs/Address.lean, Types.lean, Constants.lean, Fors.lean, Base/ByteOrder.lean and the theorem list of Proofs/Sphincs/Address.lean and Proofs/Sphincs/Fors.lean. The Rust model, the statement and the proofs are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-adrs-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/sphincs-adrs-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of SphincsAdrs.sphincs_adrs_refines (a few seconds of Lean). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. Integers are natural numbers: `as u32` is reduction modulo 2^32, to_be_bytes is the list of base-256 digits, and copy_from_slice is a list splice (take, the bytes, drop). Shifts and the mask are Nat operations; usize is taken wide enough that c << (10 - z) does not overflow, which holds on 32- and 64-bit targets for c < 24. For z > 10 the Rust subtraction FORS_HEIGHT - z would underflow, so clause 5 assumes z <= 10; the indices j and s are unrestricted there because both sides reduce the word modulo 2^32, and fors_cast_exact (not in the selected theorem) shows no reduction happens on the honest range. The specification's byte vectors are lists, and its AdrsType is passed as its code, a 32-bit word: the eight codes 0 to 7 are written as literals at the call sites, so clause 4 holds for every code, including values that are no AdrsType. The four WOTS+C call sites are proved in the source (wots_sites) but are outside the selected theorem, to keep the rendered statement within the size limit. Layers are the three of the specification; of_index on a layer index of 3 or more panics in Rust and is not modelled. Only addresses are covered: the hashes th, prf and h_msg that take them, the Merkle and chain computations, and the message framing are not. Injectivity and domain separation of the addresses are upstream's theorems about the specification; this record transfers them to the Rust bytes only through the equalities proved here, and does not restate them. Nothing is claimed about any cryptographic security."
+}

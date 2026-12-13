@@ -1,0 +1,42 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's zkDSL check_heap_bound: the saturating u128 check accepts exactly the runs inside the buffer, below a size of u128::MAX",
+  "claim": "A checked refinement of the zkDSL compiler's compile-time heap bounds check (d3228718). Transcribed from crates/zkdsl_compiler/src/lower/mem.rs check_heap_bound (L161-211): exp = ga.exp.saturating_add(extra), end = exp.saturating_add(span) in u128; for an addr(sb) frame run (start, len) fail if exp < start or end > start + len; for a sized HeapBuf fail if end > size. Its comments say an overflowing sum is included and an exponent past u128 is saturated into the check rather than wrapped into a small index. The selected theorem Zh.heap_bound_exact proves: (1) for a frame run the access passes exactly when the whole run, summed without overflow, lies in [start, start + len); (2) for a HeapBuf of size below u128::MAX it passes exactly when ga.exp + extra + span <= size; (3) the one gap: at size = u128::MAX a run past u128 passes; (4) with wrapping addition the 2-cell run at exponent u128::MAX of a size-1 buffer would pass and name cell 0, so saturation is what makes the check sound.",
+  "novelty": "No record covers the zkDSL compiler's heap bounds check. Checked on 2026-12-06 by listing every PR title on verified-ethereum and searching the research branch for check_heap_bound and mem.rs: no record touches it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower/mem.rs",
+      "relationship": "check_heap_bound transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine in leanVM",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower/mem.rs",
+        "title": "leanVM zkdsl_compiler lower/mem.rs check_heap_bound (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "The module's first rule is that every index is bounds-checked and a slice checks its whole span; checked that the u128 arithmetic of the check cannot let an overflowing run through."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-zkdsl-heap-bound-exact.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-zkdsl-heap-bound-exact.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6133087733DB7893829A3cc36636eDc55CD39159",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription with line citations; u128 values are naturals below 2^128 and saturating_add is min(a + b, 2^128 - 1). How ga (gaddr_of), heap_sizes and the run come to be, and whether every access reaches this check (heap_addr_span, heap_base, cell_run), are not covered; runtime indices are not checked by the code and not here."
+}

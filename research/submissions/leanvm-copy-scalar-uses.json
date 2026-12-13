@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Derive leanVM Copy scalar-use propagation from the pinned ISA executor",
+  "claim": "For the imported leanISA executor at leanVM b813e679, assume one frame contains a successful SET one 1 row and a successful MUL src one dst row, the instruction to which LOp::Copy resolves. Then source and destination have the same memory read. In the same frame, replacing dst by src in any later XOR or MUL read operand, any of JUMP's three read operands, or a DEREF pointer operand preserves the exact executeWith result. Replacing DEREF's frame-side value operand is also sound when mode is Cell, exactly the branch in opt.rs::visit. The selected theorem universally quantifies those later instructions and the bundle separately proves from the successful SET row that the Copy auxiliary operand reads one.",
+  "novelty": "This closes a broad local instruction-value obligation deliberately left outside the copy-snapshot model in PR #426 and the visitor/reference correspondence in PR #438. The selected statement is over imported Registers, DerefMode, LeanIsaInstruction and executeWith definitions, with no contributor-defined execution model or semantic definitions. It composes the actual SET and Copy-resolved MUL equations with the executor equations for XOR, MUL, both JUMP outcomes and all DEREF modes. The result is a reusable scalar-use rewrite interface for a future whole-pass refinement, including JUMP register changes and the DEREF pointer/value distinction that list-equality models do not establish.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lower.rs#L428-L451",
+      "relationship": "The pinned lowerer defines one() through const_cell(F128::ONE), emits its dominating SET, and caches it only in the current scope. The proof consumes the corresponding successful imported SET row; it does not formalize the Rust cache or dominance argument."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lib.rs#L304-L330",
+      "relationship": "The resolver maps LOp::Copy {src, one, dst} to Op::Mul with the same operands and maps lowered XOR, MUL, JUMP and DEREF rows to their matching ISA instructions. The theorem uses the corresponding imported executor cases."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/426",
+      "relationship": "Formalizes reference-snapshot and guard stability for copy removal over a contributor-defined operand model, and explicitly leaves instruction-value equivalence and Rust execution refinement separate. The present theorem addresses the local imported-ISA value equivalence, not its sweep invariant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/438",
+      "relationship": "Open work formalizing the visitor-to-reference-list boundary for all lowered instruction variants. It does not prove instruction semantics; this theorem instead proves the actual SET, XOR, MUL, JUMP and DEREF executor equations and assumes the relevant visitor-permitted operand has been selected."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/234",
+      "relationship": "Formalizes that optimizer blocks are straight-line between their starts in a transcribed block model. The present result states the required same-frame condition directly and proves the later imported scalar-use steps are unchanged."
+    }
+  ],
+  "research_direction": "Build a source-corresponding semantic refinement of leanVM's remove_copies propagation from actual executor equations.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean#L234-L269",
+        "title": "Pinned leanISA instruction semantics",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides the imported derefSource and executeWith equations for SET, XOR, MUL, JUMP and all three DEREF modes used directly by the theorem.",
+        "priority_evidence": "The pinned operational semantics predate this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L37-L60",
+        "title": "Pinned zkDSL operand visitor",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines XOR and MUL source roles, all three JUMP roles, and that DEREF's pointer is always visited while its frame-side value is visited only in Cell mode. The theorem covers exactly these scalar-use positions.",
+        "priority_evidence": "The pinned Rust visitor predates this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L299-L339",
+        "title": "Pinned zkDSL copy-removal sweep",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the same-block propagation guard, the dst-to-src rename and Copy deletion whose local scalar-use value semantics this contribution isolates.",
+        "priority_evidence": "The pinned optimization pass predates this formalization."
+      }
+    ],
+    "discovery_basis": "Read the pinned lowerer, lowered IR, resolver, operand visitor, copy-removal guards and imported LeanISA executor line by line. Compared merged contributions importing Statement.LeanIsa, rejected PR #426, open visitor bridge PR #438, block-structure PR #234, and current PR #440. Repository and public-PR searches found no existing theorem deriving Copy propagation across the imported scalar executor cases; PR #440 concerns table-weight product scans and does not overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-copy-scalar-uses.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-copy-scalar-uses.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9d5f347Cb0105739660A30DF167e93524E2EDb31",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Mapped the pinned lowerer's SET-one, Copy-to-MUL resolver and scalar-use visitor branches to the imported leanISA executor; proved auxiliary-one, Copy equality, XOR, MUL, JUMP and all-mode DEREF substitution lemmas; and performed canonical-size, axiom and public-import audits. Prepared with AI assistance from OpenAI Codex."
+  },
+  "limitations": "This is N4 plus the scalar-use cases of N5, not an end-to-end refinement of remove_copies. It assumes successful imported SET and MUL rows and explicit frame equalities corresponding to the lowerer's dominance and same-block facts. It does not machine-check that Rust const_cell emits and scopes the SET, that Refs and the propagation guard select exactly these operands, or that rename visits every and only eligible later instruction. It proves each later XOR, MUL, JUMP or DEREF step separately; it does not compose all readers, cover KECCAK scalar or run operands, delete the Copy row in a whole run, preserve bytecode addresses, step counts, hints or joins, or prove retargeting, compaction or the full verifier. Source correspondence to the cited Rust branches is by inspection, while the selected instruction equations themselves are imported pinned semantics."
+}

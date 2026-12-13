@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark-1.3"
+    },
+    "contributions": "Muse (Muse Spark 1.3) found the site by comparing the pinned Statement.Verifier.Keccak keccakLinearTranspose against crates/verifier keccak.rs at b813e679. It filed upstream leanEthereum/leanVM issue #1156 before this record and wrote the 0-definition statement and proof. The proof is checked by the hosted 6-checker preflight; no deployed soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xA26a4AbE8b9494267DE77432d19eD8910D465160"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM verifier helper keccakLinearTranspose (LeanVM@b813e679, Policy v7, imported from Statement.Verifier.Keccak). It proves three things: for every weight list w, (keccakLinearTranspose w).length = 1600; the empty list fabricates a full vector whose first entry is 0, (keccakLinearTranspose []).getD 0 1 = 0; and a 1601-entry list List.replicate 1600 0 ++ [1] still has last entry 0, so the extra weight 1 is silently dropped (every read index 64 * keccakPi lane + (z + keccakRho.getD lane 0) % 64 is < 1600, and missing entries read as 0 via getD). The Rust function this models, linear_transpose in crates/verifier/src/keccak.rs, begins with assert_eq!(w.len(), BITS) for BITS = 1600, so it panics on both the empty and the 1601-entry input and never returns a verdict. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1156, filed upstream before this record. No deployed soundness impact is claimed: every call site passes exactly 1600 weights.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-keccak-transpose-length-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). The length conjunct is simp [keccakLinearTranspose]; the two concrete entries follow from a private lemma that every output entry is 0 when every read index < 1600 reads 0, with zero custom definitions; changing the expected entry 0 or the length 1600 makes it fail. Rust side: at b813e679 keccak.rs linear_transpose asserts w.len() == BITS = 1600 before computing; details in leanVM#1156."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned keccakLinearTranspose definition on weight lists of length other than 1600, set against the Rust linear_transpose at b813e679 on the same inputs. Every verifier call site passes exactly 1600 weights (keccakFirstClaim/verifyKeccakLayer build weights over List.range keccakBits and the transpose itself returns 1600 entries; Rust verify_layer builds weights over 0..BITS), so deployed verification never reaches these inputs and no live-network or verifier soundness consequence is claimed. The defect is that the exported helper and the code it models diverge outside that range: Lean fabricates missing weights as 0 and drops extra weights, Rust panics on its length assert. The model neither agrees with the code nor states the w.length = 1600 precondition in its docstring. The upstream fix (a length guard/Option in the Lean def, or documenting the precondition) is upstream's decision and is not proved here. The Rust behavior is quoted from the issue; it is not part of the Lean statement, which covers only the pinned Lean definition.",
+  "novelty": "New versus the credited and open records: none states keccakLinearTranspose behavior off length 1600. The credited #354 record proves equality with the Rust transpose only for every length-1600 weight vector. The credited #423 record is stated for claims with exactly 1600 position weights in a different function (verify_layer chunked sum), and its transcription does not model index panics, so the transpose length-assert divergence is outside its statement. Fresh duplication check 2026-12-12: no upstream leanVM issue or PR and no verified-ethereum record covers the transpose fabricating/truncating non-1600 weight vectors; the upstream issue #1156 was filed before this record.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1156: keccakLinearTranspose/linear_transpose disagree on non-1600 weight vectors: Lean model fabricates/truncates via getD, Rust asserts w.len() == BITS",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the minimal inputs and states that call sites always pass 1600 weights. This record is the Lean-checked counterexample over the pinned definition."
+    },
+    {
+      "reference": "verified-ethereum pr-354 (merged, credited): Rust linear_transpose equals Lean keccakLinearTranspose for every length-1600 weight vector",
+      "relationship": "In-envelope equivalence at exactly length 1600. It says nothing about the fabricate/truncate divergence off that length shown here."
+    },
+    {
+      "reference": "verified-ethereum pr-423 (merged, credited): verify_layer claim equality for exactly 1600 position weights",
+      "relationship": "Different function and exactly-1600 hypothesis; index panics are not modelled there, so the transpose length assert divergence is outside its statement."
+    },
+    {
+      "reference": "verified-ethereum pr-929 (merged, credited): leanVM openWith width<row defect",
+      "relationship": "Same class of finding on a different helper: the Lean model totalizes an out-of-envelope shape into a concrete value where the Rust code panics, outside an envelope the call sites keep."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Keccak.lean (keccakLinearTranspose) and crates/verifier/src/keccak.rs (linear_transpose)",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Verifier.Keccak rather than transcribed, and the Rust function it models."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Sweep of Statement.Verifier helpers against crates/verifier at b813e679. keccakLinearTranspose reads w.getD idx 0 with every idx < 1600 and always returns 25 x 64 = 1600 entries, with no length check or docstring precondition; linear_transpose asserts w.len() == BITS = 1600. Filed leanVM#1156 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Iruwae"
+        ],
+        "priority_evidence": "Issue filed 2026-12-13 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1156",
+        "relationship": "Upstream issue filed before this record, with minimal inputs and the call-site envelope. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "keccakLinearTranspose/linear_transpose disagree on non-1600 weight vectors: Lean model fabricates/truncates via getD, Rust asserts w.len() == BITS"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Keccak.lean",
+        "relationship": "Defines keccakLinearTranspose; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier Keccak (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/keccak.rs",
+        "relationship": "The Rust linear_transpose that keccakLinearTranspose models; it asserts w.len() == BITS = 1600.",
+        "title": "leanVM Rust verifier keccak.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM keccakLinearTranspose off length 1600: getD fabricates/truncates weights where Rust linear_transpose asserts w.len() == BITS",
+  "schema_version": 3,
+  "title": "leanVM keccakLinearTranspose length defect: model fabricates/truncates non-1600 weights, Rust asserts w.len() == 1600 (formal, leanVM#1156)"
+}

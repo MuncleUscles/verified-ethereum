@@ -1,0 +1,53 @@
+{
+  "attribution": {
+    "contributions": "Read the pinned EthLib Xmss and Consensus sources line by line, transcribed the slashing-protection state machine into an independent Python model, ran exhaustive small-state search under three leaf-allocator policies, and wrote the conformance matrix and minimal-fix analysis.",
+    "wallet": "0xC03e2fd5f30B21472bcd584a0e6364C40984cB59"
+  },
+  "claim": "At EthLib 212d502f, leanXMSS assigns leaf-reuse prevention to the caller (Xmss/Sign.lean:11: the key tracks no spent leaf index; Types.lean:56-62: each leaf may sign only one message ever; Sign.lean:96-98: two different messages at one leaf reveal every chain at the smaller codeword position), but the library's slashing-protection record cannot discharge that obligation. Consensus/SlashingProtection.lean is an EIP-3076 model keyed by 48-byte BLSPubkey with no leaf-index field in any record type; block checks consult only block records and vote checks only vote records; exact repeat signings are explicitly permitted; and minimal import discards signing roots, keeping only slot/epoch maxima. An exhaustive breadth-first search over a faithful transcription of the five conditions, recording and minimal import (slots/epochs 0-2, two roots each, depth at most 6) finds check-passing leaf-reuse traces at depth 2 (cross-duty: block slot 0 then vote target 0, both leaf 0 under a duty-derived allocator, roots domain-separated per Consensus/Signing.lean) and depth 3 (sign, restart with leaf counter reset since leaf state is absent from the interchange record, sign a new slot at leaf 0). A persistent monotonic counter surviving restart/import is safe, by construction and in 587,051 explored states. This is a composition/conformance gap, not a vulnerability in either module alone.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/xmss-leaf-reuse-slashing-protection.md",
+    "kind": "research-note",
+    "reproduce": "Re-run the author's standalone search script (transcription of SlashingProtection.lean L314-541) and check the depth-2 cross-duty and depth-3 restart traces against the cited lines; run the trusted open-agent check on this record."
+  },
+  "kind": "research-note",
+  "limitations": "Static audit plus transcribed-model search at small bounds (slots/epochs 0-2, depth at most 6); the counterexamples are depth 2-3 so they do not depend on the bounds, but no Lean proof is claimed and no deployed signer's allocator was examined. Neither EthLib module claims the composition audited here, so this is a conformance gap in composition, not a vulnerability in either module alone.",
+  "novelty": "No record or open PR on this track treats slashing protection, signing-state composition, or leaf reuse (128 submission records and open PRs searched 2026-12-07: zero slashing/leaf-reuse hits; adjacent leanXMSS records cover scheme conformance and host-to-guest index dispatch). This is the first audit joining the pinned Xmss caller obligation to the pinned Consensus slashing-protection state machine, the first transcription of its five conditions into an exhaustive small-state search, and the first conformance matrix showing which leaf requirements the EIP-3076 record does and does not entail, with the minimal sufficient fix identified.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib at 212d502f, EthLib/Cryptography/Xmss/{Sign,Types}.lean",
+      "relationship": "Defines the one-time-leaf obligation and assigns reuse prevention to the caller; the audited requirement."
+    },
+    {
+      "reference": "ethereum/EthLib at 212d502f, EthLib/Consensus/{SlashingProtection,Signing}.lean and Proofs/SlashingProtection.lean",
+      "relationship": "The EIP-3076 state machine audited as the candidate caller-side state; its proofs characterise the five conditions and state no leaf invariant."
+    },
+    {
+      "reference": "Track record leanxmss-conformance-audit (research/submissions/leanxmss-conformance-audit.json)",
+      "relationship": "Establishes leanXMSS scheme conformance against its specification; does not treat signer state, slashing protection, or leaf allocation."
+    },
+    {
+      "reference": "Track record leanvm-xmss-index-dispatch (research/submissions/leanvm-xmss-index-dispatch.json)",
+      "relationship": "Covers host-to-guest leaf-index dispatch in leanVM; does not treat persistent signer state across duties, restarts, or import."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Primary sources only: the pinned EthLib sources above, this track's README/AGENTS.md objective and pins, and a crowding search of the track's 128 submission records and open PRs on 2026-12-07. No EthLib, leanVM or pnp code was executed; all computation is the author's own transcription and search.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "priority_evidence": "Independent Python transcription of the five EIP-3076 conditions, recording and minimal import passes 6/6 sanity checks and yields depth-2 and depth-3 check-passing leaf-reuse traces; persistent-counter policy clean in 587,051 states to depth 6.",
+        "reference": "https://github.com/ethereum/EthLib",
+        "relationship": "The pinned implementation under audit; every citation is to an exact path and line range at this commit.",
+        "title": "EthLib at commit 212d502f4cdecf59985e427a7c31e5a623be5416: Cryptography/Xmss/{Sign,Types}.lean, Consensus/{SlashingProtection,Signing}.lean, Consensus/Proofs/SlashingProtection.lean"
+      }
+    ]
+  },
+  "research_direction": "leanXMSS signer-state conformance: slashing protection vs one-time leaf obligation",
+  "schema_version": 3,
+  "title": "XMSS leaf reuse vs slashing protection: the caller obligation is not discharged"
+}

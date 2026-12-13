@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Transcript::merkle (pruned Merkle opening) equals the imported openWith: same verdict, same paths, same bytes left, and no panic",
+  "claim": "One Lean theorem, Mk.result, for leanVM@b813e679 under Policy v7, with `import Statement.Verifier.Transcript`. For every Keccak permutation π, root : Digest256, height < 64, queries : List UInt64, row_words <= leaf_words and proof bytes:\n\nmerkle π true (digestBytes root) height queries row_words leaf_words proof = some ((openWith π root height leaf_words row_words (queries.map toNat) proof).map enc)\n\nmerkle is a line-cited transcription of the Rust Transcript::merkle in checked mode, run on the bytes between the two cursors, after height = log2_strict(block_length)? (a u64 power of two, so height < 64). openWith is upstream's definition in Id, imported and unchanged. enc rewrites each upstream Opening as the Rust MerklePath (leaf_index as a u64, the same leaf, each sibling's digestBytes) and leaves the remaining bytes as they are. The equation says three things:\n1. No panic (the outer `some`). Both `unwrap`s of `find`'s binary search succeed: every slice searched is strictly ascending in its key and holds the key.\n2. Same verdict. The Rust returns Err exactly when openWith returns none: the bytes run out, or a node reached at the top is not the root.\n3. Same result. On acceptance the paths pushed to read.openings (the returned rows are their leaves) and the bytes left are upstream's openings and remaining bytes.\n\nThe two sides are different programs: sort_unstable and dedup against eraseDups.mergeSort; a peekable loop that pairs on `next == index ^ 1` against pairUp's test `i % 2 = 0 ∧ j = i + 1` (they agree only on strictly ascending nodes, an invariant the proof carries up the levels); a flat level searched by binary search against triples searched by find?; u64 indices with ^, >> and % against natural numbers; 32-byte digests against four-lane Digest256.\n\nSpecification side: openWith (Transcript.lean L308-326) with pairUp L255-266, climbLevels L285-295, siblingIn L298-301 and the byte readers L233-247, and keccak256With, digestBytes, littleEndianLane (Keccak.lean) are upstream's constants. The statement has no definition of mine on that side; enc is written with UInt64.ofNat, digestBytes and List.map. Every 32-byte Rust root is digestBytes of its four lanes (bytes_lanes, in the bundle).\n\nRust model (crates/verifier/src): transcript.rs back L161-166 and merkle L202-261, merkle.rs L6-15; each definition cites its lines.",
+  "novelty": "New in this bundle:\n1. The first proof that the Rust pruned opening computes upstream's openWith: verdict, rebuilt paths and bytes consumed. The Rust code is new at this pin (upstream #1024, merged 2026-12-06).\n2. Panic freedom of merkle: its two binary-search unwraps never fail.\n3. The lemmas behind it: level_eq (on strictly ascending nodes the next_if loop equals pairUp, read for read), climb_eq (the level loop equals climbLevels), sort_dedup (sort then dedup on u64 is eraseDups.mergeSort) and find_sib (the binary search for `query >> level ^ 1` returns siblingIn).\n\nNot new, reused or proved again:\n- pairUp_ok (pairUp keeps nodes ascending and gives every node a pair) is a Lean-only fact. Upstream proves forms of it in formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean, which is not importable; it is proved again here in a short form, as it is inside the credited milestone pr-360. Its proof comes from my closed, unsigned PR #358.\n- The method (a Rust transcription against an imported Statement.* module) is that of my pr-350 and #363, which cover other crates (lean_xmss, aggregation).\n\nUpstream has no Lean transcription of the Rust verifier: formal/LIMITATIONS.md L17 says it is 'tested against the Lean, not proved equal to it', and no file under formal/ mentions Transcript::merkle. On the track (363 PRs searched on 2026-12-08) no PR relates the pruned Rust merkle to openWith; see prior_art for #297 and pr-360.\n\nA formalization: the equality is the expected one; no divergence was found.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation (with merkle.rs and multilinear.rs), by leanEthereum contributors; the file credits the pruning idea to scaraven. Transcribed by hand."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification, imported and not copied: openWith, pairUp, climbLevels, siblingIn and the byte readers, with Keccak.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "Upstream's Lean-only theorems about openWith (also OpenPruned.lean, WithHashBridge.lean); none mentions the Rust. Not importable (outside Statement.*); pairUp_ok here proves facts of that kind again."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited pr-360-a95619be3b00-3e69b422304c, another account: for upstream's run, each recorded opening climbs to a committed root (openWith_some). Lean only, no Rust model. Not imported: its theorem does not export what is needed here (ascending levels, each node's pair)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/297",
+      "relationship": "Open, another account, previous pin d3228718: the unpruned Rust merkle and MerklePath::root against a pure form its author wrote. It predates openWith and pruning; nothing is taken from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/158",
+      "relationship": "Credited pr-76, pr-133, pr-158 (another account, previous pin, own definitions): the Rust sponge, next_scalar, grind_check and runs of them. All three leave out .query and Merkle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/350",
+      "relationship": "My credited pr-350 and open #363: the same method for other crates; nothing is shared. My closed, unsigned #358 is the source of pairUp_ok's proof."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's proof transport, starting with the pruned Merkle opening.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier crate (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Verifier.Transcript; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md L17; a diff of the two pins for crates/verifier (upstream #1024 rewrote the proof transport); the track objective's priority on direct conformance over imported Statement.* modules; a search of the track's 363 PRs and of upstream's formal/ tree and pull requests."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/transcript-merkle-refines-open-with.json",
+    "reproduce": "pnp check research/submissions/transcript-merkle-refines-open-with.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors; the pruning idea: scaraven."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines. The checked part is the relation between that model and upstream's imported openWith.\n\nModelling choices. keccak_hash (hash.rs L78-95) is taken to be digestBytes of keccak256With π, with the crate's keccak_f as the parameter π; neither is proved here. sort_unstable is modelled as a sort (on u64 all sorts agree). binary_search_by_key is modelled by its contract: the entry with the key on a strictly ascending slice, a panic otherwise. A level is kept as its chunks(2). usize is a natural number: overflow of 8 * row_words is not modelled, and leaf_words - row_words only under the hypothesis row_words <= leaf_words (the Rust panics or wraps otherwise). u64::from_le_bytes is upstream's littleEndianLane.\n\nScope. Checked mode only: the model has the `checked` flag, and nothing is stated for a replay. The model starts after log2_strict (multilinear.rs L65-68) has returned height; its Err on a block_length that is not a power of two is not modelled. Not covered: the rest of Transcript (next, grind_check, finish, the sponge), the `.query` arm of upstream's run, commitments, and verify_execution."
+}

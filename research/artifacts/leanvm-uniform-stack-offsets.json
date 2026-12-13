@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Layout"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nnamespace UniformOffsets\n\nopen LeanVM.Protocol.Verifier\n\nprivate theorem uniformFold (n h k : Nat) (hk : k ≤ n) :\n    (List.range k).foldl\n        (fun (a : List Nat × Nat) i ↦\n          (a.1.set i a.2, a.2 + 2 ^ (List.replicate n h).getD i 0))\n        (List.replicate n 0, 0) =\n      ((List.range k).map (· * 2 ^ h) ++ List.replicate (n - k) 0, k * 2 ^ h) := by\n  induction k with\n  | zero => simp\n  | succ k ih =>\n    have hkn : k < n := by omega\n    have diff : n - k = n - (k + 1) + 1 := by omega\n    rw [List.range_succ, List.foldl_append, ih (by omega)]\n    simp [List.set_append_right, List.getD_eq_getElem?_getD, List.getElem?_replicate, hkn,\n      diff, List.replicate_succ, List.append_assoc, Nat.add_mul]\n\n/-- The fixed-height case has closed-form offsets, so it needs no sorting or scan. -/\ntheorem stackOffsets_uniform (n h : Nat) :\n    stackOffsets (List.replicate n h) =\n      ((List.range n).map (· * 2 ^ h), log2Ceil (n * 2 ^ h)) := by\n  have increasing : (List.range n).Pairwise (· < ·) := List.pairwise_lt_range\n  have order : ((List.range n).mergeSort fun i j ↦\n      decide ((List.replicate n h).getD j 0 < (List.replicate n h).getD i 0) ||\n      (decide ((List.replicate n h).getD i 0 = (List.replicate n h).getD j 0) &&\n        decide (i ≤ j))) = List.range n := by\n    apply List.mergeSort_of_pairwise\n    refine increasing.imp_of_mem ?_\n    intro i j hi hj hlt\n    simp [List.getD_eq_getElem?_getD, List.mem_range.mp hi,\n      List.mem_range.mp hj, Nat.le_of_lt hlt]\n  dsimp only [stackOffsets]\n  simp only [List.length_replicate, order, uniformFold n h n (Nat.le_refl n), Nat.sub_self,\n    List.replicate_zero, List.append_nil]\n\nend UniformOffsets\n",
+  "theorem": "UniformOffsets.stackOffsets_uniform",
+  "dependencies": []
+}

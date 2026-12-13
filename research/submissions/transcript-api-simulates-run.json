@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust transcript API (next_scalar, sample, grind_check, commitment read, merkle, new, finish) simulates the imported run on all five constructors",
+  "claim": "One Lean theorem, Tr.result, for leanVM@b813e679 under Policy v7, with `import Statement.Verifier.Transcript` and my credited pr-366 as a dependency. A line-cited transcription of the Rust transcript API (crates/verifier/src/transcript.rs, checked mode) is related to upstream's imported `run` in Id.\n\nRel t s: the Rust Transcript t holds upstream's VerifierProgramState s. That is, n_pending <= 4; the Keccak state, the first n_pending waiting scalars and the ground challenge are s.sponge; the unread bytes are equal; read is s.read. The roots of s are free: the Rust keeps them in local variables.\n\nFor every permutation π:\n0. Transcript::new(proof, iv, public_input, true), the two digests as bytes, holds the state runProof starts from: the seed π (seedInput iv public_input), no roots, nothing read.\nAnd for every t, s with Rel t s and every continuation k:\n1. next_scalar simulates `.read k`.\n2. sample simulates `.sample k`.\n3. grind_check(bits) simulates `grindProofOfWork bits >>= k` for every u32 bits: nothing at 0 bits, `.grind bits k` otherwise.\n4. The commitment read simulates `.commit height width row k`: next_scalars(2) returns the halves x, the root appended to s.roots is digestFromHalves x, and Digest::from_halves gives its bytes: from_halves low high = digestBytes (digestFromHalves (low, high)).\n5. merkle(root, 2^height, positions, row, width) simulates `.query i positions k` when s.roots[i] = (root, height, width, row), height < 64, row <= width and the positions are u64.\n6. finish returns Ok(read) exactly when s.proof is empty (runProof's test).\n\n'Simulates' (Step) is exact. If the Rust returns Ok(b) and leaves t', then run π p s = run π (k b) s' for a state s' with Rel t' s' and the stated roots. If it returns Err, run rejects. If it panics, run rejects and a grind's challenge was waiting in s: the only panic is absorb's assertion, where upstream rejects.\n\nThe two sides differ: an array with a counter against a list; lane writes against duplexInput; a commitment read that absorbs the first half before reading the second, where `.commit` reads both first; a bit mask against a remainder; a panic against a rejection.\n\nChained along a VerifierProgram: Rust code that makes the calls the program prescribes returns what run returns and, with items 0 and 6, accepts exactly when runProof does.",
+  "novelty": "New in this bundle:\n1. The first proof that relates the Rust transcript API to the imported `run` at this pin, where the proof transport is new (bytes read by two cursors, a Read log; upstream #1024): items 0, 1, 2, 3 and 6, with Sponge::new against seedInput.\n2. The `.commit` arm against the Rust (item 4), not covered at any pin: the two sides read and absorb in different orders.\n3. The `.query` arm of `run` against the Rust (item 5): pr-366's merkle result placed inside run, with read.openings and the returned rows.\n4. The panic statement: under n_pending <= 4 the API panics only at absorb's assertion, and upstream rejects there.\n\nNot new, reused or proved again:\n- Item 5 uses the theorem of my credited pr-366 as a dependency; nothing of it is proved again.\n- The Rust sponge against the Lean sponge was proved by credited pr-76, and next_scalar and grind_check against the read and grind arms by credited pr-133 (another account), for the previous pin, a stream of scalars and copied definitions. The Rust Sponge is unchanged between the pins, so my sponge lemmas prove pr-76's facts again, against the imported definitions.\n- Upstream's open, experimental PR #822 mirrors the Rust Transcript in Lean for the previous stream layout (see prior_art); nothing is taken from it.\n\nWhy a separate bundle from pr-366: that bundle is the opening algorithm alone and fills the evidence cap; this one is the transport and Fiat-Shamir layer around it.\n\nNo divergence was found.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation (with hash.rs L98-125), by leanEthereum contributors. Transcribed by hand."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The specification, imported: the sponge L39-98, VerifierProgram L108-172, run and runProof L335-380. Upstream's own lemmas about run (formal/lean_vm, RunWithHash.lean) do not mention the Rust."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/366",
+      "relationship": "My credited pr-366-aa3ce3f8c5df-9ba12275c7f5: the Rust Transcript::merkle equals the imported openWith. A dependency; item 5 applies its theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/133",
+      "relationship": "Credited pr-76, pr-133, pr-158, pr-297 (another account, previous pin, copied definitions): the Rust sponge; next_scalar and grind_check against the read and grind arms of the old run over a scalar stream; the unpruned merkle against a pure query step. No commit, no bytes. Not imported: they describe the old transport."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/822",
+      "relationship": "Upstream work in progress (open, experimental; #878 is stacked on it): formal/rv64mc/Rv64mc/Model/Transcript.lean mirrors the Rust Transcript and simulates run, at the previous stream layout, 178 commits behind the pin, not importable. The closest prior art."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited pr-360 and open #356 (other accounts): properties of an accepted run. Lean only."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's proof transport and Fiat-Shamir layer against run.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM transcript (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md L17 ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs and of upstream's formal/ tree and pull requests, 2026-12-08."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/transcript-api-simulates-run.json",
+    "reproduce": "pnp check research/submissions/transcript-api-simulates-run.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-366-aa3ce3f8c5df-9ba12275c7f5",
+      "use": "Mk.merkle is the model of Transcript::merkle inside this bundle's merkle, and Mk.result (the Rust merkle equals openWith) is applied in the proof of item 5. Mk.lanes_bytes serves item 0.",
+      "importance": "Without it the `.query` arm would rest on an assumed opening routine. With it all five constructors are simulated by transcribed Rust."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. keccak_f is the parameter π, as in upstream's run. An E { c0, c1 } is upstream's E with those limbs. u64::from_le_bytes and to_le_bytes are upstream's littleEndianLane and wordBytes. usize is a natural number. An index out of range (only when n_pending > 4) is a panic in the model.\n\nScope. Checked mode only; nothing is stated for a replay. The items are steps, with no theorem over whole programs: a `.grind 0` constructor (which upstream's programs never build) reads a nonce where grind_check(0) reads nothing, so a statement over all programs would need a side condition. next_scalars(n) and samples(n) for general n are not stated. merkle starts after log2_strict, as in pr-366. Not covered: the sumcheck helpers, grinding_bits, keccak_hash and verify_execution."
+}

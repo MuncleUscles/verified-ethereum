@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verify_keccak and open (the Keccak reduction verifier) simulate the imported verifyKeccak and keccakOpen under run at the deployed depth",
+  "claim": "One Lean theorem, Kv.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Verifier.Lib` and one dependency, my credited pr-423 on verify_layer. A line-cited transcription of the Rust verify_keccak (crates/verifier/src/keccak.rs L243-305) and open (L207-231), with multilinear_eval and log2_ceil of multilinear.rs, is related to upstream's Lean programs verifyKeccak (formal/Statement/Verifier/Keccak.lean L182-203) and keccakOpen (L156-163), imported and unchanged, as run by upstream's `run`. verify_keccak is the Keccak reduction verifier of Statement.Verifier.Keccak, which the leanVM verifier calls for the Keccak table. It is not about Keccak-f gate bounds or RMFE packing.\n\nSim π s p x v (pr-409's relation): the Rust outcome x simulates the program p from the state s. For every continuation k, if x is a panic or an Err, run π (p >>= k) s rejects; if x is Ok(b) leaving the transcript t', run π (p >>= k) s = run π (k (v b)) s' for a state s' that t' holds (pr-370's relation Rel), with the same roots.\n\nFor every permutation π, Rust transcript t and state s with Rel t s, every log_steps, and all lists inst and out:\n1. If the Rust shape check passes (inst has log_steps entries, out has 25, log_steps >= 4; L251-254), verify_keccak at depth 12 simulates verifyKeccak log_steps inst out. The results agree through the conversion the caller applies (lib.rs L348-354): the optional output opening is the list of one ColumnClaim on q_keccak; the input point and the 64 slices are the same. If the check fails, verify_keccak returns Err, at every depth. No other hypothesis.\n2. For every claim with exactly 1600 position weights, every value, and first + count <= 2: open at depth 12 simulates keccakOpen log_steps claim first count value, with the same slot point, row of 64 weights and value.\n3. multilinear_eval mle point is Ok(multilinearEval mle point) when point has fewer than 64 entries and mle has 2^|point|, and Err otherwise.\n4. log2_ceil v = log2Ceil v for every natural number v.\n\nHow the two sides differ, each proved equal inside item 1 or 2.\n- open adds segments[m] * slots[25 (first + m) + lane] * w into one row of 64 entries, in place. The Lean builds a table of 64 rows by array updates (keccakSlotWeights, L142-150) and folds it pairwise by the six slot challenges. The proof shows that the fold is the sum of the rows weighted by eqKernel of the challenges, and gives the table in closed form.\n- multilinear_eval checks sizes and folds with cur[2i] + (cur[2i] + cur[2i+1]) r; the Lean's foldPairs uses a (1 + r) + b r and has no check. Inside item 1 the check passes: after twelve layers the claim has 16 instance weights (pr-423) and the sumcheck returns 4 coordinates.\n- The Rust computes 24 / depth segments and their bit counts and branches on segments > 1; the Lean fixes 12, 2, 1 and 6.\n- verify_layer at step 0, then steps 1 to 11, against keccakLayers on List.range 12: by pr-423, the first claim having 1600 position weights.",
+  "novelty": "New in this bundle:\n1. Item 1: the Rust verify_keccak as a whole against the imported verifyKeccak under run. With pr-423 every routine of the reduction verifier in keccak.rs is now related to the Lean. No credited bundle, at this commit or the previously pinned d3228718, relates verify_keccak or open to the Lean programs.\n2. Item 2: open against keccakOpen, with the fold of a table as an eqKernel-weighted sum and the closed form of keccakSlotWeights.\n3. Findings. Proved: the Rust rejects a wrong shape with Err where the Lean has no check (item 1). Proved: multilinear_eval's size error cannot occur inside verify_keccak (item 1). Observed, not proved: with more than 1600 position weights open differs from keccakOpen (a 26th chunk lands on the next segment's slots; the Lean reads 1600 weights), and with first + count > 2 the Rust indexes slots out of range. No caller does either; item 2 is stated within these bounds.\n\nNot new, reused or proved again:\n- verify_layer, its loop against keccakLayers, the shape of a layer's result, eq_kernel = eqKernel and dot = dot are pr-423, the dependency. sumcheck, next_scalars, samples, grinding_bits and Sim are my credited pr-409, with pr-370 under it. None is proved again.\n- Item 3 is proved again: my credited pr-420 has it against the import (not a dependency here), credited pr-131 for d3228718. Item 4 repeats credited pr-345 (d3228718) for natural numbers.\n- keccak.rs is unchanged since d3228718 apart from renames.\n\nWhy a separate bundle from pr-423: under the limits in force when pr-423 was opened (2026-12-09 00:14 UTC: an artifact of at most 32,768 B, counted in full in the 65,536 B evidence limit) the reduction verifier did not fit one bundle: 51.7 KB before any proof. The track lifted the artifact limit at 00:34 UTC, after pr-423 was open; this bundle keeps the split pr-423 began. pr-423 is verify_layer; this is open and verify_keccak, with the sub-verifier's theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/keccak.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: keccak.rs L55-73 (KeccakShape), L207-231 (open), L235-238 (KeccakOpenings), L243-305 (verify_keccak); multilinear.rs L22-43 (Scaler), L45-59 (multilinear_eval), L61-63 (log2_ceil); lib.rs L341-354 (the call and the conversion of the result); layout.rs L519-524 (the depth)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Keccak.lean",
+      "relationship": "The specification, imported: Keccak.lean L130-134 (keccakLayers), L142-150 (keccakSlotWeights), L156-163 (keccakOpen), L169-173 (keccakFirstClaim), L182-203 (verifyKeccak); Multilinear.lean L52-54, L59-60, L62, L66; Layout.lean L41-65 (constants)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/423",
+      "relationship": "My credited pr-423, the dependency: the Rust verify_layer simulates verifyKeccakLayer on claims with 1600 position weights, its iteration simulates keccakLayers, an Ok result keeps the claim's shape, eq_kernel = eqKernel, dot = dot. Applied for the twelve layers, the shape of the last claim and the two helper equations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/409",
+      "relationship": "My credited pr-409, a dependency of pr-423: the Rust next_scalars, samples, sumcheck and grinding_bits simulate readScalars, sampleChallenges, sumcheck and grindingBits under run. Its relation Sim and sequencing lemma are used at every step. My credited pr-370 under it: next_scalar, sample and grind_check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/420",
+      "relationship": "My credited pr-420 (verify_gkr_grand_products against the import): one of its conjuncts is multilinear_eval = multilinearEval. Not a dependency; item 3 proves it again, with the size check as a Boolean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/131",
+      "relationship": "Credited pr-131 (another account), previous commit d3228718, copied definitions: the in-place eq_kernel and multilinear_eval equal eqKernel and multilinearEval over every commutative ring. Credited pr-345 (another account), same commit: log2_ceil on u64 with a bit-scan model of leading_zeros equals log2Ceil."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/166",
+      "relationship": "Credited pr-166 (another account), d3228718: a research note on the Rust at depths other than 12, where the Lean has no counterpart. Open, unclaimed #176, #208 and #354 (other accounts, d3228718) treat verify_layer only; see pr-423."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust Keccak reduction verifier against Statement.Verifier.Keccak under run, completed here.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/keccak.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Keccak.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #426 and of the credited records, 2026-12-09."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifier-keccak-reduction-simulates-run.json",
+    "reproduce": "pnp check research/submissions/verifier-keccak-reduction-simulates-run.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-423-d05f3ea54212-7096fcc50e31",
+      "use": "Kk.verify_layer is called inside the model of verify_keccak, and the claim type, eq_kernel, dot and chunks are its definitions. Its theorems are applied for the twelve layers (the simulation of keccakLayers), for the shape of the claim they return, and for eq_kernel = eqKernel and dot = dot. Through it, pr-409's Sim, sumcheck and transcript lemmas are used at every step.",
+      "importance": "Without it verify_keccak would rest on an assumed layer step. The layer is the largest routine of the reduction verifier and did not fit this bundle."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nIndex panics are not modelled. An index v[i] is List.getD with default zero and a slice is take or drop, as in the Lean; dot is modelled without its length assertion. When the shape check passes at depth 12, the lengths the proof establishes (16 instance weights, 1600 position weights, a point of log_steps - 3 coordinates, 64 slots) put every index in range, by inspection; the theorem does not state the absence of panics.\n\nItem 2 is for 1600 position weights and first + count <= 2, which covers both call sites; see novelty item 3.\n\nModelling choices. The field type E and its operations are upstream's, as in pr-370 and pr-409: field.rs is not transcribed. Scaler::mul, which switches to a multiplication table from 256 uses on, is taken as the multiplication it computes. Inside verify_keccak at depth 12 no call reaches 256 uses, but item 3 for tables of 512 entries or more assumes that the table multiplies correctly. multilinear_eval's inner loop is a map over the old vector, since it writes cur[i] after reading cur[2i] and cur[2i+1]. log2_ceil takes a natural number where the Rust takes a u64, and leading_zeros is Nat.log2. usize is a natural number; segments - 1 and log_steps - 4 do not underflow when the check passes at depth 12. KeccakShape is its two fields and KeccakOpenings a pair. open's update of the row is a zipWith with each chunk, exact when every chunk has 64 weights, as with 1600 weights. The product of a lane weight with K(1 << (j % 64)) is the product with upstream's eOfNat (2 ^ (j % 64)), compared by reading. keccak_f is the parameter π.\n\nScope. Checked mode only (transcript.checked() is true): in replay mode the Rust skips the checks. Items 1 and 2 are at depth 12, the value build_layout passes; at other depths the Lean has no counterpart. The callers (walk, verify_execution) are not covered."
+}

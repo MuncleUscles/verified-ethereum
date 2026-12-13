@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's WHIR terminal weight is multilinear: hypothesis hW of #543 and #594 holds for the pinned glued weights and the verifyExecution stack basis",
+  "claim": "One Lean theorem, `WhirWeight.result`, over leanVM at b813e679 (the commit this track pins), with one dependency: credited #543 (`WhirFinalSound.final_level_sound`).\n\n#543 bounds the final level of `whirLevels`: a false running claim survives the terminal sumcheck and weight check for at most 2mu/2^128 of the challenges. It assumes `hW : LowDeg 1 mu W`, where W is the terminal weight as a function of the sumcheck point; its record says this \"holds for the glued eqEval and inducedWeight weights and a multilinear evaluateBasis, which is not proved here\". Credited #594 has the same hypothesis (\"The proof assumes the terminal weight is multilinear\").\n\nThe theorem proves hW on the pinned definitions. Three definitions are in the statement. `Aff g`: g : List E -> E is affine in each coordinate, at every position of a list of any length (for all pre, suf there are a, b with g (pre ++ x :: suf) = a + b*x for every x). `Good s`: every glued claim of the WhirState s has an Aff weight. `weight s B rot tail`: the terminal weight, verbatim from `whirLevels` (s the state after the fold rounds, B = evaluateBasis, rot = laneFolds).\n\n(1) `eqEval z` is Aff, for every z. (2) `inducedWeight m qs ws` is Aff, for all m, queries and weights. (3) `ringWeight r . cs` is Aff in the opening point.\n(4) The basis `verifyExecution` hands to the WHIR opening is Aff: pt -> dot scales (claims.map (.1 pt)) for the pinned claim list, ringSwitchClaim layout T (ringWeight r . cs) :: the placed column claims ++ [(eqEval z, v)], for every layout, scales, column claims, r, cs, z.\n(5) The state <target, [], []> that `verifyWhir` starts from is Good. (6) `glueLevel` preserves Good.\n(7) hW: Good s and Aff B give LowDeg 1 k (weight s B rot), for every k and rot.\n(8) #543 with hW removed: if the state at the start of the final level is Good and B is Aff, #543's bound holds as stated, with W = weight s' B laneFolds. The proof applies `final_level_sound` and shows that the fold rounds leave the glued claims unchanged.\n\nSo on the pinned verifier hW follows from how the weight is built: the only weights ever glued are eqEval and inducedWeight (5, 6), the basis at the pinned call site is Aff (4), and the drop at foldStart, the laneFolds rotation and the scalar batching keep Aff (7).\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes (see evidence). Axioms: propext, Classical.choice, Quot.sound. No sorry.",
+  "novelty": "New on this track: a machine-checked proof of the hypothesis hW that credited #543 and #594 leave open, on the pinned terminal weight, and #543's bound without it (8). No record or artifact on research, and no open PR head, proves LowDeg for the WHIR weight or for a stack claim weight; only #594 depends on #543.\n\nNot new, and not claimed:\n- The mathematics is known upstream. leanVM's own library lean_vm (not built in the Policy v7 image, so track bundles cannot import it) proves, for its predicates IsMultiaffine and IsMultilinearFn on points of one fixed length: eqEval, inducedWeight, the rotation, the running weight (isMultiaffine_runW), the batched stack weight (isMultiaffine_batched) and the ring-switch claim (isMultilinearFn_ringSwitchClaim). This bundle re-derives those facts for the track's LowDeg, in a form (Aff, every position, any length) that needs no length hypothesis.\n- inducedWeight as a multilinear extension is on the track: credited #511 (equal to the MLE of the prover's query table at points of length mu <= 64) and pr-983, credited on 2026-12-12 (equal to the MLE of its selector table).\n- The models `run`, `LowDeg`, `cubeSum` and the bound are PowerVANO's (#543) and instasamer's (#427). A helper of the same shape as lowDeg_of_aff (coordinatewise low degree gives LowDeg) is inside credited leanvm-gkr-grand-products-sound.\n\nSearch, 2026-12-12 23:20 UTC: records and artifacts on research at 68e6a95, heads of open PRs #925 to #1019, upstream formal/ at b813e679 (Statement and lean_vm).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/543",
+      "relationship": "Credited (PowerVANO, 210 points). Dependency. Its theorem final_level_sound is applied with W = weight s' B laneFolds; its hypothesis hW, which its record lists as not proved, is proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/594",
+      "relationship": "Credited (Lord-Bogdanoff, 380 points): unique decoding and a joint bound for the terminal verifier, with the hypothesis LowDeg 1 mu W on the same W. Not a dependency; item (7) is that hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/511",
+      "relationship": "Credited (Asuka): the honest prover's query table has the verifier's inducedWeight as its multilinear extension, at points of length mu <= 64. It implies item (2) on those points. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/983",
+      "relationship": "Credited on 2026-12-12 (claim pr-983-d03bb2f9bbcd-a27f223162b4), after this lemma was proved: inducedWeight equals multilinearEval of its selector-point table, with exact zero and agreement counts. It implies item (2) on points of length mu. Not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Whir/Sound/Weights.lean",
+      "relationship": "Upstream, not built in the Policy v7 image: isMultiaffine_eqEval, isMultiaffine_inducedWeight, isMultiaffine_rotL; Whir/Sound/Spec.lean has isMultiaffine_runW (the running weight) and isMultiaffine_batched (the stack weight). Same facts for upstream's own predicate; re-derived here for LowDeg."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/EndToEnd/Front/RingMultilinear.lean",
+      "relationship": "Upstream, not built in the image: isMultilinearFn_ringWeight and isMultilinearFn_ringSwitchClaim, the ring claim's weight is multilinear on stackLog coordinates. Items (3) and (4) re-derive this as Aff."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+      "relationship": "The pinned definitions, imported unchanged: WhirState, GluedClaim, glueLevel, inducedWeight, foldRounds, whirLevels, verifyWhir, verifyStackedOpening; ringSwitchClaim and verifyExecution are in Verifier/Lib.lean, ringWeight in Verifier/RingSwitch.lean."
+    }
+  ],
+  "research_direction": "Closing open hypotheses of credited leanVM WHIR soundness results on the pinned verifier definitions",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/543",
+        "title": "leanVM's WHIR final level is sound: a false running claim survives the terminal sumcheck and weight check for at most 2mu/2^128",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "Extended: its hypothesis hW is proved for the pinned weight and its bound is restated without it.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research on 2026-12-10 (9bef790) and credited as pr-543-9bef7907e210-6c022bf55bb8."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Whir/Sound/Spec.lean",
+        "title": "leanVM lean_vm: WHIR soundness specification (isMultiaffine_runW, isMultiaffine_batched)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Upstream proves the same multilinearity facts for its own predicates. No upstream proof text is copied; the proofs here are written for the track's LowDeg and the Aff predicate.",
+        "priority_evidence": "Present in leanEthereum/leanVM at the pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-12 by reading the limitations of the credited records #543 and #594, which name the multilinearity of the terminal weight as an unproved hypothesis. A search of the merged records and artifacts and of the open PR heads found no proof of it on the track; upstream's lean_vm has the facts in another form. The search is dated (23:20 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-terminal-weight-multilinear.json",
+    "reproduce": "pnp check research/submissions/leanvm-whir-terminal-weight-multilinear.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned Policy v7 verifier (image ba418ed1). Dependency pr-543-9bef7907e210-6c022bf55bb8 (ancestor pr-427-de7aef3b10b2-8e66c36925f9). Selected theorem WhirWeight.result. A local run of scripts/verify_full_lean.py, with the two accepted artifacts passed as --dependencies, passed all six checkers in 260 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists the dependency; rendered statement 16465 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-543-9bef7907e210-6c022bf55bb8",
+      "use": "Its selected theorem final_level_sound is applied in item (8) with W = weight s' B laneFolds and hW supplied by item (7). Its interpreter `run` and its lemma run_bind_some are used to show that the fold rounds leave the glued claims unchanged. `LowDeg` and `cubeSum` come from its ancestor #427.",
+      "importance": "Item (8) is #543's theorem with one hypothesis removed; items (1) to (7) exist to discharge that hypothesis."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the open hypothesis, the Aff predicate, the proofs, the prior-art search and the local six-checker run. The soundness theorem and its models are PowerVANO's (#543) and instasamer's (#427); the pinned definitions and the upstream multilinearity lemmas are by leanEthereum contributors."
+  },
+  "limitations": "A bridge, not new mathematics: upstream's lean_vm already proves the multilinearity of these weights for its own predicates (see novelty).\nItem (8) is modular. It assumes Good for the state at the start of the final level and Aff for the basis. Items (5) and (6) show that verifyWhir's start state is Good and that glueLevel keeps Good, and the fold rounds do not touch the glued claims; the induction through the non-final levels of whirLevels in the `run` interpreter is not composed in Lean. Item (4) shows the basis of verifyExecution's opening is Aff for any scales, claims and points; the composition through verifyStackedOpening's sampled challenge is likewise not written as one statement.\n#594 is not a dependency: that item (7) is its hypothesis is by inspection of its statement, not a Lean application.\nAff, Good and weight are defined in this bundle and appear in the statement. weight repeats the expression in whirLevels; item (8) ties it to #543's W by rfl.\nLike #543: interactive challenges from a tape, not the Fiat-Shamir sponge; one final level, not the ladder; nothing about the fold rounds' own soundness or the query check."
+}

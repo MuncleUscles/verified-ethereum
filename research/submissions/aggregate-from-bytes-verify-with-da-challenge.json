@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust AggregateProof::from_bytes then verify accepts iff the imported statement conditions hold; membership_challenge equals membershipChallengeWith",
+  "claim": "One Lean theorem, Ab.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.LeanVmGuest`. It covers the Rust entry point of recursive aggregation on bytes, AggregateProof::from_bytes (crates/aggregation/src/proof.rs L52-58, with decode L29-38 and encode L22-26) followed by verify (L61-72), and the DA challenge membership_challenge (crates/verifier/src/da.rs L25-34). The specification side is imported from upstream unchanged: LeanDa.membershipChallengeWith, BytecodeClaim.toWords, statementDigest, BytecodeClaim.Holds.\n\nFor every stacked bytecode bc:\n1. membership_challenge equals membershipChallengeWith π on the root's words, for every permutation π and root, also when no nonce exists.\n2. encode writes the deferred claim as toWords.flatMap E.toBytes, then the proof; decode inverts it.\n3. decode fails exactly when there are fewer than 16 (vars + 1) bytes. When it succeeds, the point has vars coordinates and encode returns the input, so the byte form is unique.\n4. If bc has 2^n words and n < 64, bytecode_vars is n, and for every verifier V, claims c and byte string, from_bytes then verify returns None when the bytes are too short. Otherwise, with z the imported challenge of c's DA root, it returns true exactly when both claim lists are strictly sorted, V accepts digestBytes (statementDigest (fiatShamirIv bc) s) with the proof bytes, and s.deferredClaim.Holds bc, where s is the NodeStatement of my credited pr-363 built from c, z and the decoded claim. With no challenge the Rust does not return (false if unsorted).\n\nItem 4's condition on bc is the only hypothesis. Item 4 is stated on the NodeStatement that upstream's AggregateSound is about.",
+  "novelty": "New:\n1. The wire format, rewritten at this commit (no count prefix, the value sent, the point's length taken from bytecode_vars): items 2 and 3.\n2. from_bytes composed with verify (item 4). pr-363 assumed the point's length; here from_bytes establishes it.\n3. membership_challenge against the imported membershipChallengeWith (item 1), in place of pr-363's free challenge function.\n4. Findings, all proved: the `?` on split_last (L32) never fails; as_chunks drops no byte; the Rust grind, grinding_bits(8191), is the 10 the Lean hard-codes; from_bytes rejects only short input.\n\nReused, not proved again: verify and the statement s (pr-363), the sponge calls (my credited pr-370); both are declared dependencies.\n\nProved again, now against imports: at the earlier commit d3228718, pr-122 has the old format's decode and encode, and pr-169 has membership_challenge with the sponge operations as hypotheses (other accounts).\n\nA separate bundle because pr-363 is credited and fixed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: proof.rs L19-58 and L61-72, deferred.rs L131-133 (bytecode_vars), crates/verifier/src/da.rs L12-34 (membership_challenge), transcript.rs L92-103 (grinding_bits)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "The specification, imported: LeanDa.lean L259-290 (powValid, grindWith, membershipChallengeWith); LeanVmGuestBatching.lean L24 (toWords); LeanVmGuest.lean L102-112 (statementPreimage, statementDigest); Field.lean L105-109 (toBytes)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/363",
+      "relationship": "My credited pr-363, a dependency: the Rust statement_digest and AggregateProof::verify on decoded inputs against the imported NodeStatement, with the point's length as a hypothesis and the DA challenge as a free function. Its record says that decode, from_bytes and the wire format are outside its model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/370",
+      "relationship": "My credited pr-370, a dependency: the Rust sponge and transcript calls (new, sample, absorb_nonce inside grind_check) against upstream's run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/122",
+      "relationship": "Credited pr-122 (another account), commit d3228718: decode inverts encode for the earlier format, which sent the point's length first; in its own model, with no imported definition. The format was rewritten at b813e679."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/169",
+      "relationship": "Credited pr-169 (another account), commit d3228718: membership_challenge equals a copied step form of membershipChallengeWith, given three hypotheses on the sponge operations. da.rs is unchanged since; item 1 proves the result again against the import, with the hypotheses discharged by pr-370."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open work on total correctness of the compiled RISC-V verifier image against the Lean verifier. It concerns the verifier binary, not the aggregation crate's host functions; where it applies, a proof from the compiled code is stronger than this hand transcription."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust aggregate verifier's entry point on bytes against Statement.LeanVmGuest and LeanDa.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+        "title": "leanVM recursive aggregation (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM guest statement specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The limitations of my pr-363 (the wire format, the point's length and the challenge function left open); upstream formal/LIMITATIONS.md L17 ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #543 and of the credited records, 2026-12-10."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aggregate-from-bytes-verify-with-da-challenge.json",
+    "reproduce": "pnp check research/submissions/aggregate-from-bytes-verify-with-da-challenge.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-363-673d7a26d2d2-df4fcac8331d",
+      "use": "Ag.verify, Ag.stmt, Ag.is_sorted, Ag.words and the field conversions Ag.f128 and Ag.cell are its definitions. Item 4 applies its selected theorem Ag.result to the decoded claim, and its byte lemmas give the limbs' bytes.",
+      "importance": "Without it item 4 would have to relate verify to the imported statement again. This bundle puts the bytes in front of it and removes its length hypothesis and its free challenge function."
+    },
+    {
+      "id": "pr-370-f08c59128885-5f0eee6e2990",
+      "use": "Tr.new, Tr.absorb_nonce and Tr.sponge_sample are the Rust sponge inside the model of membership_challenge. Its selected theorem Tr.result gives the seeded sponge, and its lemmas on absorb_nonce and sample drive the search.",
+      "importance": "Without it the challenge would rest on assumed sponge steps, as in pr-169."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: fidelity is by inspection of the cited lines.\n\nV stands for verify_execution on the guest's bytecode; nothing is proved about it. That unified_guest() compiles to upstream's guest program, with a power-of-two length below 2^64, is not proved.\n\nModelling: usize is a natural number, an F128 an element of upstream's E as in pr-363, keccak_f the parameter π (in item 4 upstream's keccakF1600). The search (0..).find_map is modelled over the 2^64 u64 values; with no nonce the Rust overflows or loops, the model returns none. A panic of a sponge call would read as a failed nonce: the proof shows none occurs, the theorem does not state it.\n\nNot covered: the prover side, the inner proof's format (all bytes after the claim go to V unparsed), AggregateClaims::from_bytes."
+}

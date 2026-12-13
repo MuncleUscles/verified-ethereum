@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanSPHINCS signature to_bytes and from_bytes (scheme.rs) are EthLib's encodeSignature and decodeSignature, and the accepted encoding is unique",
+  "claim": "A checked refinement of the signature wire format of leanVM's Rust leanSPHINCS against the EthLib specification, with no hypothesis on hashes: the routines only move bytes. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_sphincs/src/scheme.rs: to_bytes (L105-124) as a fold of its closure put over the slices it writes, on the state (out, at) from a zeroed 7740-byte buffer and cursor 0, a write being the slice assignment out[at..at + len]; from_bytes (L126-155) as nested core::array::from_fn folds of its closure take over a cursor, the layer closure also writing paths[path_range(layer)] into a zeroed array of 26 nodes; path_range (L91-94) and path (L98-100) over LAYER_HEIGHTS = [8, 8, 10]. Specification side, transcribed from EthLib 212d502f Sphincs/Serialization.lean: encodeSignature (with encodeFors, treeOpeningBytes, encodeLayerSignature) and decodeSignature (the length check, then readBytes at forsOffset 16, bottomOffset 4240, middleOffset 5396 and topOffset 6552, with decodeFors, treeOpeningOfBytes, decodeLayerSignature, splitDigests and the big-endian toInt and toByte). The Rust signature keeps the path nodes of the three layers in one array of 26; the specification keeps a path in each layer. The selected theorem Wire.sphincs_wire_refines proves: (1) for every Rust signature with the sizes its types fix (WF), to_bytes returns exactly encodeSignature of the specification signature whose layer i takes paths[path_range(i)], and its cursor ends at 7740, which is the debug_assert of the Rust and means the whole buffer is written; (2) for every 7740-byte input, from_bytes ends its cursor at 7740 and returns a signature whose specification form is what decodeSignature returns, and to_bytes of that signature is the input, byte for byte. So on the Rust itself the accepted encoding of a signature is unique: from_bytes is injective on 7740-byte inputs and no second byte string parses to the same signature. This is a refinement of a transcription of the Rust source, not of a compiled binary.",
+  "novelty": "This advances README open goal 3(b), the canonical Signature byte-serialization bijection, from the specification to the pinned implementation, and the track objective's serialization priority: a relation between a concrete representation and named upstream semantics. Upstream's Proofs/Sphincs/Serialization.lean and the open PR 80 (Prawira97) prove the round trip of the EthLib functions, Lean to Lean; neither mentions the Rust, which leanVM checks against EthLib by known-answer vectors only. The Rust does not compute what the specification writes: it writes through a mutable cursor into a preallocated buffer and reads through a cursor with from_fn, where the specification concatenates and reads at fixed offsets, and it stores the three Merkle paths in one array addressed by path_range. Clause 1 and the first half of clause 2 are the refinement; with them, a specification round trip transfers to the Rust, and the second half of clause 2 proves the parse-then-serialize direction directly on the Rust model. Checked on 2026-12-06 by listing every PR title on verified-ethereum (201), pq-evm-blueprints, post-quantum-signatures and keccak-proving and searching the research branch for LeanSphincsSignature, encodeSignature, decodeSignature and to_bytes: no record refines these routines. PR 134 (closed) and PR 62 are notes on the specification's 7740 bytes. The merged PRs 95 and 110 (JspIIV) prove canonical byte forms of other Rust types, AggregateClaims and the lean_vrf cache; PR 152 (CaptainTee, merged) refines FORS recovery, and the contributor's pr-101, pr-104 and pr-116 refine the address builder, the digest reader and codeword, and WOTS+C of the same crate. None covers signature parsing, which pr-116 lists as not covered. This record shares no definition or proof with them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/scheme.rs",
+      "relationship": "to_bytes, from_bytes, path_range and path, transcribed and refined; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Serialization.lean",
+      "relationship": "The specification: encodeSignature, decodeSignature and their helpers, transcribed on lists, with toInt, toByte and splitDigests of Sphincs/Types.lean."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Serialization.lean",
+      "relationship": "Upstream round trip of the specification functions. Lean to Lean; not about the Rust, and not used here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/80",
+      "relationship": "Open (Prawira97): Goal 3(b) bijection of the EthLib serialization, specification side only. This record relates the Rust to that specification; no shared definition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/95",
+      "relationship": "Merged (JspIIV): canonical byte form of leanVM's Rust AggregateClaims. Same kind of statement for another type and crate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/152",
+      "relationship": "Merged (CaptainTee): FORS recovery of the same crate against EthLib. Different routine; it starts from a parsed signature."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/116",
+      "relationship": "The contributor's open record on WOTS+C and the verify layer loop of the same crate; it lists signature parsing as not covered. No shared definition; not a dependency."
+    }
+  ],
+  "research_direction": "Serialization conformance of a pinned implementation routine: the leanSPHINCS signature wire format of crates/lean_sphincs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/scheme.rs",
+        "title": "leanVM lean_sphincs signature type and wire format (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Serialization.lean",
+        "title": "EthLib leanSPHINCS serialization, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-06: the track README and AGENTS.md; every PR title of the four pnp tracks and the research branch's files matching the search terms; scheme.rs and lib.rs of crates/lean_sphincs at the pinned leanVM commit; EthLib Sphincs/Serialization.lean, Types.lean and Constants.lean. The Rust model, the statement and the proofs are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-signature-wire-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/sphincs-signature-wire-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of Wire.sphincs_wire_refines (about ten seconds of Lean). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. Byte arrays, Vectors and fixed-size Rust arrays are lists: on the Rust side the sizes are the hypothesis WF in clause 1 (digests of 16 bytes, 24 trees of 10 nodes, 64 chain values, 26 path nodes), and clause 2 does not restate them for the result. The specification side is a transcription on lists, not the upstream terms: Signature, TreeOpening and LayerSignature are tuples, toInt is the Horner fold that upstream's ofBE_eq_foldl proves, toByte 4 is written out, splitDigests is given by its chunk positions, and decodeSignature returns an Option, so the error value badSignatureSize is dropped. Inputs of another length are not treated: the Rust from_bytes takes a reference to exactly SIG_SIZE bytes, so its callers check the length, and that check is not modelled. The theorem proves to_bytes after from_bytes on bytes, and not from_bytes after to_bytes on signatures; the latter follows from clause 1, clause 2 and the specification round trip of upstream or PR 80, a composition that is not formalised here. Slice bounds are those of List.take and List.drop, so the absence of a Rust panic is not a clause, though every slice is in range since the cursor ends at 7740. The mutable buffer and the path array are modelled by list splicing, and from_fn by a fold in index order. Public-key and secret-key encodings, verify, and the hints stream are not covered. Nothing is claimed about cryptographic security."
+}

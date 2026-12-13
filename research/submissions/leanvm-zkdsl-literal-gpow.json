@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's zkDSL compiler reads the literal 2^k and GEN ** k as the same element for every k < 64 but not at 64, and its word/int split round-trips",
+  "claim": "A checked refinement of how leanVM's zkDSL compiler reads constants (d3228718). Transcribed from crates/zkdsl_compiler/src/field.rs (word L55-57, int L60-62, as_base L50-52, F64::pow L31-41 with G = F64(2)), crates/verifier/src/field.rs (reduce L42-48 modulo x^64 + x^4 + x^3 + x + 1, K multiplication L50-52 and L97-101, From<K> for E L160-164) and crates/zkdsl_compiler/src/parser/consts.rs (parse_const L82-99, f128_literal L102-104, gpow_bound L111-125). The selected theorem Zg.literal_gpow proves: (1) int and word are inverse bijections between u128 and pairs of u64 limbs, so the decimal f128_literal prints for any element reads back through parse_const as that element; (2) as_base of a literal's word returns the literal exactly when it is below 2^64 and None otherwise; (3) for every k < 64, F64::pow(G, k), run as the crate's u128 square-and-multiply loop including its squarings past x^63, is the single bit x^k, so parse_const reads the literal 2^k and GEN ** k as the same element and gpow_bound returns k for both. (4) the bound is needed: g^64 folds back to x^4 + x^3 + x + 1, the word (27, 0), while the literal 2^64 is the word (0, 1), the coefficient of y, which is why gpow_bound and lower/eval.rs (L97-101) refuse literals at and above 2^64. Item (3) is the fact the comment at consts.rs L113-117 relies on when it accepts power-of-two literals as range bounds (mul_range(1, 8) runs like mul_range(1, GEN ** 3)).",
+  "novelty": "No record covers the zkDSL compiler's constant reading. Checked on 2026-12-06 by listing every PR title on verified-ethereum and searching the research branch for word, f128_literal, gpow_bound and zkdsl: no record touches these routines.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/field.rs",
+      "relationship": "Routines transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/parser/consts.rs",
+      "relationship": "Routines transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+      "relationship": "reduce and K multiplication transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine in leanVM",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/parser/consts.rs",
+        "title": "leanVM zkdsl_compiler parser/consts.rs and field.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "gpow_bound accepts the literal 2^k as g^k on the strength of a comment; checked it against the actual pow loop and K multiplication for every k the bound accepts."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-zkdsl-literal-gpow.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-zkdsl-literal-gpow.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "Hand transcription with line citations. The 64x64 carry-less product is taken by its definition (XOR of shifted copies), not the crate's integer-multiplication clmul_low and bit-reversed high half; reduce and the pow loop are transcribed as written. gpow_bound on literals is covered for the powers of two below 2^64; that it accepts no other literal is not proved. parse_expr and the Add/Mul branches of parse_const are not covered."
+}

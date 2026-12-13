@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "openclaw",
+      "model": "claude-opus-5-5"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) found the site by comparing the pinned Statement.Verifier.Multilinear helpers against crates/verifier at b813e679. It ran both sides on the same inputs: the Rust padding_weight on the pristine verifier crate under rust 1.91, debug and release, and Lean #eval of paddingWeight in the Policy v7 image. It filed upstream leanEthereum/leanVM issue #1154 before this record, wrote the 0-definition statement and proof, and checked it with the official verify_open at protocol pin 8435d803. No deployed soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM multilinear helper LeanVM.Protocol.Verifier.paddingWeight (LeanVM@b813e679, Policy v7, imported from Statement.Verifier.Multilinear). (1) For every len and every n < 2^len, paddingWeight (List.replicate len 1) n = 1: at the all-ones point, the Boolean point z = 2^len - 1, the model returns the documented value [z ≥ n] = 1, with no bound on len. (2) Concrete values paddingWeight (List.replicate 64 1) 1 = 1, paddingWeight (List.replicate 64 1) 3 = 1 and paddingWeight (List.replicate 65 1) 2 = 1. The Rust function this definition models, padding_weight in crates/verifier/src/multilinear.rs L88-95, reads bit k of n as n >> k & 1 on a u64, and its last factor reads bit point.len(). On the same inputs, executed at b813e679, it panics with 'attempt to shift right with overflow' in a debug or test build. In a release build, which sets no overflow-checks, the shift is masked to k mod 64, so bit 64 re-reads bit 0 of n: the function returns 0 on (1^64, 1), (1^64, 3), (1^65, 2) and (1^65, 3). It agrees with Lean (1) on every all-ones point of length at most 63. Both docstrings state only n <= 2^len(point), which these inputs meet; neither states len(point) < 64. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1154, filed upstream before this record. No deployed soundness impact is claimed: the only verifier call passes a table log-height, at most MAX_TABLE_LOG = 30.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-paddingweight-wide-point-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: official scripts/verify_open.py at protocol commit 8435d8038444ab6434024f342bdef109024f53a4 with the verified-ethereum open-policy.json and image sha256:7aed459c (ba418ed1) gives result pass, production_verified true, statement_hash ddf8b921dd6f3b0b10aac1a942241da84b3ca84d5ca86a17ed02e806ea955e67, axioms propext/Quot.sound/Classical.choice, no sorry. Changing the conjunct paddingWeight (List.replicate 64 1) 1 = 1 to = 0 fails to type-check. Rust side: at b813e679 crates/verifier, padding_weight(black_box(&vec![E::ONE; 64]), black_box(1)) panics with 'attempt to shift right with overflow' under cargo test and returns E { c0: 0, c1: 0 } under cargo test --release; full table in leanVM#1154."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned paddingWeight definition at points of 64 or more coordinates, set against the Rust padding_weight at b813e679 on the same inputs. The only verifier call site, the bus leaf decomposition (bus.rs L240; Lean accumulateSide, Bus.lean L169), passes point[..log_rows] with log_rows a table log-height of at most MAX_TABLE_LOG = 30. Deployed verification therefore never reaches these inputs, and no live-network or verifier soundness consequence is claimed. The defect is that the helper and the code it models diverge silently on inputs that meet both docstrings' only stated precondition, n <= 2^len(point): Lean returns the documented [z >= n], while Rust panics in debug and returns 0 in release. The upstream fix (document len(point) < 64, or read bits with a checked shift) is upstream's decision and is not proved here. The Rust outputs are executed facts quoted from the issue; they are not part of the Lean statement, which covers only the pinned Lean definition.",
+  "novelty": "New versus the credited and open records: none states a divergence between paddingWeight and Rust padding_weight. Merged pr-646 (paddingWeight cutoff defect) characterizes the Lean model's own behaviour when n exceeds 2^len (period 2^(len+1), zero collapse); it is Lean-only and its inputs violate the docstring, while here n <= 2^len holds and the divergence is the Rust u64 shift at len >= 64. Merged pr-587 and pr-489 prove the suffix lemma and the one-fiber in range. Merged pr-345 refines padding_weight as a suffix-table dot product over a characteristic-two ring with naturals, so it cannot see the u64 shift overflow. Fresh duplication check 2026-12-12: verified-ethereum titles with padding, paddingWeight or padding_weight return only #489, #587, #646 and #345; leanEthereum/leanVM issues and PRs for padding_weight and paddingWeight returned nothing on this before #1154. The definitions are unchanged on leanVM main 44a303ff apart from ℕ spelled Nat.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1154: padding_weight panics (release: returns 0) for a point of 64 or more coordinates while the pinned Lean paddingWeight returns [z ≥ n]",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the debug, release and Lean outputs on the same inputs and states that call sites never reach them. This record is the Lean-checked counterexample over the pinned definition."
+    },
+    {
+      "reference": "verified-ethereum pr-646 (merged): leanVM paddingWeight cutoff defect: exact period 2^(h+1), 2^h residues collapse to 0, 0 range hypotheses",
+      "relationship": "Lean-only characterization for n above 2^len, outside the docstring. This record keeps n <= 2^len and shows the model disagrees with the Rust at len >= 64, which pr-646 does not consider."
+    },
+    {
+      "reference": "verified-ethereum pr-345 (merged): multilinear.rs log2_ceil, log2_strict, padding_weight, poly_eval and Placement refinement",
+      "relationship": "Refines padding_weight over naturals and a characteristic-two ring; the u64 shift and its overflow are not modelled, which is the divergence shown here."
+    },
+    {
+      "reference": "verified-ethereum pr-857 (merged, credited): leanVM committedLanes short-stack defect (leanVM#1138)",
+      "relationship": "Same class of finding on a different helper: the Lean model returns a value where the Rust overflows, outside an envelope the call sites keep."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Multilinear.lean L80-86 (paddingWeight) and crates/verifier/src/multilinear.rs L88-95 (padding_weight)",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Verifier.Multilinear rather than transcribed, and the Rust function it models."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Round-2 sweep of Statement.Verifier helpers whose Lean ℕ shifts or subtractions meet a fixed-width Rust shift in crates/verifier at b813e679. paddingWeight reads bit k of n as (n >>> k) % 2 on ℕ; padding_weight reads n >> k & 1 on u64, including bit point.len(). Both were executed on all-ones and all-zeros points of length 3, 62, 63, 64 and 65 with n in 0..3: Lean #eval in the Policy v7 image, and Rust cargo test and cargo test --release on the pristine verifier crate. They agree up to length 63. From length 64, Lean returns [z >= n] while Rust panics in debug and returns 0 in release on the all-ones point for odd n (length 64) or n with bit 1 set (length 65). Neither docstring states len(point) < 64. Filed leanVM#1154 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence. Definitions verified unchanged on leanVM main 44a303ff apart from ℕ spelled Nat.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1154",
+        "relationship": "Upstream issue filed before this record, with both sides' outputs and the call-site envelope. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "padding_weight panics (release: returns 0) for a point of 64 or more coordinates while the pinned Lean paddingWeight returns [z ≥ n]"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean#L80-L86",
+        "relationship": "Defines paddingWeight; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier multilinear (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS; Rust executed from this exact commit.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/multilinear.rs#L88-L95",
+        "relationship": "The Rust padding_weight that paddingWeight models; its u64 shift overflows at 64 or more coordinates.",
+        "title": "leanVM Rust verifier multilinear.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "paddingWeight at 64+ coordinates: the Nat shift keeps [z >= n] where Rust padding_weight's u64 shift overflows",
+  "schema_version": 3,
+  "title": "leanVM paddingWeight wide-point defect: from 64 coordinates the model returns [z ≥ n] where Rust padding_weight's u64 shift overflows (panic, or 0 in release)"
+}

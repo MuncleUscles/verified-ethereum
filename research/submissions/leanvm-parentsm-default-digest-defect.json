@@ -1,0 +1,76 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for parentsM in MuncleUscles/verified-ethereum and leanEthereum/leanVM (total=0 in both, 2026-12-12 ~22:15 WIB), comparison of the pinned Lean parentsM/levelsM definitions against the Rust MerkleTree::new parent construction, generalisation to exact 0-hypothesis size and fabrication laws, Lean proof and this record. Upstream issue leanEthereum/leanVM#1150 filed 2026-12-12T15:14:11Z by inescz-cyber before this PR; no deployed-prover impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover (LeanVM@b813e679, Policy v7), imported only from Statement.Prover.Run, and pins the exact behaviour of Prover.parentsM (formal/Statement/Prover/Run.lean:72-76), whose docstring says it gives the first n parents of a level, parent j hashing nodes 2j and 2j + 1: the definition reads both children with level.getD (2 * j) default and level.getD (2 * j + 1) default, so every node past the end of a short level is silently fabricated as the default digest instead of failing, and n is taken as given, unrelated to the level's size. The Rust counterpart it formalises, MerkleTree::new in crates/stable_prover/pcs/src/merkle.rs:55-63, instead builds exactly children.len() / 2 parents from the level it has, so a short level yields fewer parents and no fabricated nodes. The theorem proves, with 0 hypotheses, in the Id monad for every permutation oracle F: (1) (parentsM F level n).size = n for every level and n, however short the level; (2) parentsM F level 0 = #[]; (3) parentsM F #[] 1 = #[keccak256With F (digestBytes default ++ digestBytes default)]: a parent is manufactured from two fabricated default digests over an empty level; (4) parentsM F #[a] 1 = #[keccak256With F (digestBytes a ++ digestBytes default)]: the missing right sibling is fabricated; (5) parentsM F #[] 2 is two copies of that default-default parent. Since levelsM calls parentsM F level (2 ^ k) assuming 2 ^ (k + 1) nodes, a short level fabricates default ancestors all the way to the root. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1150. No deployed-prover impact is claimed: buildTreeM only feeds levelsM the 2 ^ height leaf digests leafDigestsM produces, so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at the witnesses.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-parentsm-default-digest-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7) on this PR before any claim is signed. Local format check: pnp check research/submissions/leanvm-parentsm-default-digest-defect.json. Artifact imports only Statement.Prover.Run, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact parentsM short-level laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned parentsM definition itself, in the Id monad, for arbitrary levels, parent counts and permutation oracles, plus the levelsM call pattern it feeds. buildTreeM reaches parentsM only through levelsM on the 2 ^ height leaf digests leafDigestsM produces, each level exactly twice the parent count, so deployed runs never pass a short level and no live prover, tree-root or opening consequence is claimed. The defect is envelope-only: the size precondition is enforced by construction in the Rust tree builder, which derives the parent count from the level, but not in the Lean definition, which takes n independently and fabricates default digests through getD. The suggested upstream fixes, deriving n from the level size, failing on a short level, or documenting the fabrication, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned merkle.rs source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the short-level default-fabrication law for parentsM itself, with 0 hypotheses: output size is always n regardless of level size, an empty level still yields default-default parents, and a missing sibling is the default digest. Search-first 2026-12-12 ~22:15 WIB: GitHub search for parentsM returns total=0 in MuncleUscles/verified-ethereum and total=0 in leanEthereum/leanVM. Neighbouring Merkle records concern openings, siblings and roots over full trees; none states what parentsM does when the level is shorter than 2n nodes.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1150: parentsM fabricates default digests for missing Merkle nodes where Rust derives parents from the level",
+      "relationship": "Upstream report filed 2026-12-12T15:14:11Z by inescz-cyber before this record, as the model-bug rule requires. It gives the witnesses parentsM over #[] and #[a] against the Rust children.len() / 2 construction, and concedes no deployed impact. This record is the Lean-checked counterexample over the pinned definitions, as general 0-hypothesis laws."
+    },
+    {
+      "reference": "verified-ethereum PR #777: leanVM foldRow head-taking defect, too few rounds silently returns the head, not 0 (merged, 325 points)",
+      "relationship": "Same defect shape on a different pinned leanVM function: a total accessor (headD there, getD default here) silently diverges from the documented/Rust behaviour outside the matched envelope, characterised exactly with 0 hypotheses. No overlap in definitions or statement."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Run.lean:72-90 (parentsM, levelsM, buildTreeM)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Prover.Run, not transcribed. The docstring presupposes nodes 2j and 2j + 1 exist; getD default fabricates them when they do not."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/stable_prover/pcs/src/merkle.rs:55-63 (MerkleTree::new)",
+      "relationship": "The Rust code the Lean model formalises: parents are built as exactly children.len() / 2 hashes of the level present, so a short level yields fewer parents and no fabricated nodes. This is the behaviour the pinned Lean definition disagrees with outside the size envelope."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement prover (2026-12-12): parentsM reads children through getD default and takes the parent count n independently of the level size, fabricating default digests and default ancestors on short levels, whereas the Rust MerkleTree::new at the same pin derives exactly children.len() / 2 parents. Generalised the empty-level and single-node witnesses to the exact size law (parentsM F level n).size = n for all levels and n. Search-first for parentsM returned total=0 in verified-ethereum and upstream leanVM on 2026-12-12.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "inescz-cyber"
+        ],
+        "priority_evidence": "Filed 2026-12-12T15:14:11Z by inescz-cyber before this record's PR, as the model-bug rule requires.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1150",
+        "relationship": "Upstream issue #1150 filed before this record, giving the concrete witness and comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "parentsM fabricates default digests for missing Merkle nodes"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum open-policy (version 7) checked 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean#L72-L90",
+        "relationship": "Defines parentsM, levelsM and buildTreeM; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement prover Run (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum open-policy (version 7) checked 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/merkle.rs#L55-L63",
+        "relationship": "Rust MerkleTree::new builds children.len() / 2 parents from the level present. The comparison target for the counterexample.",
+        "title": "leanVM Rust stable prover Merkle tree (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM parentsM short-level default-digest fabrication versus Rust len/2, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM parentsM short-level defect: missing Merkle nodes are fabricated as default digests instead of failing"
+}

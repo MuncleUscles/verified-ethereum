@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Streaming prefix-freeness and non-malleability of the leanVM wire length-prefix framing",
+  "claim": "Theorem Contribution.result proves, for the little-endian wire codecs transcribed from leanVM@d3228718 (LeanVM/Wire/Encoding.lean: readBytes, readU32, readU32s, u32Bytes, with the lane value characterized by LeanVM/Wire/ReadWrite.lean toNat_littleEndianLane): (1) readU32 and readU64 round-trip u32Bytes/u64Bytes on their ranges with any trailing suffix, and readU32s round-trips a flatMap of u32Bytes; (2) the length-prefixed frame reader (read a u32 count, then that many bytes) is a deterministic streaming parser: readFrame (frame bs ++ rest) = some (bs, rest); (3) frames are prefix-free: frame a <+: frame b implies a = b below the 2^32 count bound; (4) non-malleability: bytes parsing as exactly one frame are that payload's frame, with the payload below the count bound; (5) canonical KoalaBear limb decoding (p = 2^31 - 2^24 + 1) round-trips below p, rejects values at or above p, and any bytes decoding to exactly one limb are its canonical u32 encoding. This closes the streaming-parser fragment of the track's Goal 5 (wire-format prefix-freeness and non-malleability) for the length-prefix combinators every variable-length wire field is built from.",
+  "novelty": "Upstream leanVM proves the whole-Proof round trip and one-encoding statements (LeanVM/Wire/OneEncoding.lean, RoundTripStatement/OneEncodingStatement in Spec.lean), but does not state or prove streaming prefix-freeness of the length-prefixed framing, determinism of the frame reader on concatenated streams, or canonicality/rejection of KoalaBear limb decoding. Those are exactly the parser-combinator properties Goal 5 names (u32LE, KoalaBear < p canonical limb decoding, streaming prefix-freeness, byte-level non-malleability). No credited contribution on this track proves them; the proofs here are new, self-contained (no dependencies), and axiom-clean (propext, Quot.sound only).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM @ d3228718029c792de015f75f469624ba2ac8f080, formal/lean_vm/LeanVM/Wire/Encoding.lean (readBytes/readU32/readU32s/u32Bytes) and Wire/ReadWrite.lean (toNat_littleEndianLane)",
+      "relationship": "Pinned upstream specification transcribed exactly: the reader/writer definitions and the little-endian lane value characterization are upstream's; the streaming, prefix-freeness, non-malleability and limb-canonicality theorems are proved here for the first time."
+    },
+    {
+      "reference": "leanEthereum/leanVM @ d3228718, formal/lean_vm/LeanVM/Wire/Spec.lean and Wire/OneEncoding.lean (RoundTripStatement, OneEncodingStatement)",
+      "relationship": "Upstream's whole-Proof round-trip and one-encoding results are complementary: they concern Proof.toBytes/fromBytes under WireDecodable hypotheses, not the streaming frame parser, framing prefix-freeness, or limb decoding proved here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum README, Goal 5 (leanVM proof wire-format prefix-freeness and non-malleability conformance)",
+      "relationship": "The open goal this contribution addresses: it formalizes the named u32LE and KoalaBear-limb combinators and proves streaming prefix-freeness and strict byte-level non-malleability for the length-prefixed framing."
+    }
+  ],
+  "research_direction": "Wire-format parser soundness: streaming determinism, prefix-freeness and canonical decoding for leanVM proof serialization combinators.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Wire/Encoding.lean",
+        "title": "LeanVM.Wire.Encoding (leanVM@d3228718)",
+        "relationship": "Source of the transcribed readBytes/readU32/readU32s/u32Bytes definitions and the wire.rs Reader/write_u32 semantics they formalize.",
+        "priority_evidence": "Pinned by this track's README Goal 5 as the normative wire specification; definitions copied verbatim in structure and checked against the file at the pinned commit.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Wire/ReadWrite.lean",
+        "title": "LeanVM.Wire.ReadWrite (leanVM@d3228718)",
+        "relationship": "Source of toNat_littleEndianLane, the characterization of the little-endian lane value used to define laneVal4/laneVal8 on four/eight-byte heads.",
+        "priority_evidence": "Upstream theorem states lane value equals sum of byte_k * 256^k with bytes past the end zero; on a 4-byte head this is exactly laneVal4.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Prior-art search: read the track README open goals, the pinned leanVM Wire modules (Encoding, ReadWrite, Spec, OneEncoding) at d3228718, and the credited-contribution list; upstream proves Proof-level round-trip/one-encoding but no streaming prefix-freeness, frame determinism, or limb canonicality result was found. The codec definitions are known/upstream (formalization provenance); the theorems are new proofs about them."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/wire-framing-prefix-free.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/wire-framing-prefix-free.json --lean; the source also compiles standalone under Lean 4.36.0 with #print axioms Contribution.result showing only propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x30f99c4Bb4469e910B6072C13988baB857738ec2",
+    "contributions": "Transcribed the pinned leanVM wire codec definitions, defined the length-prefixed frame and canonical KoalaBear limb readers, and proved all round-trip, streaming-determinism, prefix-freeness, non-malleability and limb-rejection theorems in Lean 4.36 (core tactics only, no Mathlib dependencies). Prepared with AI assistance (Muse) under the contributor's direction; every proof is kernel-checked."
+  },
+  "limitations": "Scope is the length-prefix framing combinators (u32/u64 codecs, frames, KoalaBear limbs), not the full Proof serialization: Merkle phase pruning/unpruning, digest rows and sumcheck vectors are upstream's OneEncoding territory and are not re-proved here. Frame results assume payload lengths below 2^32 (the wire count bound). This establishes parser-level prefix-freeness/non-malleability, not Rust wire.rs conformance or proof-system soundness."
+}

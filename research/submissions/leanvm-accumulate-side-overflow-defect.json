@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: gate check of upstream leanVM docs, commits and current main (only Nat notation differs from the pin; no documented intent), live duplication check against verified-ethereum records and open PRs, report-first upstream leanVM issue #1134 filed before this record, generalisation to exact overflow laws over the pinned Bus definitions, Lean proof and this record. No deployed soundness impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM bus leaf decomposition (LeanVM@b813e679, Policy v7), imported only from Statement.Verifier.Bus, and pins what happens once a table block's owner or side index overflows the forms list, where Bus.lean:158-172 documents the result as the forms with the side's table blocks added and the side's total: (1) for arbitrary forms, side, block, placement, weights, beta, point and tree value with forms.length at most block.owner, accumulateSide returns the forms unchanged while the total still adds the selector ones-padding and the full padding term selector * paddingWeight * (form.evaluate padding + 1), so the block is charged for a form accumulated nowhere; (2) the same exact formula holds for side overflow, owner 0 with row.length at most side, where the inner modify is the no-op; (3) blocks past sideLayout.tables.length are invisible entirely, dropped by the zip, for arbitrary extra blocks; (4) concretely accumulateSide [[],[],[]] 0 [block with owner 99] over a single unit placement returns ([[],[],[]], 1). The mechanism is exact: List.modify past the end is a no-op, while the paddingRows addition and the ones-padding selector count are unconditional. The Rust verifier this formalises indexes forms[block.owner][side] in crates/verifier/src/bus.rs, so the same input panics there instead of silently dropping the form and charging its padding. This is a statement and invariant defect in the pinned model, proved as general laws, not only at a concrete witness; the upstream report is leanEthereum/leanVM issue #1134, filed before this record.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-accumulate-side-overflow-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local format check: pnp check research/submissions/leanvm-accumulate-side-overflow-defect.json. Artifact imports only Statement.Verifier.Bus, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the owner-overflow, side-overflow, zip-truncation and concrete-witness laws for the pinned accumulateSide (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned accumulateSide once block.owner reaches past forms.length, side reaches past the owner's row length, or blocks outnumber layout.tables, plus the exact total formula in the single-placement case. That state is not reachable from verifyBusBalance as written, which builds forms0 from tables with three side slots and calls sides 0, 1, 2 with layout blocks whose owners are table indices; no live-network, deployed-verifier soundness, bus-balance or table-sumcheck consequence is claimed. The defect is that the index invariant exists only in the caller: accumulateSide is a plain function on lists with no precondition in its docstring, so once violated by direct construction or a future caller the form vanishes silently while its padding is still charged, where the Rust indexing panics. The suggested upstream fixes, guarding the padding charge, carrying bounds in the types, or stating the precondition, are upstream's decision and are not proved here.",
+  "novelty": "New versus the credited and open records is the overflow regime itself, stated as exact total formulas with the block, placement, weights, beta and point universally quantified. Open pr-483 proves the leaf decomposition is exact and merged pr-481 the joint total and owner-form identity, both under in-range owner hypotheses (owner below the table count, exact form shape); merged pr-296 refines the Rust side loop given in-range indices. None states that an out-of-range owner or side leaves the forms unchanged while the padding term and ones-padding are still charged, that blocks past the layout table placements are zip-dropped, or the concrete owner-99 witness returning total 1 with unchanged forms. Fresh duplication check 2026-12-12: GitHub search over MuncleUscles/verified-ethereum for accumulateSide, bus owner overflow and paddingRows returns only the in-range exactness records, and upstream leanVM issue search found no duplicate before filing issue #1134; current upstream main differs from the pin only in Nat notation, so the behaviour is not fixed or documented as intended upstream.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1134: Statement accumulateSide owner/side overflow silently drops the block form but still charges its padding term",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the modify no-op mechanism, the concrete owner-99 witness, the Rust array-index panic comparison and the unreachable-from-verifyBusBalance scope. This record is the Lean-checked proof over the pinned definitions, stated as general overflow laws."
+    },
+    {
+      "reference": "verified-ethereum pr-483: leanVM bus leaf decomposition is exact, accumulateSide side total equals the eq-weighted cube sum of each table's accumulated form (open)",
+      "relationship": "Exactness in the valid regime, under in-range owners and exact form shape. This result is outside that regime: owner or side past the forms list, where the decomposition identity the docstring describes no longer holds because the form is dropped and only its padding is charged."
+    },
+    {
+      "reference": "verified-ethereum pr-481: joint total and owner-form identity for accumulateSide with padding discrepancies (merged)",
+      "relationship": "In-range identity relating the side total, owner forms and padding corrections. Here the owner is out of range, so there is no owner form for the identity to speak about, yet the padding discrepancy term is still added to the total."
+    },
+    {
+      "reference": "verified-ethereum pr-296: Rust verify_bus_balance side loop returns the forms and totals of a copy of accumulateSide, given in-range indices (merged)",
+      "relationship": "Refinement explicitly conditioned on in-range indices. This record covers the complementary out-of-range case in the Lean model and notes the Rust side panics on the same input rather than refining it."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Bus.lean accumulateSide fold: forms.modify block.owner (row.modify side ...) is a no-op past the end of either list, while the paddingRows term and the ones-padding selector sum are added unconditionally, and List.zip drops blocks past layout.tables. Generalised to exact laws: arbitrary out-of-range owner or side leaves the forms unchanged with the full padding charged, and arbitrary extra blocks past the layout placements are invisible. Compared the Rust verifier bus loop, whose forms[block.owner][side] indexing panics on the same input. Checked upstream leanVM docs, Bus.lean commit history and current main (only Nat notation differs from the pin) plus duplication against verified-ethereum PR search and upstream leanVM issues on 2026-12-12, then filed upstream issue #1134 before this record.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "koplokoplokoplo"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record; upstream search for accumulateSide and bus owner overflow found no duplicate report.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1134",
+        "relationship": "Report-first upstream filing for this finding, giving the modify no-op mechanism, the owner-99 witness, the Rust panic comparison and the valid-regime scope limit.",
+        "title": "Statement accumulateSide: owner/side overflow silently drops the block form but still charges its padding term"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README and AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier",
+        "relationship": "Defines accumulateSide, blockForm, BusBlock and BusLayout in Statement/Verifier/Bus.lean and Layout.lean; the theorem is stated over these pinned definitions.",
+        "title": "leanVM formal Statement verifier (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM verifier statement conformance: index-invariant defects in the pinned bus leaf decomposition",
+  "schema_version": 3,
+  "title": "leanVM accumulateSide overflow: out-of-range owner or side drops the block form but still charges its padding term"
+}

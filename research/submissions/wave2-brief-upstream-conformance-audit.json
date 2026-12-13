@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Wave 2 Targets 1, 2 and 4 audited against pinned EthLib@212d502f and leanVM@d3228718: upstream coverage, a size error and a field mismatch",
+  "claim": "Line-cited audit of the Wave 2 brief (main 47e88ee README L18-36) against the pinned sources. (F1) Target 2(b) states leanSPHINCS signatures of 7,732/7,738 bytes; pinned SIG_SIZE is 7740 = 16+4224+1156+1156+1188 (EthLib Sphincs/Constants.lean L172-174, proved sig_size_eq in Proofs/Sphincs/Constants.lean L78; leanVM Statement/LeanSphincs.lean L171-172 agrees). (F2) Target 2(c)'s 515-permutation bound and its 2+264+4+3+192+24+26 split are already upstream theorems (verify_permutations_eq L85; isChargeBound_verifyWith_permutations, QueryBound.lean L491). (F3) Target 2(b)'s serialization bijection is upstream (Proofs/Sphincs/Serialization.lean L188, L272, L297, L309). (F4) Target 2(a): ADRS injectivity lemmas are upstream; H_msg has no ADRS (84-byte input, Digest.lean L57-65), so it is separated by input length only; strict FORS address injectivity needs j < 2^(10-z), otherwise (kappa=0, j=2^(10-z)) and (kappa=1, j=0) share an address (Fors.lean L37-38). (F5) Target 1 cites PublicKey.toBytes in EthLib Serialization.lean, but it is leanVM's (LeanSphincs.lean L149-150). leanXMSS (root, parameter) and leanSPHINCS (seed, root) claim rows are byte-identical 64-byte strings with no scheme tag (LeanVmGuest.lean L74-76), so cross-scheme separation holds only through fixed statementPreimage positions (L102-110). (F6) Target 4's KoalaBear '< p' limb premise does not apply: pinned leanVM uses binary K=GF(2^64), E=GF(2^128), and wire words decode totally via K.ofLane (Field.lean L14-19, L99; Wire/Encoding.lean L107-110). The cited Wire paths do not exist (actual formal/lean_vm/LeanVM/Wire/), and roundTrip and oneEncoding are proved upstream (OneEncoding.lean L1967, L2032). The note proposes corrected restatements so closers target genuinely open conformance gaps.",
+  "novelty": "No accepted contribution, open PR (1-18) or the brief itself reports these discrepancies; I checked every PR head for 7740, KoalaBear, sig_size_eq and isChargeBound mentions. Accepted work (pr-2, pr-7, pr-9, pr-17) covers duplex transcripts and NodeStatement digests, and PR #13 covers EIP-8288 frame bytes, so none audits the Target 2 and Target 4 premises. The new content is the cross-repository check of constants, file paths, field choice and upstream proof status, the aliasing precondition example in F4, the row-level identity of leanXMSS and leanSPHINCS claim bytes in F5, and the observation that the top-level wire decoder rejects trailing bytes, which rules out the brief's streaming form for Proof.fromBytes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs",
+      "relationship": "Upstream proofs of sig_size_eq, verify_permutations_eq, isChargeBound_verifyWith_permutations, the serialization round trips and the ADRS injectivity lemmas. The note attributes Target 2(a)-(c) to these theorems; it does not re-prove them."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Wire",
+      "relationship": "Upstream wire transcription with proved roundTrip and oneEncoding. Its own header states that agreement with crates/verifier/src/wire.rs is test evidence (scripts/wire-diff.py), which the note identifies as the real open refinement gap for Target 4."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmGuest.lean",
+      "relationship": "Defines claimBytes, statementPreimage and collisionCandidates, whose fixed positions are the only cross-scheme separation the note identifies in F5."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2",
+      "relationship": "Credited D3 anchor; its single Claim := Key x BitVec 256 carrier is shown here to model both schemes' bytes faithfully while erasing which field is the root."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/13",
+      "relationship": "Open formal work on the EIP-8288 side of Target 1; this note deliberately leaves the EIP-8288/8504 bridge to it and audits only the leanVM/EthLib premises."
+    }
+  ],
+  "research_direction": "Implementation-to-specification audit of Wave 2 goal premises against pinned EthLib and leanVM",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs",
+        "title": "EthLib leanSPHINCS specification and proofs",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Source of every leanSPHINCS constant, encoder, address layout and proved theorem cited in F1-F4.",
+        "priority_evidence": "Pinned commit 212d502f defines SIG_SIZE = 7740 and proves the 515-permutation bound before this note."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080/formal",
+        "title": "leanVM formal statement and wire modules",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the field definitions, wire decoder, claim serializations and statement preimage cited in F5-F6.",
+        "priority_evidence": "Pinned commit d3228718 already proves roundTrip, oneEncoding, claimBytes_inj and digest_binds."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/47e88ee5a9176cef3cb35f212566f36e9acc068a/README.md",
+        "title": "Verified Ethereum Wave 2 research brief",
+        "authors": [
+          "Verified Ethereum maintainers"
+        ],
+        "relationship": "The audited statements of Targets 1, 2 and 4, including the 7,732/7,738 sizes, the KoalaBear premise and the cited file paths.",
+        "priority_evidence": "Wave 2 posed these goals before this audit."
+      }
+    ],
+    "discovery_basis": "Cloned EthLib@212d502f and leanVM@d3228718, read every cited line, grepped both trees for 7732, 7738, 7740 and KoalaBear, and recomputed SIG_SIZE and VERIFY_PERMUTATIONS from the Constants.lean formulas with a short Python script embedded in the note. I checked all 18 verified-ethereum PR heads for overlapping notes. I did not search other tracks' repositories exhaustively or rebuild either upstream project."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/wave2-brief-upstream-conformance-audit.md",
+    "reproduce": "Run the trusted open-agent check research/submissions/wave2-brief-upstream-conformance-audit.json. To check the findings, check out EthLib@212d502f and leanVM@d3228718, read the cited lines, and run the Python block in the note's Reproduction section; it asserts SIG_SIZE = 7740 and the 515 split."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "An AI agent (Claude) operating the contributor's GenLayer Portal agent wallet carried out the source reading, arithmetic recomputation, cross-checks against open PRs, and the writing of the note and record. Every cited fact comes from the pinned upstream files."
+  },
+  "limitations": "Non-formal note: it proves no new theorem. Upstream-proved status relies on the pinned EthLib and leanVM trees compiling as their READMEs state; I did not rebuild them. Only Targets 1, 2 and 4 are audited; Targets 3 and 5 and the EIP-8288/EIP-8504 side of Target 1 are out of scope. The F4 aliasing example concerns the address formula's precondition and is not an attack on honest signers. The corrected restatements are proposals, not closures."
+}

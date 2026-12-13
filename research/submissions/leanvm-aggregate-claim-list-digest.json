@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust claim_list_digest hashes each claim as pubkey then message and binds the whole claim list up to a Keccak collision",
+  "claim": "A checked refinement of the claim-list digest that a leanVM aggregate's public statement binds (d3228718), for every hash H with 32-byte outputs. Transcribed: crates/aggregation/src/statement.rs CLAIM_GROUP = 17 and BIG_GROUPS = 8 (L11-15), list_split (L22-30), claim_list_digest (L35-37), claim_cells (L41-48: the public key's two 16-byte halves, then the message's) and cell_hash (L66-68: keccak256::hash of cell_bytes, then hash_to_scalars); crates/aggregation/src/cells.rs pack_16_bytes (L17-19) and cell_bytes (L23-28: each cell's 16 little-endian bytes); F128's From<u128> and From<F128> for u128 (primitives field gf2_64x2.rs L211-224); and hash_to_scalars (crates/fiat_shamir_prover/src/merkle.rs L10-13: the digest's four little-endian words as two F128). A claim is its public key's 32 bytes (to_bytes) and its 32-byte message. The selected theorem Sd.claim_list_digest proves: (1) the bytes claim_list_digest hashes are exactly every claim's 64 bytes, public key then message, in list order, as the doc comment states ('64 bytes a claim, its pubkey then the message it signed'): packing a 16-byte half into a cell and writing the cell out again is the identity; (2) binding: two claim lists with the same digest are the same list, or give two distinct inputs on which H collides, so the digest pins the list's length, order and every claim, which the statement relies on to bind 'each child's claims ... onto its parent's lists'; (3) list_split(n) writes n = 136a + 17b + c with b < 8 and c < 17, the exponents of its three counts.",
+  "novelty": "No formal record covers the aggregate's claim-list digest. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for claim_list_digest, claim_cells, cell_bytes and pack_16_bytes: the open research note PR 47 compares claimListDigest with EIP-8288's get_deps_hash at the byte level without a proof, and the contributor's open PR 95 treats the AggregateClaims wire codec, a different function. ve5-aggregation-tree-binding binds NodeStatement trees on the Lean side, not this Rust digest.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/statement.rs",
+      "relationship": "claim_list_digest, claim_cells, cell_hash and list_split transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/cells.rs",
+      "relationship": "pack_16_bytes and cell_bytes transcribed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/47",
+      "relationship": "Open research note auditing the digest against EIP-8288 at the byte level; this record proves the byte layout and binding it assumes."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's aggregate claim-list digest, its byte layout and binding",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/statement.rs",
+        "title": "leanVM aggregation statement.rs and cells.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "The statement digest's soundness argument rests on two doc comments of statement.rs (the 64-byte claim layout and that each list digest binds its list whole); stated both for all inputs through the cell packing round trip."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-claim-list-digest.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-aggregate-claim-list-digest.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. H is abstract with 32-byte outputs and the collision is not proved hard. A public key is taken as its 32 to_bytes; whether to_bytes is injective on keys is not treated, so binding is of the key bytes. c0 | c1 << 64 is written c0 + 2^64 c1 (equal for c0 < 2^64). count(n) = g^n is represented by its exponent; that the guest's chunked hashing of CLAIM_GROUP claims at a time equals this digest is not treated. Bytes are lists."
+}

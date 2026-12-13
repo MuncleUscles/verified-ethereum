@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust eq_kernel and multilinear_eval: the in-place loops equal the Lean statement's eqKernel and multilinearEval over every commutative ring",
+  "claim": "A checked refinement of the two multilinear routines the leanVM verifier (Rust d3228718, crates/verifier/src/multilinear.rs) runs on every opening: eq_kernel (L7-19), which fills one vector in place, for coordinate k splitting the prefix out[..2 << k] into halves and writing h = v*r into the high half and v + h into the low half, and multilinear_eval (L45-59), which checks point.len() < 64 and mle.len() == 1 << point.len(), then for each coordinate overwrites cur[i] with cur[2i] + (cur[2i] + cur[2i+1])*r for i < len/2 and truncates. Vectors are modelled by their contents Nat -> R and a write by a pointwise update, Scaler::mul (L37-42) as multiplication by r. The selected theorem Mk.rust_refines proves, for every commutative ring R (Lean.Grind.CommRing, so the extension field E included): (1) for every point, the Rust eq_kernel returns exactly the Lean statement's eqKernel point (daa95928, Multilinear.lean L49-50: out.map (* (1 + r)) ++ out.map (* r) per coordinate), a vector of 2^len entries; (2) for every table and point, multilinear_eval succeeds exactly when len < 64 and the table has 2^len entries, and then returns multilinearEval mle point (L59-60, folding adjacent pairs a*(1 + r) + b*r by foldPairs). The proof carries the aliasing argument the Rust code relies on: within a coordinate, eq_kernel's j-th step touches only positions j and 2^k + j, and multilinear_eval's i-th step reads positions 2i and 2i + 1, which the loop has not yet overwritten, so the in-place result equals the out-of-place specification; the Rust forms v + v*r and a + (a + b)*r equal the statement's v*(1 + r) and a*(1 + r) + b*r in any commutative ring, not only in characteristic 2.",
+  "novelty": "Upstream leanVM's library proves Lean-side facts about the statement's definitions (FoldFinal.lean: length_foldPairs, foldPairs_range, multilinearEval_cons; eqKernel lemmas used by the guest), relating them to the guest program, not to the Rust verifier. Checked on 2026-12-06 by fetching every verified-ethereum PR head and the research branch: no record or open PR mentions eq_kernel, eqKernel, multilinear_eval or multilinearEval. The nearest credited/open work is PR 106 (the in-place WHIR row fold, a different routine in whir.rs) and PR 118 (stack_offsets in the same file, a different routine). The foldPairs indexing lemma here re-proves the content of upstream's foldPairs_range for this self-contained bundle; the in-place loop invariants and the Rust-to-statement equalities are new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/multilinear.rs",
+      "relationship": "eq_kernel, Scaler::mul and multilinear_eval transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Verifier/Multilinear.lean",
+      "relationship": "The specification side: eqKernel, foldPairs and multilinearEval copied verbatim, generalized from E to any commutative ring."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/lean_vm/LeanVM/Guest/B1/Eq/FoldFinal.lean",
+      "relationship": "Upstream Lean-side lemmas on foldPairs and multilinearEval (length_foldPairs, foldPairs_range); the indexing lemma here covers the same ground."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/106",
+      "relationship": "The analogous in-place refinement for the WHIR row fold; a different routine."
+    }
+  ],
+  "research_direction": "Concrete refinement of leanVM's Rust verifier: in-place multilinear helpers against the Lean statement",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/multilinear.rs",
+        "title": "leanVM verifier multilinear.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Verifier/Multilinear.lean",
+        "title": "leanVM formal statement Verifier/Multilinear.lean, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification side of the refinement.",
+        "priority_evidence": "Pinned commit daa959283d51d0c63bb85b475db02f271df5ba84, the track's pinned upstream reference."
+      }
+    ],
+    "discovery_basis": "Listed every function of the pinned verifier crate and searched the research branch and all PR heads for each name; eq_kernel and multilinear_eval had no record. Read both Rust loops for their in-place updates and stated equality with the statement's out-of-place definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-multilinear-inplace-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-multilinear-inplace-refinement.json --lean. Core Lean only, no imports; axioms propext, Classical.choice, Quot.sound; the export passes leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron; rendered formal_statement 21,207 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Target selection, the Rust loop models with line citations, the loop invariants, the theorem statement and its Lean proof are this record's work; compiled with Lean 4.36.0 and kernel-checked by the six pinned checkers locally. The Lean-statement definitions are leanEthereum's, copied verbatim."
+  },
+  "limitations": "Hand transcription, not an extraction. Vectors are modelled as functions with explicit lengths; slice bounds, panics and the u64 index range are not tracked beyond the size check. Scaler's table path (Scaled, used from 256 products on) is assumed to compute r*v; its own correctness is not proved here. E is any commutative ring; the GF(2^128) arithmetic itself is not treated. The callers' use of these values (sumchecks, openings) is outside this record."
+}

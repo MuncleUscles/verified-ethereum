@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8298 SETCODEFROM: a step that pushes 1, once writePendingCode runs, retires the account as an EIP-3607 sender and as an EIP-7702 authority",
+  "claim": "Closes the enrolled milestone `ve-eip8298-setcodefrom-retires-eoa-and-7702` (statement_hash `7344481e8c579a0d2fd80fa0643225a6dd033618abd20199ba3d5f9ac8e52eae`, self_defs = 0) with the policy's verbatim statement `setcodefrom_writePendingCode_retires_eoa_and_eip7702`, over the imported modules `EthLib.Execution.Proofs.Evm.Instructions.SetCodeFrom`, `EthLib.Execution.Transactions.Authorization` and `EthLib.Execution.Transactions.Inclusion` (ethereum/EthLib@7e6e4b91). From Hegota (`.hegota ≤ fork`), let `setcodefromStep fork evm = .ok after` with `after.running = true` and `1` on top of `after.stack`, let the current account `target` exist in `evm.state`, and let every code that `evm.state.getCode h` returns hash to `h` under keccak256. Then, in `committed := after.state.writePendingCode fork`: (1) `target`'s code hash is not `EMPTY_CODE_HASH`; (2) `checkSender fork committed target tx true skipNonce ≠ .ok ()` for every transaction and every `skipNonce`, so `target` can no longer send a signed transaction (EIP-3607), and the EIP-7702 delegation-indicator exemption does not apply; (3) `authorityAccepts committed target auth = .ok false` for every authorization, so `target` can no longer be re-delegated (EIP-7702). The proof shows that a running step that pushes 1 took the valid-source branch of `setcodefromStep`: the source exists, its code hash is not the empty hash, its code reads without error and does not start with `0xef`. The step records that hash as `target`'s pending code hash, and `writePendingCode` installs it on `target`'s existing account without changing any stored code. The code is therefore no delegation indicator, and by the keccak hypothesis it is not empty. The axioms are propext, Classical.choice and Quot.sound.",
+  "novelty": "Search log (2026-12-08): after the milestone was enrolled (PR 348), the merged `research/submissions` and the open and recent pull requests of MuncleUscles/verified-ethereum were read. No open or merged record states this milestone or proves a retirement result over EthLib's executable `setcodefromStep`, `writePendingCode`, `checkSender` and `authorityAccepts`. Earlier EIP-8298 retirement work uses transcribed models: credited note PR 30 argues in prose; open PRs 31, 216 and 323 prove invariants of state machines transcribed from the EIP. PR 323, for example, is a Mathlib-only theorem that an account holding a regular template keeps it across runs well-formed by its transcribed rules. This bundle instead derives retirement from the pinned EthLib step semantics, starting from the observable outcome of one SETCODEFROM step (running, 1 pushed), and connects it to EthLib's actual inclusion and authorization checks. EthLib already proves `setcodefromStep_of_valid` (the valid branch's effect, not used here), and `getAccountOptional_setcodefromStep`, `getAccountOptional_writePendingCode`, `TransactionState.writePendingCode_fields` and `validSource_of_readsMore`, which this bundle imports and uses. New here: the derivation of the valid branch and its source facts from `running` and the pushed 1, the preservation of `getCode` through the step and the write, and the two retirement consequences for `checkSender` and `authorityAccepts`.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "Proves `setcodefromStep_of_valid`, `getAccountOptional_setcodefromStep`, `getAccountOptional_writePendingCode` and `pendingCode_writePendingCode`; those used here (not `setcodefromStep_of_valid`) are imported and applied. Its private lemmas `setcodefromStep_start`, `readsAtMostOne`, `pushWord_eq_ok'` and `chargeGas_eq_ok'` cannot be imported, so they are adapted into this bundle (CC0-1.0, attributed in the source): `setcodefromStep_start` drops conjuncts this proof does not need, and `readsAtMostOne` also states that `getCode` agrees."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Call/Rebuild.lean",
+      "relationship": "Proves `getElem?_zero_of_isValidDelegation` (a delegation indicator starts with 0xef). Its public lemma `getElem?_zero_of_isValidDelegation` lives in a module the three milestone imports do not load; rather than adding that heavy import, its contrapositive is reproved here as `isValidDelegation_eq_false_of_getElem?` with the same tactic script (CC0-1.0, attributed)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Evm/Instructions/SetCodeFrom.lean",
+      "relationship": "Defines `validSource`, `runsOwnCode` and `setcodefromStep` (EIP-8298); imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Inclusion.lean",
+      "relationship": "Defines `checkSender` (EIP-3607 with the EIP-7702 exemption); imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/Authorization.lean",
+      "relationship": "Defines `authorityAccepts` (EIP-7702 steps 5 and 6); imported, not modified."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/30",
+      "relationship": "Credited research note on EIP-8298 ECDSA retirement, a prose argument. This bundle is a kernel-checked statement over EthLib's executable semantics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/323",
+      "relationship": "Open formal submission (WF-based opcode-freedom retirement): a transcribed EIP-8298 machine with templates and well-formed event lists, Mathlib-only, with no refinement to an EVM implementation claimed. This bundle proves the enrolled milestone over EthLib's `setcodefromStep`, `writePendingCode`, `checkSender` and `authorityAccepts`; it neither imports nor restates PR 323's theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/216",
+      "relationship": "Open submission on SETCODEFROM frame invariants in a transcribed model; not used here."
+    }
+  ],
+  "research_direction": "EIP-8298 SETCODEFROM over EthLib semantics: one adoption plus the deferred write retires EIP-3607 origination and EIP-7702 re-delegation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Evm/Instructions/SetCodeFrom.lean",
+        "title": "EthLib@pq proofs for SETCODEFROM and the deferred code write",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The pinned upstream semantics and lemmas the proof builds on, including the adapted private lemmas.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b91 before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/06f4e92ed06a8a123e39df4e437119583b621e86/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM",
+        "authors": [
+          "EIP-8298 authors"
+        ],
+        "relationship": "The specification that EthLib's `setcodefromStep` and `writePendingCode` implement; its stated goal of retiring ECDSA control is the property proved.",
+        "priority_evidence": "Version cited by EthLib at 7e6e4b91."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 the agent read the verified-ethereum Policy v7 milestones, the merged submissions and the open pull requests, and took the unclaimed milestone `ve-eip8298-setcodefrom-retires-eoa-and-7702`, whose statement the policy gives verbatim. It then read EthLib's SETCODEFROM definitions and proofs, `checkSender` and `authorityAccepts`, and reused the public lemmas listed above. The search did not cover the wider literature."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/setcodefrom-retires-eoa-and-eip7702.json",
+    "reproduce": "Run `pnp check research/submissions/setcodefrom-retires-eoa-and-eip7702.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier; the selected theorem is `VeSetcodefromRetirement.setcodefrom_writePendingCode_retires_eoa_and_eip7702`, whose statement_hash must equal the milestone's 7344481e…e52eae."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent chose the milestone, located the EthLib lemmas, wrote the Lean proof and this record. Upstream EthLib (CC0-1.0) definitions and public lemmas are imported. The private EthLib lemmas `setcodefromStep_start`, `readsAtMostOne`, `pushWord_eq_ok'` and `chargeGas_eq_ok'` (EthLib/Execution/Proofs/Evm/Instructions/SetCodeFrom.lean) and `getElem?_zero_of_isValidDelegation` (EthLib/Execution/Proofs/Evm/Call/Rebuild.lean), all at 7e6e4b91, are adapted with attribution in the source."
+  },
+  "limitations": "The theorem concerns one SETCODEFROM step followed directly by `writePendingCode` on that step's state. It does not model the rest of the top-level frame: a later revert, a later SETCODEFROM that replaces the pending hash, or other writes before the deferred write are outside it. It assumes `hhash`, that every code `evm.state.getCode` returns hashes to the requested hash; the non-empty-code part for `authorityAccepts` depends on it. It shows that `checkSender` and `authorityAccepts` reject the account in the committed state; it does not prove that the code hash stays set in later transactions. That persistence follows from EthLib's semantics only together with facts not stated here, such as the absence of SELFDESTRUCT deletion from Hegota. It says nothing about the security of the adopted code or of ECDSA. Fork scope: Hegota and later, as the milestone states."
+}

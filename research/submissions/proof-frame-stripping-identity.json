@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 PROOF-frame accounts survive EIP-8288 #12787 proof stripping (sig hash, HASCLAIM, FRAMEPARAM), but the stripped form loses the tx hash",
+  "claim": "A checked review of EIP-8288 PR #12787 (head 87000095, 'aggregate leanSPHINCS proof frames') against EIP-8141 as merged with PROOF mode (master 7188434f, PR #12714): which account-visible facts survive when a block strips an aggregatable leanSPHINCS proof frame to [claim, len(proof)], and which do not. (P1) Stripping any subset of aggregatable proof frames leaves EIP-8141's elided transaction, hence compute_sig_hash, unchanged. (P2) Everything VERIFY code reads (TXPARAM incl. the signature hash, the static FRAMEPARAM values incl. DATA_LENGTH, each proof frame's claim, which with the resolved target and signature hash fixes HASCLAIM, and frame_data) is a function of the elided transaction. P1 and P2 are separate conjuncts of the theorem; feeding P1's equation into P2 (one line, not itself a conjunct) shows that a PROOF-frame account sees the same thing on the stripped and the full form: no migration. (C1) The stripped form does not determine EIP-8141's compute_tx_hash: replacing one aggregatable proof by another valid proof of the same claim and length gives a transaction with the same stripped frame, elided form and valid claims, and if their transaction hashes are equal, Keccak collides on one of three explicit pairs computed from the two transactions (the two proofs, the two digest concatenations, or the two tx-hash preimages): a reduction to a concrete collision, not an existential one.\n\nThe selected theorem PF.result proves, for every PROOF_READ_FLAG value rf, keccak k, H (keccak of type byte and RLP of the elided tx), RLP-pair r and verifier relation v: (1) Strips rf tx t -> elide k t = elide k tx; (2) elide k tx = elide k t -> view k H tx = view k H t; (3) if r a b = r c d -> b = d, tx's frames are pre ++ f :: post with Agg rf f, f.data = raw (c ++ p), c of 64 bytes, q of p's length, p != q and v (resolved target) (c.take 32) (res (H (elide k tx)) (c.drop 32)) q, then for f' := f with data raw (c ++ q) and tx' := tx with frames pre ++ f' :: post: Agg rf f', strip f' = strip f, elide k tx' = elide k tx, Ok v k H tx -> Ok v k H tx', and txHash k r H tx' = txHash k r H tx -> (q != p and k q = k p) or (wit k tx' != wit k tx and k (wit k tx') = k (wit k tx)) or (img k r H tx' != img k r H tx and k (img k r H tx') = k (img k r H tx)), where wit is the concatenated proof digests and img the preimage 0x06 || rlp([sig_hash, witness_hash]).\n\nRules transcribed with line citations: 8141 L74-77, L117, L137, L205-215, L218, L317-329, L339-342, L459, L814-820, L829-836, L882-891, L906; 12787 L28, L36-37, L48-68, L97, L99, block rule 5. Mathlib-only, dependencies [], axioms propext, Quot.sound.",
+  "novelty": "IV-A's credited result (verified-ethereum#46) and the notes verified-ethereum#28 and pq-evm-blueprints#35 model the EIP-8504 mode-4 triple and EIP-8288's mode-4/5 dependency frames, all before EIP-8141's PROOF mode merged (12-05). Nothing on the ledger models PROOF frames, HASCLAIM or EIP-8141's compute_tx_hash, nor #12787, the open PR that rebases EIP-8288 onto proof frames and is the M2 named by blueprint node EIPAA.ForwardCompat8504To8288. New here: the forward-compatibility statement retargeted to the merged M1 (P1, P2: PROOF-frame accounts need no migration under #12787 stripping) and a checked finding that #12787 as written leaves transaction identity undefined (C1): merged 8141 L1306 requires a stripped proof's digest to be kept and bound by the aggregate, while #12787's stripped form drops it and its leanVM aggregate proves only (key, msg) claims. #12787 also cites PROOFPARAM and PROOF_READ_FLAG, which merged 8141 does not define; the model takes PROOF_READ_FLAG as a parameter. Opened since, re-checked 2026-12-05 18:15 UTC: verified-ethereum#66 (merged, credited pr-66-ff68511cb960-8d1a6bb45a30, IV-D) proves for one frame that a pre-PROOF-mode (8141 at 2531ce09) mode-5 frame digest survives #12787 stripping iff PROOF_COMMIT_FLAG is clear; it has no PROOF mode, elided transaction, HASCLAIM or tx hash, so it covers none of P1, P2, C1. verified-ethereum#64 (open note) compares 8504 and 8288 gas charges; #70 (open note) is an 8288-to-leanVM claim adapter; pq-evm-blueprints#52 (open) bounds FRAMEDATALOAD reads with proof-frame guards. None strips proof frames or models the signature or transaction hash.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+      "relationship": "M1: EIP-8141 with PROOF mode as merged by PR #12714 (merge 7188434f, head 75fa26cc). Frames, flags, resolve_claim, compute_sig_hash, compute_tx_hash, resolved_target, frame_data and the TXPARAM and static FRAMEPARAM values are transcribed with line citations; HASCLAIM is represented by its inputs (resolved target, claim, signature hash)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/87000095e49d539ea818daadcfaacc42fdb8df6e/EIPS/eip-8288.md",
+      "relationship": "M2: EIP-8288 rewritten around proof frames (open PR #12787, head 87000095, last commit 2026-12-02). claim_and_proof_length, is_aggregatable, stripping, DATA_LENGTH of a stripped frame and block rule 5 are transcribed; C1 is a finding about this draft's text."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/46",
+      "relationship": "Credited IV-A result (EIP-8504 mode-4 codec, deduplicate_and_sort, zero-hash forward compatibility to 8288 master). It predates PROOF mode; this result covers the merged PROOF-frame M1 and the #12787 M2 instead. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/35",
+      "relationship": "Merged (uncredited) note comparing EIP-8504 #12672 with #12787 in prose: layout, PROOFPARAM, target, gas. It does not consider merged 8141's HASCLAIM or transaction hash; this result checks those."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/28",
+      "relationship": "Merged note on EIP-8504 account forward compatibility across EIP-8288 drafts; superseded in scope by the PROOF-mode merge. Context only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/66",
+      "relationship": "Credited formal result pr-66-ff68511cb960-8d1a6bb45a30 (TrackZone1, IV-D), also pinned to EIPs#12787 at 87000095. It proves leanVM's (pk, msg) claim order against #12787's block dependencies, the 144 + 16k statement-envelope length, and that EIP-8288 master's get_deps_hash drops the scheme byte; its one stripping clause is a single mode-5 frame digest under pre-PROOF-mode EIP-8141 (2531ce09) and PROOF_COMMIT_FLAG. It has no PROOF mode, elided transaction, VERIFY observables, HASCLAIM or transaction hash, so P1, P2 and C1 are not in it. Not imported."
+    },
+    {
+      "reference": "https://ethresear.ch/t/paths-to-post-quantum-execution-in-hegota-an-experimental-comparison/26304",
+      "relationship": "ethrex's comparison asks that any M2 for the PROOF-frame design 'explicitly define transaction identity across witness elision'; C1 shows #12787 does not yet."
+    }
+  ],
+  "research_direction": "IV-A (EIPAA.ForwardCompat8504To8288) retargeted to merged EIP-8141 PROOF mode and EIP-8288 PR #12787.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction (with PROOF mode), master",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Specification M1 transcribed into Lean definitions with line citations; CC0.",
+        "priority_evidence": "Merged as ethereum/EIPs#12714 on 2026-12-05 14:18 UTC, merge commit 7188434ff8a816c192663fb8b150ae344ad52fa3."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/pull/12787",
+        "title": "Update EIP-8288: aggregate leanSPHINCS proof frames",
+        "authors": [
+          "Marchhill"
+        ],
+        "relationship": "Specification M2 (draft) transcribed into Lean definitions with line citations; CC0.",
+        "priority_evidence": "Open PR, head 87000095e49d539ea818daadcfaacc42fdb8df6e committed 2026-12-02 09:50 UTC."
+      }
+    ],
+    "discovery_basis": "Searched ethereum/EIPs for 8288/proof-frame PRs (#12714, #12787, #12672, #12710, #12784), read every IV-A PR on both tracks (verified-ethereum #28, #46, #57, #59; pq-evm-blueprints #18, #28, #35, #45, #47) and the blueprint node EIPAA.ForwardCompat8504To8288: none models PROOF frames, HASCLAIM or the 8141 transaction hash under #12787 stripping. The identity gap was found by comparing #12787 with merged 8141 L334-347 and L1300-1306. Re-run 2026-12-05 18:15 UTC (read-only gh): every PR opened on both tracks since (verified-ethereum to #77, pq-evm-blueprints to #76) and searches for 12787, proof frame, tx hash, witness_hash, HASCLAIM and stripping; only verified-ethereum#66 touches #12787 stripping (one frame's mode-5 digest, see novelty). #12787 is still at 87000095 with no review, and EIP-8141 and EIP-8288 master are still at 7188434f."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/proof-frame-stripping-identity.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/proof-frame-stripping-identity.json, then the hosted pnp preflight PR_NUMBER --wait (or comment Open-Mathematics-Check) for the isolated six-kernel check of PF.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. EIP-8141 and EIPs #12787 texts: their authors."
+  },
+  "limitations": "A model of the specification texts, not of client code or EVM execution: keccak, the RLP of the elided transaction (H) and of the tx-hash pair (r), and verifier acceptance are abstract; the only hypothesis on r is that equal encodings have equal second items. VERIFY code is modelled as any function of the observables listed (TXPARAM, static FRAMEPARAM values, proof-frame claims, frame_data); FRAMEPARAM 0x05/0x0A/0x0B (execution results), state, gas formulas (which 8141 L570 says are fixed by the signature hash) and the dependency proof itself are not modelled. A stripped frame's DATA_LENGTH is the length of its inline data (#12787 L99) and HASCLAIM reads the stripped claim, as #12787's 'PROOFPARAM observes every claim' implies. C1 is a finding about a draft PR's text (it never mentions the transaction hash), not an attack, and it is a reduction (equal tx hashes yield a Keccak collision on a named pair), not a proof that the hashes differ: it needs the signer's own second valid signature, and is fixed by carrying or binding each stripped proof's digest, as merged 8141 L1306 asks. Not the 8504-based top theorem EipAccountSpecs.forward_compat_8504_8288 as written: its M1 (EIP-8504) was superseded by PROOF mode."
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's extractor constants (a = 2^18 per logged query, b = 2^35 + 30*2^51) and the composed forgery bound with the signer's logged calls",
+  "claim": "ExtractorLoss.result (leanVM formal/ at d3228718, definitions verbatim) proves:\n(1) leanVmKnowledgeExtractorBudget mu N = 2^35 + mu*2^(mu+21) + 2^18*N, leanVM's extractor budget, is <= 2^18*N + (2^35 + 30*2^51) for every announced stack log mu <= 30, with equality of the formula at mu = 30: a = 2^18 price units per logged query, b ~ 2^55.9; the extractor makes no query;\n(2) knowledgeSoundnessBound 0 = 2^-111 + 5*2^-228, and knowledgeSoundnessBound Q <= (Q + 2^14)*2^-124 if Q + 2^14 <= 2^127;\n(4) an extractor that first tries a witness mined from the log, kept only if a checker accepts it, else answers as E, has a break event (BreaksKnowledgeSoundness, abstracted) contained in E's, so any monotone probability bound for E holds for it, and returns the mined witness whenever one checks;\n(3) arithmetic under the stated hypotheses, not a proof of the reduction: if eps_B <= 2^-lam*t_B, eps_A <= eps_B + eps_ks, eps_ks <= knowledgeSoundnessBound Q', t_B <= c*t_A + t_E, t_E <= budget mu N, mu <= 30, N <= Q' and Q' <= Q_A + Q_KG + q_S*s, then eps_A <= 2^-lam*(c*t_A + 2^18*(Q_A + Q_KG + q_S*s) + 2^35 + 30*2^51) + knowledgeSoundnessBound(Q_A + Q_KG + q_S*s); Q_KG and q_S*s are the calls of honest key generation and signing that run inside the logged adversary.\nThe bundle also proves keygen_outweighs_beta, 2^35 + 30*2^51 < 2^18*(192*2^32) (outside the selected theorem): in the budget, the chain steps of leanXMSS's specification key generation (key_gen, all 2^32 one-time keys) alone outweigh b.\n\nThis answers ethresear.ch 26314 (Wagner, Yogev: concrete alpha, beta with t_E <= alpha*t_A + beta). The budget is CostMachine.lean L197-198; N is the number of permutation queries in the adversary's log and mu the stack log the proof announces (at most 30, ExtractorFacts.lean L54-55). In the post's form the extraction work is t_E <= a*(Q_A + Q_KG + q_S*s) + b in price units, N counting every logged call, the signer's included; alpha in t_A units needs the price of one call.\n\nSigner-query convention: KnowledgeSoundness quantifies over a closed OracleComp over coins, pi and pi^-1, its every call logged and charged (QueryCostAtMost, worst case). leanXMSS hashes with the same Keccak-f permutation (RandomPermutation.lean L95-97), so honest key generation and signing in a reduction run inside the logged adversary: they enter both the knowledge error and the extractor's N. The full log holds the signer's secrets, and by (4) the knowledge-soundness bound places no constraint on how an extractor uses them, so it does not supply the post's reduction step 'B runs E and obtains a forgery'. Mathlib only; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "The post leaves alpha and beta open ('requires fixing a machine model'). leanVM's formal statement fixes one (CostMachine, 64-bit limb prices) and a budget, but nothing on the ledger or upstream reads it as the post's alpha, beta, evaluates it at the announced-stack cap, or composes it with a signature scheme. The merged verified-ethereum notes #26 and #29 audit the 125-bit ROM / 62-bit QROM soundness figures and the quantum extraction interface; neither evaluates the extractor's running-time budget or the composition. New here: the constants a = 2^18 and b = 2^35 + 30*2^51 (the budget formula reaches b at the cap), the composed bound with the honest signer's logged calls counted, the observation that leanXMSS key generation dominates b in the budget, and the checked-fallback lemma: leanVM's closed-world KnowledgeSoundness does not supply the black-box reduction to EUF-CMA when the signature scheme hashes with the SNARK's permutation (the signer-query convention the post's reduction needs).",
+  "prior_art": [
+    {
+      "reference": "https://ethresear.ch/t/should-we-account-for-the-extractor-caused-security-loss/26314",
+      "relationship": "The question answered: post 1 (Wagner, Yogev, 2026-11-30) derives eps_A/t_A <= 2^-lam*t_{A,E}/t_A + eps_ks/t_A and asks for concrete alpha, beta of BCS-style extractors as a target for Lean formalizations; post 3 questions amplification. This result supplies leanVM's constants and the composition, single hop only."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/CostMachine.lean",
+      "relationship": "leanVmKnowledgeExtractorBudget (L197-198), announcedStackLog (L200-202) and extractorComputedBy (L224-230): the budget transcribed verbatim and evaluated. Same definitions at daa95928 and at main a40855fd."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVm.lean",
+      "relationship": "permutationQueries (L97-101), StraightLineExtractor (L106-107), BreaksKnowledgeSoundness (L114-118), knowledgeSoundnessBound (L123-124, verbatim) and KnowledgeSoundness (L130-135), whose closed-world adversary fixes the signer-query convention."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Ram/End/ExtractorFacts.lean",
+      "relationship": "announcedStackLog_le (L54-55: every proof announces at most 30) and extractor_price_le (L204-215), the compiled extractor's proved price within extractorPriceBound (Budget.lean L40-41: 147456 per query, about 2^55.8 at mu = 30), the tighter internal layer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/26",
+      "relationship": "Merged note auditing leanVM's 125-bit ROM and 62-bit QROM figures and the grind challenge at the same pin. Evaluates knowledgeSoundnessBound at Q = 2^62; does not touch the extractor's budget or composition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/29",
+      "relationship": "Merged note extending #26 on the QROM gap (round count, quantum grinding, the quantum extraction interface). Disjoint from the classical extractor-time constants and the signer-query convention here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/a40855fdad6122155d200b776e59119016c0d8a8/crates/lean_xmss/src/lib.rs",
+      "relationship": "leanXMSS (one tree of height 32, 64 chains of 3 steps, target sum 133, MAX_RANDOMIZER_TRIALS = 2^32) hashes with the same Keccak-f permutation as the verifier; the source of the 192*2^32 key-generation lower bound. Counts read from the Rust, not formalized."
+    },
+    {
+      "reference": "Fiore, Nitulescu, On the (In)security of SNARKs in the Presence of Oracles, TCC 2016",
+      "relationship": "O-SNARKs: knowledge soundness for adversaries with a signing oracle, the notion the post's reduction needs. leanVM's KnowledgeSoundness has no such oracle; this result shows concretely what the closed-world notion costs and that it does not supply the reduction step."
+    }
+  ],
+  "research_direction": "VE-N1: extractor-caused security loss (ethresear.ch 26314) for the pinned leanVM knowledge-soundness statement.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/CostMachine.lean",
+        "title": "leanVM formal statement: cost machine and extractor budget, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The budget definition transcribed verbatim; copyright leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVm.lean",
+        "title": "leanVM formal statement: knowledge soundness in the random-permutation model, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "knowledgeSoundnessBound transcribed verbatim; BreaksKnowledgeSoundness abstracted for (4).",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://ethresear.ch/t/should-we-account-for-the-extractor-caused-security-loss/26314",
+        "title": "Should we account for the extractor-caused security loss?",
+        "authors": [
+          "Benedikt Wagner",
+          "Eylon Yogev"
+        ],
+        "relationship": "The reduction and the alpha, beta question this result instantiates for leanVM.",
+        "priority_evidence": "Posted 2026-11-30, before this submission."
+      }
+    ],
+    "discovery_basis": "Read the whole 26314 thread (3 posts), leanVM formal/ at d3228718 for the extractor budget, the experiment and AggregateSound, the merged verified-ethereum notes #26 and #29, and the open PRs on the track: none evaluates the extractor budget or composes it with a signature scheme."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-extractor-loss-constants.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-extractor-loss-constants.json, then the hosted preflight for the six-kernel check of ExtractorLoss.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. The budget and knowledge-soundness definitions are leanEthereum's (leanVM formal/); the question and the reduction are Wagner and Yogev's (ethresear.ch 26314)."
+  },
+  "limitations": "The composition (3) is arithmetic over hypotheses: the reduction step eps_A <= eps_B + eps_ks for a B covered by the base-scheme assumption is assumed, not proved; leanVM's closed-world KnowledgeSoundness does not supply it when the signer hashes with the SNARK's permutation (by (4) it places no constraint on the extractor's use of the signer's queries), but no separation is proved (no scheme with knowledge soundness and forgeable aggregates) and no checkable mined witness is shown to exist for a given forgery; a relativized notion (signing oracle outside the log) or a white-box lemma that the concrete extractor ignores the signer's queries is needed and not given. Times are cost-machine prices; converting to the post's t_A needs the price of one permutation call, which leanVM does not fix. The budget is a cap, not a measured cost. (4) abstracts Execution program to a plain witness type and does not show the mining extractor fits the budget. leanXMSS call counts are read from the Rust, not formalized. Single hop only; classical random-permutation model only."
+}

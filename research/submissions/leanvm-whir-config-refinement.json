@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust WHIR config (whir.rs derive_config, whir_queries; transcript.rs grinding_bits) refines the Lean ladder (table as a parameter) and grindingBits",
+  "claim": "Proved, for leanVM@d3228718: line-cited transcriptions of crates/verifier whir.rs derive_config/whir_queries (L58-88) and transcript.rs grinding_bits (L97-104) compute exactly ladderWith t, the specification's WHIR ladder with its query table as a parameter, for every table t of the Rust type (the deployed table, where it is ladder itself, only in the second theorem WC.deployed), and grindingBits (formal/Statement/LeanVmVerifier.lean L40-160; the definitions used, verbatim). Role: the fold widths, code rates and query counts of the WHIR opening, and the transcript's grinding rule; not the sponge of pr-76. Obstacle: a while loop over two growing vectors that reads back the last fold and rate and picks the domain reduction by folds.len() == 1, against the fuel recursion levelsFrom threading (prevFold, prevRate, reduction); and u128 bit arithmetic, BITS - leading_zeros(n - 1) with saturating_sub, against Nat.log2 (n - 1) + 1.\n\nThe selected theorem WC.result: (1) for every table t of the Rust type [[&[usize]; 15]; 4] and all n, r, derive_config's Ok configuration, read level by level, is ladderWith t n r (both succeed together); (2) every Ok configuration's three vectors (folds, log_inv_rates, queries) have one length, so (1) determines it entirely; (3) it fails with WhirShape exactly when (n, r) is not Admissible (16 <= n <= 30, 1 <= r <= 4); (4) the while loop exits by its own condition (remaining <= 5) within its fuel log_n; (5) for every numerator below 2^128, the Rust grinding_bits equals grindingBits.\n\nThe selected theorem does not name the deployed table: the 264-entry table literal alone renders at 31,182 B against the hosted 32,768 B statement cap. The deployed instance is a second theorem, WC.deployed, compiled and kernel-checked in the same bundle but not the selected theorem: the transcribed WHIR_QUERIES equals the specification's queryTable entrywise, ladder = ladderWith queryTable, and at each of the 60 admitted shapes derive_config at the deployed table returns Ok with exactly the deployed ladder's levels. This proves, for the transcribed tables, the equality upstream checks by comparing the Lean source text with the Rust table's values rendered as a Lean literal (crates/verifier/tests/whir_table/query_table.rs L34-49).\n\nDivergences stated: usize is modelled by N, u128 by N below 2^128; the while loop runs with fuel log_n, which conjunct (4) shows never cuts the loop short (it ends with remaining <= 5); leading_zeros is a scan of bits 127..0; v[v.len() - 1] is getLastD 0 on vectors that are never empty; whir_queries' two checked_sub(...)? are tested before both lookups (every failure is None); WhirConfig is a triple, VerifierError its two variants used; the table type admits values beyond usize (a superset). The specification's definition bodies are verbatim; its docstrings and the four grinding constants (L57-68) are left out. Mathlib only, no dependencies; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "No record relates the Rust WHIR parameter derivation or the Rust grinding rule to LeanVmVerifier.lean. Upstream ties the two tables by a string comparison of the Lean source text with the Rust table's values rendered as a Lean literal (query_table.rs L34-49) and checks the ladder geometry only at the 60 shapes against its own search (L51-66); this proves agreement with ladderWith t for every table t of the Rust type at every shape, the WhirShape error set and the loop's exit for every input, and the grinding rule for every u128 numerator. The Aeneas-based draft #632 targets the removed pcs::whir. The credited Rust refinement pr-76 covers the duplex sponge of transcript.rs (L26-90), a different routine from grinding_bits (L97-104) and derive_config, with a different obstacle (array state against list state); this record neither uses nor extends it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/whir.rs",
+      "relationship": "The implementation routines: WHIR_QUERIES (L43-48), WhirConfig (L50-54), whir_queries (L58-63) and derive_config (L66-88), transcribed line by line with the constants of L10-23 inlined; MIN/MAX_STACKED_LOG from layout.rs L93-94, require and the two VerifierError variants from lib.rs L135-137 and L77-78."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "grinding_bits (L97-104) and SECURITY_BITS (L93), transcribed; u128::leading_zeros as a bit scan."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmVerifier.lean",
+      "relationship": "The specification: initialFold .. residualMaxLog, minLogStack, maxLogStack, Level, levelsFrom, ladderShape, queryTable, Admissible, ladder, securityBits, grindingBits (L40-160; the grinding constants L57-68 left out), definition bodies copied verbatim; ladderWith is ladder (L136-143) with queryTable as a parameter; ladder = ladderWith queryTable is proved by rfl in WC.deployed, not the selected theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/tests/whir_table/query_table.rs",
+      "relationship": "Upstream's pin of the table (L34-49): a whitespace-stripped comparison of the Lean source text with the Rust table. WC.deployed proves, for the transcribed tables, the same equality and the ladder agreement as theorems."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited Rust refinement of the transcript.rs duplex sponge (pr-76-ddda5921ede3-2b77fc2d6324), same crate and pin, a different routine; not imported, no overlap in statements."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/632",
+      "relationship": "Open upstream draft refining the earlier pcs::whir verifier via Aeneas; that code no longer exists at the pin."
+    }
+  ],
+  "research_direction": "Research question 3 (concrete refinement) for the verifier's WHIR parameter derivation and grinding rule.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/whir.rs",
+        "title": "leanVM verifier WHIR opening (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust routines whir_queries and derive_config transcribed and refined; the code remains upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+        "title": "leanVM verifier transcript (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "grinding_bits (L97-104) transcribed and refined; the code remains upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanVmVerifier.lean",
+        "title": "leanVM verifier constants (Lean specification), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification definitions used, copied verbatim (bodies); they remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      }
+    ],
+    "discovery_basis": "Searched the verified-ethereum research branch's records and artifacts for queryTable, levelsFrom, ladderShape and WHIR configuration: none. Upstream's only link between the Rust and Lean parameters is the source-text test crates/verifier/tests/whir_table/query_table.rs; open PR #632 targets the removed pcs::whir."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-config-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-whir-config-refinement.json, then the hosted pnp preflight PR_NUMBER --wait (or comment Open-Mathematics-Check) for the isolated six-kernel check of WC.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. The Rust code and the specification are leanEthereum's."
+  },
+  "limitations": "The Rust side is a hand transcription of whir.rs and transcript.rs with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. The selected theorem is stated for every table of WHIR_QUERIES's type against ladderWith (ladder with its table as a parameter); the deployed table and ladder = ladderWith queryTable are in the bundle's second theorem WC.deployed, which the hosted stage compiles but does not render or audit. usize is N, the while loop has fuel log_n (proved sufficient), u128 is N below 2^128; the no-underflow and no-overflow facts for usize are by inspection, not conjuncts. Parameters only: nothing is claimed about WHIR soundness at these parameters, nor that the tabulated counts meet the security target (upstream's search), nor about verify_whir or the other grinding constants."
+}

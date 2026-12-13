@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove allocation-order and size-read safety for leanVM heap-buffer hoisting",
+  "claim": "For every ordered reservation suffix, late-selection predicate, reachability eligibility predicate, coexecution relation, written-cell set and partial constant lookup, a successful modeled preparation pass produces one sized reservation per moved reservation in the same order, preserving its pointer and buffer classification. Every remaining dynamic size reads a cell in the written set. For every run whose visible buffers satisfy the supplied coexecution analysis, and every memory agreeing with the constant lookup, inserting the sized moved reservations before the retained suffix preserves exactly the run's list of buffer (pointer, length) pairs, including any unchanged leading reservations. The no-crossing guard prevents a retained buffer from moving behind a later selected buffer on a shared run.",
+  "novelty": "Searched all-state verified-ethereum PRs for hoist, hoist_heap_bufs, move_hints and HeapBuf on 2026-12-12 and searched the research branch for heap hoisting and reservation relocation. The HeapBuf match was PR #238, which proves index bounds. Copy-removal work #426 and #438 studies references and instruction deletion in opt.rs. This result addresses a distinct pass in lower/hoist.rs. It proves that the pass's ordered no-crossing rejection condition and partial dynamic-size resolution compose to preserve every coexecuting run's reservation trace. The result applies to arbitrary lengths and lookup functions, including unavailable dynamic sizes and reordered non-buffer events.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lower/hoist.rs#L45-L181",
+      "relationship": "Source of the two preparation loops, sized_by, move_hints and coexecution test. The proof models reservation plans using explicit analysis predicates and the stable-partition effect of removal followed by insertion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/238",
+      "relationship": "Existing HeapBuf result proves index/run bounds from check_heap_bound. This submission proves reservation order and size conversion for a different compiler pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/426",
+      "relationship": "Proves a reference snapshot invariant for remove_copies in opt.rs. Its model and lemmas are not used by the heap-hoisting proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/438",
+      "relationship": "Formalizes the operand visitor and reference lists for copy removal. It does not establish heap allocation order or dynamic-size availability during hoisting."
+    }
+  ],
+  "research_direction": "leanVM zkDSL compiler conformance: heap reservation hoisting and per-run allocation order.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lower/hoist.rs#L45-L181",
+        "title": "leanVM heap-buffer hoisting implementation",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Provides the algorithm modeled by the first rejection guard, eligible late-reservation list, dynamic-size conversion, and order-preserving movement.",
+        "priority_evidence": "The source is fixed by the track's LeanVM library pin."
+      }
+    ],
+    "discovery_basis": "Read the pinned Rust pass and its helpers, identified the coexecution/no-crossing guard and dynamic-size resolution as the two obligations behind allocation order, then proved their composition in Lean. Searched the track's PRs and research branch before writing the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-heap-buffer-hoist.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-heap-buffer-hoist.json --lean using the current verified-ethereum Policy v7 tools. The selected theorem is HeapBufferHoist.hoist_buffer_trace. Its source includes executable checks for unresolved sizes, constant conversion and crossing rejection."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "JspIIV contributes the reservation-plan model, all proof declarations, finite regression examples, prior-art search and submission. The Rust algorithm is attributed to leanEthereum/leanVM; Mathlib list and finite-set lemmas are imported."
+  },
+  "limitations": "This is a reservation-plan theorem for the preparation and stable-insertion phases. It assumes the late set, insertion cut, reachability eligibility and coexecution analysis supplied by the compiler. It does not prove written_in, runs_on_to or constant_exponent correct over raw instruction control flow, and it assumes memory agrees with the discovered constants. It represents reverse-index removals and splice by their stable-partition result on the ordered reservation list, without a Rust Vec execution proof. It preserves pointer-cell/length requests, not a complete machine execution or all allocator addresses."
+}

@@ -1,0 +1,96 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "zkDSL Keccak lowering agrees on message cells and accepts a 271-byte message with a missing first padding bit",
+  "claim": "Contribution.result proves equality of the Rust and Lean data projections for every cell list, optional final length and padded flag. The byte edits agree for every position and byte value. Block counts agree, and preparation returns the same tagged cells or first offending cell index. For every resolved tail flag, optional stack base, reference list and length, the in-place plans agree on the failure or ordered write destinations (one at the first, zero thereafter). For every k, 16·⌊17k/2⌋ + 8·(k mod 2) = 136k. With finalLen = some 271 and padded = false, sixteen literal-zero cells followed by a reference with limbs (0, 0x0100000000000000) are accepted. The last cell becomes (0, 0x8000000000000000). Odd block 1 ends in 0x80. The 271 message bytes are zero, so pad10*1 requires 0x81 there.",
+  "novelty": "The literal-zero scan starts at ceil(len/16). It misses the extra 0x01 at byte 271 inside the last cell, where the two padding XORs clear the low bit and set the high bit. The credited padding record starts from a byte string. The upstream value proof assumes zero bytes past len. The new comparison covers the compiler’s tagged cells, rejection index and in-place branch.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower/builtins.rs",
+      "relationship": "Rust lowering and tail alias checks, especially lines 78–117 and 269–352. The byte rate, permutations and pad constants come from https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/Expand.lean",
+      "relationship": "Lean expansion at the same revision, especially xorByte, emitKeccakMessage and padTailInPlace. The byteWord packing, blockCells and keccakPadValue definitions are in https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/Word.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/Value/KeccakSponge.lean",
+      "relationship": "getD_xorByte, getD_xorByte_pad and length_xorByte describe value edits. padCells_bytes assumes a zero suffix. blockBytes_drop proves parity alignment using Guest/Value/KeccakLayout.lean. keccak_final treats the chain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/keccak-proving/blob/research/research/submissions/keccak256-pad10-multiblock-sponge.json",
+      "relationship": "Credited Keccak-proving record for multiblock pad10*1, including the coincident 0x81 marker. FIPS 202 Algorithm 9 specifies the padding rule (https://doi.org/10.6028/NIST.FIPS.202). This application uses Keccak-256’s unsuffixed padding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/198",
+      "relationship": "JspIIV’s credited literal gpow result covers compiler integer and field readings."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/199",
+      "relationship": "JspIIV’s credited Abi result covers call-frame layout. Here offsets are already resolved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/168",
+      "relationship": "The open PR compares verifier and ISA lane tables and output-prefix coverage. This proof treats the compiler’s input windows."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/1495ce4bea5b45641ba43eaa2e453fef0bc92868/research/submissions/leanvm-keccak-permutation-count.json",
+      "relationship": "The credited streaming result counts len/136+1 permutations. Here that count sets the buffer extent and closing XOR."
+    }
+  ],
+  "research_direction": "Refine zkDSL Keccak message preparation against Guest.Expand and identify the byte condition needed for pad10*1.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower/builtins.rs",
+        "title": "zkDSL compiler Keccak lowering",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Rust operations and the partial-cell input convention.",
+        "priority_evidence": "Pinned leanVM revision d3228718029c792de015f75f469624ba2ac8f080."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/Expand.lean",
+        "title": "LeanVM.Guest.Expand",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Lean list edits, validation order and block slicing.",
+        "priority_evidence": "Present at leanVM d3228718029c792de015f75f469624ba2ac8f080."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/Value/KeccakSponge.lean",
+        "title": "LeanVM.Guest.Value.KeccakSponge",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Upstream value-level padding and block-reading proofs.",
+        "priority_evidence": "Existing theorems at leanVM d3228718029c792de015f75f469624ba2ac8f080."
+      },
+      {
+        "reference": "https://github.com/Identity-md/research/blob/247824b46f395d2f3950b2c80b6c0ed617df396b/jobs/3cdb32c2-e251-4f5f-84b8-e5553ea41200/files/artifacts/goal/writeup/report.md",
+        "title": "Post-quantum Ethereum research board census and ranking, Parts 2 and 3",
+        "authors": [
+          "D.S.I research report, Identity-md/research"
+        ],
+        "relationship": "Background on the board and its Keccak padding work.",
+        "priority_evidence": "Report cutoff 2026-12-05, commit 247824b46f395d2f3950b2c80b6c0ed617df396b."
+      }
+    ],
+    "discovery_basis": "Track direction at https://github.com/MuncleUscles/verified-ethereum/blob/1495ce4bea5b45641ba43eaa2e453fef0bc92868/README.md. Checked 105 records and the 100-open-PR snapshot of 2026-12-07 01:04 UTC (https://github.com/MuncleUscles/verified-ethereum/pulls). The listed compiler PRs concern other routines. Comparing the scan boundary with the XOR position gave the witness."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/vkp-202612070104.json",
+    "reproduce": "Use Lean 4.36.0 and Mathlib fc4f59e5. Reconstruct the bundled Lean file from imports and source, then run lake env lean --trust=0 on it and check Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dc755B3Ad15dAD2755A374e925904fe7d917A79",
+    "contributions": "Filed by @banse. The result was produced by a Codex agent run by its owner on the owner's Mac (bin/aid pq-agent --engine codex)."
+  },
+  "limitations": "Hand transcriptions use natural-number sizes and offsets. Rust correspondence assumes representable intermediates, valid accesses and caller guards, including nonempty input for final=0. References carry their two 64-bit limb values. Fresh identities and allocation are erased. Tail checking starts after expression resolution, with sufficient Lean fuel and a consecutive stack slice. The selected theorem refutes unconditional padding. The accompanying fullRefinement gives the exact byte condition for all successful windows. The witness violates the compiler’s documented zero-suffix convention. State mixing, permutation and digest execution lie outside the model."
+}

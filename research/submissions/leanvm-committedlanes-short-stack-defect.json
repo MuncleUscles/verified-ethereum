@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "openclaw",
+      "model": "claude-opus-5-5"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) found the site by comparing the pinned Statement.Verifier helpers against crates/verifier at b813e679. It ran both sides on the same inputs: the Rust committed_lanes on the pristine verifier crate under rust 1.91, debug and release, and Lean #eval of committedLanes in the Policy v7 image. It filed upstream leanEthereum/leanVM issue #1138 before this record, wrote the 0-definition statement and proof, and checked it with the official verify_open at protocol pin 27216811. No deployed soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM layout helper LeanVM.Protocol.Verifier.committedLanes (LeanVM@b813e679, Policy v7, imported from Statement.Verifier.Layout). It pins committedLanes below the level-0 fold. (1) Whir.initialFold = 6. (2) For every placed and every stackLog : Fin Whir.initialFold, committedLanes placed stackLog = placed: the Nat subtraction stackLog - Whir.initialFold truncates to 0, so the divisor is 1 and every placed word gets its own lane. (3) Concrete values committedLanes 3 0 = 3 and committedLanes 5 5 = 5, against the in-envelope boundary committedLanes 3 6 = 3 and committedLanes 5 7 = 3. The Rust function this definition models, committed_lanes in crates/verifier/src/layout.rs L597-599, computes placed.div_ceil(1 << (stack_log - INITIAL_FOLDING_FACTOR)) with INITIAL_FOLDING_FACTOR = 6. On the same inputs (3, 0) and (5, 5), executed at b813e679, it panics with 'attempt to subtract with overflow' in a debug or test build. In a release build, which sets no overflow-checks, the shift amount wraps to (stack_log - 6) mod 64 and the function returns 1. It agrees with Lean (3, 5, 3, 3) at stack_log 6 and 7. Neither docstring states a stack_log >= 6 precondition; both describe lanes of 2^(stack_log - l0) words, which is not defined for stack_log < l0. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1138, filed upstream before this record. No deployed soundness impact is claimed: every verifier call site has stack_log >= 16.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-committedlanes-short-stack-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local: official scripts/verify_open.py at protocol commit 2721681181c33ead8a4f251b5c167d7055a16a0c with the verified-ethereum open-policy.json and image sha256:7aed459c (ba418ed1) gives result pass, production_verified true, statement_hash ef4860f5073610d830bb93f420eb5a9099dd33a7671d7fa4629e1f7f2c59a927, axioms propext/Quot.sound/Classical.choice, no sorry. Changing the conjunct committedLanes 3 0 = 3 to = 1 fails (decide). Rust side: at b813e679 crates/verifier, committed_lanes(black_box(3), black_box(0)) panics with 'attempt to subtract with overflow' under cargo test and returns 1 under cargo test --release; full table in leanVM#1138."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned committedLanes definition at stackLog < Whir.initialFold = 6, set against the Rust committed_lanes at b813e679 on the same inputs. Every verifier call site keeps stack_log >= 16: Rust stack() takes MIN_STACKED_LOG.max(total_log), verify_keccak_batch requires MIN_STACKED_LOG..=MAX_STACKED_LOG, and Lean placementsOf takes max Whir.minLogStack and verifyWith requires minLogStack <= stackLog. Deployed verification therefore never reaches these inputs, and no live-network or verifier soundness consequence is claimed. The defect is that the exported helper and the code it models diverge silently outside that range: Lean returns placed, while Rust panics in debug and returns 1 in release. The model neither agrees with the code nor states the precondition. The upstream fix (document the precondition on both sides, guard it, or make the definitions agree) is upstream's decision and is not proved here. The Rust outputs are executed facts quoted from the issue; they are not part of the Lean statement, which covers only the pinned Lean definition.",
+  "novelty": "New versus the credited and open records: none states the value of committedLanes, or its divergence from Rust committed_lanes, below stackLog 6. Credited pr-374 (leanvm-committed-lanes) proves the in-envelope law over its own Mathlib transcription under the hypothesis 6 <= stackLog. The credited build-layout-equals-buildlayout record transcribes committed_lanes with Nat.sub, notes that its call has stack_log >= 16 so the subtraction does not underflow, and equates its Nat transcription with committedLanes. That Nat transcription hides the usize underflow, which is the divergence shown here. Upstream LeanVM/Facts/Layout.lean committedLanes_le likewise assumes Whir.initialFold <= stackLog. Fresh duplication check 2026-12-12: GitHub search over MuncleUscles/verified-ethereum for committedLanes and committed_lanes returns only #374; titles with underflow, saturat, stackLog or committed return none on this helper; leanEthereum/leanVM issues and PRs for committedLanes and committed_lanes returned nothing before #1138. The definitions are unchanged on leanVM main aa7745c1.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1138: committed_lanes panics (release: returns 1) for stack_log < INITIAL_FOLDING_FACTOR while the pinned Lean committedLanes returns placed",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the debug, release and Lean outputs on the same inputs and states that call sites never reach them. This record is the Lean-checked counterexample over the pinned definition."
+    },
+    {
+      "reference": "verified-ethereum pr-374 (merged, credited): leanVM's committed_lanes covers every stacked word, leaves out only zero lanes and fits one level-0 leaf",
+      "relationship": "In-envelope law under 6 <= stackLog, over its own transcription. It says nothing about stackLog < 6, where the pinned model and the Rust diverge."
+    },
+    {
+      "reference": "verified-ethereum record build-layout-equals-buildlayout-bus-conditions-hold (merged, credited): Rust build_layout equals buildLayout and meets the bus-balance index conditions",
+      "relationship": "Transcribes committed_lanes with Nat.sub and notes that stack_log >= 16 at its call. Its Nat transcription equals committedLanes everywhere, so it cannot see the usize underflow that the executed Rust shows below 6."
+    },
+    {
+      "reference": "verified-ethereum pr-777 (merged, credited): leanVM foldRow head-taking defect",
+      "relationship": "Same class of finding on a different helper: the Lean model returns a value where the Rust asserts, outside an envelope the call sites keep."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Layout.lean L541-545 (committedLanes) and crates/verifier/src/layout.rs L595-599 (committed_lanes)",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Verifier.Layout rather than transcribed, and the Rust function it models."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Round-2 sweep of Statement.Verifier truncating Nat subtractions and getD defaults against crates/verifier at b813e679. committedLanes divides by 2^(stackLog - Whir.initialFold) in Nat; committed_lanes shifts by stack_log - INITIAL_FOLDING_FACTOR in usize. Both were executed on stackLog 0..7 and placed 0, 1, 3, 5: Lean #eval in the Policy v7 image, and Rust cargo test and cargo test --release on the pristine verifier crate. They agree for stackLog >= 6. Below 6, Lean returns placed while Rust panics in debug or returns 1 in release. Neither module doc nor any docstring states the precondition. Filed leanVM#1138 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence. Definitions verified unchanged on leanVM main aa7745c1.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1138",
+        "relationship": "Upstream issue filed before this record, with both sides' outputs and the call-site envelope. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "committed_lanes panics (release: returns 1) for stack_log < INITIAL_FOLDING_FACTOR while the pinned Lean committedLanes returns placed"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean#L541-L545",
+        "relationship": "Defines committedLanes; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier layout (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS; Rust executed from this exact commit.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs#L595-L599",
+        "relationship": "The Rust committed_lanes that committedLanes models; it underflows for stack_log < 6.",
+        "title": "leanVM Rust verifier layout.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM committedLanes below the level-0 fold: Nat truncation gives placed lanes where Rust committed_lanes underflows (panic in debug, 1 in release)",
+  "schema_version": 3,
+  "title": "leanVM committedLanes short-stack defect: for stackLog < 6 the pinned model returns placed while Rust committed_lanes underflows (panic in debug, 1 in release)"
+}

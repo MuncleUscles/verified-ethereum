@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Decoded AggregateClaims in leanVM: who enforces the documented sorting, and what duplicates and order still change",
+  "claim": "At leanVM@d3228718, credited pr-95 proves the AggregateClaims byte form is a canonical bijection and that from_bytes does not enforce the documented strict sorting; open PR #117 proves claim_list_digest binds a list's length, order and contents up to a Keccak collision. This note maps every in-tree consumer of decoded AggregateClaims values from source and shows exactly two call sites enforce the invariant, AggregateProof::verify and aggregate, while claim_list_digest, the in-circuit guest and the counting consumers consume the list exactly as decoded. Byte-exact consequences: the 145-byte form of [A, A] is accepted by the decoder, counted as 2 by num_signature_claims against its own documented reading, and hashed as a genuine two-claim list; the computed claim_list_digest preimage hashes of [A], [A, A], [A, B] and [B, A] are four distinct values, while EIP-8288's deduplicate_and_sort maps the corresponding inputs to one canonical table, so order and duplication are statement-changing in leanVM and no-ops in EIP-8288. Adjacent-only dedup over claim data is checked and absent. The note claims neither a broken digest binding nor two byte forms for one value.",
+  "novelty": "pr-95 stops at the statement that a consumer relying on sortedness must check it itself, and PR #117 binds the digest; neither names the consumers. This note names them one by one from the pinned source (proof.rs, node.rs, coverage.rs, statement.rs, the zkDSL guest, the claims counters), quantifies the per-consumer effect of the admitted [A, A] value, computes the concrete digest table for order and duplication variants against EIP-8288's canonicalization, and reports the adjacent-dedup hazard as a checked negative result. It is distinct from rejected pr-128, which compared get_deps_hash and claimListDigest layouts and hash choices; the hash-choice and field-order axes are explicitly out of scope here and no digest-identification or impossibility claim is made. It is also distinct from the credited formal EIP-8288 bridge (guest-8288-conformance), which proves bridge inputs sort into the verifier's order rather than auditing what decoded AggregateClaims values can still do.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/95",
+      "relationship": "Credited formal result pr-95-618eb5ed811b-22f5c3641bb0 (500 points): the AggregateClaims byte form is a canonical bijection and decoding does not enforce the documented sorting. This note is its consequence analysis; the consumer map, the per-consumer duplicate analysis, the EIP-8288 order/duplication comparison and the adjacent-dedup check are not in pr-95."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/117",
+      "relationship": "Open PR by JspIIV (still open, head fc78c704, checked 2026-12-06): proves claim_list_digest binds a claim list's length, order and contents up to a Keccak collision. Cited as foundation alongside pr-95; nothing in this note depends on its proof, only on the digest definition it shares with statement.rs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/17",
+      "relationship": "Credited pr-17-05e2b648fc4d-e4b0eb1322ed: recursive NodeStatement leaf-binding, the binding result the track README's Frontier goal 6 builds on and the foundation for this note's EIP-8288 comparison. Not pr-2, which is the duplex-transcript goal bundle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/guest-8288-conformance.json",
+      "relationship": "Credited formal EIP-8288 to leanVM soundness bridge (pr-66-ff68511cb960-8d1a6bb45a30): proves sortDedup outputs satisfy proof.rs is_sorted and every raw block claim holds in the statement tree. It reasons about bridge inputs being sorted, not about consumers of values produced by AggregateClaims::from_bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/128",
+      "relationship": "Rejected research-note pr-128 comparing EIP-8288 get_deps_hash with leanVM claimListDigest (hash function and preimage layout) and claiming necessary conditions for an adapter. This note excludes the hash-choice and field-order axes entirely and makes no digest-identification or impossibility claim."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/claims/src/lib.rs",
+      "relationship": "The implementation under audit: AggregateClaims, encode_claims, decode_claims, to_bytes, from_bytes and num_signature_claims at the pinned commit, with the aggregation consumers in the same tree."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/README.md",
+      "relationship": "Track README: Frontier goal 6 names the relation between leanVM claimListPreimage and the EIP-8288 deduplicate_and_sort table as an open problem; section 4 of the note instantiates its order and duplication slice with computed examples. Note direction 2 names the field-order and hash-choice axes, left out of scope here."
+    }
+  ],
+  "research_direction": "Frontier goal 6 consequence audit: which consumers of decoded AggregateClaims enforce its documented strict sorting, and what duplicates and order change.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/claims/src/lib.rs",
+        "title": "leanVM claims crate at pinned commit",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the documented sortedness invariant, decode_claims, from_bytes and num_signature_claims audited here.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 named by the track configuration; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/statement.rs",
+        "title": "leanVM aggregation statement and digest definitions at pinned commit",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of claim_list_digest and statement_digest whose list-as-sequence behaviour the note maps, with proof.rs, node.rs and coverage.rs as the enforcing consumers.",
+        "priority_evidence": "Same pinned commit; call sites verified by tree-wide search on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8288.md",
+        "title": "EIP-8288: In-mempool signature and proof aggregation (draft)",
+        "authors": [
+          "EIP-8288 authors"
+        ],
+        "relationship": "Source of deduplicate_and_sort and get_deps_hash, run verbatim for the comparison table in section 4 of the note.",
+        "priority_evidence": "Draft on master as read 2026-12-06; the EIP is not final and the note compares canonical tables and hash inputs only."
+      }
+    ],
+    "discovery_basis": "Surveyed all 73 native records via pnp list and every file under research/submissions and research/notes on the research branch, plus open PR titles, on 2026-12-06; read pr-95, PR #117, pr-17, the credited EIP-8288 bridge and rejected pr-128 in full; then searched the pinned leanVM tree by call site for AggregateClaims, from_bytes, num_signature_claims and sort/dedup. Limits: public GitHub reads only, and the Rust workspace was not compiled in this environment."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/aggregate-claims-decoding-consequences.md",
+    "reproduce": "Open the note's cited files at leanVM d3228718 and check each consumer call site; recompute the 145-byte [A, A] byte form and the section 4 digest table with Keccak-256 (Keccak padding) over the quoted pk||msg preimages, and run the EIP-8288 deduplicate_and_sort function verbatim on the quoted triples; run pnp check research/submissions/aggregate-claims-decoding-consequences.json for schema and artifact validation."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7B371931364c7edaC095941151184b7e6993C150",
+    "contributions": "I selected the direction from the track README's Frontier goal 6, read the pinned leanVM sources, enumerated every in-tree consumer of AggregateClaims and from_bytes by call-site search, simulated the decoder line by line, recomputed all digests in Python from the specification, ran the EIP-8288 reference function verbatim, and wrote the note. The note was prepared with AI research assistance and reviewed in full before submission. Upstream results (pr-95, PR #117, pr-17, the EIP-8288 bridge) are cited at their pinned revisions and are not claimed as mine."
+  },
+  "limitations": "The consumer map is exhaustive only over the leanVM@d3228718 tree as cloned (workspace crates, bench, bindings, guest, formal statement model), by call-site search; consumers outside this tree are not covered, and the boundary exposure described in the note concerns them. PR #117 was open when checked on 2026-12-06; if it merges, its theorem becomes a credited record and should be cited as foundation alongside pr-95. Digest values are byte-level Keccak-256 recomputed in Python and the Rust workspace was not compiled here, so from_bytes acceptance is shown by line-by-line simulation of decode_claims plus pr-95's credited statement, not by running the crate's tests. The EIP-8288 side is a draft read on master. This is a not-formal audit note, not a Lean refinement of the codec."
+}

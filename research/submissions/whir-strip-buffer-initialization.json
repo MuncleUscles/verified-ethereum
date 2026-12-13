@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "WHIR two-pass strip buffers: disjoint writes, guarded reloads and full retained output",
+  "claim": "For any positive numbers of rows, strips per window and lanes per strip, the WHIR strip address transpose is injective, bounded, and reversed by swapping the row/strip dimensions. Starting with uninitialized optional E cells, scattering occupied windows gives exactly the initialized stage cells and their window values. Each guarded tile reload yields the intended value or zero. Finally the strip-major output scatter initializes every retained row-major address with its correct tile value. Both write orders may be arbitrary permutations.",
+  "novelty": "Formalizes the storage contract for the two buffers used by transpose_forward_ntt_sparse_ext. Prior work proves arithmetic of the butterflies, replica summation, and control flow inside a window. Those theorems do not establish which physical cells are initialized, that row and strip writers cannot alias, or that all row-major outputs have been written before exposing the kept vector.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/whir_induce.rs#L163-L269",
+      "relationship": "The pass-one stage address is replica*n_keep+(stripIndex*rows+row)*strip+lane, pass two reloads only an occupied row or fills zero, and the final address is row*window+stripIndex*strip+lane. These are the two scalar write and load schedules modelled here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/593",
+      "relationship": "Formalizes arithmetic of sparse transposed butterflies; its published limitation explicitly excludes the window/strip memory layout."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/610",
+      "relationship": "Separates replica transforms and summation, without verifying either stage-buffer storage or output scatter."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/654",
+      "relationship": "Verifies the formula and work inside a single window; the current result treats such window payloads uniformly and certifies the inter-window storage protocol."
+    }
+  ],
+  "research_direction": "leanVM WHIR prover conformance: scalar buffer addressing and initialization in the sparse transposed NTT",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/whir_induce.rs#L163-L269",
+        "title": "leanVM two-pass sparse transposed NTT",
+        "authors": [
+          "leanEthereum and upstream flock contributors"
+        ],
+        "relationship": "The pass-one stage address is replica*n_keep+(stripIndex*rows+row)*strip+lane, pass two reloads only an occupied row or fills zero, and the final address is row*window+stripIndex*strip+lane. These are the two scalar write and load schedules modelled here.",
+        "priority_evidence": "Published before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/593",
+        "title": "Sparse transpose and retained query coefficients",
+        "authors": [
+          "PR 593 contributors"
+        ],
+        "relationship": "Formalizes arithmetic of sparse transposed butterflies; its published limitation explicitly excludes the window/strip memory layout.",
+        "priority_evidence": "Published before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/610",
+        "title": "Replica-local transpose collapse",
+        "authors": [
+          "PR 610 contributors"
+        ],
+        "relationship": "Separates replica transforms and summation, without verifying either stage-buffer storage or output scatter.",
+        "priority_evidence": "Published before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/654",
+        "title": "Adaptive window butterfly schedule",
+        "authors": [
+          "PR 654 contributors"
+        ],
+        "relationship": "Verifies the formula and work inside a single window; the current result treats such window payloads uniformly and certifies the inter-window storage protocol.",
+        "priority_evidence": "Published before this submission."
+      }
+    ],
+    "discovery_basis": "Inspected all six track briefs and open queues, searched PR bodies for both physical buffers, and checked credited NTT/WHIR records against the pinned Rust source."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/whir-strip-buffer-initialization.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/whir-strip-buffer-initialization.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa formalized the two index permutations, optional-cell write semantics and guarded reload, and proved bounds, absence of write collisions and complete retained output coverage under arbitrary valid writer orders."
+  },
+  "limitations": "Source-level scalar memory model over LeanVM E. Window values and final tile values are arbitrary parameters; arithmetic within each tile, allocator semantics, pointer provenance, aliasing outside these buffers, stream fences, Rust compilation and CPU memory ordering are outside the claim. Positive rectangle dimensions include the Rust constants WINDOW_LOG=10 and STRIP=16 with smaller windows clamped."
+}

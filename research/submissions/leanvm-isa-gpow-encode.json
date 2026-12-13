@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust ISA bytecode: split-table g_pow is g^e for every u32 exponent, and encode is injective when g has order at least 2^32",
+  "claim": "A checked refinement of how leanVM's Rust ISA turns an instruction into its bytecode tuple (crates/isa/src/program.rs at d3228718): g_pow (L107-122), which computes g^e from two cached tables of 2^16 powers (low = g^0..g^(2^16-1), high = powers of low[2^16-1] * g) as low[e] when e >> 16 = 0 and low[e & 0xFFFF] * high[e >> 16] otherwise, and encode (L69-104), which writes g^opcode, the offsets as g-powers, the SET immediate's two limbs and the 0/1 flags into the 1 + BYTECODE_OPERANDS = 13 slots; with Op, DerefMode::f_pc/f_fp and OutCells::flags (crates/isa/src/lib.rs L69-167) and the opcodes 0..5 of crates/verifier/src/layout.rs (L377-382). The model is generic: any associative multiplication with unit 1 for K, any g for K(2), any map word for reading a K element as its u64. The selected theorem Isa.isa_bytecode proves: (1) g_pow(e) = g^e for every u32 exponent e, and both table reads are inside the 2^16-entry tables; the crate's test g_pow_matches_square_and_multiply checks nine exponents. (2) encode writes exactly 13 words for every instruction, so its zip into the fixed tuple never drops an operand or flag. (3) If e -> word(g^e) is injective on u32 (g of multiplicative order at least 2^32), encode is injective on instructions with u32 operands: distinct instructions, including distinct DEREF modes and KECCAK output layouts, give distinct bytecode tuples, so the committed bytecode determines the program.",
+  "novelty": "No record covers leanVM's ISA crate. Checked on 2026-12-06 by listing every PR title on verified-ethereum, pq-evm-blueprints and post-quantum-signatures and searching their research branches for g_pow and crates/isa: none appears. The closest, pq-evm-blueprints PR 58, concerns an EVM verifier's bytecode refinement predicate, not leanVM's instruction encoding. leanVM's formal/ tree has no statement about it, and g_pow is checked upstream by a nine-point test only. Credited refinements of other leanVM routines (pr-76 sponge, pr-84 address encoder, pr-87 leanXMSS tree) do not cover it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/isa/src/program.rs",
+      "relationship": "g_pow and encode transcribed and refined; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/isa/src/lib.rs",
+      "relationship": "Op, DerefMode and OutCells, and their flag maps."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+      "relationship": "Opcode numbers OP_XOR..OP_KECCAK."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's instruction-to-bytecode encoding",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/isa/src/program.rs",
+        "title": "leanVM isa program.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Surveyed leanVM's smaller crates for routines with no proof upstream or on the tracks; g_pow's split-table trick is tested at nine exponents only, and encode's injectivity is what makes a bytecode commitment bind the program."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-isa-gpow-encode.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-isa-gpow-encode.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction or a compiled-binary proof. K's field arithmetic is abstracted to an associative multiplication with unit; that K(2) has multiplicative order at least 2^32 is the hypothesis of clause 3 and is not proved here. The OnceLock caching is not modelled, and the tables are built as successors(...).take(2^16) are. Integers are naturals; u32 operands are those below 2^32, and the u32 shift and mask are division and remainder by 2^16. The verifier's own bytecode well-formedness check (verifier/src/bytecode.rs) is not treated."
+}

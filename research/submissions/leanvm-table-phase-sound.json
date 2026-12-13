@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's table phase is sound: a false bus total or JUMP constraint sum survives the xi batching and table sumcheck for at most (4+3n)/2^128",
+  "claim": "Selected theorem leanVm_tablePhase_sound, about the pinned step 4 of the leanVM verifier, tablePhase (formal/Statement/Verifier/Lib.lean L38-L49) with tableSumcheck, tableWeights and tableTerms (Bus.lean L220-L264, leanVM b813e679), over E = GF(2^128). Its statement uses only pinned definitions (tablePhase, Layout, BusResult, tables, Form.evaluate, sumE, nTrees) and #427's play and cubeSum (eq-weighted cube sum). For every layout and bus result with six table heights, each at most the bus point's length, six form lists of degree <= 2 (every flushed tuple is), every committed table rows t b of the table's width, and every adaptive prover: if at the bus point e some side k's eq-weighted form sum over the committed rows, sum_t cubeSum((e.take h_t).map some)(b -> forms[t][k].evaluate(rows t b)), differs from bus.totals[k], or some table constraint's eq-weighted sum is nonzero (only JUMP has constraints: b + v_cond*w and v_cond*(b + 1)), then the tapes in E^(1+n), n the largest table log-height, on which tablePhase returns, for each of the six tables, its committed columns' multilinear extensions at the point it returns for that table number at most (4+3n)*(2^128)^n: probability <= (4+3n)/2^128. Proof, on the pinned program: the batched claim minus the target is a polynomial in xi with coefficients the two JUMP sums and the three side residuals, so a false one vanishes at <= 4 challenges; the table weights (1 + e_v + r_v below a table's height, r_v above) sum each table over its own cube at the eq weights of e (cube identity, through the sumcheck's reversed point); the honest summand has degree <= 3 per variable (weight affine, column extensions affine, forms and JUMP constraints quadratic in the columns); #427's sumcheck_sound, run for the prover shifted to the sumcheck's position, bounds the tapes ending on the summand by 3n; off them the final check fails whenever the returned evaluations are the committed extensions. A local run of the pinned six-checker pipeline verifies it (axioms propext, Classical.choice, Quot.sound).",
+  "novelty": "Credited records on the table phase are refinements only (#190: Rust table_sumcheck refines tableSumcheck, at leanVM d3228718; #296: the bus side loop; #262: the bus form fingerprint; #440: tableWeights as shared product scans). #427 bounds a generic sumcheck and lists the table sumcheck (Bus.lean L258) among its call sites, leaving the instantiation and the caller's final check to the phases; this record does that for step 4: the xi batching of JUMP's zerocheck with the three bus sides (a degree-4 polynomial in xi), the multi-height weights that let one sumcheck over the tallest table sum every table over its own cube at the bus point, the degree-3 summand from degree-2 forms and constraints, and the final check of tableTerms. Open PR titles (checked 2026-12-09) state no table-phase soundness (#170: Rust conformance of table_sumcheck weights). Upstream leanVM treats the same phase outside the Policy v7 image, which builds Statement and only LeanVM's Parameters, Semantics and Facts modules: EndToEnd/Front/TablePhase.lean gives tablePhaseClaims, the claim-list form of Statement's tablePhase (Protocol/Verifier/Claims.lean proves verifyExecution and its claim-list form one program), a round-by-round doom specification (tablePhaseSpec) on its oracle-protocol relations, with xi charged L0(B+2)/|E| and each round L0*3/|E| over candidate oracle sets, under identities (TableFid) discharged for leanISA; it feeds its random-oracle knowledge-soundness theorem (EndToEnd/Sound/Theorem.lean). No bundle on this track can cite those modules. This record is the in-image counterpart on #427's interactive model: one closed-form bound, (4+3n)/2^128, stated directly on Statement's tablePhase, with the bad event as explicit eq-weighted identities over concrete committed rows. It is the step after our bus GKR walk (credited #439, separate theorem): the walk bounds wrong roots against the leaf values; this bounds wrong totals and constraint sums against the committed tables.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean#L38-L49",
+      "relationship": "tablePhase, the program the theorem is about (step 4 of verifyExecution), used unchanged through the import. MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean#L220-L264",
+      "relationship": "tableWeights, tableTerms and tableSumcheck, unfolded by rfl lemmas; the weights' cube identity and the loop's final claim are proved about them."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+      "relationship": "tables, Table, Form and jumpConstraints: the six tables, their constraints (only JUMP's two) and the forms whose degree the proof uses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/427",
+      "relationship": "Credited multi-round sumcheck soundness on the Statement program (instasamer). Dependency: its selected theorem bounds the table sumcheck."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/EndToEnd/Front/TablePhase.lean",
+      "relationship": "Upstream, not built in the Policy v7 image: tablePhaseSpec and tableSumcheckSpec, a round-by-round doom specification of tablePhaseClaims (the claim-list form of Statement's tablePhase; Protocol/Verifier/Claims.lean proves verifyExecution and its claim-list form one program) on leanVM's oracle-protocol relations, xi charged L0(B+2)/|E| and each round L0*3/|E| over candidate oracle sets, under TableFid identities; used by busTableSpec and the random-oracle knowledge-soundness theorem EndToEnd/Sound/Theorem.lean. Same phase and the same per-challenge errors (4 and 3 for one candidate) in another model; not imported, and not citable from a bundle. This record states the phase's acceptance bound in closed form, in #427's interactive model, inside the image."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/190",
+      "relationship": "Credited: the Rust table_sumcheck refines Bus.lean's tableSumcheck given simulating steps, at leanVM d3228718. With this record the bound transfers to the Rust phase under that refinement's hypotheses, where tableSumcheck is unchanged between the pins."
+    },
+    {
+      "reference": "https://doi.org/10.1145/146585.146605",
+      "relationship": "Lund, Fortnow, Karloff, Nisan (JACM 1992): the sumcheck protocol and its soundness, used through #427."
+    },
+    {
+      "reference": "https://eprint.iacr.org/2019/550",
+      "relationship": "Batching zerochecks and sums by powers of one challenge and the eq-weighted zerocheck, standard in multilinear proof systems (here: Spartan, Setty 2019); formalized for the pinned phase."
+    }
+  ],
+  "research_direction": "Soundness of the pinned leanVM verifier programs over GF(2^128): the table phase after the bus GKR walk",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://doi.org/10.1145/146585.146605",
+        "title": "Algebraic methods for interactive proof systems",
+        "authors": [
+          "Carsten Lund",
+          "Lance Fortnow",
+          "Howard Karloff",
+          "Noam Nisan"
+        ],
+        "relationship": "Sumcheck soundness, used through #427 for the table sumcheck.",
+        "priority_evidence": "Published in J. ACM 39(4), 1992, decades before this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+        "title": "leanVM Statement/Verifier/Bus.lean, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the table sumcheck, its weights and loop proved sound here.",
+        "priority_evidence": "Pinned commit b813e679 in the Policy v7 library set."
+      }
+    ],
+    "discovery_basis": "Read the pinned Lib.lean, Bus.lean and Layout.lean, the credited sumcheck record #427 (its merged artifact), the merged table-sumcheck refinements and upstream's EndToEnd/Front/TablePhase.lean, Protocol/Verifier/Claims.lean and BusSecurity.lean; searched this track's merged records and open PR titles for table-phase soundness. The Lean proof (weights' cube identity and reversal, honest loop, degree analysis of forms and JUMP constraints, xi polynomial, composition) was written for this bundle on 2026-12-09; the generic run and counting lemmas are our own, shared with our GKR walk bundle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-table-phase-sound.json",
+    "reproduce": "pnp check research/submissions/leanvm-table-phase-sound.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned 8-library Policy v7 verifier (image ba418ed1). Dependency pr-427-de7aef3b10b2-8e66c36925f9. Selected theorem leanVm_tablePhase_sound; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-427-de7aef3b10b2-8e66c36925f9",
+      "use": "Its selected theorem SumcheckSound.sumcheck_sound bounds the table sumcheck (plain mode, count 4, n rounds): the bundle applies it to the prover shifted to the sumcheck's position (play_shift), with the honest table summand (degree 3 per variable, proved LowDeg) and the batched target (different from the summand's cube sum off the 4 bad xi). It also uses #427's play, cubeSum, wt, LowDeg, Low, low_lin, low_polyEval, low_mono, polyEval_cons, sumE_cons, foldl_add_acc, two_E, card_E and its run lemmas by name.",
+      "importance": "Essential: the table sumcheck carries 3n of the (4+3n) error; without it the bound would require re-proving #427."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the whole proof and this record. leanVM's Statement definitions (Apache-2.0 OR MIT) are imported, not copied; credited #427 (instasamer) is a declared dependency whose declarations are used by name. No code from open PRs was read or reused."
+  },
+  "limitations": "(1) Interactive public-coin soundness over uniform challenge tapes, as #427: the Fiat-Shamir sponge is replaced by the tape and grinds pass; no random-permutation-model claim. (2) The bad event is stated at the bus point e (eq-weighted): that a violated row makes JUMP's eq-weighted sum nonzero for most e (zerocheck over the GKR point), and that the bus totals equal the leaf values' decomposition (accumulateSide), are not part of this theorem; composing with our walk and a leaf-decomposition lemma would give the end-to-end bus bound. (3) The form degree <= 2 is a hypothesis on the bus result (true of every flushed tuple, not re-derived from accumulateSide here). (4) The committed rows are fixed before the challenges; the returned evaluations are then opened by WHIR (step 7), not covered. (5) Requires the six table heights to be at most the bus point's length, as the deployed bus point (the push tree's depth) is."
+}

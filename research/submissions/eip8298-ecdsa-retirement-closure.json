@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "EIP-8298 ECDSA retirement: closure invariant across all code-writing paths, version-dependent immutability, and EIP-7851 composition gaps",
+  "claim": "Target 2 audit against EIP-8298 at 06f4e92e (= EIPs master 2531ce09) and its parent c00232c6, EthLib 212d502f and EIPs 7702/7819/7851/8141. (1) Let R be the codes that are nonempty and do not start with 0xEF. SETCODEFROM sources must hold such code (L42-47). EthLib rejects origination unless code is empty or isValidDelegation (Transactions/Inclusion.lean L258) and rejects authorizations likewise (Transactions/Authorization.lean L87). isValidDelegation requires the 0xef0100 prefix, so it never holds on R. R is closed under every code-writing path: EIP-7702 authorization, SETCODEFROM, SETDELEGATE (7819 step 6), SETSELFDELEGATE (7851 L66), CREATE collision and SELFDESTRUCT under 6780. Hence retirement is permanent whatever the adopted code contains, and the brief's precondition 'template contains no SETCODEFROM' is unnecessary for it. (2) That precondition instead yields immutability, which is version-dependent. It holds in 06f4e92e (own-code rule, L51-61). It fails in c00232c6, where a template without the opcode that DELEGATECALLs a library containing it can rewrite the account's code (L75, L237); an exhaustive finite model finds that trace. (3) Brief conformance: DELEGATECALL is not categorically rejected, because adoption in a DELEGATECALL frame into a same-hash clone is allowed (L61). Commits occur per top-level frame, including each EIP-8141 frame, per protocol call at one block access index, and at creation completion (L71-77), not only at end of transaction. A delegated EOA adopts only if its delegate contains the opcode (L56). (4) Composition with draft EIP-7851: accounts under 0xef0101 can never adopt under 8298's own-code table. SETSELFDELEGATE and SETCODEFROM pending writes in one frame have no defined order, so the final code is ambiguous. (5) Retirement is protocol-level only. OZ ERC20Permit and OZ SignatureChecker up to v5.0.0 still accept the retired key; OZ master and Permit2, which gate on code.length, do not.",
+  "novelty": "Target 2 is covered only by open PR #22, a formal model of BAL hash provenance for deferred adoption; it does not address retirement, immutability, frame rules or cross-EIP composition. The credited audit pr-19 predates the current Target 2 and concerned leanSPHINCS. New here: the closure invariant stated through EthLib's exact predicates, with a path-by-path table across five EIPs; the finding that the brief's precondition is unnecessary for retirement but needed for immutability, and that immutability failed in the EIP version one revision earlier (with a model-checked counterexample); the brief-versus-spec gaps on DELEGATECALL and commit points; the two EIP-7851 composition gaps; and a pinned classification of common signature libraries for the residual application-level exposure.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8298.md",
+      "relationship": "EIP-8298 at master, identical to 06f4e92e: source rules L42-47, own-code rule L51-61, commit points L71-77, creation L85-89, retirement L95 and L250."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/commit/06f4e92ed06a8a123e39df4e437119583b621e86",
+      "relationship": "Revision 'Defer code change, adopt only from own code'; its parent c00232c6 (immediate write L75, delegated execution may update caller code L237) is the V0 compared."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Execution",
+      "relationship": "Transactions/Inclusion.lean L258 (EIP-3607 as relaxed by 7702), Transactions/Authorization.lean L87 (authority code check), Evm/Delegation.lean L39-41 (isValidDelegation): the predicates the invariant is stated in."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-7851.md",
+      "relationship": "Draft code-controlled delegation with 0xef0101 (L37, L66, L75); source of the two composition gaps."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-7819.md",
+      "relationship": "SETDELEGATE step 6 (L62) halts on regular code; one row of the closure table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/22",
+      "relationship": "Open formal work on causal BAL provenance for deferred SETCODEFROM; complementary, different property."
+    },
+    {
+      "reference": "https://github.com/Uniswap/permit2/blob/cc56ad0f3439c502c246fc5cfcc3db92bb8b7219/src/libraries/SignatureVerification.sol",
+      "relationship": "Code-length-gated ECDSA (L21-44); contrasted with OpenZeppelin SignatureChecker v4.9.6 (dc44c9f1 L24-29), v5.0.0 (932fddf6 L22-26), master (b93ba9f5 L32-38) and ERC20Permit (b93ba9f5 L58)."
+    }
+  ],
+  "research_direction": "Target 2: EIP-8298 SETCODEFROM + EIP-7702 + EIP-3607 irreversible ECDSA retirement, specification-level conformance",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8298.md",
+        "title": "EIP-8298: SETCODEFROM Code Reuse Instruction",
+        "authors": [
+          "Liyi Guo",
+          "Ben Adams",
+          "Carlos Perez",
+          "Nicolas Consigny"
+        ],
+        "relationship": "Primary specification audited, in two revisions.",
+        "priority_evidence": "Created 2026-06-11; revisions c00232c6 (2026-12-03) and 06f4e92e (2026-12-04) predate this note."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/212d502f4cdecf59985e427a7c31e5a623be5416",
+        "title": "EthLib execution specification in Lean",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Pinned predicates for origination and authorization.",
+        "priority_evidence": "Pinned commit named in the track brief."
+      }
+    ],
+    "discovery_basis": "Read EIP-8298 in full at both revisions and their diff, EIP-7702, EIP-7819, EIP-7851 and the relevant EIP-8141 sections at master, and the cited EthLib files. Built and ran an exhaustive finite model of code-class transitions for both revisions. Read the cited library functions at pinned commits. Checked verified-ethereum PRs 1-28 and the research branch for overlap."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/eip8298-ecdsa-retirement-closure.md",
+    "reproduce": "Run the trusted open-agent check research/submissions/eip8298-ecdsa-retirement-closure.json. Save the Python block in the note as m.py and run python3 -I m.py: it asserts the retirement invariant and the delegated-EOA rule for both revisions, prints TL immutable under new and changing under old with the trace, shows an accepted DELEGATECALL-frame adoption, and ends with PASS. Fetch ethereum/EIPs 06f4e92e and c00232c6 and diff EIPS/eip-8298.md; read EthLib 212d502f Transactions/Inclusion.lean L258 and Transactions/Authorization.lean L87."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Work in this contribution: pinning and diffing the two EIP-8298 revisions, stating the closure invariant through EthLib's predicates, the path-by-path closure table across EIP-7702, 7819, 7851, 6780 and 8141, the finite reachability model and its counterexample, the brief-versus-spec conformance points, the EIP-7851 composition gaps, the pinned signature-library classification, and the written note. Analysis and verification by the author; drafting was AI-assisted, and every claim and number was independently checked."
+  },
+  "limitations": "Non-formal; no Lean theorem. The model abstracts code into classes and transactions into single actions, so it is evidence, not a proof. All EIPs involved are drafts that changed during the week of writing, and line numbers hold only at the pinned revisions. The EIP-7851 gaps matter only if both drafts activate as written. Address-collision attacks are out of scope. The library table covers the cited source paths, not deployed bytecode, and no client was run."
+}

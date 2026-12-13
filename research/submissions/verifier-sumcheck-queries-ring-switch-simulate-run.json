@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust sumcheck, sample_queries, read_ood and ring_switch simulate the imported sumcheck, sampleQueries, readOod and ringSwitch under run",
+  "claim": "One Lean theorem, Sc.result, for leanVM at commit b813e679 (the commit this track pins) under Policy v7, with `import Statement.Verifier.Lib` and my credited pr-370 as a dependency. Line-cited transcriptions of the Rust routines of crates/verifier/src that drive the transcript in loops are related to upstream's imported VerifierProgram definitions, run by upstream's `run` in Id, for every permutation π.\n\nSim π s p x v reads: the Rust outcome x simulates the program p from the state s, with value map v. For every continuation k: if x is a panic or an Err, run π (p >>= k) s rejects; if x is Ok(b) leaving the transcript t', run π (p >>= k) s = run π (k (v b)) s' for a state s' that t' holds (pr-370's relation Rel), with the roots of s.\n\nFor every Rust transcript t and state s with Rel t s:\n1. next_scalars(n) simulates readScalars n, and samples(n) simulates sampleChallenges n, with the same list.\n2. sumcheck_round_poly(count, claim, eq_factor) simulates sumcheckRoundPoly, with the same coefficients, for a usize count with count >= 2 in plain mode and count >= 1 with an equality factor. Its grind uses grinding_bits, which equals grindingBits there.\n3. sumcheck(claim, count, equalities) simulates sumcheck for 2 <= count < 2^64: the same point and final claim.\n4. read_ood(vars, 15) simulates readOod vars: the same value, and its closure is eqEval z for the point z it captures.\n5. sample_queries(block_length, count) simulates sampleQueries depth count when block_length = 2^depth and depth > 0, with the same positions as numbers. An Ok result has exactly count positions, so the model of the `while` loop (count turns of its body) runs the loop to its end.\n6. ring_switch(point, s) simulates ringSwitch point s: the same target, and its closure is ringWeight point · c for the coefficients c it captures.\n7. eq_eval and ring_weight return upstream's eqEval and ringWeight when their two slices have equal lengths, and panic on their assert_eq! otherwise.\n\nHow the two sides differ. Loops that push against recursions that cons (items 1, 3, 5). usize subtraction, a u128 built by shift and or, a u64 mask and leading_zeros against truncated subtraction, eToNat, a remainder and Nat.log2 (items 2, 5). A panic or an Err against rejection. In item 6 upstream's folds follow the Rust closely; proved there are the Frobenius power as iterated squaring, the bounds of f[p] and the transcript steps.",
+  "novelty": "New in this bundle:\n1. Item 6. No credited bundle, at any leanVM commit, relates the Rust ring_switch as a whole (grind, sixteen samples, target, coefficients, returned closure) to ringSwitch.\n2. Items 1 to 5 against the imported definitions at commit b813e679, with every transcript call proved through pr-370 where earlier results assumed it, and stated for every continuation, so that they chain along any verifier program.\n3. Item 7 with its panic cases, and the loop-termination statement of item 5.\n\nNot new, reused or proved again:\n- The single transcript calls (next_scalar, sample, grind_check) are my credited pr-370, a dependency. Nothing of it is proved again.\n- The same Rust routines, unchanged since, are covered for the previously pinned commit d3228718, against copied definitions, by other accounts' credited bundles: pr-150 (sumcheck, sumcheck_round_poly, given simulating transcript steps; reports the count < 2 difference), pr-189 (read_ood), pr-102 (sample_queries; reports the division by zero), pr-115 (grinding_bits), pr-139 and pr-256 (algebra of the ring-switch map and of ring_weight). Items 1 to 5 prove their facts again in the form the imported `run` needs; those bundles use the old proof transport and their own state models and cannot be imported for it.\n- Open PR #305 (another account, no claim) targets ring_switch at the previous commit.\n\nWhy a separate bundle from pr-370: that bundle is the transcript's single calls and fills the size caps. This one is the layer of loops and reductions on top, which the bus, table, Keccak and WHIR sub-verifiers all call.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: transcript.rs L96-103, L146-148, L180-182, L265-309; lib.rs L170-175; whir.rs L95-107; ring_switch.rs L14-87; multilinear.rs L65-77, L109-111; field.rs L216-220."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+      "relationship": "The specification, imported: Transcript.lean (readScalars, sampleChallenges, run), Bus.lean L35-55 (sumcheckRoundPoly, sumcheck), Whir.lean L50-63, L258-262 (sampleQueries, readOod), RingSwitch.lean, Multilinear.lean, LeanVmVerifier.lean L159 (grindingBits). Upstream: the Rust is tested against this Lean, not proved equal to it (formal/LIMITATIONS.md)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/370",
+      "relationship": "My credited pr-370: the Rust next_scalar, sample and grind_check simulate the read, sample and grind arms of the imported run. A dependency; every transcript step here applies it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/150",
+      "relationship": "Credited pr-150, pr-189, pr-115 (another account), previous commit, copied definitions: sumcheck and sumcheck_round_poly for count >= 2 given simulating steps; read_ood; grinding_bits. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/102",
+      "relationship": "Credited pr-102 (another account), previous commit: sample_queries against a copied sampleQueriesAux, one draw assumed to agree; reports the division by zero."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/139",
+      "relationship": "Credited pr-139, pr-256 (other accounts), previous commit: identities of the ring-switch map and of ring_weight, not ring_switch against ringSwitch under a transcript. Open #305 (unclaimed) attempts that at the previous commit."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's sumcheck, query sampling and ring switching against run.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/ring_switch.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #405 and of upstream's formal/ tree and pull requests, 2026-12-08."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifier-sumcheck-queries-ring-switch-simulate-run.json",
+    "reproduce": "pnp check research/submissions/verifier-sumcheck-queries-ring-switch-simulate-run.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-370-f08c59128885-5f0eee6e2990",
+      "use": "Tr.next_scalar, Tr.sample and Tr.grind_check are the transcript calls inside the models, Tr.Rel is the state relation of Sim, and Tr.result is applied for every transcript step.",
+      "importance": "Without it each loop here would rest on assumed transcript steps, as the earlier results on these routines did."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. The field type E and its operations (+, *, square, ZERO, ONE, GEN) are upstream's E, as in pr-370: field.rs is not transcribed. keccak_f is the parameter π. usize is a natural number, with the bound count < 2^64 as a hypothesis where it matters and the two usize subtractions checked (a panic on underflow, as in a debug build; a release build wraps instead and then fails for lack of bytes). u128::BITS - leading_zeros is written as Nat.log2 + 1, and is_power_of_two with trailing_zeros as the d < 64 with value = 2^d. A returned closure is the data it captures, with its function given in items 4, 6 and 7. The `while` loop of sample_queries is count turns of its body.\n\nScope. Checked mode only. log2_strict's Err on a block length that is not a power of two is in the model but not in the theorem. The items are separate simulations: no sub-verifier that calls them (bus, table sumcheck, Keccak, WHIR) and not verify_execution is covered. The side conditions of items 2, 3 and 5 are needed: in the model, as in the Rust, sumcheck_round_poly panics on count - 2 for count < 2 in plain mode, and sample_queries panics on 128 / depth at block length 1, where the specification goes on (reported by pr-150 and pr-102); these two facts are not part of the theorem."
+}

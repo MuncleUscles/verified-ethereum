@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust LeanDA verify_cell equals the imported verifyCellWith; upstream's position binding carries to the Rust check and the Rust builder's openings verify",
+  "claim": "One Lean theorem, Dc.result, for leanVM at commit b813e679 (the commit this track pins), with Statement.LeanDa imported unchanged. It relates the Rust LeanDA cell check verify_cell (crates/lean_da/src/commit.rs L101-123, with mix_in_count L126-130 and as_bytes L193-195), the verifier of LeanDA's commitment, to upstream's verifyCellWith (formal/Statement/LeanDa.lean L245-249). The Rust is a hand transcription; the keccak256 crate's hash is a parameter.\n\n1. Equality. With Keccak-256 over any permutation oracle π in any lawful monad, for r ≤ 32 rows, blob i < r, column j < 128 and every commitment, cell and 12-digest path, verify_cell returns exactly verifyCellWith π r at position 128 i + j.\n2. Outside that range verify_cell returns false, for every hash.\n3. So does the deployed code: the same equality with the crate's hash as modelled in pr-600, over any permutation f.\n4. Position binding. If upstream's LeanDaPositionBinding holds, then in upstream's positionBindingGame with the Rust check in place of verifyCellWith, for every r, an adversary of at most Q permutation calls opens one position to two different cells with probability at most (Q + 1)^2 / 2^256.\n5. Completeness. For every f and r ≤ 32 the Rust check accepts every cell of every matrix with the path of upstream's openCell under commitCells.\n6. Whenever the Rust builder of pr-722 (BlobMatrix::build, merkle_path_for_cell) returns a commitment and a path, the Rust check accepts that cell.\n\nThe only hypothesis is LeanDaPositionBinding in (4), which upstream proves in formal/lean_da, a project that bundles cannot import.\n\nThis is the verifier side of the lean_da crate credited in pr-722 and pr-765.",
+  "novelty": "New:\n1. The first proof that the Rust verify_cell equals upstream's imported verifyCellWith (conjuncts 1 to 3).\n2. Upstream's position-binding bound stated for the Rust check (4).\n3. The Rust builder and the Rust check agree: every opening the builder returns verifies (6).\n\nAgainst pr-96 (JspIIV), which covers the same Rust routine, unchanged since, at the earlier commit d3228718: pr-96 compares it with its own tree specification over an abstract hash and states binding as a collision. Here the specification and the bound are upstream's, imported, and the builder is the Rust one.\n\nReused: pr-600 and pr-722 (see dependencies). Proved again: (5) is the first half of upstream's LeanDaComplete (not importable), by my own induction on the Merkle climb.\n\nDifferences found, both proved. The Rust hashes the row count as one byte and the specification as a 256-bit word; they agree for r ≤ 32. The Rust refuses r > 32 where verifyCellWith does not, as upstream documents.",
+  "limitations": "Hand transcription, not an extraction. A u128 symbol is modelled as its two 64-bit halves, usize as a natural number, a 32-byte array as the bytes of a digest, and a cell as the symbols of upstream's field elements.\n\nThe crate's hash is a parameter. (1) and (4) take it as Keccak-256 over the oracle; (3), (5) and (6) take pr-600's model of the crate's sponge over a permutation f. That the crate's permutation is Keccak-f[1600] is not proved at this commit; (6) takes it to be, as pr-722 does.\n\n(4) is conditional on upstream's theorem. It is stated for the transcription with its hash calls sent to the game's oracle, not for a permutation sampled first as in my pr-603.\n\n(6) is about pr-722's model of the builder, on cells after encoding.\n\nNot covered: the encoder (pr-765), the membership challenge and test, and sampling.",
+  "research_direction": "Rust LeanDA against the imported LeanDa statement; next: the membership challenge and the guest's DA check joined to this cell check.",
+  "dependencies": [
+    {
+      "id": "pr-600-3a47faa9509f-66533959f393",
+      "use": "Its conjunct 3 (the keccak256 crate's hash over a permutation f returns the bytes of keccak256With over f) turns conjunct 1 into conjunct 3; its model Kh.hash is the hash of the Rust check in conjuncts 3, 5 and 6.",
+      "importance": "Without it the Rust check would be related to the specification only for an assumed hash; it supplies the hash routine that lean_da calls."
+    },
+    {
+      "id": "pr-722-aff4e33dee6d-df3daf13630c",
+      "use": "Its conjuncts 1 and 2 (the Rust builder returns commitCells and the path of openCell exactly for 1 to 32 rows) reduce conjunct 6 to conjunct 5; its models G.rBuild and G.rPath are the builder in conjunct 6.",
+      "importance": "It is the Rust builder whose openings conjunct 6 shows the Rust check accepts."
+    }
+  ],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/commit.rs",
+      "relationship": "The implementation: verify_cell L101-123, mix_in_count L126-130, as_bytes L193-195, MERKLE_PATH_LEN L10; constants DA_MAX_ROWS, CELLS_PER_ROW and Symbol in lib.rs L25, L34, L39; hash and hash_pair in crates/keccak256/src/lib.rs L231-241."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "The specification, imported: cellBytes L177, countDigest L181, commitCellsWith L230-232, openCellWith L234-238, verifyCellWith L245-249, commitCells and openCell L292-298, positionBindingGame L359-364, LeanDaComplete L384-391, LeanDaPositionBinding L398-402; climb in Verifier/Transcript.lean L276-281."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_da/LeanDa/End.lean",
+      "relationship": "Upstream's proofs of the end statements: leanDa_complete L56 (its first half is proved again here as conjunct 5, by a different route) and leanDa_positionBinding_rpm L136 (the hypothesis of conjunct 4). Not importable."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/96",
+      "relationship": "Credited #96 (JspIIV): the same Rust verify_cell at commit d3228718, complete and binding against a tree specification of its own over an abstract hash, with no upstream import. Not used. Its statement that the count check is needed (counts 1 and 257 mix alike) is the reason for the range in conjunct 1."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/722",
+      "relationship": "Credited #722 (busrolana1212): the Rust builder equals commitCells and openCell. A dependency. Its limitation 4 says the verifier side is not used there. #765 (same account) covers the encoder and is not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/600",
+      "relationship": "My credited #600: the keccak256 crate's hash is Keccak-256 over its permutation. A dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/603",
+      "relationship": "My credited #603: the Rust verify_execution in upstream's knowledge-soundness experiment, with a permutation sampled first. Not used; conjunct 4 is the simpler oracle form."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "LeanDA: commitment, openings and end statements (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification and the end statement, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/commit.rs",
+        "title": "leanVM lean_da commitment and cell check (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The track's PRs up to #796, 2026-12-12."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable and Opus agents. Rust code, specification and end theorems: leanEthereum contributors. pr-722: busrolana1212."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-leanda-verify-cell-equals-verifycellwith-binds-and-complete.json",
+    "reproduce": "pnp check research/submissions/rust-leanda-verify-cell-equals-verifycellwith-binds-and-complete.json --lean"
+  }
+}

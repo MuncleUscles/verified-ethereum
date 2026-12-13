@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact characterization of leanVM duplex transcript ambiguity by normalize (closes D3 GoalT3)",
+  "claim": "Theorem `result` proves `B_bde7b6f485dd2aa98d66e3e408f833145ec25c74a1b5bcd20c644e2ea0794a0e.VE.GoalT3` from credited `pr-7-65b86820a05a-1d983952c5d2` (`leanVM@d3228718` Mathlib restatement: `KeccakState := Vector UInt64 25`, `E := UInt64 × UInt64`, `dsObserve := 1`, `dsPowNonce := 4`, `rateScalars := 4`, `absorb`/`squeeze`/`absorbNonce` per `Transcript.lean`; not Rust or consensus security):\nstructure Sponge where\n  state : KeccakState\n  pending : List (E × ℕ)\n  ground : Option E := none\ninductive Op where\n  | observe (x : E)\n  | grind (nonce : E)\n  | sample\n  deriving DecidableEq\nabbrev Logged := StateT (List KeccakState) Id\ndef logged (π : KeccakState → KeccakState) (x : KeccakState) : Logged KeccakState :=\n  modifyGet fun log ↦ (π x, log ++ [x])\ndef step (π : KeccakState → KeccakState) (sp : Sponge) : Op → Logged (Option Sponge)\n  | .observe x =>\n    match sp.ground with\n    | none => some <$> absorb (logged π) sp x dsObserve\n    | some _ => pure none\n  | .grind n =>\n    match sp.ground with\n    | none => (fun r ↦ some r.2) <$> absorbNonce (logged π) sp n\n    | some _ => pure none\n  | .sample => (fun r ↦ some r.2) <$> squeeze (logged π) sp\ndef runOps (π : KeccakState → KeccakState) : Sponge → List Op → Logged (Option Sponge)\n  | sp, [] => pure (some sp)\n  | sp, op :: ops => do\n    match ← step π sp op with\n    | some sp' => runOps π sp' ops\n    | none => pure none\ndef trace (π : KeccakState → KeccakState) (sp : Sponge) (ops : List Op) :\n    List KeccakState × Option Sponge :=\n  let r := Id.run ((runOps π sp ops).run [])\n  (r.2, r.1)\ndef Op.absorbs : Op → Bool\n  | .observe _ => true\n  | .grind _ => true\n  | .sample => false\ndef normalize : ℕ → Bool → List Op → List Op\n  | _, _, [] => []\n  | n, _, .observe x :: ops => .observe x :: normalize (if n = 4 then 1 else n + 1) false ops\n  | _, _, .grind x :: ops => .grind x :: normalize 0 true ops\n  | n, g, .sample :: ops =>\n    if g = false ∧ n = 4 ∧ ops.head?.map Op.absorbs = some true then normalize 0 false ops\n    else .sample :: normalize (if g then n else 0) false ops\ndef GoalT3 : Prop :=\n  ∀ (π : KeccakState → KeccakState) (s0 : KeccakState) (ops ops' : List Op)\n    (qs qs' : List KeccakState) (sp sp' : Sponge),\n    trace π ⟨s0, [], none⟩ ops = (qs, some sp) →\n    trace π ⟨s0, [], none⟩ ops' = (qs', some sp') →\n    ((qs = qs' ∧ sp = sp') ↔ normalize 0 false ops = normalize 0 false ops')\nProof: (⇐) norm_trace shows the run of ops equals the run of normalize n g ops from any sponge whose (pending length, ground.isSome) is (n, g); a deleted sample and the forced duplex of the next absorb log the same input. (⇒) Normal forms satisfy NF (no kept sample at n=4, g=false before an absorb). For two NF runs from one sponge with equal results, the absorbed streams agree (GoalT1-style balance), fixing every absorbing op; a kept sample against an absorbing op is refuted by the next logged block (parsePending round trip) or the final queue; induction finishes.",
+  "novelty": "First all-lengths proof that the rate-boundary sample deletion of normalize is the only operation-level ambiguity of the restated leanVM duplex transcript. leanVM issue #529 checked this by brute force up to length 11; the D3 anchor refuted naive injectivity (¬GoalT2), and pr-7 proved stream recovery (GoalT1). Neither shows where samples sit or proves completeness of normalize. This proof adds a normal-form predicate, a trace-preservation lemma for normalize, and an injectivity argument for normal forms that uses log block boundaries.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #7, credited pr-7-65b86820a05a-1d983952c5d2 (bundle bde7b6f4…4a0e)",
+      "relationship": "Supplies every definition including GoalT3, and proves GoalT1. Our invariant and 4-slot round-trip lemmas re-derive its private decode/step_balance ideas publicly, adapted from our closed PR #6 GoalT1 proof."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #2, credited pr-2-b0b657901e70-02639dd4c2b8",
+      "relationship": "Posed GoalT3 and refuted the naive injectivity GoalT2 via the 4-scalar rate-boundary witness that normalize deletes."
+    },
+    {
+      "reference": "leanEthereum/leanVM issue #529 and PR #774 (Fiat-Shamir duplex boundary)",
+      "relationship": "Describe the sample/forced-permutation ambiguity and a brute-force check up to length 11; we prove the exact characterization for all lengths in Lean."
+    },
+    {
+      "reference": "leanEthereum/leanVM @ d3228718, formal/Statement/Verifier/Transcript.lean and Rom/Encoding.lean (parsePending_duplexOf)",
+      "relationship": "Upstream sponge semantics and the single-block round trip that the restatement and our lemma parse_dup mirror."
+    }
+  ],
+  "research_direction": "leanVM transcript and statement-digest specification properties",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/7",
+        "title": "Prove GoalT1 for arbitrary accepted multi-block duplex transcripts",
+        "authors": [
+          "MuncleUscles"
+        ],
+        "relationship": "Imported dependency defining GoalT3; this contribution proves it.",
+        "priority_evidence": "pr-7 credited 2026-12-04; README (PR #8) lists GoalT3 as open with no competing research-branch PR."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/issues/529",
+        "title": "leanEthereum/leanVM issue #529: Review Fiat-Shamir construction",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Brute-force evidence for the ambiguity pattern, now proved for all lengths on the restatement.",
+        "priority_evidence": "Issue comment reports a finite check only; no Lean proof upstream at d3228718."
+      }
+    ],
+    "discovery_basis": "Checked the D3 README goal table, the credited pr-2 and pr-7 bundles, all verified-ethereum research PRs (#2–#8), and upstream leanVM formal/ at d3228718 with issues #529/#774. No proof of GoalT3 or an equivalent all-length normal-form theorem was found. Search limited to these sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/goalt3-duplex-normal-form.json",
+    "reproduce": "Run pnp check research/submissions/goalt3-duplex-normal-form.json --lean under Policy v6 (Lean 4.36.0, Mathlib fc4f59e5) with credited dependency pr-7-65b86820a05a-1d983952c5d2."
+  },
+  "dependencies": [
+    {
+      "id": "pr-7-65b86820a05a-1d983952c5d2",
+      "use": "All definitions in the statement and proof (Sponge, duplexInput, absorbL, squeezeL, absorbNonceL, stepL, runStep, trace, absorbed, parsePending, Op.absorbs, normalize, GoalT3) come from this bundle. Its selected theorem VE.result appears in the final proof term as required.",
+      "importance": "Essential: GoalT3 is stated against this bundle's exported constant, and pr-7's compact record avoids the pr-2 registration load failure."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x0A3cEC97C82607fAF6F1A3A0496A1cb08a7d8625",
+    "contributions": "Authored NF, nxt, the potential mu, step_facts/run_facts (invariant, stream balance, next-block prefix), norm_trace, nf_normalize, the mixed-head refutation, the normal-form injectivity theorem inj, and Contribution.result : GoalT3. Prepared with AI assistance (Grok Bot) for the wallet holder."
+  },
+  "limitations": "Holds for pr-7's Mathlib-only restatement: E as two UInt64 lanes, Op modelling only observe/grind/sample, no Merkle openings or proof-of-work predicate, π an arbitrary function. It is not a refinement of leanVM's Rust or assembly transcript, not a statement about Ethereum consensus specs, and not a Fiat-Shamir soundness or random-permutation security result. It characterizes equality of logs and final states, not collision resistance of π."
+}

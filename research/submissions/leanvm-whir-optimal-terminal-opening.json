@@ -1,0 +1,127 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "construction",
+  "title": "A byte-optimal deletion code for the terminal leanVM WHIR opening given its folded message",
+  "claim": "How much of the last leanVM WHIR opening is still needed after the verifier has read the folded message? CompactWhir.result constructs a lossless encoding consisting entirely of bytes selected from that opening. It proves a matching worst-case lower bound, separately at every attainable value of the folded message.\n\nFix any accepted ladder, its four terminal rounds and any in-range query list. Write n = 2^μ for the remaining column length (4, 8, 16 or 32), t for the number of nonzero β challenges and d for the number of distinct queries. If d ≥ n, replace the entire pruned opening by exactly m = 16(15n − t) bytes. Keep no sibling digests. For example, n = 8, t = 4, d = 25 costs 1,856 bytes in place of at least 6,400 bytes of rows plus the authentication data.\n\nFor every table of 16n extension elements, every weight array of the same size and every Keccak state function, take the actual levelWordFast codeword and the coefficient list computed by the foldLanesA loop. One encoder reads only the original openingBytes. One decoder takes only the folded list and the m-byte packet. It recovers every row in the commitment domain. Rebuilding gives the same root and byte-for-byte opening. On those bytes openWith returns all rows and paths in query order, including repeats, and preserves any unread prefix.\n\nFix the weights and an attainable folded list a. Every m-byte string occurs for exactly one table folding to a. Any other encoder recovering the original opening throughout that set, even with variable lengths, arbitrary nonlinear computation and b bytes of table-dependent side information, must spend at least m − b bytes on some table in that set. No prefix condition is needed. This gives exact optimality with the folded message alone, and a gap of at most 32 bytes if one also gives the decoder the root for free.",
+  "novelty": "The terminal prover sends n+4 coefficients before the queries. A local fold equation can remove one symbol per opened row. The stronger observation is that the folded polynomial constrains the missing data across rows, even in the highest t degrees. Use the n smallest distinct positions. Delete column 15 at all of them. If t > 0, also delete a pivot column at the last t of these positions. The pivot chooses the affine factor exactly on rounds with nonzero slope, giving weight W of degree t. Column 15 has weight one.\n\nAfter interpolating the other 14 columns, the residual is R = W A + B with deg A, deg B < n. Let I interpolate the n − t retained samples of A and Z vanish there. Divide R − W I by W Z. Its degree-n divisor makes B exactly the remainder and the quotient gives (A − I)/Z, even for shared roots or t = n. When t = 0, interpolate 15 columns and subtract their weighted sum.\n\nThe proof connects this algebra to the paired base-field NTT, actual limb order, backwards byte reader and Merkle tree. The degree bound leaves only n+t folded coordinates. Joint injectivity and equal finite cardinalities then give a bijection with those coordinates times the packet space. The distance theorem makes the original opening injective as well, so the converse applies even to a decoder asked only for the old opening. My earlier #726 and #766 study the size of the existing wire format. This construction changes what must be transmitted and proves both exact replay and a limit on any further saving.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean#L246-L278",
+      "relationship": "levelsA sends the folded list before the query. See also Statement/Verifier/Whir.lean lines 188–211, Prover/Run.lean for openingBytes and buildTreeM, and Verifier/Transcript.lean for openWith. The theorem reconstructs these bytes from the paired NTT rows."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover/Ntt.lean",
+      "relationship": "Upstream already proves NTT correctness. See also Protocol/Whir/Complete/Encoding.lean for the extension row link. I derive the paired butterfly bridge over the pinned Statement imports here. The contribution is the compression and converse."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/706",
+      "relationship": "Lord-Bogdanoff archives a final checkpoint and the even-lane tape to recover intermediate rows. Here the encoder sees only opening bytes. The folded coefficients are already available, and recovering a whole codeword removes every sibling digest."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/711",
+      "relationship": "Lord-Bogdanoff selects aligned stack replicas. Here the 16 terminal columns can be arbitrary and the packet size depends on the slopes in the fold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1020",
+      "relationship": "JspIIV rebuilds cut-tree nodes to emit the same pruned opening. See also #978 on gathering requested rows. Here the sender can delete all the authentication nodes and the receiver regenerates them from data already sent."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1017",
+      "relationship": "kirilaa counts sets that admit a chosen final message. Here the folded list is fixed and the data to be recovered is the prover opening."
+    },
+    {
+      "reference": "https://zksecurity.github.io/RFCs/rfcs/starknet/fri.html",
+      "relationship": "Related FRI techniques omit values computable from earlier layers and send final coefficients. This proof concerns the precise saving from the terminal WHIR affine weights, with a byte-level converse."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/461",
+      "relationship": "zuotu295 determines the residual dimension and terminal fold count. These fix the 16 lanes and ensure enough samples for every pivot, including n = t = 4."
+    }
+  ],
+  "research_direction": "Lossless compression and verifier replay of leanVM WHIR opening bytes with a sharp information bound",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/388",
+        "title": "leanVM WHIR affine row folding is a tensor inner product, and the Annex D novel-basis evaluation splits off the high lane in characteristic two",
+        "authors": [
+          "using-system"
+        ],
+        "relationship": "WireLaws.tensor specializes #388 to foldRow on extension values. fold_as_sum interprets each weight as evaluation of a polynomial.",
+        "priority_evidence": "Credited formal result pr-388-b8448bb62675-93672c05f6ad on Verified Ethereum."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/499",
+        "title": "leanVM WHIR final-level query check: distinct final messages agree on at most n-1 query rows, exactly, with nonzero subspace normalizers",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "WireLaws.distance uses the second conjunct of #499 in columns_unique and poly_inj.",
+        "priority_evidence": "Credited formal result pr-499-9e3cf9168316-07c9b88d3fe2 on Verified Ethereum."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+        "title": "leanVM's honest pruned Merkle opening is complete byte for byte: openWith accepts the Lean prover's openingBytes and returns its committed rows",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "WireLaws.merkle uses the first conjunct of #516 in replay on the rebuilt opening after proving equality of levels and the 32-limb row shape.",
+        "priority_evidence": "Credited formal result pr-516-420ae6cd6ed6-9c0b390b8815 on Verified Ethereum."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/527",
+        "title": "leanVM's honest WHIR fold rounds are complete: mulXA multiplies lanes by X (Annex D lem:mulx), and foldRoundsA beside foldRounds keeps claim = ⟨w, f⟩",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "WireLaws.fold specializes the array fold theorem in #527 at the terminal table and weights. polynomial_identity and coeffs_inj use its pointwise equality and exact list length.",
+        "priority_evidence": "Credited formal result pr-527-1dae0099cdf4-ccc28460dbb2 on Verified Ethereum."
+      }
+    ],
+    "discovery_basis": "I compared the pinned WHIR prover, verifier and upstream NTT completeness proofs, checked the research index and related pull requests, and searched for final-layer and query compression in WHIR and FRI. All five directly used bundles are pinned. #461 is also listed in prior art. Classical interpolation, polynomial division, fold completeness and rebuilding a Merkle tree are prior tools. I derived the slope-dependent deletion rule by asking how much of an n-row interpolation set the already transmitted folded polynomial determines, then proved the exact capacity at every attainable folded message. The search is limited to public material I could locate and makes no general priority claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-optimal-terminal-opening.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-whir-optimal-terminal-opening.json --lean under the pinned Policy v7 environment with the five declared dependencies. Inspect CompactWhir.result. Follow word_at and polynomial_identity to recover_columns and decode_word for reconstruction, compression and replay for actual bytes, then saturates, all_packets and lower_opening for the converse. The example follows by substituting n = 8, t = 4 and d = 25 into the two length bounds."
+  },
+  "dependencies": [
+    {
+      "id": "pr-388-b8448bb62675-93672c05f6ad",
+      "use": "WireLaws.tensor specializes #388 to foldRow on extension values. fold_as_sum interprets each weight as evaluation of a polynomial.",
+      "importance": "This fixes the lane order and unit multiplier. The decoder needs a second multiplier of degree exactly t, including when some slopes vanish."
+    },
+    {
+      "id": "pr-461-58adbdbeb115-f1364ae9dc0e",
+      "use": "WireLaws.shape uses #461 on the accepted ladder. The result derives the terminal fold count and the bounds on n before processing the opening.",
+      "importance": "It identifies the precise terminal geometry in the implementation. In particular t ≤ 4 ≤ n and n ≤ 32, as required for interpolation and the degree argument."
+    },
+    {
+      "id": "pr-499-9e3cf9168316-07c9b88d3fe2",
+      "use": "WireLaws.distance uses the second conjunct of #499 in columns_unique and poly_inj.",
+      "importance": "The agreement bound identifies arrays from n complete rows and lists from their polynomial. Both are used to transfer the cardinality argument to individual folded lists and original byte strings."
+    },
+    {
+      "id": "pr-516-420ae6cd6ed6-9c0b390b8815",
+      "use": "WireLaws.merkle uses the first conjunct of #516 in replay on the rebuilt opening after proving equality of levels and the 32-limb row shape.",
+      "importance": "This supplies operational conformance to openWith for arbitrary unread bytes, repeated positions, paths and the original root."
+    },
+    {
+      "id": "pr-527-1dae0099cdf4-ccc28460dbb2",
+      "use": "WireLaws.fold specializes the array fold theorem in #527 at the terminal table and weights. polynomial_identity and coeffs_inj use its pointwise equality and exact list length.",
+      "importance": "It ties the n+4 entries produced by foldLanesA to the affine row folds. This is what lets a decoder use the real folded list for the missing columns."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex working with evgk derived the deletion rule, polynomial reconstruction and per-message lower bound, wrote the Lean proof and exercised a separate prototype. The pinned leanVM model and the five cited mathematical results are upstream work."
+  },
+  "limitations": "This is the honest terminal-level interface of leanVM at b813e679. Parameters and query positions are fixed and available to both sides. The theorem ranges over all input tables at those parameters. It does not assert that every table, round list and query list can occur together in a Fiat-Shamir execution. The lower bound concerns worst-case exact recovery at each folded message, with the specified allowance for side information. Other transcript data, restricted workloads or allowing errors can change that model.\n\nA transport can expand the packet before running the existing verifier. A deployment would need deterministic framing, input checks, a cost cap and fallback for d < n or expensive trees. Rebuilding the full commitment can increase verification time. No proof of the cost, Rust implementation, adversarial packet handling, transcript security or end-to-end protocol change is claimed. The Lean decoder uses mathematical polynomial operations. No hash injectivity or randomness is assumed."
+}

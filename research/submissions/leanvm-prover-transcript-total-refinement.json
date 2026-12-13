@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Unconditional Rust prover transcript conformance for both leanVM verifyExecution programs: totality, retry progress and sharp grind boundaries",
+  "claim": "At leanVM b813e679, for every bytecode word list, public digest, IV, permutation function, deferred claim and prover script of any result type, the Rust-model driver of #558 on verifyExecution returns exactly some (runScript … (2^64−1)). This holds for computedBytecodeValue and claimedBytecodeValue, with no driver-success, nonce-existence, honest-script, accepted-proof or layout hypothesis. For the direct program one can take the IV hashed from the bytecode; the result allows any IV. The outer some rules out every assertion failure represented by that driver. Inside it are either the same bytes (including reverse-order opening batches) or the same search exhaustion. This is a conformance theorem, not a claim that every search terminates or that the bytes verify.\n\nGround.result exposes the reusable sufficient condition on any VerifierProgram Unit: on every branch each raw grind has 1..63 bits and the very next instruction is sample. Both full programs satisfy it. In particular even a query, failure or return cannot intervene. The proof includes the push-depth guard, GKR steps of both parities, table and packed Keccak sumchecks, ring switch, nonempty OOD points after arbitrary WHIR fold prefixes and positive sampling at every tabulated query round.\n\nTwo sharp tests of the interface are part of the theorem. For a raw grind then sample with the matching ordinary script, the byte equation holds iff 0 < bits < 64. At a legal width insert one scalar send/read before that sample: the driver gives outer none iff findNonceM finds a nonce, whereas runScript maps that very hit to the nonce bytes followed by the scalar bytes. This is a boundary on synthetic programs, not an allegation about a deployed input. Width zero here is the raw opcode, not grindProofOfWork 0, which emits nothing.",
+  "novelty": "#558 explicitly assumes that the modeled driver avoids assertions and proves no program meets that condition. I eliminate the premise, not just for a fixed successful trace but before any messages or challenges are chosen. A continuation calculus checks all branches of the two actual programs. A separate induction then tracks where a challenge lives: in FiatShamirState.ground after ordinary grind, or held by the driver after grind_sample has already squeezed. The latter requires a progress proof: each successful window returns j at least the restart index and strictly below the sentinel, so retry at j+1 cannot exhaust the model’s recursion fuel, even for an arbitrary usability predicate. Search exhaustion remains distinct from an assertion. Combining this with #558 gives unconditional equality of nested outcomes. The intervening-read law explains why simply deleting #558’s premise on unrestricted programs would not work.\n\nUpstream already proves verifier-side move and grind facts; these are not claimed as new. The missing link is from the program to the actual control and byte outcomes of the hand-transcribed prover methods, including the extra outside-K loop. No recursive extraction or field backend result is used.",
+  "limitations": "Rust means #558’s line-cited hand model Pt.drive, not extracted or compiled machine code. As there, Search is Sequential, first_nonce uses its documented semantics, the driver follows the supplied program and script, and commitment trees and opening bytes are Lean’s. This does not show that cpu::prove emits that call sequence, validate SIMD, or cover allocations or all Rust panics. The model treats unsuccessful search over [0, 2^64−1) as some none (no normal return), not as an assertion failure; it does not try u64::MAX. No termination, security probability, completeness or acceptance claim. Failed verifier checks and missing trees end proof production as in runFrom. The branch predicate is sufficient, not asserted necessary for arbitrary programs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/558",
+      "relationship": "Credited dependency by pyggie: Pt.result conditions the wire theorem on an outer some. Its limitations explicitly leave bits < 64 and no pending challenge during absorption unproved for every program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/EndToEnd/Sound/Moves.lean",
+      "relationship": "Moves, moves_verifyExecution, grindThenSample_leanVmProgram and the grind bounds are prior Lean-side results. Not imported. I reprove the needed control facts over the allowed Statement modules with a two-state continuation predicate. The new conclusion concerns the partial Rust driver, not adjacency in isolation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "Rust checked verifier acceptance versus verifyWith. This result instead concerns the prover-side construction of bytes, including scripts that do not produce accepted proofs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/781",
+      "relationship": "Grinding schedule byte replay and stale-challenge rejection on the Lean reader side, not the Rust prover driver or its outside-K retry semantics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1116",
+      "relationship": "A query can intervene before a sample in a general verifier program. Here no such intervening query occurs in either verifyExecution program."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1113",
+      "relationship": "Earlier work of this wallet on the checked Rust verifier transcript and its inverse; neither that driver nor its Merkle extraction conclusion is used here."
+    }
+  ],
+  "research_direction": "Rust implementation-model conformance at the prover-to-verifier byte boundary of ordinary leanVM proofs and deferred child proofs.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/lib.rs#L110-L198",
+        "title": "FiatShamirState: absorb, sample and grind_from",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "L111 forbids absorbing while a challenge waits; L164 requires strictly fewer than 64 bits. L168-198 give the search and the pending challenge. Implementation modeled by pyggie in #558.",
+        "priority_evidence": "Pinned upstream commit b813e679 predates this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/transcript.rs#L30-L132",
+        "title": "ProverState proof transport",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "L39-46 reverse the opening batches and serialize scalars. L64-80 send scalars and roots. L110-131 distinguish ordinary grinding from the clone, test and resume loop. Used via #558.",
+        "priority_evidence": "Pinned upstream commit b813e679 predates this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean#L90-L171",
+        "title": "Verifier programs for direct and deferred bytecode values",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported unchanged with Bus, Keccak, RingSwitch, Whir and Transcript. The two programs are the ones in verifyWith and verifyDeferredWith before runProof.",
+        "priority_evidence": "Pinned upstream commit b813e679 predates this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean#L95-L213",
+        "title": "Lean nonce search, script fallbacks and byte semantics",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported findNonceM, runFrom and runScript are the reference, including how a failed check ends the output.",
+        "priority_evidence": "Pinned upstream commit b813e679 predates this contribution."
+      }
+    ],
+    "discovery_basis": "Compared the pinned Rust and Lean sources, upstream move lemmas, merged artifacts and track PR titles through #1160. The starting point is the unproved driver premise documented in #558. The control calculus, Rust assertion discharge, byte composition and sharp probe laws were developed for this record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-prover-transcript-total-refinement.json",
+    "reproduce": "pnp check research/submissions/leanvm-prover-transcript-total-refinement.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-558-146772733653-4c7bd5bdb57c",
+      "use": "Use Pt.drive and its individual Rust methods directly. Apply Pt.gf_def and Pt.srch_eq to prove progress, Pt.grind_ok for the delayed-read law, and Pt.result at the sentinel fuel after deriving an outer some.",
+      "importance": "The credited simulation is the byte bridge, covering challenge values, nonce selection, serialization and opening order. The new control proof alone rules out modeled assertion failures but does not identify the resulting bytes."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the control invariant, retry and driver proofs, composition and interface boundary laws with AI assistance. Rust and Lean specification by leanEthereum contributors; Rust model and conditional simulation by pyggie in #558."
+  }
+}

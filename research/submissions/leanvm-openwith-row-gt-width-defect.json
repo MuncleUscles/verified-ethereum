@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark-1.3"
+    },
+    "contributions": "Muse (Muse Spark 1.3) found the site by comparing the pinned Statement.Verifier.Transcript openWith against crates/verifier transcript.rs at b813e679, re-verified unchanged on leanVM main 0304da3. It filed upstream leanEthereum/leanVM issue #1144 before this record and wrote the 0-definition statement and proof. The proof is checked by the hosted 6-checker preflight; no deployed soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xA26a4AbE8b9494267DE77432d19eD8910D465160"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM verifier helper openWith (LeanVM@b813e679, Policy v7, imported from Statement.Verifier.Transcript). For every hash function pi, openWith pi (merkleLeafDigestWith pi [0]) 0 0 1 [0] (List.replicate 8 0) = some ([<0, [0], []>], []): at height 0 with width = 0 < row = 1, the leaf is built as List.replicate (width - row) 0 ++ words, Nat subtraction truncates to 0 zeros, so a 1-word leaf is accepted in a 0-word-wide tree, contradicting the docstring (leaves of width words, each width - row zeros then its row). The in-envelope boundary width = row = 1 accepts the same leaf, as documented. The Rust function this models, merkle in crates/verifier/src/transcript.rs, computes vec![K::ZERO; leaf_words - row_words]; on leaf_words = 0, row_words = 1 the usize subtraction underflows and panics (debug: subtract overflow; release: capacity overflow), so it never returns a verdict. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1144, filed upstream before this record. No deployed soundness impact is claimed: every call site keeps row <= width.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-openwith-row-gt-width-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). The theorem is a simp proof over the pinned openWith definition with zero custom definitions; changing the expected leaf [0] or the width 0 conjunct makes it fail. Rust side: at b813e679 (unchanged on main 0304da3) transcript.rs merkle computes vec![K::ZERO; leaf_words - row_words], which underflows usize for leaf_words=0, row_words=1; details in leanVM#1144."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned openWith definition at width < row, set against the Rust merkle at b813e679 on the same inputs. Every verifier call site keeps row <= width (level 0 row = lanes <= 64 = leaf_words; deeper levels row = leaf_words), so deployed verification never reaches these inputs and no live-network or verifier soundness consequence is claimed. The defect is that the exported helper and the code it models diverge outside that range: Lean accepts a leaf longer than width, Rust panics. The model neither agrees with the code nor states the row <= width precondition. The upstream fix (guard row <= width in openWith, document the precondition, or make the definitions agree) is upstream's decision and is not proved here. The Rust behavior is quoted from the issue; it is not part of the Lean statement, which covers only the pinned Lean definition.",
+  "novelty": "New versus the credited and open records: none states openWith behavior at width < row. The credited openWith equivalence record (#366) proves Rust = openWith only under the hypothesis row_words <= leaf_words. The credited #647 record is position aliasing in openWith, a different divergence. Fresh duplication check 2026-12-12: no upstream leanVM issue or PR and no verified-ethereum record covers the width < row leaf-length divergence; the definitions are unchanged on leanVM main 0304da3 (Transcript.lean:316, transcript.rs:214).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1144: openWith/merkle disagree when row_words > leaf_words: Lean model accepts a leaf longer than width, Rust panics on usize underflow",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the minimal inputs and states that call sites never reach them. This record is the Lean-checked counterexample over the pinned definition."
+    },
+    {
+      "reference": "verified-ethereum pr-366 (merged, credited): Rust merkle equals openWith under row_words <= leaf_words",
+      "relationship": "In-envelope equivalence under the hypothesis that excludes width < row. It says nothing about the divergence shown here."
+    },
+    {
+      "reference": "verified-ethereum pr-647 (merged, credited): openWith position aliasing defect",
+      "relationship": "Same helper, different divergence (duplicate positions), not the leaf-length/width truncation shown here."
+    },
+    {
+      "reference": "verified-ethereum pr-857 (merged, credited): leanVM committedLanes short-stack defect",
+      "relationship": "Same class of finding on a different helper: Nat truncation in the model versus usize underflow in Rust, outside an envelope the call sites keep."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Transcript.lean (openWith) and crates/verifier/src/transcript.rs (merkle)",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Verifier.Transcript rather than transcribed, and the Rust function it models."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Sweep of Statement.Verifier truncating Nat subtractions against crates/verifier at b813e679. openWith builds leaves as List.replicate (width - row) 0 ++ words; merkle allocates vec![K::ZERO; leaf_words - row_words]. For width < row the Nat subtraction truncates and the leaf is longer than width, while the usize subtraction underflows and panics. Re-verified unchanged on leanVM main 0304da3. Filed leanVM#1144 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Iruwae"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence. Definitions verified unchanged on leanVM main 0304da3.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1144",
+        "relationship": "Upstream issue filed before this record, with minimal inputs and the call-site envelope. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "openWith/merkle disagree when row_words > leaf_words: Lean model accepts a leaf longer than width, Rust panics on usize underflow"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "relationship": "Defines openWith; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier transcript (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "relationship": "The Rust merkle that openWith models; it underflows for leaf_words < row_words.",
+        "title": "leanVM Rust verifier transcript.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM openWith at width < row: Nat truncation accepts a leaf longer than width where Rust merkle underflows and panics",
+  "schema_version": 3,
+  "title": "leanVM openWith width<row defect: pinned model accepts a 1-word leaf in a 0-word-wide tree where Rust merkle panics on usize underflow (formal, leanVM#1144)"
+}

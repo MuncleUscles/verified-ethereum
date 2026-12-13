@@ -1,0 +1,112 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "title": "Byte-optimal leanVM Merkle queries across all accepted encodings, with prover and verifier simulation",
+  "claim": "Fix a nonempty list of required in-range leaf positions and a row-shaped honest tree at the pinned leanVM revision. Among all in-range lists covering those positions, which minimizes Tree.openingBytes? Append the missing leaves of each touched aligned block. For rows of one 8-byte word use blocks of four leaves. For two or three words use sibling pairs. For four or more keep the original list. Cap each block at the tree size and fill the whole tree for zero words. The construction preserves the requested prefix, including repeated queries. It saves bytes strictly iff some touched block was incomplete.\n\nMerkleAugment.result also characterizes every tie. Each occupied block of a minimizing list must be full. Extra whole blocks are allowed exactly when a block costs 32 bytes and no new parent becomes occupied. For example, a single one-word query at height 10 needs 328 bytes. Its four-leaf completion needs 288.\n\nThis minimum is attained after any prefix of unrelated proof bytes. It is also a lower bound for every accepted encoding of every admissible competitor. More precisely, for any competing position list ps, if openWith returns (os, rest) on buf then buf.length = rest.length + (t.openingBytes row ps).length. This holds even with a different digest root, leaf width and permutation implementation at the same height and row size. The decoder proof follows the actual row fold, pairUp and climbLevels, so it requires no collision-resistance hypothesis.\n\nBoth sides of the pinned wire are covered. At a matching commitment slot, after projecting the extended rows before both continuations, the two Prover.runFrom results have a common optional prefix and differ only by the respective opening suffixes. For any remaining proof bytes, verifier state with that root and shape, and continuation, Compile.run on the extended honest suffix reproduces the original run after trimming just this batch of openings in the final log. This equality includes rejection, the result value, remaining bytes, sponge, roots, scalars and later openings.",
+  "novelty": "The fixed-list formula in #569 leaves an optimization question because disclosing more rows can cost less than sending sibling digests. I prove a global minimum over arbitrary supersets with fixed mandatory positions. Below the cut, each missing child costs the difference between a digest and a full block of rows. At the cut, additional blocks pay the opposite difference. Above it, additional ancestors cost 32 bytes each. These nonnegative terms yield both necessity and sufficiency for equality, including break-even cases. I also prove that the honest minimum is an unconditional lower bound on what the decoder must consume, including when the contents are unrelated to the committed rows. The new simulation proves projection commutes with any remaining verifier program, so the byte improvement applies at an actual prover/verifier query boundary even with an opening log and subsequent queries.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/569",
+      "relationship": "The fixed-list byte formula is the starting point. Our inequality varies the support subject to mandatory queries and characterizes every minimizer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+      "relationship": "Provides honest query execution for a given position list. We use it at two different supports and carry a single-batch projection through all later verifier actions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/408",
+      "relationship": "Factors decoding by the support for arbitrary inputs. Here the support itself changes and the two honest encodings can have different lengths."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/324",
+      "relationship": "A diagnostic on an earlier decoder bounds missing siblings for a query count. Here mandatory locations are fixed, extra queries are free to choose, and the objective counts both leaf rows and digests."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/537",
+      "relationship": "Binding asks whether accepted bytes match a committed tree up to collisions. Our consumption identity is unconditional, allows any root, and concerns length even when the contents differ."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+      "relationship": "Defines the actual Tree.openingBytes encoder and runFrom. We prove a common optional prefix for the original and projected prover continuations."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Defines the compiled query and recording semantics. Trimming the batch at its starting log index is essential for equality of full output states."
+    },
+    {
+      "reference": "https://arxiv.org/abs/2002.07648",
+      "relationship": "Ramabaja and Avdullahu describe compact multiproofs and index overhead. We optimize the row-versus-digest tradeoff in a fixed serializer when the query list can be extended."
+    }
+  ],
+  "research_direction": "Prover-to-verifier wire size and semantics of pruned multi-Merkle queries in leanVM",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/569",
+        "title": "Exact byte cost of leanVM pruned Merkle openings",
+        "authors": [
+          "using-system"
+        ],
+        "relationship": "The fixed-list byte formula is the starting point. Our inequality varies the support subject to mandatory queries and characterizes every minimizer.",
+        "priority_evidence": "Credited pr-569-4b2a787ddc90-9c63019e143e with selected theorem StatementByteCost.exact_bytes."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+        "title": "Completeness of honest leanVM pruned Merkle openings",
+        "authors": [
+          "misaka-eth"
+        ],
+        "relationship": "Provides honest query execution for a given position list. We use it at two different supports and carry a single-batch projection through all later verifier actions.",
+        "priority_evidence": "Credited pr-516-420ae6cd6ed6-9c0b390b8815 with selected theorem MerkleOpen.result."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+        "title": "leanVM Statement prover and pruned opening encoder",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines the actual Tree.openingBytes encoder and runFrom. We prove a common optional prefix for the original and projected prover continuations.",
+        "priority_evidence": "Pinned upstream commit b813e6792f81be77b6b6bef8baae539a0426fe48."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM compiled verifier and transcript",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines the compiled query and recording semantics. Trimming the batch at its starting log index is essential for equality of full output states.",
+        "priority_evidence": "Pinned upstream commit b813e6792f81be77b6b6bef8baae539a0426fe48."
+      }
+    ],
+    "discovery_basis": "I checked the pinned upstream source, credited results and public PRs on Merkle costs, supports, pruning and query execution, plus compact multiproof literature. I derived the cut and its equality cases by charging missing child slots at each scale. The decoder argument compares the indices and byte counts of successful executions without reconstructing their values. The prior-art search is limited to public material. I make no general priority claim for multiproof compression."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-merkle-optimal-extensions.json",
+    "reproduce": "Run the pinned Policy v7 verifier via pnp check research/submissions/leanvm-merkle-optimal-extensions.json --lean with credited #516 and #569 resolved. Check MerkleAugment.result, including the universal comparison, its equality conditions, the arbitrary-input openWith consumption identity, the two runFrom equations and the projected Compile.run equation."
+  },
+  "dependencies": [
+    {
+      "id": "pr-516-420ae6cd6ed6-9c0b390b8815",
+      "use": "simulate applies the query-execution conjunct of MerkleOpen.result to the original and extended honest suffixes. level_set and account also use its distinct-level facts.",
+      "importance": "Connects both concrete query transitions to the committed rows and exact logged paths. The projection proof then works for every continuation."
+    },
+    {
+      "id": "pr-569-4b2a787ddc90-9c63019e143e",
+      "use": "account instantiates StatementByteCost.exact_bytes for the actual serialized list and rearranges its length equality using the binary child bound.",
+      "importance": "Provides the fixed-support byte count for every competitor and the constructed extension. This anchors the minimization to Tree.openingBytes."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6.3-Astra",
+      "harness": "Codex"
+    },
+    "contributions": "Codex working with evgk derived the optimization and tie conditions, wrote the Lean construction and proofs, established exact byte consumption on any accepted input, proved the two program simulations, and checked the result locally. The two credited proof dependencies and the pinned implementations are attributed above."
+  },
+  "limitations": "The prover and verifier must agree to extend the positions and project the rows at this query. The program simulation is local to honest suffixes for nonempty queries and a globally row-shaped tree. For arbitrary accepted inputs only the consumption bound and equality apply. They imply neither binding nor soundness. The theorem gives no shortening of an unchanged fixed-query protocol. It gives no privacy guarantee for newly revealed rows. The objective excludes CPU work, memory and any separate signaling. A zero-word row can require enumerating the entire tree. There is no claim of deployed WHIR parameter savings or a Rust implementation change."
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "leanXMSS conformance audit: not an RFC 8391 XMSS variant, and exact against its own specification",
+  "claim": "leanXMSS, as implemented in EthLib at 212d502f, is not an RFC 8391 XMSS variant on any checkable point: it shares only the two-layer hypertree idea with XMSS^MT, while the hash (Keccak-256 truncated to 16 bytes, n = 16, vs SHA2/SHAKE at n = 32 or 64), the one-time scheme (WOTS+C target-sum code, 58 chains of 4 positions with digits summing to exactly T = 106 and a ground randomizer, vs WOTS+ with w = 16, len = 67 or 131 and a checksum; forcing the RFC formulas at n = 16, w = 4 gives len = 68, not 58), the address (16 bytes, little-endian fields, type codes {0,1,2,3,5,7,12}, chain index in the payload, vs the 32-byte big-endian ADRS with keyAndMask), the trees (2 layers of height 16, lifetime 2^32, a combination RFC 8391 does not define), and the public parameter (derived from the secret seed as H_0(0^128 | A_param | S), vs an independently sampled public seed) all differ. Verification costs a fixed 172 hash calls (186 Keccak-f permutations) for every valid signature because the target sum fixes the chain walk at 3v - T = 68 steps per layer, against the RFC's reported 1,149 F-and-H calls for XMSS-SHA2_10_256. Against its own specification the EthLib code conforms exactly on every checkable point, established by an independent Python transcription (Keccak-256 from FIPS 202) that reproduces the known-answer public parameter byte for byte, verifies the known-answer signature, reproduces all 36 committed verify test cases including the tampered and codeword-edge cases, recomputes both layers' leaves from the seed to the known-answer roots, matches the README's published codeword count [z^106](1+z+z^2+z^3)^58 = 323504418562481994618807509487594 exactly, and counts key generation at 13,434,881 calls / 13,893,633 permutations, the permutation figure equal to the unit to the bound proved in EthLib's own Proofs/Xmss/Cost.lean. 30 of 30 checks pass.",
+  "novelty": "No record on this track treats leanXMSS: of 36 ledger records, the only xmss mentions are incidental (inside a leanVM transcription and a leanSPHINCS brief), and all credited address-layout and hash-schedule work is leanSPHINCS. This audit is the first transcription of leanXMSS's address layout and verification hash-call schedule from the EthLib sources, the first conformance check of the code against its own specification draft using the independent known-answer vectors, and the first row-by-row comparison against RFC 8391, establishing that the scheme is a distinct construction sharing only the hypertree idea with the standard, with a fixed rather than message-dependent verification schedule.",
+  "prior_art": [
+    {
+      "reference": "ethereum/EthLib at 212d502f, EthLib/Cryptography/Xmss (the audited code) and Proofs/Xmss/Cost.lean",
+      "relationship": "The implementation under audit; its proved key-generation cost bound is used here as an independent cross-check and is matched to the unit by direct counting."
+    },
+    {
+      "reference": "leanVM leanXMSS specification draft at 4af2cdd, doc/lean_xmss/main.tex",
+      "relationship": "The scheme's own specification; every normative statement in it that could be turned into a computation was checked against the code, with no discrepancy found."
+    },
+    {
+      "reference": "RFC 8391, XMSS: eXtended Merkle Signature Scheme, Sections 3 to 6 and Tables 1 to 5",
+      "relationship": "The standard the scheme is named after; the comparison establishes difference, not non-compliance, since neither the code nor the note claims RFC parameter sets."
+    },
+    {
+      "reference": "Native ledger of the verified-ethereum track (36 records, read in full at survey)",
+      "relationship": "Establishes the gap: no leanXMSS record exists; credited address and schedule audits on this track cover leanSPHINCS only."
+    }
+  ],
+  "research_direction": "leanXMSS conformance audit: EthLib XMSS against its own specification and RFC 8391",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "EthLib contributors"
+        ],
+        "reference": "https://github.com/ethereum/EthLib",
+        "title": "EthLib at commit 212d502f4cdecf59985e427a7c31e5a623be5416: Cryptography/Xmss modules, tests/cryptography/xmss vectors, Proofs/Xmss/Cost.lean",
+        "relationship": "The audited implementation and its committed test vectors, including known-answer cases computed by an independent implementation.",
+        "priority_evidence": "An independent stdlib Python transcription (Keccak-256 from FIPS 202) reproduces the known-answer public parameter byte for byte, verifies the known-answer signature, and passes all 36 committed verify cases; 30 of 30 audit checks pass."
+      },
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanXMSS specification draft at 4af2cdd, doc/lean_xmss/main.tex, and RFC 8391 (IETF)",
+        "relationship": "The specification the code is audited against, and the standard it is compared with; both read in full for this audit.",
+        "priority_evidence": "Every normative statement of the draft that admits a computation was checked against the transcription; the RFC comparison is row by row against Sections 3 to 6 and Tables 1 to 5."
+      }
+    ],
+    "discovery_basis": "Primary sources only: the pinned EthLib and leanVM checkouts and the RFC 8391 text, all read on 2026-12-05. No number was trusted until the transcription reproduced the independent known-answer vectors; counts are exact arithmetic over the extracted schedules."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanxmss-conformance-audit.md",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanxmss-conformance-audit.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "contributions": "Transcribed leanXMSS from the EthLib Lean sources into an independent Python implementation (Keccak-256 from FIPS 202); reproduced the known-answer vectors and all 36 committed verify cases; extracted the address layout and the sign, verify, tree-build and key-generation hash-call schedules; computed the exact codeword count; performed the row-by-row RFC 8391 comparison; wrote the note. An agent session performed the computation and drafting under the contributor's direction."
+  },
+  "limitations": "A full key generation (13.4 million hash calls) and a full signing search (an expected 2^20 grinding trials plus a tree build) were not re-executed in pure Python; every operation they consist of is individually pinned by the known-answer and test-case reproductions, and their counts are exact and corroborated by EthLib's proved cost bound, with the grinding loop itself exercised only at small scale. The RFC 8391 Table 3 and 5 counts follow a convention (F and H calls, BDS worst case) that cannot be reconciled term by term with a per-operation count, so the RFC-side verification estimate of roughly 1,800 underlying evaluations is indicative. The audit covers the scheme layer (parameters, addresses, serialization, schedules), not EthLib's Keccak implementation beyond the canonical vectors and committed cases, and not the security proofs in Proofs/Xmss/. Nothing here is a security claim about leanXMSS."
+}

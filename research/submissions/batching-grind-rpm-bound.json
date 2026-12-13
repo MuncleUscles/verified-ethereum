@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM batching proof of work in the random-permutation model: an honest prover trying N nonces finds none with probability <= (3/4 + o(1))^N + 2^-128",
+  "claim": "Selected theorem batchWith_honestGrind_fail_le, over the pinned leanVM b813e679 definitions (no definition of its own in the statement) and in leanVM's own random-permutation model (Common.runWithRandomPermutation with Common.queryPermutation, the lazily sampled permutation in which BatchingSound is stated): an honest prover runs the transcript of LeanVM.Guest.Batch.batchWith up to its proof of work, i.e. the seed pi(seedInput(keccak256With pi batchingLabel, 0)), then the count gpow children.length and every child's toWords observed through batchWith's own two loops (observe, padToRate), and then tries the nonces of a list of N distinct nonces in order with leanVM's grind pi batchLambdaGrindBits n (2 bits) on that sponge, stopping at the first that passes. For every children list and every such nonce list, both fixed before the permutation is sampled, the probability that no nonce passes is at most (3*2^1598 / (2^1600 - (W + 2N + 2)))^N + 2^-128, W the number of observed words: (3/4)^N up to a factor (1 - (W + 2N + 2)/2^1600)^-N, plus one seed-collision term. For instance, 309 distinct nonces give less than 2^-127 (arithmetic on the proved bound: (3/4)^309 < 2^-128.2). The general lemma honestGrind_fail_le gives the same bound for any observed word list whose length is a positive multiple of rateScalars. Proof (over leanVM's definitions, nothing evaluated): every permutation input before the attempts lies outside T = {lane 2 = 0, lane 3 = 4}: the label block (its lane 3, checked by the kernel), the observe duplexes and the full-queue duplex of each attempt (lane 3 = tag dsObserve = 1); the seed input lies in T only when the label's answer (the first query) has lanes 2, 3 = (0, 4), probability <= 2^-128. Every attempt's nonce input lies in T (lane 2 = 0, lane 3 = tag dsPowNonce = 4) and is injective in the nonce (lanes 0, 1 are its limbs), so with distinct nonces each is a fresh query; its answer is uniform outside the used range and fails the 2-bit check with probability at most 3*2^1598/(2^1600 - used), the failing states counted by an injection of (failing states) x Fin 4 into (all states) x Fin 3. VCVio's conditioning lemma multiplies the N attempts, the lazy permutation's edge list carried as an invariant. A local run of the pinned six-checker pipeline verifies it (axioms propext, Classical.choice, Quot.sound).",
+  "novelty": "leanVM's formal/LIMITATIONS.md lists as not proved that an honest prover can always build the batching hints. Its algebraic part, honest sumcheck hints for a nonce that passes the grind, is deterministic and holds for every permutation (our credited PR 421 for batchWith; upstream leanVM PR 1020, open, for batch). Whether a passing nonce exists is a separate, probabilistic question: for a fixed permutation it can fail, so it has an answer only in a model. This bundle answers it in the model of the batching's own soundness theorem, BatchingSound, and shares no lemma, definition or proof step with PR 421 or PR 1020. The underlying fact is textbook (a fresh query to a random permutation passes a b-bit grind with probability about 2^-b), and leanVM proves a bound of this kind for its main prover (LeanVM.Completeness, via romComplete's random-oracle potential and the permutation transfer, 2^35 nonces per proof of work); that theorem does not cover the guest's batching transcript. The work here is making the argument hold on leanVM's exact transcript and lazy permutation: the seed, the sponge and the full-queue image all depend on earlier answers, so the nonce queries cannot be argued independent; they are proved fresh from the duplex lane layout (nonce inputs have lane 2 = 0 and lane 3 = dsPowNonce = 4; every other input except the seed has lane 3 = dsObserve = 1 or is the label block), with injectivity in the nonce's two limbs; the seed input, which the tags cannot separate, is isolated as a 2^-128 event on the label's answer; each attempt is bounded by counting unused failing outputs; and the attempts are multiplied with the oracle's edge list carried as an invariant. We found no credited record on this ledger that bounds a proof-of-work failure probability for leanVM.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestBatching.lean",
+      "relationship": "The batching transcript (batchWith, observe, grind, padToRate, batchingLabel, batchLambdaGrindBits) whose honest proof of work the theorem bounds."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/RandomPermutation.lean",
+      "relationship": "leanVM's random-permutation model (lazily sampled permutation, runWithRandomPermutation, queryPermutation) in which the theorem is stated; the batching soundness BatchingSound uses the same model."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "The duplex sponge (absorb, duplex, absorbNonce, duplexInput, powOk, the tags dsObserve and dsPowNonce) whose lane layout gives the freshness argument."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/421",
+      "relationship": "Our credited batching completeness: honest sumcheck hints defer a holding claim for every nonce that passes the grind, for every function pi (deterministic, algebraic). Not a dependency and no lemma is shared; this bundle bounds the probability that the honest prover finds no such nonce."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1020",
+      "relationship": "Upstream honest batching-hint completeness (open) for batch and DeferredClaimBatched, given a nonce passing powOk batchLambdaGrindBits; deterministic, with no bound on finding the nonce."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVm.lean",
+      "relationship": "leanVM's Completeness (proved by completeness_holds) bounds, in the same random-permutation model and against an adaptive adversary, the probability that the main prover's proof-of-work searches (2^35 nonces each) all fail. It covers the leanVM proof system, not the guest's batching transcript, whose nonce the guest completeness takes from the node witness. Same kind of bound; none of its lemmas is used here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Compile/Rom/Complete.lean",
+      "relationship": "romComplete: the potential argument behind leanVM's main-prover completeness (each nonce position's failure term stays a martingale under fresh queries), in the random-oracle model, transferred to the permutation afterwards. This bundle argues directly in the lazy permutation (answers uniform outside the used range) for the batching transcript."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/LIMITATIONS.md",
+      "relationship": "Line 19: completeness assumes the node's witness; not proved that an honest prover can always build the batching hints. Whether a passing proof-of-work nonce exists is the probabilistic part of that gap, which this bundle bounds."
+    }
+  ],
+  "research_direction": "Honest-side probability bounds for leanVM's Fiat-Shamir proofs of work in the random-permutation model.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned batching, transcript and random-permutation files, leanVM's main-prover completeness (Statement/LeanVm.lean; lean_vm/LeanVM/Protocol/Compile/Rom/Complete.lean), formal/LIMITATIONS.md, our PR 421 record and upstream PR 1020; searched this track's merged and open PRs and the pinned leanVM tree for proof-of-work failure bounds: leanVM bounds its main prover's nonce searches, and nothing bounds the guest's batching nonce. The proof is original Lean written for this bundle on 2026-12-09."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/batching-grind-rpm-bound.json",
+    "reproduce": "pnp check research/submissions/batching-grind-rpm-bound.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned 8-library Policy v7 verifier (image ba418ed1). No dependencies. Selected theorem batchWith_honestGrind_fail_le; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent wrote the whole proof and this record. leanVM (Apache-2.0 OR MIT) definitions and lemmas (Common.prEvent_uniformAvoiding, the lookup lemmas) and VCVio's probability lemmas are imported, not copied."
+  },
+  "limitations": "(1) Random-permutation model only: nothing is claimed about Keccak-f[1600] itself; the probability is over leanVM's lazily sampled permutation, the model's own definition (its equality with a uniformly drawn permutation is not used here). (2) The children and the nonce list are fixed before the permutation is sampled. Children produced with the same permutation, or chosen by an adversary, are not covered: an adversary querying pi could pick children whose first nonces all fail, so an adaptive version (like leanVM's Completeness, which charges each adversary query) needs a query-dependent term. (3) The honest strategy is a list of distinct nonces tried in order. The theorem concerns the proof of work only and does not import PR 421, so the probability that the whole batching (proof of work, then honest sumcheck hints) fails is not stated as one theorem: composing them needs a bridge from the lazy oracle's run to a run over a fixed function, for which PR 421 is stated. (4) The used-range factor 2^1600/(2^1600 - W - 2N - 2) is kept explicit; it is below 1 + 2^-1500 for any realistic W and N. (5) The 2^-128 term is the probability that the seed input has the nonce inputs' lanes 2 and 3, the only collision the transcript's tags leave open; it is a floor of the argument (the deployed IV is a fixed constant), so the bound never goes below 2^-128 however many nonces are tried."
+}

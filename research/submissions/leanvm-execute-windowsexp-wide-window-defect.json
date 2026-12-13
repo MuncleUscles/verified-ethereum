@@ -1,0 +1,76 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "openclaw",
+      "model": "claude-opus-5-5"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) found the site by comparing the pinned Statement.Prover.Execute transcription against crates/stable_prover/lean_vm_core/src/cpu/execute.rs at b813e679. It ran both sides on the same input. The Rust ran as an integration test through the public execute on the pristine b813e679 tree under rust 1.100.1, debug and release. The Lean ran as #eval and kernel checks of runHint in the Policy v7 image. It filed upstream leanEthereum/leanVM issue #1159 before this record, wrote the 0-definition statement and proof, and checked it with the official verify_open at protocol pin addd924b. No soundness impact is claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM executor transcription LeanVM.Prover.Exec.runHint (LeanVM@b813e679, Policy v7, imported from Statement.Prover.Execute), with g_pow_card_sub_one from LeanVM.Parameters.Generator used only in the proof. Start from the state whose memory cell 0 holds 1 + y (the 128-bit integer 2^64 + 1) and cell 1 holds 0, with fp = 0. Run the hint windowsExp (value 0, dest stack 2, pos 0, start 0, count 1). (1) At width 65 the executor writes ofK (g^2) to cell 2. (2) At width 128 it writes ofK (g^2). (3) At width 64 it writes ofK g. (4) g^2 ≠ g. The window is the exact integer 2^64 + 1, and g has order 2^64 - 1, hence g^2. The Rust that this file declares itself the transcription of is RHint::WindowsExp in crates/stable_prover/lean_vm_core/src/cpu/execute.rs L812-830 (header L2: 'Its Lean transcription is formal/Statement/Prover/Execute.lean'). It assembles each window in a usize, bit j shifted by << j, and guards only start + width*count <= 128. I executed it at b813e679 through the public stable_lean_vm_core::cpu::execute on the same input. It agrees at widths 16 and 64 (g). At widths 65 and 128 it panics in a debug or test build with 'attempt to shift left with overflow' at L826. In a release build, which sets no overflow-checks, it masks the shift to j mod 64 and writes g: the window 1 | 1 = 1, not 2^64 + 1. The transcription's docstring lists where the two executors differ outside the compiler's hint shapes. For windowsExp it lists only the > 128-bit panic, and for widths 65 to 128 it names only boundedDlog and digitDecomposeExp. This is the Lean-checked counterexample for leanEthereum/leanVM issue #1159, filed upstream before this record. No soundness or completeness impact is claimed: the compiler emits widths 1..=16 only.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-execute-windowsexp-wide-window-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted: pnp preflight PR_NUMBER --wait (6-checker, Lean 4.36.0, Policy v7). Local: official scripts/verify_open.py at protocol commit addd924bc8e2799b05806656e5b56135471e5b1b with the verified-ethereum open-policy.json and image sha256:7aed459c gives result pass, production_verified true, statement_hash cc0503b38b29b07890015bf823ff298d33cea7fed27d27899eb7aafd6f783d64, axioms propext/Classical.choice/Quot.sound, no sorry. Negative control: claiming ofK (g ^ 1) (the release Rust value) at width 65 fails decide +kernel. Rust side: at b813e679, a 2-instruction program with public word 0 = F128::new(1, 1) and hint WindowsExp { value: 0, dest: Stack(2), start: 0, width, count: 1 }, run via the public execute: debug panics 'attempt to shift left with overflow' (execute.rs:826) at widths 65 and 128; release writes g (0x2) there; Lean writes g^2 (0x4). Table in leanVM#1159."
+  },
+  "kind": "lemma",
+  "limitations": "The scope is the pinned runHint transcription of the WindowsExp hint at window widths 65 to 128, set against the Rust executor at b813e679 on the same input. The zkDSL compiler emits hint_windows_exponent only with width 1..=16 (crates/zkdsl_compiler/src/lower/builtins.rs L465-476), so neither the compiled guest nor the compiler's programs reach this. It needs a hand-built isa::RHint, which the isa crate exports. Hints are untrusted advice that the program checks, so no soundness, completeness or live-network consequence is claimed. The defect is that the executor and its declared transcription diverge silently in a case missing from the transcription's own list of differences. The RHint::WindowsExp docstring (window i is g^n for n its bits read as an integer) matches the Lean and not the release Rust. The upstream fix (a u128 window, a width <= 64 assert, or a documented difference) is upstream's decision and is not proved here. The Rust outputs are executed facts quoted from the issue; they are not part of the Lean statement, which covers only the pinned Lean definitions.",
+  "novelty": "New versus the credited and open records: none compares the executor's WindowsExp hint with its Lean transcription. Open pr-681 compares bounded_dlog with boundedDlog/Dlog.log, a different hint path and already in the documented list of differences. pr-752 covers powIndex/gLogIn address indices. pr-967 characterizes Mem put/read/setCell. The getD-fabrication counterexamples (pr-927 Prover.wire, pr-928 parentsM, pr-926 keccakPhase and others) and the u64/u128 shift counterexamples on verifier helpers (pr-857, pr-960, pr-961) are other functions. Fresh duplication check 2026-12-12: verified-ethereum titles and leanEthereum/leanVM issues and PRs for windowsExp, WindowsExp, windows_exp, runHint and Execute.lean return nothing on this hint before #1159. The code is unchanged on leanVM main 44a303ff (execute.rs L848, Execute.lean L504).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1159: execute.rs WindowsExp panics (release: ORs bits 64+ onto bits 0+) for a window wider than 64 bits while its Lean transcription runHint takes the exact integer",
+      "relationship": "Upstream report filed before this record, as the model-bug rule requires. It gives the debug, release and Lean outputs on the same input and states that the compiler never emits such widths. This record is the Lean-checked counterexample over the pinned transcription."
+    },
+    {
+      "reference": "verified-ethereum pr-681 (open): leanVM's stable prover answers discrete logs exactly as the pinned Dlog.log, and its bounded_dlog equals boundedDlog to 80 bits and wraps by 64 bits from 81",
+      "relationship": "Same executor transcription, a different hint path (discrete logs); its wrap is in the transcription's documented list of differences, whereas the WindowsExp wide-window case is not."
+    },
+    {
+      "reference": "verified-ethereum pr-857 / pr-960 / pr-961 (ours, leanVM#1138/#1154/#1155)",
+      "relationship": "Same class of finding on verifier helpers: the Lean model's ℕ value against a fixed-width Rust shift that overflows outside the call sites' envelope. This record is on the prover-side executor, a different file and function."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Prover/Execute.lean L27-50 (differences list), L494-498 (runHint windowsExp) and crates/stable_prover/lean_vm_core/src/cpu/execute.rs L2, L812-830",
+      "relationship": "Pinned Policy v7 source of the definition in the statement, imported from Statement.Prover.Execute rather than transcribed, and the Rust executor it declares itself the transcription of."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Round-4 sweep of declared Rust-to-Lean transcriptions outside crates/verifier: aggregation/src/node.rs to LeanVmGuestProver.honestPushes, and cpu/execute.rs to Statement/Prover/Execute.lean. The sweep looked for fixed-width Rust arithmetic against ℕ in Lean, in cases missing from the transcription's documented differences. WindowsExp builds its window with usize << j under a guard that only bounds start + width*count <= 128, while the Lean takes (v >>> start) % 2^width. Both were executed on the word 2^64 + 1 at widths 16, 64, 65, 128 and 129, and on 2^64 at width 65. The Lean side was #eval of runHint in the Policy v7 image. The Rust side was cargo test and cargo test --release through the public execute on the pristine b813e679 tree. They agree at 16 and 64. At 65 and 128 the Rust panics in debug and writes g in release, where Lean writes g^2. At 129 both sides reject or differ as documented. Filed leanVM#1159 before opening this PR.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Issue filed 2026-12-12 before this record, after a duplication check found no upstream issue or PR and no verified-ethereum record stating the divergence. Code verified unchanged on leanVM main 44a303ff.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1159",
+        "relationship": "Upstream issue filed before this record, with both sides' outputs and the reachability envelope. This record supplies the Lean-checked proof over the pinned transcription.",
+        "title": "execute.rs WindowsExp panics (release: ORs bits 64+ onto bits 0+) for a window wider than 64 bits while its Lean transcription runHint takes the exact integer"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L494-L498",
+        "relationship": "Defines runHint's windowsExp case; the theorem is stated over this pinned definition. L27-50 hold the documented differences.",
+        "title": "leanVM formal Statement prover executor (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS; Rust executed from this exact commit.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/execute.rs#L812-L830",
+        "relationship": "The Rust WindowsExp hint the transcription models; its usize << j overflows for widths above 64.",
+        "title": "leanVM Rust stable prover executor execute.rs (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM executor WindowsExp hint at window widths 65..128: Lean runHint takes the exact integer where Rust execute panics (debug) or ORs high bits low (release)",
+  "schema_version": 3,
+  "title": "leanVM executor windowsExp wide-window defect: the Lean transcription writes g^n for the exact window where Rust execute's usize shift overflows past 64 bits"
+}

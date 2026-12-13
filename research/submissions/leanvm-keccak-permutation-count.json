@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Keccak-256 permutations(len) = len/136 + 1 is the exact permutation count of hash and of the streaming Hasher for every split",
+  "claim": "A checked refinement of the cost function leanVM's Rust (d3228718) budgets its post-quantum verification by, built on the credited streaming hasher record pr-111 (Hs.streaming_hash) and reusing its transcription of crates/keccak256/src/lib.rs. Added here: permutations (L28-32: len / RATE + 1, 'one per block, the last holding the padding'), which crates/lean_xmss/src/hash.rs blocks (L81-85) returns as the cost of one tweakable hash and crates/lean_sphincs/src/lib.rs VERIFY_PERMUTATIONS (L167-174) sums over one verification. Keccak-f[1600] is any f that reads and writes only the 25 lanes; its calls are counted by a ghost lane, counted f applying f to lanes 0..25 and adding one to lane 25, which no sponge step reads. The selected theorem Pc.permutation_count proves, for every such f: (1) counting does not change hash, and the streaming hasher with the counter returns hash of the whole message; (2) hash of len bytes calls the permutation exactly permutations(len) times; (3) for every split of a message of len bytes into update calls, the Hasher calls it len / 136 times during the updates and permutations(len) times in all with finalize, so the cost does not depend on the split; (4) hence prefixed_hasher(prefix, address), update(payload), finalize costs exactly permutations(|prefix| + |address| + |payload|), the value lean_xmss blocks returns with PUBLIC_PARAM_LEN + ADDRESS_LEN + payload.",
+  "novelty": "Extends the contributor's credited record pr-111-b6bfe2b51cd0-7794d81b8697, which proves the hasher's digest but says nothing about how many permutations it spends. No record proves permutations exact. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for permutations(, VERIFY_PERMUTATIONS and len / RATE: the wave2 conformance audit recomputes VERIFY_PERMUTATIONS numerically from the formula and pr-60 counts permutations of wire unpruning with its own formula; neither proves that the formula is the number of calls the Rust hash makes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "permutations transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/hash.rs",
+      "relationship": "blocks, whose value clause 4 justifies."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/lib.rs",
+      "relationship": "VERIFY_PERMUTATIONS, a sum of permutations terms that clause 2 and 3 make exact per hash."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/111",
+      "relationship": "The contributor's credited streaming hasher record this one depends on."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's Keccak-256 permutation cost function against the sponge it counts",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+        "title": "leanVM keccak256 lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "After the streaming hasher record, followed where its cost is budgeted: leanXMSS and leanSPHINCS size their verification by permutations(len); stated that it is the exact count for one-shot and streaming hashing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-permutation-count.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-keccak-permutation-count.json --lean. Axioms: propext, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-111-b6bfe2b51cd0-7794d81b8697",
+      "use": "Reuses the credited transcription of the keccak256 sponge and streaming Hasher (absorb, chunks, hash, update, finalize, prefixed_hasher) and its theorem streaming_hash for clause 1.",
+      "importance": "The count is stated about the exact hash and Hasher that record transcribes and proves equal; without it the transcription and the streaming invariant would be repeated."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. keccak_f is abstract, only required to read and write the 25 lanes; the count is of calls in this model, and the batched hash_many and the vector backends are not treated. VERIFY_PERMUTATIONS itself is not recomputed, and its non-hash terms (chain steps) are not treated; only that each permutations term is the exact cost of the hash it names. Lanes are naturals and the u64 bound is not tracked."
+}

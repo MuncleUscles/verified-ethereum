@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust field arithmetic (field.rs: clmul, reduce, and K's and E's product, square, inverse, Frobenius and pow) equals the imported BF64 and Ext",
+  "claim": "One Lean theorem, Fa.result, for leanVM at commit b813e679 (the commit this track pins), importing Statement.Field, with no dependency and no hypothesis. The Rust verifier's field arithmetic (crates/verifier/src/field.rs L10-208), transcribed by hand on machine words (u64 as UInt64, u128 as BitVec 128), equals the fields the specification imports unchanged: K = CompPoly's BF64 and E = Ext eParams (formal/Statement/Field.lean). For all inputs:\n\n1. clmul (L25-29, on clmul_low L10-22: sixteen wrapping integer multiplications of masked operands) equals CompPoly's carryLessMul at 128 bits; spread (L32-40) equals the carry-less square; reduce (L43-49) equals BF64.reduce.\n2. K, a limb read by K.ofLane: the sum (XOR), the product (base_mul L51-53), K::square (L70-72) and K::inv (L75-92) equal +, *, x * x and x⁻¹ of K.\n3. E, limbs (c0, c1) read as E.ofLimbs (K.ofLane c0) (K.ofLane c1): the sum, the Karatsuba product (L192-201), the product by a K (L203-208), E::square (L142-146) and E::inv (L166-170) equal +, *, x * x and x⁻¹ of E; E::frobenius (L149-151) equals x ^ (2^64); E::pow (L153-163) equals x ^ n for every u64 n, and its while loop has n = 0 after 64 passes.\n\nThe track objective lists the GF(2^64)/GF(2^128) binary-tower arithmetic, and every routine of the Rust verifier computes through it. Credited conformance results for the verifier take the Rust arithmetic to be the imported fields'; this theorem proves that step.",
+  "novelty": "New:\n1. The Rust clmul_low, clmul, spread and reduce against CompPoly's carryLessMul and BF64.reduce, the definitions inside the imported product, on machine words; the carry argument of clmul_low is proved over polynomials.\n2. Each operation of the Rust K and E as an equation with the imported operation, in one bundle with no dependency. Apart from Scaled::mul in my pr-607 (a window-table product by a fixed r), no credited bundle states the product, square or power of either field against the imported fields.\n3. E::frobenius as the power 2^64 of the imported E.\n\nProved again (the Rust arithmetic is unchanged since the previously pinned commit d3228718; no proof text is reused):\n- pr-137: clmul_low, clmul and reduce equal the crate's test reference, on natural numbers over its own definitions.\n- pr-165: the K::inv chain is x^(2^64-2) in an abstract field. pr-225: K and E arithmetic over abstract fields, with clmul assumed exact.\n- pr-515 and pr-567, on those three: the words of E::inv in the pinned E, on natural numbers. The inverse here is that result again; the other operations are not stated there.\n- pr-457: frobenius is the 64-fold square, over an abstract field.\nMy credited pr-607 (Scaled against the same E) is a separate result: other routines, proved from window tables without the carry-less product.\n\nDifferences found, each proved harmless: the Rust K::inv chain is not CompPoly's; reduce folds once with a spill where BF64.reduce folds twice; E::inv goes through the norm where Ext's inverse is x^(2^128-2).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: clmul_low L10-22, clmul L25-29, spread L32-40, reduce L43-49, base_mul L51-53, K::square L70-72, K::inv L75-92, K's Add and Mul L95-108, times_x L118-120, E::square L142-146, E::frobenius L149-151, E::pow L153-163, E::inv L166-170, From<K> L173-177, E's Add L179-184, Mul L192-201 and Mul<K> L203-208."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Field.lean",
+      "relationship": "The specification, imported: K (L38), g (L50), eParams (L56), E (L80), ofK (L83), E.ofLimbs (L89), K.ofLane (L99), over CompPoly's BF64 (BF64.mul, BF64.reduce, carryLessMul, toPoly) and Ext. The proof uses lemmas these modules bring: toPoly_carryLessMul, toPoly_reduce and toQuot_injective of CompPoly, and reduceWords_eq, mul_eq_mulShift, Ext.mul_eq_mulQuad and Ext.add_eq_addFast of upstream's formal/fast_fields."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/137",
+      "relationship": "Credited pr-137 (another account), commit d3228718: clmul_low, clmul, reduce and base_mul equal the crate's test reference reference_mul, on natural numbers with its own definitions and no imports. The same carry argument is proved here again against CompPoly's carryLessMul, by a different route (polynomials over the naturals evaluated at 2)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/225",
+      "relationship": "Credited pr-225 (another account), d3228718: K::square, K::inv and E's add, mul, mul by K, square, frobenius and inv over abstract fields, with clmul modelled as the exact product; it builds on credited pr-165 (another account), the K::inv chain as x^(2^64-2) in an abstract field. Here the fields are the imported ones and clmul is the Rust routine."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/567",
+      "relationship": "Credited pr-567 and pr-515 (another account), on pr-137, pr-165 and pr-225: E::inv returns the two words of the inverse in the pinned E, on natural-number words, first with clmul exact (pr-515), then with the masked product (pr-567). Their selected theorems state the inverse only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/457",
+      "relationship": "Credited pr-457 (another account), b813e679: E::frobenius equals the 64-fold schoolbook square over an abstract field of characteristic 2 with k^(2^64) = k. Here it is the power 2^64 of the imported E."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/607",
+      "relationship": "My credited pr-607: the Rust Scaled::new and Scaled::mul equal the product of the imported E. Credited pr-97 (another account) proved that table product at d3228718 over its own field presentation. Scaled is not covered here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "My credited pr-519 (the Rust verify_execution accepts exactly when the imported verifyWith does), pr-603, pr-556, pr-563 and pr-363 model a Rust field element as the element of the imported E with the same limbs and take sums and products to be E's. This bundle proves that agreement for the verifier crate's field.rs."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's GF(2^64) and GF(2^128) arithmetic against Statement.Field.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Field.lean",
+        "title": "leanVM field specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The modelling conventions in the limitations of pr-363 and pr-519; upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #609 and of the credited records, 2026-12-10."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-verifier-field-arithmetic-equals-imported-bf64-and-ext.json",
+    "reproduce": "pnp check research/submissions/rust-verifier-field-arithmetic-equals-imported-bf64-and-ext.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code, specification and the FastFields lemmas: leanEthereum contributors; BF64 and Ext: the CompPoly authors. The same arithmetic was verified before over other definitions in pr-137, pr-165, pr-225, pr-457, pr-515 and pr-567."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. u64::reverse_bits is BitVec.reverse, wrapping_mul is UInt64 multiplication, a u128 is a BitVec 128. The while loop of E::pow is 64 passes of its body, where a state with n = 0 stays; the theorem proves n = 0 after them.\n\nScope. Not covered: Scaled (my credited pr-607), to_bytes, the Sum and Product impls, powers, and the field of crates/primitives. The credited verifier results are not restated here without their convention; that takes later bundles. No claim about timing."
+}

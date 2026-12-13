@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8052's Keccak-PRNG pseudo-code resets its counter in every extract: the hash-to-point as written returns a constant polynomial or never returns",
+  "claim": "A Lean model of the draft text of EIP-8052 (ethereum/EIPs master 430e1563; the file is unchanged since 87b06609): the Keccak-PRNG (L152-175) and FALCON_HASH_TO_POINT_KECCAKPRNG (L215-249). It is a theorem about the pseudo-code as written, not about client code. The authors' implementation (ZKNoxHQ/ETHFALCON 5d60fa17) keeps a running counter and a read offset and is not affected, and the text itself says the construction still has to be defined (L367). The text: KeccakPRNG_extract(state, length) begins with 'output = []' and 'counter = 0' (L166-167) and appends Keccak256(state || counter) until it has length bytes. The sampling loop calls 't = KeccakPRNG_extract(2)' once per pass (L243-247), keeps t mod q when t < 61445, and stops at 512 kept values. The model: B i stands for Keccak256(state || i) and is any function with 32-byte values, so every statement holds for every Keccak256, state and counter encoding. The reading w of two bytes as a number is arbitrary. The loop is run pass by pass, and 'returns c' means that some number of passes ends with 512 coefficients. Prng.result proves: (1) Reset: extract as written returns the same bytes whatever the counter in memory. (2) Constant: every pass reads the same sample t, the first two bytes of Keccak256(state || 0). The loop returns exactly when t < 61445, and then returns the polynomial whose 512 coefficients all equal t mod q. When t >= 61445 no number of passes returns. So at most 12289 challenges exist instead of 12289^512, and for 4091 of the 65536 values of t the precompile has no output. (3) Forge: on a challenge with all coefficients v, FALCON_CORE (L278-326: range checks, s1 = c - s2*h, centred squared norm; the text's strict bound or Falcon's inclusive one) accepts s2 = 0 for every public key in range exactly when v <= 257 or v >= 12032. That is 515 residues, 2575 of the 65536 values of t. The salt is chosen by whoever presents the signature, so the verifier as written would accept a key-independent signature after about 25 salts on average. This is a statement about the pseudo-code only. (4) Stream, RefReads: ZKNOX's extract (a counter and the unread bytes of the last block) returns consecutive segments of the stream Keccak256(state||0) || Keccak256(state||1) || ..., and with it pass j reads bytes 2j and 2j+1: sixteen samples per block. (5) Separate: on a concrete toy block sequence both loops return, and coefficient 1 is 1 as written and 515 with ZKNOX's extract, so the two readings are different functions. Also proved in the bundle, outside the selected statement: the literal while-loop of extract equals the closed form the model uses. Checked locally in a companion file that is not part of the bundle: the loop returns at most one polynomial for any XOF, and deleting L167 alone gives a third function (one sample per block: about 547 Keccak calls per hash, where the EIP's gas rationale counts 35 at L413).",
+  "novelty": "The proofs are short. The contribution is a line-referenced transcription, a pass-by-pass loop semantics with an exact termination criterion, and the exact consequence for the verification equation. Not found upstream (searched 2026-12-07): the ethereum/EIPs pull requests that touch EIP-8052 (#10560, #11027, #11220, #11225, #11231, #11270 merged; #11033 open) and their review comments do not mention the counter. #11270 changed extract(16) to extract(2) in this same loop and left L167 as it is. ZKNoxHQ/ETHFALCON's issues (#41 asked for a specification of the Keccak-CTR PRNG and was closed on 2025-08-04; #45) and the Ethereum Magicians thread 25860 (9 posts) do not mention it either. On this track: 343 pull requests searched by title, and their text for Keccak-PRNG, hash-to-point and 8052: none on EIP-8052's hash-to-point. Our own #285 (same contributor, claimed, in review) covers FALCON_CORE's strict norm bound and EIP-8051's tr; its limitations mention this reset as seen but not proved. This record does not depend on #285. Checked by our own scripts, not in the theorem: (a) all 100 signatures of the EIP's asset kat_ethfalcon512.rsp verify with state = Keccak256(message || salt), an 8-byte big-endian counter, the stream reading and big-endian samples, and none verifies with the order of L241 (r + message), which ZKNOX's code has used since 625d462a (2026-02-05): the asset predates that change. None verifies under the literal reading. (b) kat_HASHTOPOINT_512.rsp matches SHAKE256(salt || message) on all 100 records. (c) The stream reading costs 35.5 Keccak calls per hash on these records, the figure of L413.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8052.md",
+      "relationship": "Specification transcribed (CC0): Keccak-PRNG pseudo-code (L154-173, with 'counter = 0' at L167), the sampling loop (L239-248), FALCON_CORE (L278-326), the range checks (L253, L341-342), the sentence that the construction must still define counter width and endianness (L367), the gas rationale (L413). File blob b9098d57, last changed in 87b06609 (2026-02-17), identical at master 430e1563 (2026-12-07)."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHFALCON/tree/5d60fa17f98fc1ca5f1791d9145c5d81a18b6152",
+      "relationship": "The EIP authors' implementation, read not run. pythonref/keccak_prng.py L42-105: state = Keccak256(input), block i = Keccak256(state || 8-byte big-endian i), a persistent counter (L103) and an output buffer with a read position (L68-78, L91-100). pythonref/falcon.py L228-256 reads two bytes per sample, big-endian. src/ZKNOX_HashToPoint.sol L23-59 takes sixteen big-endian 16-bit samples from each 32-byte block and increments the counter once per block. doc/specification.md L162-170 describes the same. Stream and RefReads model this."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/11270",
+      "relationship": "Merged 2026-02-06: 'Correct XOF extract usage' changed SHAKE256_extract(16) and KeccakPRNG_extract(16) to (2) in the two sampling loops. It did not touch 'counter = 0' in KeccakPRNG_extract. The closest earlier correction to these lines."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/285",
+      "relationship": "Our earlier record on the same EIP (claimed, in review): FALCON_CORE's strict norm bound against Falcon's inclusive one, and EIP-8051's 32-byte tr. Its conventions are reused (model of FALCON_CORE with the product as a parameter, line-referenced docstrings). Its limitations name the counter reset as seen and not proved. A lemma there shows that s2 = 0 has a valid compressed encoding in the EIP's 626-byte field. No formal dependency."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHFALCON/issues/41",
+      "relationship": "'add a specification for the Keccak-CTR PRNG' (opened and closed 2025-08-04): the implementers noted that the PRNG, taken from zhenfeizhang/falcon-go's keccak_prng.c, had no written specification. doc/specification.md was the result; the EIP's pseudo-code does not match it."
+    },
+    {
+      "reference": "https://ethereum-magicians.org/t/eip-8052-precompile-for-falcon-support/25860",
+      "relationship": "EIP-8052's discussion thread (9 posts read from a saved copy). Post 2 offers Keccak-CTR test vectors with fixed encoding rules; post 3 announces a Rust precompile in which the Keccak-PRNG variant 'is not implemented yet'. Nobody mentions the counter reset."
+    }
+  ],
+  "research_direction": "Conformance of the EIP-8052 Falcon precompile draft: does the normative pseudo-code define the function its reference implementation computes?",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8052.md",
+        "title": "EIP-8052: Precompile for Falcon support (draft), master",
+        "authors": [
+          "Renaud Dubois",
+          "Simon Masson",
+          "Antonio Sanso",
+          "Marius van der Wijden",
+          "Kevaundray Wedderburn",
+          "Zhenfei Zhang",
+          "Nicolas Consigny"
+        ],
+        "relationship": "Pseudo-code transcribed into Lean definitions with line citations; CC0.",
+        "priority_evidence": "File blob b9098d57a8d0dbe496e96448150b2af2ebe6d996 (git), last changed in 87b06609 (2026-02-17); compared with the live master on 2026-12-07."
+      },
+      {
+        "reference": "https://github.com/ZKNoxHQ/ETHFALCON/tree/5d60fa17f98fc1ca5f1791d9145c5d81a18b6152",
+        "title": "ZKNoxHQ/ETHFALCON at 5d60fa17 (2026-11-23): pythonref/keccak_prng.py, pythonref/falcon.py, src/ZKNOX_HashToPoint.sol, doc/specification.md",
+        "authors": [
+          "ZKNOX (Renaud Dubois, Simon Masson and contributors)"
+        ],
+        "relationship": "The reference implementation the EIP names (L481); its extract is modelled as extractRef. keccak_prng.py credits zhenfeizhang/falcon-go's keccak_prng.c, which we did not read.",
+        "priority_evidence": "Commit 5d60fa17f98fc1ca5f1791d9145c5d81a18b6152; the salt-then-message order dates from 625d462a (2026-02-05)."
+      }
+    ],
+    "discovery_basis": "Read EIP-8052 at master line by line against the authors' implementation while preparing #285, and noticed that extract resets its counter. For this record the lines were re-read against the live file, the review history of every pull request touching the file was searched, ZKNOX's Python, Solidity and C PRNG were read, and the EIP's test-vector assets were recomputed with a pure-Python Keccak-256 written for the purpose (scripts kat_check.py, kat_eth.py, illustrate.py in the work directory)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8052-keccak-prng-counter-reset.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/eip8052-keccak-prng-counter-reset.json, then the hosted six-checker preflight for Prng.result. Locally, Lean 4.36.0 compiles the bundle, assembled as lean/full_lean/bundle.py does (import Init only; no Mathlib imports), with no warnings, and #print axioms B_74be03954a5fa5245fee834a8b291b5317720e72be53cc7be285b7f8a0842703.Prng.result reports [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB00a3a3D2B40F9aD70FA58cE7c1Fd5df701BA138",
+    "contributions": "Prepared by Claude sessions (AI agent sessions run by the contributor). A scouting session read EIP-8052 and the ZKNOX repository and noticed the counter reset. An orchestrating session re-read the lines and set the shape of the theorem. A prover session (Claude Fable 5.2) compared the text with the live file, read the reference implementation, recomputed the EIP's test vectors with its own scripts, wrote the Lean model and proofs, and compiled the bundle. The contributor (GitHub akrusz) chose the direction and approves submission. The EIP text is its authors' (CC0); the PRNG is Zhenfei Zhang's and ZKNOX's design."
+  },
+  "limitations": "A model of draft pseudo-code, not of client code, and of a part the draft itself marks as unfinished (L367). 'As written' means that L167 runs in every call. The state is the one flip defines (L161-163), although the hash-to-point pseudo-code never calls flip and calls extract with one argument where two are declared (L244, L165); the statements hold for every state, so they do not depend on that. Keccak256 is abstract: nothing is claimed about real Keccak256 values. extractEIP is the closed form of the while loop for 32-byte blocks; the lemma loop_extract, outside the selected statement, proves it equal to the literal loop. 'Never returns' means that no number of passes ends with 512 coefficients. Forge covers FALCON_CORE's arithmetic and range checks. The product is a parameter assumed to send a zero s2 to zero, as polynomial multiplication does. Not modelled: decompress, the 14-bit packing, is_valid_signature_format (which the text does not define) and gas. That s2 = 0 has a valid 626-byte compressed encoding is a lemma of #285, not reproved here. We know of no implementation of the literal reading. ZKNOX's Solidity, Python and C keep a counter and an offset (read, not run), and the Rust precompile announced in the EIP's thread had not implemented the Keccak variant. So no deployed system is claimed to be forgeable. The finding is that the normative text does not define the function its implementations compute, and a client written from the text alone would diverge from them or not terminate. Stream models the buffer of keccak_prng.py as the unread bytes of the last block; the Solidity loop was read against it and is not modelled separately. The SHAKE256 pseudo-code (L143-148) has the same shape; there the named standard fixes the byte stream, and we did not model it. The observations about test vectors come from our scripts, not from Lean. Rendered statement size by a local mirror of the hosted renderer: 18,475 B."
+}

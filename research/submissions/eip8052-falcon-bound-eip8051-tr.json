@@ -1,0 +1,110 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8052 FALCON_CORE rejects squared norm 34034726, which Falcon accepts; EIP-8051's 32-byte tr and 20512-byte key cannot hold FIPS 204's 64-byte tr",
+  "claim": "A Lean model of two draft texts in ethereum/EIPs at master b7d5b746, EIP-8052 (Falcon precompiles) and EIP-8051 (ML-DSA precompile), set against the standards they name. It is a theorem about the texts, not a checked refinement of client code. No forgery is claimed. Falcon: EIP-8052 says FALCON_CORE with the SHAKE256 hash-to-point is 'fully compliant with the NIST standard' (L53-54) but writes the norm test strictly: L271 '||(s1,s2)||^2 < floor(beta^2)' and L326 'return total_norm < ACCEPTANCE_BOUND', with floor(beta^2) = 34034726 (L272). Falcon accepts on equality: specification v1.2, section 3.10.1 item 4 and Algorithm 16 line 6 ('<='), and the reference C (common.c: 'These bounds are _inclusive_', 'return s <= l2bound[logn]'). The model transcribes FALCON_CORE (L257-327): s1 = c - s2*h in Z_q[x]/(x^512+1) with q = 12289, centred representatives, the squared norm, the range checks of L253 and L341-342, and the test as written (coreEIP) and as Falcon has it (coreRef). The product is a parameter, instantiated by polynomial multiplication (L264) and by the pseudo-code's intt(ntt(s2) . h) (L307-312) for any transforms that fix zero. FALCON_CORE takes the challenge c as an input (L369-374), so there is a key-independent witness: s2 = 0 and c = 5833 + 104x + 4x^2 + 2x^3 + x^4. LatticeEip.result proves: (1) for every public key in range all range checks pass, coreRef accepts and coreEIP rejects; (2) coreEIP implies coreRef, and they differ exactly on valid inputs of squared norm 34034726; (3) for every public key there is such an input with s2 nonzero. A lemma in the same file, outside the selected statement, checks that s2 = 0 has a valid compressed encoding (Falcon Algorithm 18) in the EIP's 626-byte field. So a client written from the EIP text and one that wraps a Falcon library answer differently on the same precompile input: a consensus divergence and a conformance defect in the draft. ZKNOX's Solidity has been inclusive since c8fe3f10 (2026-08-21), and its regression test uses this challenge; the EIP text was not changed, and a Rust precompile written from the draft (mindlapse/revm 863cca53) is strict. ML-DSA: EIP-8051 stores tr 'with 32 bytes' (L71) in a 20512-byte expanded key, 16384 + 32 + 4096 (L70-74, L162, L183), computes mu = shake_256(tr + message) (L110) and claims FIPS 204 compliance (L25). FIPS 204 has tr = H(pk, 64). The theorem states: (4) the EIP's sizes sum to 20512 and a 64-byte tr gives 20544 (the EIP's own mldsa_nist.rsp has 2560-byte private keys, which hold a 64-byte tr); (5) mu computed from a 32-byte field equals FIPS 204's mu only at a collision of the hash, because the inputs differ in length; (6) however a 64-byte tr is stored in 32 bytes, two values share the stored field, and a verifier that computes mu from the field and the message is wrong for one of them wherever FIPS 204's mu separates them. This is a specification defect, not an attack: the NIST-compliant variant cannot be implemented as written.",
+  "novelty": "The proofs are short; the contribution is the transcription and a checked, line-referenced statement of two places where the precompile drafts depart from the standards they cite. Known before this work: ZKNOX changed its own Solidity verifier from a strict to an inclusive bound (ETHFALCON c8fe3f10, 2026-08-21), and the witness challenge is the one in its regression test (test/norm_bound.t.sol L19-24); ZKNOX's key-preparation script already requires a 64-byte tr. Not found anywhere: a statement that EIP-8052's text (L271, L326) still has the strict test, or that EIP-8051's 32-byte tr and 20512 total contradict FIPS 204. Searched on 2026-12-06: ethereum/EIPs pull requests that mention EIP-8052 or EIP-8051 (merged fixes such as #11270, #11231, #11040 and #10950 concern other lines; open #11033 and #11034 are grammar); both Ethereum Magicians threads (25860, 25857); and all 266 pull requests of MuncleUscles/verified-ethereum by title, with a search of their text for Falcon, ML-DSA, Dilithium, FN-DSA, lattice, 8051, 8052 and 8355. No record on this track models a lattice precompile. Added here: the witness works for every public key and for both readings of the product; the two tests differ exactly at squared norm 34034726; a boundary input with nonzero s2 exists for every key; the witness's compressed encoding passes Falcon's Decompress (a lemma outside the statement); and the ML-DSA size mismatch is stated with its consequence for mu under explicit assumptions. Already reported upstream and not claimed: ETHDILITHIUM's z-norm bound (its PR #40) and rogue expanded keys (its issue #39).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/b7d5b74681ef9605e315c39f0fa330dd8c2f0aee/EIPS/eip-8052.md",
+      "relationship": "Specification transcribed (CC0): FALCON_CORE's steps and pseudo-code (L257-327), the strict test (L271, L326), the range checks (L253, L341-342), the precompile's inputs (L369-374) and the compliance claim (L53-54). Last changed in 87b06609 (2026-02-17)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/b7d5b74681ef9605e315c39f0fa330dd8c2f0aee/EIPS/eip-8051.md",
+      "relationship": "Specification transcribed (CC0): the expanded public key's field sizes (L70-72) and total (L74, L162, L183), mu (L110), the FIPS 204 claim (L25). Its asset assets/eip-8051/mldsa_nist.rsp was read: all 100 records have 2560-byte secret keys with sk[64:128] = SHAKE256(pk, 64). Last changed in 1ccf659d (2026-02-06)."
+    },
+    {
+      "reference": "https://falcon-sign.info/falcon.pdf",
+      "relationship": "Falcon specification v1.2 (01/10/2020), the standard EIP-8052 names. Section 3.10.1 item 4 and Algorithm 16 line 6 accept when the squared norm is <= floor(beta^2); the parameter table gives 34034726; Algorithm 18 (Decompress) is transcribed for the encoding check."
+    },
+    {
+      "reference": "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf",
+      "relationship": "FIPS 204 (August 2024), the standard EIP-8051 names: tr = H(pk, 64) (Algorithm 6 line 9, Algorithm 8 line 6), mu = H(tr || M', 64) (Algorithm 8 line 7), ML-DSA-44 sizes 2560/1312/2420 (Table 2), skEncode(rho, K, tr, s1, s2, t0) (Algorithm 24)."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHFALCON/tree/5d60fa17f98fc1ca5f1791d9145c5d81a18b6152",
+      "relationship": "The EIP authors' implementation, read not run. It bundles the Falcon reference C (falcon/nistfalcon/src/common.c L308-311, L354; vrfy.c L685-731), whose bound is inclusive. Its Python reference rejects only norm > bound (pythonref/falcon.py L370). Its Solidity became inclusive in c8fe3f10 (src/ZKNOX_falcon_core.sol L133-134), with a regression test whose challenge (5833, 104, 4, 2, 1) is the witness used here (test/norm_bound.t.sol)."
+    },
+    {
+      "reference": "https://github.com/mindlapse/revm/blob/863cca536d88ceb8ada45c50d11f90b5b3c69800/crates/precompile/src/falcon/falcon_core.rs",
+      "relationship": "A Rust FALCON_CORE precompile written from the draft and announced in the EIP's discussion thread (post 3, 2026-01-24), read not run. It follows the text: L122 quotes 'return total_norm < ACCEPTANCE_BOUND' and L137 returns acc < 34_034_726. It and ZKNOX's verifier therefore disagree on the witness."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHDILITHIUM/tree/f9f4fe1d84e68304b425e054c273c276fe44ba11",
+      "relationship": "The EIP authors' ML-DSA implementation, read not run: pythonref/prepare_pk_for_deployment.py L32-33 refuses a tr that is not exactly 64 bytes and L77 computes tr = H(pk, 64), so the deployed layout is the 20544-byte one."
+    },
+    {
+      "reference": "https://ethereum-magicians.org/t/eip-8052-precompile-for-falcon-support/25860",
+      "relationship": "EIP-8052's discussion thread (9 posts read). Posts 6-7 ask how a failed norm bound should be reported (no output versus error); nobody raises strict versus inclusive. EIP-8051's thread (25857, 11 posts) does not mention the length of tr."
+    }
+  ],
+  "research_direction": "Conformance of the lattice-signature precompile drafts (EIP-8052 Falcon, EIP-8051 ML-DSA) to the Falcon specification and FIPS 204",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/b7d5b74681ef9605e315c39f0fa330dd8c2f0aee/EIPS/eip-8052.md",
+        "title": "EIP-8052: Precompile for Falcon support (draft), master",
+        "authors": [
+          "Renaud Dubois",
+          "Simon Masson",
+          "Antonio Sanso",
+          "Marius van der Wijden",
+          "Kevaundray Wedderburn",
+          "Zhenfei Zhang",
+          "Nicolas Consigny"
+        ],
+        "relationship": "Specification transcribed into Lean definitions with line citations; CC0.",
+        "priority_evidence": "Last changed in 87b06609 (2026-02-17); sha256 fb6eea75...4a61c, byte-identical at master b7d5b74681ef9605e315c39f0fa330dd8c2f0aee."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/b7d5b74681ef9605e315c39f0fa330dd8c2f0aee/EIPS/eip-8051.md",
+        "title": "EIP-8051: Precompile for ML-DSA signature verification (draft), master, with assets/eip-8051/mldsa_nist.rsp",
+        "authors": [
+          "Renaud Dubois",
+          "Simon Masson"
+        ],
+        "relationship": "Key layout and sizes transcribed with line citations; CC0.",
+        "priority_evidence": "Last changed in 1ccf659d (2026-02-06); sha256 9a1c174d...87d6, byte-identical at master b7d5b746."
+      },
+      {
+        "reference": "https://falcon-sign.info/falcon.pdf",
+        "title": "Falcon: Fast-Fourier Lattice-based Compact Signatures over NTRU, specification v1.2",
+        "authors": [
+          "Pierre-Alain Fouque",
+          "Jeffrey Hoffstein",
+          "Paul Kirchner",
+          "Vadim Lyubashevsky",
+          "Thomas Pornin",
+          "Thomas Prest",
+          "Thomas Ricosset",
+          "Gregor Seiler"
+        ],
+        "relationship": "Acceptance test and Decompress transcribed. The title page also lists William Whyte and Zhenfei Zhang (this field takes at most eight names).",
+        "priority_evidence": "Dated 01/10/2020; fetched 2026-12-06 and read as extracted text (67 pages)."
+      },
+      {
+        "reference": "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf",
+        "title": "FIPS 204: Module-Lattice-Based Digital Signature Standard",
+        "authors": [
+          "National Institute of Standards and Technology"
+        ],
+        "relationship": "Length of tr, the definition of mu and the ML-DSA-44 sizes.",
+        "priority_evidence": "Published August 2024; fetched 2026-12-06 and read as extracted text (65 pages)."
+      }
+    ],
+    "discovery_basis": "Read EIP-8052 and EIP-8051 at master against the Falcon specification, FIPS 204, the EIPs' test-vector assets and the authors' implementations (ZKNoxHQ/ETHFALCON 5d60fa17, ZKNoxHQ/ETHDILITHIUM f9f4fe1d), looking for places where the draft text and the named standard give different results. The strict bound was found by comparing L271 and L326 with the reference C's comment and with ZKNOX's own regression test; the tr length by comparing L71 with the KAT secret keys. Each decisive line was then re-read in a second session, the two standards were fetched and read, and the track's and upstream's pull requests were searched (2026-12-06)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8052-falcon-bound-eip8051-tr.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/eip8052-falcon-bound-eip8051-tr.json, then the hosted six-checker preflight for LatticeEip.result. Locally, Lean 4.36.0 compiles the bundle, assembled as lean/full_lean/bundle.py does (import Init only; no Mathlib imports), with no warnings, and #print axioms B_e71ab81731936810d6acbc82adb141cf2d2ca2d918c348214d52cb6197f40e75.LatticeEip.result reports [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB00a3a3D2B40F9aD70FA58cE7c1Fd5df701BA138",
+    "contributions": "Prepared by Claude agent sessions run by the contributor (GitHub akrusz). A scouting session read the EIP texts, their assets and the ZKNOX repositories and found the discrepancies. A second session (Claude Fable 5.2) re-read the decisive lines, read the Falcon specification and FIPS 204, found the strict third-party implementation, wrote the Lean model and proofs, and compiled the bundle. The contributor chose the direction and approves any submission. The witness challenge is ZKNOX's, from its regression test. The EIP texts are their authors' (CC0)."
+  },
+  "limitations": "A model of draft texts, not client code. Part F covers FALCON_CORE's arithmetic and acceptance test only. Not modelled: hash-to-point; the NTT (polynomial multiplication is defined directly, and the transforms of the pseudo-code are parameters assumed only to fix zero); the 14-bit packing of c and h; gas. EIP-8052 does not define decompress; the encoding lemma uses Falcon's Algorithm 18 (without the reference C's 2047 limit) and, like two checks of the product, lies outside the selected statement. The witness is an input of the FALCON_CORE precompile, whose challenge the caller supplies. No message is exhibited whose hash-to-point output leads to squared norm 34034726 through falcon512_verify. By conjunct (2) the full verifications differ exactly on such signatures; a rough normal approximation, not checked, puts an honest signature on the bound about once in 1e11, so a key holder might reach it by re-signing with fresh salts; that is an estimate, not a result. No downloaded code was run: that a Falcon library accepts the witness is read from the specification and the reference C, and mindlapse/revm was read at one commit (2026-01-27). The FN-DSA draft (FIPS 206) could not be fetched and is not cited. Part M: (4) is arithmetic on sizes the texts state; (5) assumes the stored 32 bytes are what is hashed, which the EIP does not say; (6) counts over all 64-byte strings and does not identify affected keys. SHAKE256 is abstract. Whether the authors intend a 64-byte tr and a 20544-byte key, as ZKNOX's deployment script suggests, is their choice. Seen, not in the theorem: EIP-8052's Keccak-PRNG pseudo-code resets its counter in every extract call (L165-172) and never calls flip, and L367 says the construction still has to be defined; EIP-8051 L110 hashes tr + message without FIPS 204's context prefix (Algorithm 3 line 5), which ZKNOX's Solidity adds; EIP-8355 L181-186 describes an ARBITRARY signature entry and a SIGPARAM copy that EIP-8141 no longer has since PR #12714."
+}

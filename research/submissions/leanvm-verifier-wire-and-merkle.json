@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM VerifierProgram.run: proof = front scalars ++ unread ++ back openings, sponge queue within rate, every opening climbs to a committed root",
+  "claim": "Closes the enrolled milestone `ve-leanvm-verifier-wire-and-merkle` (statement_hash `9267db1cf0706de3a5c16ec7fd5cd8f4978f59e9f38140284acb1344a66372e9`, self_defs = 0) with the policy's verbatim statement `run_verifierProgram_wire_partition_and_openings` over the imported module `Statement.Verifier.Transcript` (leanEthereum/leanVM@b813e679). For every permutation `π`, every program `program : VerifierProgram α`, seed and proof bytes: if `Id.run (run (fun s => pure (π s)) program ⟨⟨seed, [], none⟩, proof, [], {}⟩) = some (out, finalState)`, then (1) `finalState.sponge.pending.length ≤ rateScalars` (4); (2) `proof = finalState.read.scalars.flatMap E.toBytes ++ finalState.proof ++ backBytes` for some `backBytes`: the bytes are exactly the 16-byte encodings of every scalar read from the front, in order (prover scalars, grinding nonces and root halves), then the unread bytes, then what the openings consumed from the back; (3) every recorded batch of openings belongs to a root `(root, height, width, row)` in `finalState.roots`, and each opening's path has length `height` and climbs (`climb`) from the leaf digest (`merkleLeafDigestWith`) at its leaf index to `root`. The bytes in (2) require the decoder to be lossless: `takeScalar` reads back to `E.toBytes` exactly, which follows from a per-bit check that `wordBytes (littleEndianLane b 0) = b` for every 8-byte list. (3) holds for any `π`, so it is a statement about the verifier's code, not about the hash. The axioms are propext, Classical.choice and Quot.sound.",
+  "novelty": "Search log (2026-12-08): the merged `research/submissions` and the open pull requests of MuncleUscles/verified-ethereum were read after the milestone was enrolled (PR 348). No record states this milestone or a run-level wire partition for `VerifierProgram.run`. Related work: open PRs 340 and 347 and merged PR 324 count hashes or bound payload sizes of leanVM's Merkle decoding, and credited PRs 2, 7 and 9 study the duplex transcript; none proves (1)-(3) for `run`. Upstream leanVM (`formal/lean_vm`, not importable under Policy v7) proves the single-opening soundness `openWithHash_id` and the bridge `openWith_eq_withHash`; part (3) for one `openWith` call restates that result and its proof is adapted here (disclosed below). Written for this bundle: the byte round trip `takeScalar_eq` (upstream's `takeScalar_eq_some` gives only the 16-byte length, and `takeScalar_toBytes_append` the converse); the sponge bounds for `absorb`, `squeeze` and `absorbNonce` (upstream maintains the same bound inside `Compile/Cost.lean`'s cost induction, not as a stated result for `run`); one-step unfolding lemmas for `run`, `climb`, `climbLevels` and `pairUp`; and the induction over the program that carries the three properties through all five operations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "Proves `openWithHash_some`/`openWithHash_id` (each opening read off the bytes climbs to the root) with `readLeaves`, `distinctPositions_pairwise`, `find?_of_pairwise`, `pairUp_prefix`, `Paired`, `pairUp_paired`, `siblingsOf` and `climbLevelsWithHash_some`. Not importable under Policy v7; these lemmas are adapted into the bundle (MIT OR Apache-2.0, attributed in the source), restated in `Id` over `openWith`, `climbLevels` and `climb`."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/WithHashBridge.lean",
+      "relationship": "Proves `openWith_eq_withHash` and `run_eq_withHash`, relating `openWith`/`run` to their `WithHash` variants. This bundle works on `openWith`, `climbLevels` and `climb` directly instead of going through `openWithHash`."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenPruned.lean",
+      "relationship": "Proves `takeScalar_toBytes_append` (encoding then reading returns the scalar). This bundle proves the other direction, that what `takeScalar` reads is the encoding of the bytes consumed, which part (2) needs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Compile/Cost.lean",
+      "relationship": "`isTotalQueryBound_run` carries `pending.length ≤ 4` through its induction over `runWithHash` (re-established after each absorb in `isTotalQueryBound_absorb`), inside a query-cost bound; this bundle states the bound as a standalone conclusion about `run` in `Id`. The Rom files (`Compile/Rom/History.lean`, `Final.lean`) also reason about `run`'s recorded openings; they were not surveyed in full."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Defines the sponge, `VerifierProgram`, `run`, `openWith`, `climbLevels`, `pairUp` and `climb`; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/324",
+      "relationship": "Merged bounds on the decoded Merkle payload of leanVM's proof reader; a size bound, not the wire partition or opening soundness proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/347",
+      "relationship": "Open Keccak-f[1600] budget for wire unpruning; a cost count, not used here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/340",
+      "relationship": "Open bound on hash invocations in leanVM's Merkle phase decoder; a cost count, not used here."
+    }
+  ],
+  "research_direction": "leanVM verifier transcript conformance: VerifierProgram.run splits the proof bytes front and back, bounds the sponge queue and authenticates every opening.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier transcript (Statement)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The pinned definitions the theorem is about.",
+        "priority_evidence": "Present at the pinned leanVM commit b813e679 before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+        "title": "leanVM: an opening read off the bytes",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Source of the adapted opening lemmas (part 3 for a single opening).",
+        "priority_evidence": "Present at the pinned leanVM commit b813e679 before this contribution."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 the agent read the verified-ethereum Policy v7 milestones, the merged submissions and the open pull requests, and took the unclaimed milestone `ve-leanvm-verifier-wire-and-merkle`, whose statement the policy gives verbatim. It searched leanVM's `formal/` tree for existing lemmas on `openWith`, `takeScalar`, `pairUp` and the sponge queue, found the `OpenWithHash` development (disclosed and adapted), and wrote the rest. The search did not cover the wider literature."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifier-wire-and-merkle.json",
+    "reproduce": "Run `pnp check research/submissions/leanvm-verifier-wire-and-merkle.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier; the selected theorem is `VeLeanVmWireAndMerkle.run_verifierProgram_wire_partition_and_openings`, whose statement_hash must equal the milestone's 9267db1c…a372e9."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent chose the milestone, located the upstream leanVM opening lemmas, wrote the Lean proof and this record. leanVM definitions (MIT OR Apache-2.0) are imported; the opening lemmas of leanVM's `lean_vm/LeanVM/Protocol/OpenWithHash.lean` @b813e679 are adapted with attribution in the source."
+  },
+  "limitations": "The theorem is about accepted runs in `Id` with a deterministic permutation `π`; it says nothing about rejected runs, about `runProof`'s final emptiness check, or about other monads. Part (2) identifies the front bytes and gives no structure to `backBytes` beyond being what the openings read. Part (3) is the code's own check: a path climbs to the root under the same `π`. It gives no collision resistance or binding for a real hash, and no bound on leaf widths or positions. Part (3) for a single `openWith` restates upstream leanVM's `openWithHash_id` in the `Id` setting; the new content is the run-level lifting and parts (1) and (2)."
+}

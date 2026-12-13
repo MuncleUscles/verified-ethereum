@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust lean_vrf from_cache_bytes takes back every cache_to_bytes, and any bytes it accepts give the same key or a Keccak collision",
+  "claim": "A checked refinement of the key reload path of leanVM's Rust crate lean_vrf (d3228718), built on the credited tree record pr-93 (LeanVrf.lean_vrf_tree) and reusing its transcription. Added here, hand-transcribed from crates/lean_vrf/src/lib.rs: VrfKey::cache_to_bytes (L103-111: start and stop as 4 little-endian bytes, then the cached layer's 32-byte nodes) and VrfKey::from_cache_bytes (L80-101: read start and stop, recompute the cached level with layer, require exactly one 32-byte node per cached index, rebuild the key with with_cache and accept it only if its root is the given root and it opens its first and last slot). The selected theorem LeanVrf.lean_vrf_reload proves, for every hash H with 32-byte outputs, every 32-byte seed and every range s..e with s < e <= 2^31: pruned returns a key k, (1) completeness: from_cache_bytes(seed, k.root, cache_to_bytes(k)) returns k itself, and (2) soundness: any bytes that from_cache_bytes accepts under k.root give k again, or two distinct inputs on which H collides. So a stored cache cannot be swapped for one with another range, another cached layer or other node values without finding a Keccak collision, even though from_cache_bytes checks only the root and the two end slots. The proof shows a reloaded key's tree equals the reference tree P of pr-93 wherever the root depends on it, and walks down from the root to the first differing node otherwise.",
+  "novelty": "Extends the contributor's own credited record pr-93-a912cce28764-0864f47303af, which treats VrfKey::new, pruned, proof and verify_vrf_proof but not the cache serialization; no other record covers lean_vrf. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for from_cache_bytes and cache_to_bytes: no hits. The crate's test (tests/lean_vrf.rs L92-117) checks the round trip and rejects a few altered caches on sample ranges (wrong root or seed, truncated, extended, another range); it does not show that every accepted cache is the key's own.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+      "relationship": "cache_to_bytes and from_cache_bytes transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/93",
+      "relationship": "The contributor's credited tree record this one depends on."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's lean_vrf key cache serialization",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+        "title": "leanVM lean_vrf lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "After the tree record, read how a key is stored and reloaded; from_cache_bytes trusts a cache after checking only the root and two openings, and stated what that check guarantees for all inputs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-lean-vrf-reload.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-lean-vrf-reload.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-93-a912cce28764-0864f47303af",
+      "use": "Reuses the credited transcription of lib.rs (VrfKey, layer, pruned, with_cache, node, opens) and its reference tree P with the lemmas that the Rust nodes equal P's nodes.",
+      "importance": "The reload theorem is stated about the exact keys pruned returns and proved against the same reference tree; without it the transcription and the tree lemmas would have to be repeated."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. H is abstract with 32-byte outputs; the collision is of H, not proved hard. Integers are naturals and byte strings are lists. Whether each of from_cache_bytes's checks is needed (the two end openings) is not treated here."
+}

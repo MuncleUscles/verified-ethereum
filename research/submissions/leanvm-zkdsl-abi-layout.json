@@ -1,0 +1,45 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's zkDSL call-frame layout (Abi) never aliases: whenever the frame end fits, argument runs and return slots are disjoint consecutive cells",
+  "claim": "A checked refinement of the zkDSL compiler's calling convention (d3228718). Transcribed from crates/zkdsl_compiler/src/ast.rs (Shape and Shape::cells, L219-237) and lower.rs (Abi, L50-89: RET_PC = 0, RET_FP = 1, arg(shapes, i) = fit(2 + width(shapes.take(i))), arg_cells = fit(width), ret(arg_cells, i) = fit(2 + arg_cells + i), end = ret(arg_cells, n_ret_cells), width the sum of cells, fit refusing offsets at or above Off::MAX = 2^32 - 1). The struct's own comment says one place derives every offset so that caller and callee cannot drift apart; the selected theorem Za.abi_layout proves the layout it derives is sound. For any parameter shapes and n return cells, if Abi::end fits then: (1) arg_cells and every arg(i) for i up to the number of parameters fit, arg(0) = 2 right after RET_PC and RET_FP, and the offset after the last argument is 2 + arg_cells; (2) argument i occupies [arg i, arg i + cells i), which ends exactly where argument i + 1 starts and lies inside [2, 2 + arg_cells), and for i < j the runs are disjoint; (3) every ret(arg_cells, j) with j < n fits, lies in [2 + arg_cells, end), and distinct j give distinct cells, so no return slot aliases an argument or a fixed slot; (4) fit refuses exactly the offsets at or above 2^32 - 1, so an oversized frame is an error and never a wrapped offset that aliases another cell.",
+  "novelty": "No record covers the zkDSL compiler's calling convention. Checked on 2026-12-06 by listing every PR title on verified-ethereum and searching the research branch for Abi, arg_cells and zkdsl: no record touches it.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower.rs",
+      "relationship": "Abi transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/ast.rs",
+      "relationship": "Shape and cells transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine in leanVM",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/zkdsl_compiler/src/lower.rs",
+        "title": "leanVM zkdsl_compiler lower.rs Abi (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Every call writes arguments into the callee's frame at Abi offsets; checked that those offsets cannot overlap or wrap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-zkdsl-abi-layout.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-zkdsl-abi-layout.json --lean. Axioms: propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "Hand transcription with line citations. width is an unbounded natural sum; the crate sums u32 cells in u64, which cannot overflow for any realistic parameter count, and that bound is not proved. A panic is modelled as None. The call sites (lower/call.rs) that use these offsets, and the callee's local cells after end, are not covered."
+}

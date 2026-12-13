@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Strengthened leanVM NodeStatement digest binding (GoalS1), fifth-scalar collision (¬GoalT2), and transcript goals",
+  "claim": "OPEN GOALS DEFINED (NOT PROVED HERE; closable in later bundles by proving GoalN or ¬GoalN): (1) VE.GoalT1: for all π, s0, ops, qs, sp, trace π ⟨s0, [], none⟩ ops = (qs, some sp) → absorbed ops = qs.flatMap parsePending ++ sp.pending (permutation inputs + final sp.pending determine all absorbed (scalar, tag) pairs). (2) VE.GoalT3: for accepted runs from ⟨s0, [], none⟩, (qs = qs' ∧ sp = sp') ↔ normalize 0 false ops = normalize 0 false ops' (deleting sample at 4 pending scalars, ground = none, before an absorbing op is the sole op-level ambiguity). PROVED IN THIS BUNDLE: Selected theorem VE.result proves VE.GoalS1 (full NodeStatement digest binding without upstream's bytecodePoint.length premise), and VE.not_goalT2 refutes naive unnormalized injectivity VE.GoalT2.\n\nWhy VE.GoalS1 holds without upstream's equal-length hypothesis (cf. LeanVmGuest.lean:259-265): although the 32-byte digest output itself carries no length field, BytecodeClaim.toWords c = c.bytecodePoint ++ [c.bytecodeValue] gives statementPreimage exact byte length 128 + 16 * (bytecodePoint.length + 1). Whenever two statements have unequal bytecodePoint lengths, their statementPreimages have distinct byte lengths and are therefore unequal, immediately witnessing collision candidate 1 (Collides H preimage preimage') under equal digests; conversely, equal statementPreimages automatically force equal bytecodePoint lengths. We also prove VE.boundary, VE.trace_accepts, VE.trace_rejects, and VE.seed_not_separated (showing seedInput iv publicInput = duplexInput sp for a zero-capacity sponge sp). Scope: Mathlib-only restatement of leanEthereum/leanVM formal/Statement @ d3228718 carrying E as UInt64 × UInt64 lanes; not a Rust refinement or Ethereum consensus security proof.",
+  "novelty": "1. Eliminates a redundant hypothesis in upstream leanEthereum/leanVM's end statement StatementDigestBinds (formal/Statement/LeanVmGuest.lean L259-265 at d3228718, still present in open PRs #916 and #944), which assumes statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length with the remark that the digest does not record the point's length. Because statementPreimage concatenates four fixed 32-byte digests with deferredClaim.toWords.flatMap eBytes (128 + 16 * (length + 1) bytes), unequal point lengths force unequal statementPreimage byte lists—which already constitute hash-collision candidate 1 under equal statementDigests—while equal preimages force equal lengths via suffix reversal on bytecodePoint ++ [bytecodeValue] and fixed-width byte injectivity (wordBytes, littleEndianBytes, eBytes, claimBytes). Proved constructively using only propext and Quot.sound over arbitrary H : List UInt8 → Digest256.\n2. Formalizes the deterministic sponge trace model Op / trace and normalizer normalize over leanVM's monadic duplex sponge, proves not_goalT2 : ¬ GoalT2 via the length-5 vs length-6 rate-boundary witness (previously described only in prose in issue #529 and doc PR #774) alongside boundary and seed_not_separated, and includes closed open goal propositions GoalT1 and GoalT3 in the verified dependency export.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM @ d3228718029c792de015f75f469624ba2ac8f080 (formal/Statement/LeanVmGuest.lean, formal/lean_vm/LeanVM/Guest/Binding.lean)",
+      "relationship": "Upstream defines statementPreimage, statementDigest, collisionCandidates, and proves digest_binds : StatementDigestBinds under an equal bytecodePoint.length premise; we restate the byte encodings Mathlib-only over arbitrary H and eliminate that length premise in GoalS1."
+    },
+    {
+      "reference": "leanEthereum/leanVM @ d3228718029c792de015f75f469624ba2ac8f080 (formal/Statement/Verifier/Transcript.lean, formal/lean_vm/LeanVM/Protocol/Compile/Rom/Encoding.lean)",
+      "relationship": "Upstream defines Sponge, duplex, absorb, squeeze, absorbNonce, and proves single-block parsePending_duplexOf; we restate the sponge on E := UInt64 × UInt64 lanes and formulate whole-trace open goals GoalT1 and GoalT3."
+    },
+    {
+      "reference": "leanEthereum/leanVM Issue #529 and PR #774 (Fiat-Shamir duplex sponge boundary ambiguity)",
+      "relationship": "Upstream issue #529 (comment by mal1keth) and doc PR #774 describe in prose the single 4-scalar rate-boundary ambiguity between forced permutation and sample; we prove fifth_scalar_collision and not_goalT2 : ¬ GoalT2 in Lean 4 and state all-length completeness of normalize as open goal GoalT3."
+    }
+  ],
+  "research_direction": "leanVM transcript and statement-digest specification properties",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement",
+        "title": "leanEthereum/leanVM formal/Statement at commit d3228718029c792de015f75f469624ba2ac8f080",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Duplex sponge (Transcript.lean), byte encodings (Keccak.lean, HashSignatures.lean, Field.lean), and NodeStatement digest definitions (LeanVmGuest.lean, LeanVmGuestBatching.lean) are restated Mathlib-only from this commit (MIT OR Apache-2.0, Copyright (c) 2026 leanEthereum); GoalS1 strengthens StatementDigestBinds by removing its equal-length premise.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 (2026-12-03) in leanEthereum/leanVM; open PRs #916 and #944 checked at the same date and still retain the bytecodePoint.length hypothesis."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/issues/529",
+        "title": "leanEthereum/leanVM Issue #529: Review Fiat-Shamir construction",
+        "authors": [
+          "leanEthereum contributors",
+          "mal1keth"
+        ],
+        "relationship": "Issue #529 reports brute-force observation up to length 11 of the fourth-to-fifth scalar sample ambiguity; we formalize the trace model Op/trace in Lean 4, prove ¬ GoalT2 constructively, and state all-length completeness of normalize as open goal GoalT3.",
+        "priority_evidence": "Public GitHub issue #529 comment (2026-11-11) and companion documentation PR #774 on leanEthereum/leanVM; no Lean trace-level statement or proof exists at d3228718."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM formal/Statement and formal/LIMITATIONS.md at d3228718 plus open PRs (#916, #944, #774, #983) and issues (#529, #787). Identified that statementPreimage's 128 + 16*(length + 1) byte layout and BytecodeClaim.toWords suffix structure make the bytecodePoint.length hypothesis in StatementDigestBinds redundant, and formulated Mathlib-only stream-level Fiat-Shamir transcript goals (GoalT1, GoalT3) not covered by single-block parsePending_duplexOf."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-transcript-digest-goals.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-transcript-digest-goals.json --lean under Policy v6 (Lean 4.36.0, Mathlib fc4f59e577feb1a4956671bc04ac18aaaf8cd842, TRUSTED_LEAN_IMAGE sha256:ed38c58fa384f045ab5d7cbbb9e49a6996aa75bef766374aa55f1235793bfe45)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8562799a4d8AC66F732fd47aF5c20018FF509f8F",
+    "contributions": "Restated duplex sponge and NodeStatement digest definitions in Mathlib-only Lean 4 from leanEthereum/leanVM @ d3228718029c792de015f75f469624ba2ac8f080 (MIT OR Apache-2.0, Copyright (c) 2026 leanEthereum, attributed above); authored the constructive Lean 4 proof of strengthened digest binding VE.GoalS1 without upstream's equal-point-length premise, the trace model Op/trace/normalize, the formal refutation VE.not_goalT2 : ¬ VE.GoalT2 and sanity lemmas (boundary, seed_not_separated), and open goal specifications VE.GoalT1 and VE.GoalT3."
+  },
+  "limitations": "Definitions are Mathlib-only restatements of leanEthereum/leanVM formal/Statement at d3228718 with E represented solely as its two 64-bit lanes (UInt64 × UInt64, justified for byte/lane operations by upstream's lanesEquiv, omitting GF(2^128) field arithmetic). Op and trace model the three sponge interactions of VerifierProgram.run without Merkle openings or the proof-of-work predicate. Results apply to these Lean definitions, not to leanVM's Rust implementation or to any finalized Ethereum consensus specification (EIP-8288 remains draft with DEPS_HASH = TBD)."
+}

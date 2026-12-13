@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove the WHIR query buffer layout of leanVM’s aggregation guest",
+  "claim": "The pinned leanVM host reserves ceil(queries / floor(128 / depth)) whole challenge words per WHIR level and emits each level’s offset as the sum of all preceding reservations. The guest stores positions, window pointers, marks, and folded values in four fields separated by a common stride. For positive query counts and valid depths, WhirQueryBuffer.result proves that every live query has a word and chunk, all reserved slots have distinct addresses, and the occupied intervals are exactly the first total positions of each field. The guest allocation of 3 * stride + total cells fits every reserved slot and is the smallest contiguous allocation for this layout when total is positive.",
+  "novelty": "This proof links the host’s rounded per-level offsets to the guest’s shared four-field scratch allocation. The Lean theorem establishes a complete address characterization and sharp allocation bound, including the padding written by the challenge decoder. PR #390 studies the preimage count of one squeezed word. PR #263 studies the ordering and cap writes of emitted Merkle hints. PR #156 formalizes induced query weights. The buffer coordinates and bounds are a separate obligation in the recursive opening.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L647-L668",
+      "relationship": "Pins the host formulas for positions per word, rounded squeezes, level offsets and the final position total."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L723-L788",
+      "relationship": "Emits level offsets, squeeze counts and the shared stride from the maximum position total across candidates."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py#L334-L341",
+      "relationship": "Sets the four query record fields at offsets 0, Q_WINS, Q_MARK and Q_FOLD."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py#L1769-L1789",
+      "relationship": "Decodes the initial challenge word and shifts by one word’s positions for each later squeeze."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py#L1899-L1920",
+      "relationship": "Allocates the candidate-dependent length and passes the per-level pointer into the opening."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/390",
+      "relationship": "Proves an exact preimage count for a fixed tuple from one challenge word."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/263",
+      "relationship": "Formalizes emission of authentication hints and the effect of cap writes on their order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/156",
+      "relationship": "Refines the algebraic induced weights of queried positions for the leanVM verifier."
+    }
+  ],
+  "research_direction": "Verified Ethereum, leanVM recursive WHIR opening conformance at the host and aggregation guest buffer boundary.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L647-L668",
+        "title": "leanVM aggregation OpeningShape",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The Rust shape computes the integer reservations and level offsets transcribed in the Lean model.",
+        "priority_evidence": "The pinned upstream source publishes the layout formulas before this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py#L1769-L1789",
+        "title": "leanVM guest level_positions",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The guest translates each squeeze number to a position offset and writes the whole decoder chunk list.",
+        "priority_evidence": "The pinned guest source establishes the challenge traversal before this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/guests/lean_ethereum.py#L1899-L1920",
+        "title": "leanVM guest open_stacked allocation",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The allocation and level bases come directly from the guest, with Q_FOLD equal to three times LIG_POS_CAP.",
+        "priority_evidence": "The pinned guest source contains the allocation and level dispatch before this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/whir.rs#L41-L86",
+        "title": "leanVM verifier WHIR configuration tables",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The pinned table and fold profile supply the 60 concrete shape fixtures used to cross-check the layout model.",
+        "priority_evidence": "The verifier’s query table and fold rules are upstream source data."
+      }
+    ],
+    "discovery_basis": "Reviewed the pinned Rust helper and its zkDSL guest callers, the upstream open_stacked proof files, and the open and completed track PRs for query layouts, squeeze offsets, and buffer bounds. The checked claim follows the concrete host and guest address formulas. The existing proof of emitted Merkle hints uses a different storage object."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/whir-query-buffer-layout.json",
+    "reproduce": "Run pnp check research/submissions/whir-query-buffer-layout.json and then pnp preflight PR_NUMBER --wait. The selected theorem WhirQueryBuffer.result compiles in Lean 4.36 with the core arithmetic library and no external proof dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6104e7dd06e06d8405a2a14f907983154d0b7d80",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared with Codex. Transcribed the host and guest offsets, proved exact ranges, injectivity, coverage and the allocation bound, and checked concrete address sequences for all sixty verifier shapes using the pinned WHIR_QUERIES rows and child.rs depth calculation."
+  },
+  "limitations": "The formal theorem models natural-number offsets conditional on valid depths, positive per-level query counts, a positive shared stride at least the total reservation, and nonoverflowing Rust arithmetic. It concerns the exponents of GEN used as relative guest addresses. Interpretation as distinct field-encoded addresses assumes injective exponent encoding over the allocated range and the ordinary HeapBuf indexing contract. The minimality result concerns the specified strided layout, including the reserved padding cells. Cryptographic sampling, Merkle correctness and the guest allocator are separate proof obligations."
+}

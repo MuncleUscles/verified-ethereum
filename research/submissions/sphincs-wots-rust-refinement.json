@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanSPHINCS WOTS+C chain, wots_sign, wots_leaf and the verify layer loop refine EthLib's Wots.chain, otsSign, otsLeaf and layerRoot",
+  "claim": "A checked refinement of the WOTS+C one-time signature of leanVM's Rust leanSPHINCS against the EthLib specification. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_sphincs/src/wots.rs, with usize and u8 values as natural numbers and 64-entry arrays as functions on indices: chain (L55-61), the fold of th over the range start..start + steps with the position cast to u32 in the hash address; wots_secrets (L48-51); wots_public_leaf (L123-127); wots_sign (L95-102), a find_map over 0..MAX_ENCODING_ATTEMPTS and then chain(i, 0, x[i]); wots_leaf (L106-119), chain(i, x[i], CHAIN_LEN - 1 - x[i]) and the leaf hash; and the layer loop of scheme.rs verify (L294-301) with its early return false. Specification side, transcribed from EthLib 212d502f at the identity monad: Wots.lean chain (a recursion on the step count whose step takes a Fin position and whose bound is a proof argument) and findFirst; Sphincs/Ots.lean chain, otsPublicLeaf, otsSign, otsLeaf; Sphincs/Verify.lean layerRoot and the three layers of verifyWith. The hash calls are abstract functions on both sides, related by a hypothesis Refines: the Rust chain and PRF hashes at the u32 words (i, mu) equal the specification's chainStep and prf at (i, mu), and the Rust encode returns the values of the specification's codeword. The selected theorem SphincsWots.sphincs_wots_refines proves, for every digest type and all such functions: (1) the Rust chain equals the specification's chain for every chain index, start, step count on the chain and value; (2) every digit of a Rust codeword is at most 3, so in wots_sign and wots_leaf the debug_assert of chain holds and CHAIN_LEN - 1 - start does not underflow; (3) wots_public_leaf equals otsPublicLeaf; (4) wots_sign equals otsSign: the same counter and the same 64 revealed chain values, or neither signs; (5) wots_leaf returns otsLeaf's leaf together with the codeword of encode, or neither returns; (6) in the Rust itself, the leaf wots_leaf recovers from a signature that wots_sign returns is wots_public_leaf, at the codeword of the returned counter; (7) for per-layer hashes, signatures and Merkle folds, the layer loop of verify equals the three layerRoot steps of verifyWith followed by the root comparison. The source also proves, outside the selected theorem, wotsChain_succ and findFirst_succ (upstream's defining equations for the two transcribed recursions), fold_eq_wotsChain (clause 1 for any step function and chain length) and rChain_add (two walks of one chain compose). This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream proves the specification side only. EthLib's Proofs/Wots.lean has chain_succ, chain_add and findFirst_spec; Proofs/Sphincs/Ots.lean has otsSign_run, otsSign_counter and otsLeaf_otsSign (the leaf of an honest signature is the public leaf); Proofs/Sphincs/Correctness.lean has layerRoot_signLayer and verify_sign. All are Lean-to-Lean and none mentions the Rust. leanVM checks lean_sphincs against EthLib by known-answer vectors only. The Rust does not compute what the specification writes: its chain is a fold over a half-open range with u32 casts where the specification recurses on the step count with a Fin position and a proof of the bound, its verifier is a loop with an early return where the specification binds three layers, and its bounds are a debug_assert and an unchecked usize subtraction. Checked on 2026-12-06 by listing every PR title on verified-ethereum (through 110), pq-evm-blueprints, post-quantum-signatures and keccak-proving, reading the bodies of 91, 93, 95, 96, 98, 105 and 108, and searching the verified-ethereum research branch for wots_leaf, wots_sign, wots_public_leaf, tree_fold, otsLeaf and otsSign: no record refines these routines. PR 91 (Hex-Capital) treats the batched chain reconstruction of the other crate, lean_xmss, against its own scalar walk. The contributor's credited pr-101 gives the address bytes of the chain, PRF, leaf and encoding calls, and the contributor's pr-104 (open on 2026-12-06) gives the codeword and the plain counter search; this record assumes exactly those facts as Refines and proves what neither covers: the chain walk, the two signing-side routines, leaf recovery and the layer loop. Clause 6 is the Rust counterpart of upstream's otsLeaf_otsSign, proved directly on the transcription by composing range folds; the search step inside clause 4 repeats the method of pr-104 clause 5. The new content is the Rust model and clauses 1, 2, 3, 5, 6 and 7.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/wots.rs",
+      "relationship": "wots_secrets, chain, wots_sign, wots_leaf and wots_public_leaf, transcribed and refined; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/scheme.rs",
+      "relationship": "The layer loop of verify (L294-301), transcribed and refined."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Ots.lean",
+      "relationship": "The specification: chain, otsPublicLeaf, findCounter, otsSign, otsLeaf, transcribed at the identity monad, with Wots.lean chain and findFirst and Sphincs/Verify.lean layerRoot and verifyWith."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Ots.lean",
+      "relationship": "Upstream otsLeaf_otsSign and otsSign_counter, on the specification alone. Clause 6 is the Rust counterpart, proved on the transcription."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Wots.lean",
+      "relationship": "Upstream chain_succ, chain_add and findFirst_spec, on the specification alone; none is about the Rust fold or find_map."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/101",
+      "relationship": "The contributor's credited record on the address builder of the same crate; its clause 4 (chain, PRF, leaf and encoding call sites) is what the hypothesis Refines abstracts. Different routine."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/104",
+      "relationship": "The contributor's record (open on 2026-12-06) on the digest reader, codeword and counter search of the same crate; its clause 4 is the encode part of Refines, and clause 4 here reuses its search argument."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/91",
+      "relationship": "Open (Hex-Capital): batched chain reconstruction of lean_xmss against its scalar walk. Different crate and routine; no shared definition."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the WOTS+C chains, one-time signature and verifier layer loop of crates/lean_sphincs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/wots.rs",
+        "title": "leanVM lean_sphincs WOTS+C (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined, with the verify loop of scheme.rs of the same crate; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Ots.lean",
+        "title": "EthLib leanSPHINCS WOTS+C one-time signatures, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed, with Wots.lean, Sphincs/Verify.lean and Sphincs/Constants.lean.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-06: the track README and AGENTS.md; every PR title of the four pnp tracks, the bodies of verified-ethereum PRs 91, 93, 95, 96, 98, 105 and 108, and the research branch's files matching the search terms; wots.rs, scheme.rs and lib.rs of crates/lean_sphincs at the pinned leanVM commit; EthLib Wots.lean, Sphincs/Ots.lean, Verify.lean, Types.lean, Constants.lean, HashSig.lean (ofFnInOrder) and Proofs/Wots.lean, Proofs/Sphincs/Ots.lean and Correctness.lean. The Rust model, the statement and the proofs are new; clause 6 mirrors an upstream specification-side theorem, as stated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-wots-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/sphincs-wots-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of SphincsWots.sphincs_wots_refines (a few seconds of Lean). Axioms: propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. The hashes are abstract: th, prf, the leaf hash, encode and tree_fold are arbitrary functions, and the theorem is conditional on Refines, which is assumed, not derived here. Its chain and PRF parts follow from the address identities of pr-101 once both sides call one tweakable hash, and its encode part from the codeword identity of pr-104 (open on 2026-12-06); neither composition is formalised, and no dependency is declared. The leaf hash and the Merkle fold are one function on both sides, so wots_leaf_hash against otsLeafHash (packDigests) and tree_fold against the specification's fold are not covered; the Merkle fold of the sibling crate is the subject of pr-87. Vectors and arrays are functions on Fin 64, and ofFnInOrder and core::array::from_fn are the function itself, which drops the order of the hash calls, as does the identity monad. The two upstream recursions are written with the recursor on Nat and shown to satisfy upstream's defining equations (wotsChain_succ by rfl, findFirst_succ); they are not the upstream terms. findCounter is inlined in otsSign, chainStarts is prf itself, and layerRoot is a local definition. Integers are natural numbers: clause 2 shows that the usize subtraction and the debug_assert are safe for codewords, but the absence of overflow in start + steps is immediate rather than modelled. In clause 7 the early return is the state none of a fold over the three layers, the layers are the indices 0, 1, 2 rather than the Layer type, the keys OtsKey::of_index(layer, idx) are inside the per-layer functions (pr-101, clause 3), and the message digest, fors_recover and signature parsing before the loop are not covered; given clause 5 this clause is control flow only. Nothing is claimed about the probability that signing fails, nor about any cryptographic security."
+}

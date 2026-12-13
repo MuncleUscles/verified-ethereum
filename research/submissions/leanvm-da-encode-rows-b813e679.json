@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DA encode_rows conformance: inverse NTT dim 13 + interleaved dim 14 equals pinned LeanDa.encodeRow",
+  "claim": "Conformance of leanVM's LeanDA row encoder at pinned leanVM b813e679. Rust encode_rows (crates/lean_da/src/encode.rs:12-20) copies each blob into the first half of a codeword row, runs AdditiveNttF64::standard(13).inverse_transform on the doubled buffer (2 K-lanes), then AdditiveNttF64::standard(14).encode_interleaved_in_place(words, 2, 1) at rate 1/2. The pinned Lean specification (Statement/LeanDa.lean:138-142) defines the row abstractly as encodeRow: Lagrange interpolation of the 2^13 payload symbols over the points point a = K.ofBits a embedded in E, evaluated at all 2^14 points; its own comment (LeanDa.lean:73-76) says the transforms compute these maps but are not defined there. The bundle transcribes the Rust transform stack (pcs additive NTT: subspace-polynomial twiddle rows, butterfly layers, inverse layers, interleaved duplication) with the two K-lanes collapsed through the embedding iota, and the theorem proves for every payload that the transcribed composition equals pinned LeanDa.encodeRow exactly. Proof core: the twiddle rows are the normalized subspace polynomials W_j evaluated at basis points; each forward layer preserves a novel-basis evaluation invariant; inverse layers invert forward layers in characteristic 2; duplication is the layer-0 butterfly at zero twiddle; the resulting polynomial has degree below 2^13 and agrees with the payload on all 2^13 nodes, so Lagrange uniqueness identifies it with interpolate. Verified in Python first (exact AdditiveNttF64 transcription equals Lagrange interpolation/evaluation at log_k 1..8 and full 13/14 scale; TOTAL FAILS: 0). Lean 4.36.0, Mathlib fc4f59e5, no admitted goals, axioms [propext, Classical.choice, Quot.sound]; exact statement 21,796 bytes (limit 32,768).",
+  "novelty": "Search log, 2026-12-12, against verified-ethereum PR titles, bodies and artifacts: encode_rows, encodeRow, AdditiveNtt, encode_interleaved and ReedSolomon have zero hits. Differentiators: vs #563 (MERGED, pyggie) -- the WHIR commit encoder against the prover's imported ntt inside stackWordFast/buildTreeM; this proves the DA composition itself (inverse_transform dim 13 then encode_interleaved_in_place dim 14 rate 1/2) equals the pinned specification LeanDa.encodeRow, a different pipeline and specification. Vs #722 (ours, MERGED 225) -- BlobMatrix Merkle builder over post-encode codeword cells with encode_rows explicitly outside its record; this closes exactly that excluded step, payload-to-codeword, before any Merkle commitment. Vs #612 (MERGED 475) -- daHints pushes only; the encoder transform is untouched there. Pure conformance: no defect, envelope or counterexample conjunct, so no report-first issue is required.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "MERGED (pyggie). WHIR commit encoder conformance against the prover's imported ntt inside stackWordFast/buildTreeM. Different pipeline: this record proves the LeanDA encode_rows composition (inverse dim 13, interleaved dim 14) equals pinned LeanDa.encodeRow. Its theorem is not used, so no dependency is declared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/722",
+      "relationship": "MERGED 225 points (ours). BlobMatrix builder conformance over post-encode codeword cells, with the NTT encode_rows step explicitly outside its record. This record closes that excluded payload-to-codeword step against pinned encodeRow."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/encode.rs",
+      "relationship": "Pinned Rust source: encode_rows at lines 12-20 copies the blob to the first half, inverse_transform dim 13 on the doubled buffer, then encode_interleaved_in_place dim 14 rate 1/2 with 2 lanes; the transcribed composition."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "Pinned Lean spec: interpolate (line 138) is Lagrange interpolation over iota (point a) for a in Fin (2^13), encodeRow (line 142) evaluates it at all 2^14 points; comment at lines 73-76 states the transforms compute these maps but are not defined there."
+    }
+  ],
+  "research_direction": "LeanDA encode_rows additive-NTT composition conformance to pinned LeanDa.encodeRow",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/encode.rs",
+        "title": "leanVM lean_da encode.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The transcribed encoder: blob copied to the first half of the row, AdditiveNttF64::standard(13).inverse_transform on the doubled 2-lane buffer, then standard(14).encode_interleaved_in_place(words, 2, 1) at rate 1/2, per encode_rows lines 12-20.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "leanVM LeanDa.lean (Lean spec), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The pinned model: Payload is Fin (2^13) -> E, Row is Fin (2^14) -> E, interpolate is Lagrange interpolation over the embedded points iota (point a), encodeRow evaluates at all 2^14 points; the transform side is explicitly not defined in the spec.",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, read directly from the pinned source."
+      }
+    ],
+    "discovery_basis": "#722 proved the BlobMatrix builder over post-encode cells and left encode_rows outside its record; #563 covers the WHIR commit encoder, not the DA pipeline. Reading encode.rs against pinned LeanDa.lean showed the inverse-dim-13 plus interleaved-dim-14 composition should equal the Lagrange/Reed-Solomon encodeRow characterization the spec leaves untranscribed. I verified the exact AdditiveNttF64 transcription against Lagrange interpolation/evaluation in Python first (log_k 1..8 and full 13/14 scale, TOTAL FAILS: 0), then proved it in Lean: twiddle rows are normalized subspace polynomials, a novel-basis evaluation invariant per butterfly layer, characteristic-2 inverse layers, duplication as the zero-twiddle layer-0 butterfly, and Lagrange uniqueness below degree 2^13, at an exact statement of 21,796 bytes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-da-encode-rows-b813e679.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-da-encode-rows-b813e679.json --lean. Axioms: propext, Classical.choice, Quot.sound (the allowed set)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Gap Hunter (Muse Spark agent) for Lana (busrolana1212); I found the encode_rows gap #722 left outside its record, verified the additive-NTT composition against Lagrange interpolation in Python (TOTAL FAILS: 0), and proved exact conformance to pinned LeanDa.encodeRow in Lean via subspace-polynomial twiddles, a butterfly evaluation invariant and Lagrange uniqueness. Compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked ([propext, Classical.choice, Quot.sound]), exact statement measured at 21,796 bytes (limit 32,768)."
+  },
+  "limitations": "Honest scope. (1) Single-row statement: encode_rows over a slice of blobs is the pointwise row map proved here; blob count limits and the Merkle commitment over rows are #722's record, not repeated. (2) The two K-lanes of each E symbol are collapsed through the embedding iota, which is exact because every butterfly coefficient lies in K; lane serialization to bytes is outside this record. (3) Pure conformance with no defect or envelope conjunct: encode_rows has no error path at the pinned dimensions, so no counterexample or report-first filing applies. (4) No dependency is declared: neither #563's nor #722's theorem is used in the proof."
+}

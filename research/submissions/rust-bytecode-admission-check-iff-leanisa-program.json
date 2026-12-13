@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verifier's bytecode admission check accepts a word list exactly when it is the imported bytecodeWords of a leanISA program",
+  "claim": "One Lean theorem, Bv.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.LeanIsa`, no dependency and no hypothesis. The Rust verifier admits a bytecode only through Bytecode::new (crates/verifier/src/bytecode.rs L35-67), which rejects a word list unless is_valid_encoding_of_a_leanisa_program (L103-122) returns true. A hand transcription of that check, `valid`, accepts a list w of u64 words exactly when w is the bytecode of a leanISA program in upstream's imported, unchanged specification:\n\nvalid w = true if and only if there is p : LeanIsaProgram with (bytecodeWords p).map K.lane = w.\n\nUpstream's end theorems, LeanVM.KnowledgeSoundness and LeanVM.Completeness, are about leanVmVerifier, which is verifyWith on bytecodeWords program. The Rust verifier takes any word list that passes this check. So the two input domains coincide: every admitted bytecode is some program's bytecodeWords, and every program's bytecode is admitted. This closes the limitation stated by my credited pr-519-94234e3d7964-10ff0d2b4960 (the Rust verify_execution accepts exactly when verifyWith accepts, for every word list), whose model left this check out.\n\nAlso proved:\n2. Bytecode::new, with the construction after the check (Fiat-Shamir IV, evaluation blocks) as a parameter `build`, returns Ok(b) exactly when w is such a bytecode and b = build w; otherwise Err(BytecodeShape).\n3. After the test len = n << 4, every index s * n + pc the check reads is below the length, so the model's default for an out-of-range read is never used.",
+  "novelty": "New:\n1. A machine-checked proof, in both directions, that the Rust admission check accepts exactly the image of the imported bytecodeWords. No credited formal result relates the check to upstream's Lean encoding, upstream has no proof of it, and the direction 'every admitted word list is a program's bytecode' had no formal proof at all.\n2. Finding, proved: the check is exact. It admits no slot pattern that no instruction encodes and refuses none that one encodes.\n\nNot new:\n- Credited pr-154 (another account), a research note, states this equivalence at the previously pinned commit d3228718 from source inspection, without Lean. This bundle is the Lean proof at b813e679.\n- Credited pr-103 (another account), formal, d3228718, own encoder model: every encoded program passes, and the check 'also accepts non-encodings' (an XOR with zero offset words). Upstream's LeanIsaInstruction takes arbitrary K words as operands, so that list is a program's bytecode and the finding does not carry over. 'Every program passes' is proved again here, for bytecodeWords.\n- The check's Rust code is unchanged since d3228718.\n\nReusable: lemmas enc, dec (one instruction) and words_get (where each slot lies in the list) are in the theorem's closure.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/bytecode.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: Bytecode::new L35-67 (the check at L36-39), is_valid_encoding_of_a_leanisa_program L103-122; constants from layout.rs L13 (BUS_BITS), L91 (MAX_LOG_BYTECODE), L400-405 (opcodes)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+      "relationship": "The specification, imported: Opcode.busCode L42-48, LeanIsaInstruction L112-131, LeanIsaProgram L142-145, derefFlags L367-370, layoutFlagWord L372, keccakOutputFlags L376-377, busEntry L383-395, instructionSlots L399-401, bytecodeWords L411-413; K, K.lane and E.ofLimbs from Field.lean L38-102. leanVmVerifier, KnowledgeSoundness and Completeness are in LeanVm.lean L41-43, L130-135, L191."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "My credited pr-519-94234e3d7964-10ff0d2b4960: the Rust verify_execution accepts exactly when the imported verifyWith accepts, for every word list as bytecode. Its record names the admission check as not modelled; this bundle proves it. Not a dependency: nothing of it is used in the proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/154",
+      "relationship": "Credited pr-154 (another account), a research note at d3228718: states that the check's accepted set equals the image of bytecodeWords, by source inspection with a proof sketch, and studies consequences. Not formal; this bundle proves the equivalence in Lean at b813e679."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/103",
+      "relationship": "Credited pr-103 (another account), formal, d3228718, own model of the Rust encoder: every encoded program passes the check, and the check accepts a word list that no Rust isa::Program encodes. See novelty for how that finding reads against upstream's Lean ISA."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust leanVM verifier's input domain is exactly upstream's LeanIsaProgram encoding.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/bytecode.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+        "title": "leanVM specification, leanISA (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The limitation stated in pr-519's record; a search of the track's PRs up to #596 and of the credited records for is_valid_encoding_of_a_leanisa_program and bytecodeWords, 2026-12-10."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-bytecode-admission-check-iff-leanisa-program.json",
+    "reproduce": "pnp check research/submissions/rust-bytecode-admission-check-iff-leanisa-program.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and a Claude Opus subagent. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines. usize arithmetic is modelled in natural numbers and is_power_of_two as n = 2^(log2 n).\n\nBytecode::new is covered up to its check: the Fiat-Shamir IV (a Keccak hash of the words), the evaluation blocks and Bytecode::evaluate are not modelled, and that the code after the check cannot fail is by inspection.\n\nThe characterization is against upstream's Lean ISA. The Rust prover-side isa::Program writes offsets as powers of g, a smaller set (pr-103); nothing is claimed about it. Uniqueness of p is not proved.\n\nComposing this in Lean with pr-519 and KnowledgeSoundness is not done here."
+}

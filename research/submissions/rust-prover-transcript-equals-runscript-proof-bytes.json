@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover transcript (FiatShamirState, ProverState), driven by any verifier program and script, writes the proof bytes of the imported runScript",
+  "claim": "One Lean theorem, Pt.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Prover.Run` and no dependency. A line-cited hand transcription of the Rust prover's Fiat-Shamir state and proof transport, FiatShamirState (crates/fiat_shamir_prover/src/lib.rs L69-199) and ProverState (transcript.rs L11-132), returns byte for byte the proof of upstream's Lean prover run, runScript (formal/Statement/Prover/Run.lean L95-213), imported unchanged.\n\nFor every Keccak permutation π, verifier program P, prover script S, IV and public input, the Rust model is driven from ProverState::new along P with S, one Rust call per step: add_scalar at a read, sample at a sample, grind at a proof of work (grind_sample where the script asks for a challenge outside K), add_root of the root of upstream's Merkle tree at a commit, add_merkle_opening of upstream's opening bytes at a query, then into_proof. If the driven model returns (no Rust assertion fails; a proof of work of 0 bits, which the verifier's programs do not build, has no Rust call), the outcome equals runScript π P S (π (seedInput iv public_input)) fuel at fuel = 2^64 - 1, including when a nonce search finds nothing (the Rust does not return, the Lean returns none). When the Rust returns a proof, it is runScript's proof at every fuel of 2^64 - 1 or more.\n\nCovered: the seed, the duplex state kept in place, grind_from's batched and windowed nonce search, the root sent as two scalars, the openings appended last first.",
+  "novelty": "New in this bundle:\n1. The Rust prover's whole transcript against the imported runScript, for any program and script. No earlier result relates the Rust prover's transcript to runScript or runFrom.\n2. grind_from's search proved to be the Lean's linear search: batches of 64, a first batch entered midway, windows of batches from 10 bits on, and grind_sample's restart from nonce + 1 against searchM with outsideK.\n3. Differences. Proved: the Rust search covers the nonces below 2^64 - 1 only (saturating_add ends the last batch one short), so the equality is exact at fuel 2^64 - 1. Observed: grind(0) writes nothing where runFrom writes a nonce at a zero-bit node; the Rust panics when a scalar is absorbed while a grind's challenge waits, the Lean run goes on.\n\nNot new: open PR #334 (acastellana) relates observe, sample and grind_from to a copied sponge at the earlier commit d3228718, assuming first_nonce and find_first. The state relation follows my credited pr-370 (the verifier's sponge) and is proved again.\n\nUse: open PR #534 (misaka-eth) shows that runProof accepts runScript's proof for a script that follows the program, so it would accept the Rust prover's bytes; my credited #545 shows the Rust tree root and opening bytes are the ones used here.",
+  "limitations": "Hand transcription, not an extraction: its fidelity rests on inspection of the cited lines. The driver is this bundle's definition of how a prover calls the Rust methods along a program; the deployed provers' call sequences (cpu::prove and its phases) are not shown to follow it. That no Rust assertion fails (bits < 64, no absorb while a grind's challenge waits) is assumed, not proved for any program. keccak256::first_nonce is taken as documented (the least passing nonce of its range; credited pr-342 proved it for the batched code at d3228718); Search is Sequential; keccak_f is π. The root and opening bytes are upstream's. add_round_poly, sample_vec, from_label and capacity_cells are not covered. Nothing about soundness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/lib.rs",
+      "relationship": "The implementation, by leanEthereum contributors (the duplex challenger credits Plonky3), transcribed by hand: L69-76, L84-93 (new), L102-119 (duplex, absorb), L144-146 (sample), L158-198 (grind, grind_from); with transcript.rs L11-67, L78-80, L110-131 (ProverState) and merkle.rs L9-12 (hash_to_scalars). Callee: crates/keccak256/src/lanes.rs L402-418 (first_nonce)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+      "relationship": "The specification, imported and not copied: nonceOf, nonceUsable, searchM, findNonceM (L95-115), runFrom (L178-207), runScript (L211-213), over the sponge of Verifier/Transcript.lean L48-96."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/334",
+      "relationship": "Open PR by acastellana for the earlier commit d3228718: observe, sample and grind_from against a copy of the sponge, with first_nonce and find_first assumed to return the least hit. No ProverState, no proof bytes, no run of a program, no import."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/342",
+      "relationship": "Credited pr-342 (Perf89), d3228718: the batched first_nonce returns the least hit of its range. Here first_nonce is taken at that contract; the batches and windows around it are proved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/475",
+      "relationship": "Open PR by zuotu295, Lean only: searchM resumed after an exhausted window equals one longer search. It does not concern the Rust; the restart of grind_sample is proved here against the Rust loop."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited pr-434 (instasamer): the Rust product_sumcheck with add_round_poly is accepted by the Lean verifier's sumcheck. It models the round format, not the sponge, the grind search or the proof bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/534",
+      "relationship": "Open PR by misaka-eth, Lean only: runProof accepts runScript's proof for every script that follows the program. With this bundle it would give that the verifier accepts the Rust transcript's bytes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open proof about the compiled RV64IM image of the Rust verifier. It covers the verifier, not the prover crates; a proof from compiled code would be stronger than a hand transcription."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust prover's Fiat-Shamir transcript against the Lean prover run.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/transcript.rs",
+        "title": "leanVM prover transcript (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand with lib.rs, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+        "title": "leanVM prover run (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.Run; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A survey of formal/Statement/Prover against the Rust prover crates at the pinned commit, and of the track's credited and open PRs for FiatShamirState, ProverState, runFrom and runScript."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-prover-transcript-equals-runscript-proof-bytes.json",
+    "reproduce": "pnp check research/submissions/rust-prover-transcript-equals-runscript-proof-bytes.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors (the duplex challenger credits Plonky3)."
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Scaled::new and Scaled::mul (the verifier's table product) multiply by r in the imported field E, on all inputs and with no hypothesis",
+  "claim": "One Lean theorem, Sm.result, for leanVM at commit b813e679 (the commit this track pins), importing Statement.Field, with no dependency and no hypothesis. The Rust verifier multiplies by a fixed challenge r through lookup tables: Scaled::new(r) fills 22 tables of 64 entries and Scaled::mul adds one entry per six-bit window of the other operand (crates/verifier/src/field.rs L241-283, with times_x L118-120 and E's addition L179-184). A line-cited hand transcription of both routines equals the product of upstream's field E = K[y]/(y^2 + x y + 1) (formal/Statement/Field.lean, imported and unchanged), on all inputs:\n\n1. For all r, v in E: tm r v = v * r, where tm r v is Scaled::new(r).mul(v) on the limbs of r and v. This has the form of the one hypothesis in the theorem of my credited pr-519 (the Rust verify_execution accepts exactly when the imported verifyWith does), whose model takes the table product as a function tm with tm r v = v * r.\n2. For all Rust values r and a, each two u64 limbs read as E.ofLimbs (K.ofLane c0) (K.ofLane c1): toE (mul (new r) a) = toE r * toE a.\n3. No index is out of range: new r has 1,408 entries, mul reads below 1,408, and new writes below 64 inside each 64-entry table.\n\nThe verifier's eq_kernel and multilinear_eval take this path whenever a challenge multiplies 256 values or more (Scaler, multilinear.rs L21-43), so every large evaluation of the verifier rests on it.",
+  "novelty": "New:\n1. Scaled::new and Scaled::mul against the field E that the specification imports (CompPoly's extension over BF64), at the pinned commit, on all inputs. No credited bundle relates the table product to the imported E.\n2. Conjunct 1 in the form of pr-519's hypothesis: a later bundle can instantiate pr-519 with tm and state the Rust verify_execution against verifyWith with no hypothesis. It also proves what my pr-420 (beyond 511 entries) and pr-430 (from 512 entries) assume in their eq_kernel and multilinear_eval equations, and what pr-446 leaves as a parameter.\n3. Reusable lemmas over the import: times_x is the product by g in K (tX), the product of E on limbs (lmul), K.ofBits (2^k d) = g^k K.ofBits d (kp).\n\nNot new:\n- The algorithm was proved before. Credited pr-97 (another account) proves the same table and lookup at the previously pinned commit d3228718 against the field presentation of pr-35, over its own definitions, not the imported E. Since then the Rust changed only cosmetically (ZERO to E::ZERO, a table counter to i * 11 + window, % 64 to & 63). Open #269 (another account, d3228718) treats the table recurrence.\n- No difference between the Rust and the field product was found.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: field.rs L111-114 (E), L118-120 (times_x), L179-190 (addition), L241-242 (WINDOW, WINDOWS_PER_LIMB), L253-271 (Scaled::new), L274-283 (Scaled::mul). The caller is Scaler in multilinear.rs L21-43, not transcribed."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Field.lean",
+      "relationship": "The specification, imported: K (L38), g (L50), eParams (L56-60), E (L80), ofK (L83), E.limb (L86), E.ofLimbs (L89), K.ofLane (L99), K.lane (L102). The proof uses the lemmas it imports from formal/fast_fields/FastFields: BF64.mul_eq_mulShift (FieldWords.lean L326), Ext.mul_eq_mulQuad and Ext.add_eq_addFast (QuadExt.lean L81, L124), and CompPoly's Ext.coeffNat_monomialMod_of_lt."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/97",
+      "relationship": "Credited pr-97 (another account), previous commit d3228718: the same Scaled constructor and lookup, proved equal to the product of the field presentation of pr-35 over that bundle's own definitions. This bundle proves the routine again at the pinned commit against the imported E; no proof text is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/269",
+      "relationship": "Open #269 (another account), d3228718: the two-half table recurrence of Scaled::new matches direct selection of bit powers, lifted to the window sum. Not against the imported E."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/225",
+      "relationship": "Credited pr-225 (another account), d3228718: K::square, K::inv and E's add, mul, mul_k, square, frobenius and inv over abstract fields, with clmul modelled as the exact product; Scaled is not covered. Credited pr-457, pr-515 and pr-567 (other accounts) treat E's Frobenius and inversion, not Scaled."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "My credited pr-519: the Rust verify_execution accepts exactly when the imported verifyWith accepts, with one hypothesis, that the table product tm satisfies tm r v = v * r. Conjunct 1 proves that hypothesis for the transcribed Scaled. My open #603 (knowledge soundness of the same model) inherits the hypothesis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/420",
+      "relationship": "My credited pr-420 (verify_gkr_grand_products, with eq_kernel and multilinear_eval against the import) and pr-430 (verify_keccak) state their eq_kernel and multilinear_eval equations for large tables assuming that Scaled multiplies correctly; my credited pr-446 (verify_bus_balance) takes the table product as a parameter. This bundle proves the assumed fact."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's table product against Statement.Field, the hypothesis of the verify_execution result.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Field.lean",
+        "title": "leanVM field specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The hypothesis of pr-519 and the limitations of pr-420, pr-430 and pr-446; upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #606 and of the credited records, 2026-12-10."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-verifier-scaled-mul-equals-imported-field-product.json",
+    "reproduce": "pnp check research/submissions/rust-verifier-scaled-mul-equals-imported-field-product.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code, specification and the FastFields lemmas: leanEthereum contributors. The table algorithm was first verified in pr-97."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. The Rust E is a pair of UInt64 and usize is a natural number. The flat vector is built table by table: each as_chunks_mut chunk starts as 64 zero entries and is appended, where the Rust mutates the chunks of one zeroed vector in place. An index read is List.getD and a write is List.set, which cannot panic; conjunct 3 states the ranges that rule the panics out, as separate facts.\n\nScope. Only the table branch of Scaler::mul. The choice between the table and the plain product at 256 uses (multilinear.rs L28-34), the plain product E::mul (Karatsuba over clmul) and the callers are not covered. pr-519 and the other results named in novelty are not restated here without their assumption; that takes a later bundle. No claim about speed or memory."
+}

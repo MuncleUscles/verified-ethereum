@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The stable prover’s bitsliced Keccak witness agrees with the GKR masks, all 50 committed state lanes, and the output state",
+  "claim": "PackedWitness.run_block_conforms proves three linked observations of the stable prover’s run_block kernel, transcribed at the 64-instance word granularity. (1) For every input array, 512-instance block, word of that block, instance bit and prefix of the round-constant list starting at any offset, the retransposed packed state equals upstream roundsOf on that instance, zero-padding missing inputs. Its linear image equals the scalar state entering chi in the next round. (2) At every valid quarter-word pack and every one of the 1,600 positions, packing the 16 bits of that pre-chi word from the segment inputs of an arbitrary committed column yields the exact entry of the imported KeccakGkr.packMasks, not only a bit with the same distribution. (3) For every physical row below 2^h of an arbitrary, possibly ragged KECCAK opcode table, the lane from the packed input and the packed twelve-round checkpoint is exactly the word in its corresponding qkeccakColumn slot (0–24 and 25–49). At 24 rounds the entire output vector is the corresponding outStates entry. The theorem includes rows beyond the actual row array and requires no transcript hypothesis or functional-correctness assumption about the transpose, linear layer or round.",
+  "novelty": "This connects the concrete stable prover witness generation to both of its formal consumers: the q_keccak column and the pack masks read by the honest GKR prover. A scalar permutation theorem does not determine what is saved before chi, or which of 64 instances occupies each bit. A generic replay theorem for an unspecified block kernel similarly cannot establish that the kernel computed Keccak. The proof derives the routing law from the six literal masked exchange stages, then shows that decoding a word commutes with the packed theta/rho/pi scatter, chi, and iota. Induction over the actual round-constant prefix gives the checkpoints; the pack and column proofs identify the physical indices and the behavior on padding.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/LIMITATIONS.md",
+      "relationship": "The named gap is implementation correspondence: the Rust prover and verifier are tested against Lean. This closes the stable Keccak witness computation, not the entire prover."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/witness.rs",
+      "relationship": "transpose64 and run_block, especially the six masks, eight words per position, segment-start commits, and saved pre-chi layers. commit_states and from_committed provide their block inputs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/keccak256/src/positions.rs",
+      "relationship": "linear scatters theta/rho/pi in source-lane order. The theorem uses its equivalent pull at the output bit within each lane, with the same lane scatter and rotations."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+      "relationship": "Defines the independently imported packMasks and inStateOf. The selected theorem identifies the complete packed masks against these definitions."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+      "relationship": "Defines roundsOf, midStates, outStates and qkeccakColumn. The theorem identifies the state lanes at their actual slot-major committed addresses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/465",
+      "relationship": "The replay theorem relates two schedules for a deterministic block kernel; it does not identify the kernel with roundsOf, packMasks or the field words of qkeccakColumn."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/529",
+      "relationship": "Honest GKR completeness starts with the Lean layer masks. This result instead establishes what the Rust witness kernel supplies to that interface. No proof imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/600",
+      "relationship": "The scalar verifier permutation and sponge return final digest/state outputs. This theorem concerns the different stable-prover bit-sliced computation, intermediate pre-chi GKR witness, and committed columns."
+    }
+  ],
+  "research_direction": "Rust implementation conformance for the deployed leanVM prover and its Keccak GKR witness",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/witness.rs",
+        "relationship": "The algorithm transcribed here is the upstream witness kernel; the refinement statement, routing invariant and Lean proof are new.",
+        "title": "Stable Keccak GKR witness: transpose64 and run_block",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "The cited source is fixed by the track’s upstream commit; its tests illustrate transpose and selected committed states."
+      }
+    ],
+    "discovery_basis": "Compared the pinned witness and both formal consumers with the track PR subjects and artifact records through #603. No submission proof or research dependency was imported. Possible work elsewhere is not excluded."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-bitsliced-keccak-witness-conformance.json",
+    "reproduce": "Run the pinned Policy v7 verifier on the companion artifact with the full canonical seed set. Select PackedWitness.run_block_conforms; no research dependencies are required."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFb5f4cbA651E91BA0C856a12E2692fb1BD290Fa2",
+    "contributions": "Formulated the word-level refinement, transcribed the pinned block computation, and proved its equality to the two imported witness interfaces with AI assistance. Checked the literal Rust kernel against a separate scalar reference.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Pure functional transcription of the Rust kernel and input/output layout, not verification of source compilation, unsafe SIMD implementations, allocator behavior, or parallel scheduling. Reads of disjoint blocks and words are modeled by their indices. Rotation constants and lane destinations use the shared pinned tables/formula. The column claim covers the 50 state slots, not the remaining non-state fields; the claim about outStates does not say that the final permutation output is also committed. No new cryptographic soundness bound or acceptance theorem for the rest of the prover is asserted."
+}

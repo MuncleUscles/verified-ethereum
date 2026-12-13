@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanSPHINCS verify on key and signature bytes equals the imported Statement.LeanSphincs verify and verifyWithKeccak",
+  "claim": "One Lean theorem, Sv.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.LeanSphincs`: the Rust leanSPHINCS verify, applied to from_bytes of a 32-byte key and a 7740-byte signature, returns exactly what upstream's Lean specification returns. For every pk : Sphincs.PublicKey, msg : HashSig.Message and sg : Sphincs.Signature, with no hypothesis:\n1. for every function π on the Keccak state, rVerifyBytes H pk.bytes msg.bytes sg.bytes = Id.run (Sphincs.Verification.verify π pk msg sg), where H x = digestBytes (keccak256With π x) is upstream's Keccak-256 over π;\n2. over Keccak-f[1600] (H x = digestBytes (keccak256 x)), rVerifyBytes H pk.bytes msg.bytes sg.bytes = Sphincs.verifyWithKeccak pk msg sg.\n\nverifyWithKeccak is what the aggregate statement requires of every leanSPHINCS signature (formal/Statement/LeanVmGuest.lean L191). With my pr-350 for leanXMSS, both signature checks of that statement are now related to the deployed Rust.\n\nrVerifyBytes is a hand transcription, with lines cited at each definition, of verify (crates/lean_sphincs/src/scheme.rs L290-302) on the two from_bytes (L28-33, L126-155), with all it runs short of Keccak-256: digest_fields, fors_recover, wots_leaf, tree_fold, the address builder, th, h_msg and keccak256::path_fold. keccak256::hash is the parameter H.\n\nThe specification side has no definition of this bundle: verify (formal/Statement/LeanSphincs.lean L649), Signature.fields (L265) and verifyWithKeccak (L655) are upstream's, imported unchanged.",
+  "novelty": "New:\n1. The first checked relation between the Rust leanSPHINCS verify and the pinned statement, on upstream's own constants, for the whole entry point from bytes to verdict, decoding included (from_bytes against Signature.fields, which leanVM #1037 added).\n2. Differences, each proved to give the same result: the Rust loops over the layers from the bottom, the Lean recurses on a countdown; path_fold's node index (e >> z) >> 1, new in leanVM #1019, against leafIndex / 2^(l+1); the codeword read by u128::from_be_bytes against base2bDigits on a little-endian bit vector; the Lean reduces a FORS leaf modulo 2^10, the Rust does not. No input makes one side accept and the other reject.\n\nNot new:\n- leanVM's open PR #893 proves the equality by hax/Aeneas extraction, down to Keccak-f and without panics: a stronger method. It is unmerged, 43 commits behind the pinned commit, and about decoded structs, patched iterator code and the statement before #987 and #1037.\n- The byte and path lemmas are pr-350's, the dependency.\n- Credited pr-101, pr-104, pr-116, pr-152, pr-214 and pr-302 (other accounts) refine routines of this Rust, unchanged since the previously pinned commit d3228718, against copies of EthLib definitions; proved again here against the import.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/893",
+      "relationship": "Open upstream PR (dhsorens), last pushed 2026-12-02, not merged, 43 commits behind the pinned commit: proves lean_sphincs::scheme::verify = ok (Sphincs.verifyWithKeccak ..) from a hax/Aeneas extraction, including Keccak-f and the absence of panics. Stronger in method; about the decoded structs, iterator code patched for the extraction, path_fold before leanVM #1019 and the statement before leanVM #987 and #1037. Not used. See novelty."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_sphincs/src/scheme.rs",
+      "relationship": "The implementation, with fors.rs, wots.rs, hash.rs and lib.rs of the same crate and crates/keccak256/src/lib.rs (prefixed_hasher, truncate, path_fold). Authors: leanEthereum contributors. Transcribed by hand."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanSphincs.lean",
+      "relationship": "The specification, imported and not copied: Verification.verify (L649-650), verifyFields (L638-646), verifyLayers (L616-634), otsLeaf (L539-546), forsRecover (L582-587), messageDigest (L600-604), Signature.fields (L265-273), verifyWithKeccak (L655-656), with Statement/HashSignatures.lean (foldPath, walkChain, sequenceFin, keccakHash)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_sphincs/Sphincs/Model.lean",
+      "relationship": "Upstream's own proof project: simulateQ_verify (L683) shows that the verifier of its abstract model of leanSPHINCS is the statement's verifyFields. That model is written in Lean, not taken from the Rust; the crate is linked to the statement by known-answer tests (formal/lean_sphincs/cli/SignatureKat.lean), which formal/LIMITATIONS.md L17 calls tested, not proved equal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/350",
+      "relationship": "My credited pr-350, the dependency: the Rust leanXMSS verify on bytes equals the imported LeanXmss verify. Same method; its lemmas on little-endian bytes, sequenceFin and foldPath are used here by name."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/116",
+      "relationship": "Credited pr-116, pr-101 and pr-104 (PowerVANO), at the previously pinned commit d3228718 and against copies of EthLib definitions: chain, wots_leaf and the layer loop; the address builder; digest_fields and codeword. The same Rust routines as five of this bundle's lemma groups, proved again here against the imported statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/152",
+      "relationship": "Credited pr-152 (CaptainTee), d3228718, against EthLib: fors_recover and path_fold with the ordered hash trace. Credited pr-214 (PowerVANO): to_bytes and from_bytes against EthLib's signature codec. Credited pr-302 (wallechj): th, prf_msg and h_msg framing against EthLib. None relates verify as a whole to a specification, and none is imported."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Open upstream PR (scaraven): total correctness of the RV64IM verifier image. Another upstream route from deployed code to the Lean statement; it does not concern leanSPHINCS. Cited for the method only."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust leanSPHINCS verifier against Statement.LeanSphincs verify and verifyWithKeccak.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_sphincs/src/scheme.rs",
+        "title": "leanVM lean_sphincs and keccak256 crates (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanSphincs.lean",
+        "title": "leanVM leanSPHINCS statement (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.LeanSphincs; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/pull/893",
+        "title": "feat(formal): prove the leanXMSS and leanSPHINCS verifiers from their Rust, extracted with hax",
+        "authors": [
+          "dhsorens"
+        ],
+        "relationship": "Prior proof of the corresponding equality by extraction, against the earlier statement; not used. This bundle is an independent hand-transcribed proof against the pinned statement that includes from_bytes.",
+        "priority_evidence": "Opened 2026-11-27, last pushed 2026-12-02, open on 2026-12-10."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md L17 ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); LeanVmGuest.lean L191, where the aggregate statement requires Sphincs.verifyWithKeccak of each signature; a search of the track's PRs up to #538, of upstream's formal/ tree at the pinned commit and of upstream's pull requests, 2026-12-10. PR #893 was found in that search and is disclosed above."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leansphincs-rust-verify-statement-refinement.json",
+    "reproduce": "pnp check research/submissions/leansphincs-rust-verify-statement-refinement.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-350-f2cfd3f2909f-3369403ea372",
+      "use": "Twelve of its lemmas are applied by name: le_of, le_inj, le_eq, leN_leB, leB_leN, a2 and b1 (bytes against little-endian bit vectors and numbers), b4 and hlen (the truncated Keccak-256 output), g0 and g1 (List.ofFn and sequenceFin in Id) and g4 (foldPath in Id as a fold over a range); its definition leN appears in helper lemmas of the proof, not in the statement. Its selected theorem, about leanXMSS, is not needed; it is named once in the proof because the checker's dependency audit looks for that name.",
+      "importance": "Without it the same lemmas would be proved a second time in this bundle, which would then not fit the 32,768-byte limit under which the jury is shown the Lean source."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code, specification and the byte-level API of the statement: leanEthereum (TomWambsgans and contributors). First proofs of the corresponding routine-level facts for the previously pinned commit against EthLib definitions: PowerVANO (pr-101, pr-104, pr-116, pr-214), CaptainTee (pr-152), wallechj (pr-302). The extraction-based upstream proof of the verify equality against the earlier statement: dhsorens (leanVM PR #893)."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nkeccak256::hash is taken to be upstream's Keccak-256 on bytes, and the incremental Hasher (update, clone, finalize) to hash the concatenation of what it was fed. Nothing is proved about the keccak256 crate.\n\nUnsigned integers are natural numbers and an array index is getD with a default, so the model has no overflow or panic; that the Rust has none on its fixed-length arrays is by inspection. The no-op visitor of path_fold is left out, and from_bytes's cursor is written as the offsets it reaches.\n\nNot covered: verify over an oracle, as upstream's security game runs it; key_gen, sign and to_bytes."
+}

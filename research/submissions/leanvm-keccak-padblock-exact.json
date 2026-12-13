@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Keccak-256 padBlock is exact: byte characterisation, injectivity to 135 bytes, 0x81 boundary, padFirst collapse from 136",
+  "claim": "KeccakPad.result characterises the last-block padding map of leanVM's Keccak-256 statement (padBlock, Statement/Keccak.lean at b813e679) exactly. For every remaining fragment of at most 135 bytes the padded block has length 136, begins with the fragment, and every byte is determined: fragment bytes, then 0x01 at the fragment length when that is below 135, zeros, and 0x80 at byte 135, merging into the single byte 0x81 when exactly 135 bytes remain. The map is injective on that domain, so distinct final fragments never share a last block. From 136 bytes on, the first padding bit silently disappears: the output keeps the input length and only flips byte 135, so a full 136-byte block fed directly to padBlock returns with no 0x01 domain byte inserted.",
+  "novelty": "Credited Keccak-256 records treat the permutation count, streaming refinement, zero-prefix shortcut and random-permutation collision resistance, modelling the Rust final_block or an arbitrary permutation. None characterises the Lean statement's own padBlock map byte by byte, proves its injectivity on the 0-to-135-byte domain, or names the exact 136-byte boundary where the padFirst bit collapses. This result pins that boundary, which is the reason keccak256With must split whole 136-byte blocks off before padding.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L99-L121",
+      "relationship": "Defines rate 136, padFirst 0x01, padLast 0x80 and padBlock, transcribed verbatim here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L125-L135",
+      "relationship": "absorbWith and keccak256With split whole blocks first, so padBlock only ever sees at most 135 bytes in the deployed hash."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/517",
+      "relationship": "Random-permutation collision resistance of Keccak-256 over pi; it uses padBlock inside the model but does not characterise the padding map itself."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/114",
+      "relationship": "Exact permutation count len/136 + 1 for hash and streaming hasher; counting calls, not the last block's bytes or injectivity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/259",
+      "relationship": "zkDSL Keccak lowering accepting a message with a missing first padding bit; a circuit-side defect, distinct from this statement-level boundary."
+    }
+  ],
+  "research_direction": "Verified Ethereum, leanVM Keccak-256 statement conformance: exact last-block padding semantics of the verifier's hash.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L99-L121",
+        "title": "Keccak-256 rate, padding bytes and padBlock",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The definitions transcribed and characterised: rate, padFirst, padLast, padBlock.",
+        "priority_evidence": "The cited definitions are in the pinned b813e679 leanVM revision named by the track policy."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean#L125-L135",
+        "title": "absorbWith block splitting and keccak256With",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Shows why the overlong collapse is unreachable in keccak256With: whole blocks are split off first.",
+        "priority_evidence": "Same pinned b813e679 revision; absorbWith recurses on data.drop rate."
+      }
+    ],
+    "discovery_basis": "Read the pinned Statement/Keccak.lean padding definitions and compared the credited submissions catalog and open PR titles for padBlock, padding and injectivity. The byte characterisation, domain injectivity and 136-byte collapse boundary were not covered; the proof was then built directly on the transcribed definition with core Lean only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-padblock-exact.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-keccak-padblock-exact.json and pnp preflight PR_NUMBER --wait. KeccakPad.result is a core-Lean 4.36.0 proof with no imports; locally it also compiles standalone with lean 4.36.0 and depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x488307b8D332bc48F71F696aC6b0c379Ea9BE953",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared with Muse Spark (Rumi). Transcribed rate, padFirst, padLast and padBlock from the pinned leanVM statement, proved the byte characterisation, prefix recovery, domain injectivity, the 135-byte 0x81 boundary and the 136-byte padFirst collapse in core Lean, and checked the proof locally under Lean 4.36.0.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "medium"
+    }
+  },
+  "limitations": "The theorem is about the transcribed Lean statement definition, not the Rust final_block refinement or the Keccak permutation itself. The overlong collapse is unreachable through keccak256With, which splits whole blocks first; it characterises padBlock as a standalone map and the exact domain hypothesis its callers must maintain. Injectivity covers the final fragment only, not whole-message injectivity of the padded encoding across block counts."
+}

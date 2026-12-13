@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Exact multi-phase WHIR unpruning, carried-sibling, and P/B bounds in leanVM and EIP-8479",
+  "claim": "Across all 60 pinned leanVM@d3228718 WHIR schedules (log_n in 16..30, log_inv_rate in 1..4), PR #60's wire-unpruning Keccak-f[1600] formula P = S + c_w*d - 1 yields a single-phase maximum of 4,833 calls and a global L-phase maximum of P_max = 7,775 calls (S_max = 6,262 carried siblings) at (log_n=30, rate=1, L=6, q=361), where combined unpruning plus PR #34 verifier Merkle work reaches P + M = 17,623 (vs PR #60's syntactic ceiling 7,423 per phase / 59,384 for 8 phases). Exact carried-sibling counts lie in [popcount(2^h - d), 2 - d + sum_{j=1}^{h-1} min(d, 2^j)] (contiguous with zero gaps for 1 <= h <= 7 by exhaustive tree DP). Differentiating P/B reveals sign reversal at r >= 20 (w=64) or r >= 12 (w=32) and duplicate-query (d < q) schedule optima of 1,123/1,064 (r=0), 1,123/2,856 (r=1), and 415/16,016 (r=w). On PR #39's h=7, w=256 EIP-8479 tree, shared unpruning costs 1,072..1,134 calls at k=63 vs 1,449 for separate paths.",
+  "novelty": "Extends and unifies credited PR #60 (syntactic per-phase unpruning bounds) and PR #39 (h=7 EIP-8479 Merkle multiproof frontier) with PR #34 and leanvm-rust-permutation-measurement over all 60 concrete WHIR verifier configurations. Proves that production WHIR reduces 8-phase syntactic unpruning bounds by 86.9% while peaking slightly above 1 syntactic phase (7,775 vs 7,423), closes the discrete [S_min, S_max] gap structure, identifies the exact P/B slope-reversal threshold and d < q optima where S = 0 is unreachable, and quantifies Keccak-f savings for EIP-8479 shared unpruning.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/60",
+      "relationship": "Derives syntactic per-phase unpruning P = S + d*(2 + floor(8w/136)) - 1 and P/B = 1,279/1,040; this note evaluates it on all 60 concrete WHIR schedules and extends P/B to general (r, d <= q)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/39",
+      "relationship": "Derives sharp h=7 EIP-8479 multiproof frontier extrema H_min(k), H_max(k); this note generalizes carried-sibling contiguity and bridges H(M) to Keccak-f unpruning P = S + 17k - 1."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/34",
+      "relationship": "Provides the verifier Merkle permutation sum M used in the 12-run schedule check and combined P + M budget 17,623."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/notes/leanvm-rust-permutation-measurement.md",
+      "relationship": "Supplies the 12 empirical Rust M measurements across kec 8, fib 1000, and fib 1000000 that confirm our WHIR phase extractor."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/notes/peerdas-sparse-merkle-work.md",
+      "relationship": "Studies cached parent hashing for EIP-8479 sparse openings; this note counts shared wire-unpruning permutations instead."
+    }
+  ],
+  "research_direction": "Concrete multi-phase wire-unpruning permutation accounting across pinned leanVM WHIR schedules and EIP-8479 sparse multiproofs.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/whir.rs",
+        "title": "leanVM WHIR Verifier Schedule",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines WHIR_QUERIES, folding factors (6 initial, 4 subsequent), residual limit (5), and domain reductions (3, 1).",
+        "priority_evidence": "Pinned commit d3228718 defines the exact 60 production WHIR schedules."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Wire/Encoding.lean#L211-L255",
+        "title": "leanVM Wire Encoding: phase unpruning",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines syntactic readPhase unpruning semantics analyzed in PR #60.",
+        "priority_evidence": "Pinned commit d3228718 defines the unpruning Keccak-f callbacks."
+      },
+      {
+        "reference": "https://github.com/frisitano/EIPs/blob/6884a13b7afebc2fab68d6354964f06df53b80f4/EIPS/eip-8479.md",
+        "title": "Pinned EIP-8479 draft",
+        "authors": [
+          "EIP-8479 authors"
+        ],
+        "relationship": "Defines the 128-cell (h=7) tree of 2,048-byte cells used in PR #39.",
+        "priority_evidence": "Pinned draft commit 6884a13b defines the EIP-8479 tree parameters."
+      }
+    ],
+    "discovery_basis": "Reviewed PRs #60, #39, #34, leanvm-rust-permutation-measurement, peerdas-sparse-merkle-work, open PRs (including wire-root-reuse #224), and leanVM@d3228718 crates/verifier/src/whir.rs; no existing work computes exact multi-phase [S_min, S_max] / [P_min, P_max] WHIR schedule bounds, P/B slope reversal with d < q optima, or EIP-8479 Keccak-f unpruning budgets."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/whir-unprune-multiproof-bounds.md",
+    "reproduce": "Run the Python 3 script in Appendix A of research/notes/whir-unprune-multiproof-bounds.md; it checks all 12 empirical M counts, all 60 WHIR schedules, exhaustive tree-DP contiguity (h <= 7), the 3 P/B optima, and the EIP-8479 table."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "contributions": "Derived the closed-form multi-phase WHIR schedule bounds, P/B slope-reversal identity, d < q schedule optima, DP contiguity check, and EIP-8479 unpruning bridge, and wrote the verification script and note."
+  },
+  "limitations": "Combinatorial accounting over pinned leanVM@d3228718 WHIR parameters and EIP-8479@6884a13b under PR #60 and PR #34 Keccak-f formulas; DP contiguity is exhaustively verified for 1 <= h <= 7, duplicate-query P/B optima concern decoder syntax rather than valid prover traces, and no Lean kernel proof or Rust timing benchmark is included."
+}

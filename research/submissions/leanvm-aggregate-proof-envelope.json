@@ -1,0 +1,45 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust AggregateProof envelope: decode takes back every encode, accepts only encodings, and refuses a forged count before reading",
+  "claim": "A checked refinement of the outer byte form of leanVM's aggregate proof (d3228718). Transcribed from crates/aggregation/src/proof.rs: encode (L22-27: the deferred point's length as a little-endian u64, each F128 as its two little-endian u64 limbs, then the VM proof's bytes) and decode (L30-38: split_first_chunk of 8, usize::try_from, checked_mul(16), split_at_checked, then as_chunks of 8 and of 2 into F128::new(limb(c0), limb(c1))); AggregateProof::to_bytes and from_bytes (L46-59) wrap them. The selected theorem Ap.envelope proves, with bytes as naturals below 256 and F128 as its limb pair: (1) decode(encode(point, proof)) = (point, proof) for every point of fewer than 2^60 elements with u64 limbs and every proof bytes; (2) canonical: whenever decode accepts bytes b and returns (point, proof), encode(point, proof) = b, so together with the VM proof decoder's own rejection of trailing bytes the aggregate proof has exactly one byte form, as the comment at L19-20 says; (3) the forged-count guard: an accepted count c satisfies 16c + 8 <= len(b) and 16c < 2^64, so the point is built only from bytes that are present (\"A forged count allocates nothing\", L29). The crate's tests (tests.rs L100-111) round trip one point and reject a too-large count and the count u64::MAX; they do not show canonicity for arbitrary bytes.",
+  "novelty": "No record covers aggregation/src/proof.rs. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for AggregateProof, split_first_chunk and bytecode_point: no hits. Records #48 and #68 treat the verifier's own proof wire reader (crates/verifier/src/wire.rs); this is the aggregation envelope around it, whose canonicity they do not cover.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/proof.rs",
+      "relationship": "encode and decode transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/68",
+      "relationship": "Non-malleability of the inner VM proof wire reader, which (2) composes with."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's aggregate proof byte envelope",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/aggregation/src/proof.rs",
+        "title": "leanVM aggregation proof.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "The file states that the encoding is canonical and that a forged count allocates nothing; stated both for all inputs and checked them."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-proof-envelope.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-aggregate-proof-envelope.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. usize is taken as 64 bits, so usize::try_from never fails. F128 is its pair of u64 limbs; whether F128::new and to_limbs invert each other is not modelled. The inner verifier::Proof codec, the bytecode_vars length check in from_bytes and verify are not modelled; (2) yields one byte form for the whole proof only together with the inner decoder's canonicity."
+}

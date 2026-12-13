@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover's opening claim list (finish_claims, slot_claim, pi_point, placements_of) is honestScript's, claim for claim at the same stack offsets",
+  "claim": "One Lean theorem, `ProverClaims.result`, for leanVM at b813e679 (the commit this track pins), `Statement.Prover.Prove` imported unchanged, one dependency: credited #573 (`placementsOf_aligned_partition`).\n\nCredited #1019 proved that the Rust stable prover's starting weight of the stacked opening is the imported basisTableA, for point claims given as `cols.map (blockOff .., c.point)`. Its record lists as not covered \"how the caller builds the point claims from the layout (taken as stated)\". This theorem is that step: the stack claims the Rust prover hands to pcs::open (crates/stable_prover/lean_vm_core/src/cpu/mod.rs L196-209) are the claims the pinned Lean prover `honestScript` opens (formal/Statement/Prover/Prove.lean), in the same order, at the same offsets.\n\nRust, transcribed by hand: finish_claims (cpu/mod.rs L219-237), pi_point (L243-247), slot_claim (L280-289), keccak_value (cpu/layout.rs L28-34), placements_of (witness.rs L52-65), Openings::into_pcs_claims (keccak_gkr/src/open.rs L33-40).\n\nFor every layout the imported buildLayout returns, and every bus point, table evaluations, public challenge and Keccak output claim:\n(1) By rfl, honestScript is the chain of its phases ending in openingFast on `r.claim layout :: (leanClaims bus.claims evaluations publicClaims keccak.1).map (ClaimDesc.column layout) ++ [ood]`, where `leanClaims` is the filter expression of Prove.lean. So the list below is the imported script's.\n(2) Placements. On each of the 158 columns the Rust (n_vars, offset) is the layout's (variableCount, index) when the column is committed, and virtual on the 64 columns keccak_value carries (39 slot columns, 25 output lanes).\n(3) Claims. If each table's value list has the table's width and the KECCAK point has the KECCAK log height, then finish_claims on the four framework claims, the table claims and the two public-input claims, followed by the Keccak reduction's output claim at q_keccak's offset, equals `cols.map fun c => (blockOff stackLog (P c.column).variableCount (P c.column).index, c.point)`, with cols the Lean list of (1) on the same phase results and P = layout.placement. This is #1019's list `pcs` before its out-of-domain entry.\n(4) The ring-switched claim's offset, placements[QKECCAK].offset, is blockOff of the layout's q_keccak placement: #1019's `ro`.\n(5) With the phases' point lengths (the bus point has at least logMemory and logBytecode coordinates, each table point its table's log height, the Keccak output point tau + 6), every claim of cols has point length = variableCount <= stackLog: #1019's premise on cols.\n(6) Sharpness. slot_claim shifts the slot by the claim's own point length (slot << point.len()); the Lean layout uses the column's log size. For a slot column with slot > 0 the two offsets agree if and only if the point has exactly the KECCAK log height.\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes. Axioms: propext, Classical.choice, Quot.sound. No sorry.",
+  "novelty": "New on this track: the claim-list step of the Rust prover, between its phases and pcs::open. Credited #976, #1019, #1036 and #1094 cover the stacked opening from given claims; #1019 names this step as taken as stated, and open PR #1124 (same series, stack_open::open) again takes the point claims as given. No record or artifact on research and no open PR head mentions finish_claims, slot_claim, pi_point, placements_of or honestScript.\n\nNot new, and not claimed:\n- The alignment of the pinned placements is #573 (dependency): it is what makes blockOff the identity on the layout's indices.\n- The kappa derivation of the Rust prover is credited #806; col_kappas is stated here in the form #806 proves.\n- For the verifier crate, build_layout = buildLayout with exact placements is #220 and #492; item (2) is the counterpart for the prover's own placements_of, whose slot columns are virtual where the verifier's are placed.\n- #518 shows on the Lean side that the honest stack opens every column claim at Placement.stackPoint. The weight theorem that consumes this list is #1019's.\n\nSearch, 2026-12-13 05:50 UTC: records and artifacts on research at 02ac5c1, heads of open PRs #1040 to #1124, the evidence index, upstream formal/ at b813e679.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1019",
+      "relationship": "Credited (pyggie, 475 award). The Rust stacked opening's starting weight equals basisTableA for claims given as cols.map (blockOff .., c.point) and a ring offset; it lists the caller's construction of those claims as taken as stated. Items (3), (4), (5) supply that construction and its premises. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/573",
+      "relationship": "Credited (Renktkt, 650 award). Dependency. placementsOf is an aligned partition inside the 2^stackLog cube; applied to every placed column to turn the layout's index into blockOff's value."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/806",
+      "relationship": "Credited (busrolana1212). Rust prover col_kappa_sources and col_kappas equal the pinned columnKappas on committed columns, None on the 64 virtual columns. It covers the kappa derivation only, not placements_of or the claims. The Rust kappas are used here in that form; the source re-checks it (aux_colKappas)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/492",
+      "relationship": "Credited: the verifier crate's build_layout equals buildLayout (also #220, exact placements). Verifier-side counterpart of item (2); the shared functions qkeccak_slot and stack_offsets are read as the imported keccakSlot and stackOffsets, as there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/518",
+      "relationship": "Credited: the honest stack array at Placement.stackPoint is each column's multilinear extension, q_keccak slots included. Lean side only; no Rust claim list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1094",
+      "relationship": "Credited (also #1036, #976, same series): Terms::project, the WHIR level loop and the fold rounds of the Rust stacked opening equal the imported prover from given claims. None covers the caller."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Prove.lean",
+      "relationship": "The pinned honestScript, imported unchanged; item (1) restates it by rfl. ClaimDesc, blockOff and addClaim are in Prover/Whir.lean, placementsOf and buildLayout in Verifier/Layout.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/mod.rs",
+      "relationship": "The Rust source transcribed: prove L196-209, finish_claims L219-237, pi_point L243-247, slot_claim L280-289; with cpu/layout.rs, witness.rs, leaf.rs and keccak_gkr/src/open.rs at the cited lines."
+    }
+  ],
+  "research_direction": "Rust-to-pinned-Lean conformance of the leanVM stable prover: the claims of the stacked opening",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1019",
+        "title": "leanVM Rust stack opening: the factored starting weight (initial_basis, Terms::lift, RingWeight) equals the imported basisTableA",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Extended: the input it takes as stated, the caller's list of point claims and the ring offset, is derived here from the Rust caller and shown to be the pinned honestScript's list.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-1019-e84245eda244-31089d8b8957 before this work started."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/mod.rs",
+        "title": "leanVM stable prover, cpu/mod.rs (prove, finish_claims, pi_point, slot_claim)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust code that is transcribed and compared with the pinned Lean prover. No proof text is taken from upstream.",
+        "priority_evidence": "Present in leanEthereum/leanVM at the pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-13 by reading the limitations of credited #1019, which names the caller's construction of the point claims as taken as stated, then reading cpu/mod.rs and Prove.lean side by side. A search of the merged records and artifacts, the evidence index and the open PR heads found no result on this step. The search is dated (05:50 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-prover-opening-claims-are-honestscript.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-prover-opening-claims-are-honestscript.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned Policy v7 verifier (image ba418ed1). Dependency pr-573-c17d7d118648-a24db5bf6a22. Selected theorem ProverClaims.result. A local run of scripts/verify_full_lean.py at pnp a99d0004, with the accepted artifact of #573 passed as --dependencies, passed all six checkers in 267 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists the dependency; rendered statement 30520 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-573-c17d7d118648-a24db5bf6a22",
+      "use": "Its selected theorem placementsOf_aligned_partition is applied to the layout's column kappas. Its third conjunct (each placed column's index is a multiple of 2^variableCount and its block ends inside 2^stackLog) gives blockOff stackLog variableCount index = index for every claim's column, slot columns included, and variableCount <= stackLog in item (5).",
+      "importance": "Without it the Rust offsets would equal the layout's raw indices only; items (3) and (4) are stated with blockOff, the form #1019 consumes, and item (5) needs the bound."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the open step, the transcription of the Rust caller, the proofs, the prior-art search and the local six-checker run. The alignment theorem is Renktkt's (#573); the weight theorem this feeds is pyggie's (#1019); the kappa derivation is busrolana1212's (#806); the pinned definitions and the Rust prover are by leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction; fidelity is by inspection of the cited lines. usize is a natural number (the sizes are small).\nFunctions and constants of the verifier crate are read as their imported Lean counterparts, as in #220 and #492: qkeccak_slot as keccakSlot, GLOBAL_COLUMN_BASES and TABLE_WIDTHS as globalColumnBases and tableWidths, stack_offsets as stackOffsets. table_logs is read as the layout's tableLogHeights. placements_of's offset iterator is modelled as: the j-th committed column takes the j-th offset.\nThe statement uses compact forms for keccak_value's output test, for col_kappas (the form #806 proves) and for the bus claims (the four framework claims in the verifier's order). The source also holds line-by-line transcriptions of qkeccak_slot, keccak_value, col_kappa_sources, col_kappas and of leaf.rs decompose on layout_of's boundary blocks, with theorems aux_qslot, aux_kval, aux_colKappas and aux_bus that they agree with the compact forms. These four are compiled by Lean but are outside the selected theorem, so the six checkers do not replay them.\nThe theorem is about which claims are opened, their order and their stack offsets. The points and values are the phases' results and are the same variables on both sides; that the Rust phases (bus, table sumcheck, Keccak reduction) produce the Lean phases' results is not proved here. The Keccak reduction's output opening is taken as present (keccak_gkr lib.rs L93, more than one segment).\n#1019 is not a dependency: that items (3) to (5) are its inputs and premises is by inspection of its statement, not a Lean application. No soundness statement."
+}

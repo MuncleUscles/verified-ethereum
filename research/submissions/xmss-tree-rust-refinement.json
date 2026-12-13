@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanXMSS Merkle tree (tree.rs cached two-tier build, path with its modulo index, path_fold) refines EthLib's Merkle node, path and climb",
+  "claim": "A checked refinement of the Merkle-tree routines of leanVM's Rust leanXMSS against the EthLib specification, for an arbitrary node hash and arbitrary leaves. Implementation side, hand-transcribed from leanVM d3228718: crates/lean_xmss/src/tree.rs levels (L22-31: each level from as_chunks::<2>() of the one below, chunk k hashed at node index (first >> level) + k), subtree (L35-39, CACHED_LEVEL = 8), LayerTree::build (L51-57: the 256 level-8 nodes of a tree, one subtree each), upper (L65-68), root (L70-72) and path (L75-81: the lower eight levels of the key's own subtree, then the upper levels, sibling read at index ((leaf >> level) ^ 1) % len); and crates/keccak256/src/lib.rs path_fold (L209-226), as scheme.rs layer_root calls it. Specification side, from EthLib 212d502f Cryptography/Merkle/Tree.lean at the identity monad: Position, parent, sibling, isLeft, node.go, siblings (as a list), ordered and climb; Xmss/Tree.lean defines the layer's node, path and fold as these at height 16. The selected theorem XmssTree.tree_refines proves, for every type of digests, every hash : Position -> digest -> digest -> digest and every leaf function: (1) root of the cached construction for tree index is the specification's node X_{16,index}, for every index. (2) LayerTree::path of a key equals the specification's path (the siblings X_{level, (leaf >> level) xor 1}, level 0 to 15), for every key of the layer, in the first tree or not. (3) path_fold (enumerate().fold) is climb from position (0, e), for every e, every start and every sibling list, with the same left/right order and the same (level, index) passed to the hash. (4) Signer and verifier agree: folding a key's leaf along the Rust path gives the Rust root of the tree holding it. (5) The modulo in path is necessary: in the transcription without it, every key at index 256 or above reads past the end of its level-0 list (the model returns the default value; the Rust would panic on the slice index). Separate corollary shifts_in_range, outside the selected theorem: for a layer of 2^16 trees the shifts index << 16 and (index << 8 + i) << 8, i < 256, stay below 2^32, so the u32 arithmetic of build and upper does not wrap. Supporting lemma levels_spec: every level list that levels returns is a contiguous run of specification nodes whenever first is a multiple of the top level's span. The hash is a parameter, the same on both sides; that the Rust node tweak equals EthLib's A_node address in range is clause 4 of the credited pr-84 and is not repeated. This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream proves the specification side only: EthLib's Proofs/Merkle/Build.lean relates its own build to node and path (value_build_run, path_build_run), and Proofs/Merkle/Completeness.lean has the climb lemmas, all Lean-to-Lean. leanVM's formal/Statement/LeanXmss.lean states the scheme and says it follows the Rust; the Rust tree is checked against EthLib only by known-answer vectors (crates/lean_xmss/tests/lean_xmss/ethlib). The Rust does not build the tree the way the specification does: it keeps one level of 256 nodes per tree, recomputes one 256-leaf subtree per path, splices two level tables and indexes them with a modulo. Nothing upstream or on the pnp tracks proves that this construction returns the specified root and path. Checked on 2026-12-05 by listing every PR title then on verified-ethereum, pq-evm-blueprints and post-quantum-signatures, and by searching the research branches of all three for tree.rs, LayerTree, scheme.rs and path_fold: the only record citing tree.rs is the contributor's own pr-84, which refines the address encoder (hash.rs) and cites tree.rs only for the node_tweak call site. Credited pr-76 refines the verifier's duplex sponge (transcript.rs). The open note PR 69 audits EthLib leanXMSS with an independent Python transcription and does not treat the Rust tree. This record is a different routine from pr-84 (tree construction and path arithmetic rather than a 16-byte encoder) with a different proof (a level invariant by induction, xor and shift arithmetic), and it composes with pr-84 through the node address.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/tree.rs",
+      "relationship": "The Rust routines transcribed and refined (levels, subtree, LayerTree build, upper, root, path); MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "path_fold (L209-226), the verifier's fold, called from crates/lean_xmss/src/scheme.rs layer_root (L345-358)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Merkle/Tree.lean",
+      "relationship": "The specification: Position, node.go, siblings, path, ordered, climb, transcribed at the identity monad; Xmss/Tree.lean instantiates them at LAYER_HEIGHT = 16."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Merkle/Build.lean",
+      "relationship": "Upstream proofs that EthLib's own Built tree gives node and path. They concern EthLib's build, not the Rust cache; the completeness lemma climb_siblings here is the pure counterpart of upstream's climb lemmas in Proofs/Merkle/Completeness.lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/84",
+      "relationship": "The contributor's credited record: the Rust address encoder refines Address.encode, including the A_node call site of tree.rs node_tweak. Different routine; composes with this one."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited: Rust-to-Lean refinement of the verifier duplex sponge. Same kind of result, different crate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/69",
+      "relationship": "Open research note auditing EthLib leanXMSS against its specification by a Python transcription; no Rust tree refinement."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the leanXMSS Merkle tree and path of crates/lean_xmss against EthLib Merkle",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/tree.rs",
+        "title": "leanVM lean_xmss Merkle tree (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Merkle/Tree.lean",
+        "title": "EthLib Merkle trees, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed at the identity monad.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README and AGENTS.md; every PR title of the three pnp tracks named under novelty and the research branches' submissions matching the search terms; tree.rs, scheme.rs, wots.rs and keccak256/src/lib.rs at the pinned leanVM commit; EthLib Merkle/Tree.lean, Xmss/Tree.lean and the theorem lists of Proofs/Merkle/Build.lean and Completeness.lean. The statement and proofs are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-tree-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/xmss-tree-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of XmssTree.tree_refines (a few seconds of Lean). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. Indices are natural numbers: u32 and usize arithmetic is not modelled bit for bit, and the corollary shifts_in_range only shows that the two left shifts of build and upper stay below 2^32 for tree indices below 2^16; the right shifts, the xor and the additions of an in-range key cannot overflow, which is argued here and not formalised. Vectors are lists, and an out-of-bounds read returns a default value where the Rust would panic; clauses 1-4 never read out of bounds, clause 5 is exactly such a read. The node hash is an abstract function of (level, index, left, right), identical on both sides: th_digests, the tweak encoding and Keccak are not modelled, and the truncations inside the address (level modulo 17, index as u32) are part of that parameter. The leaves are an abstract function of the key index: wots_public_leaves, the WOTS chains and the batching of th_digests_many are not modelled, so the claim is about the tree above the leaves. EthLib's definitions are monadic; they are transcribed at the identity monad, which drops the order of hash calls and any query counting. Only tree.rs levels, subtree, build, upper, root and path and path_fold are covered: caching and eviction of bottom trees, from_bytes, serialization, key generation, signing and verification as wholes are not. Clause 4 is completeness of path and fold; nothing is claimed about binding or any cryptographic security."
+}

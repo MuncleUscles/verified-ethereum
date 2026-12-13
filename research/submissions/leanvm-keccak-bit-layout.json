@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM bit-position Keccak linear writes each output position exactly once, so a reused buffer leaks nothing; along walks the chi rows",
+  "claim": "A checked refinement of the bit-position view of Keccak-f[1600] that leanVM's keccak_gkr provers run (d3228718). Transcribed from crates/keccak256/src/positions.rs: row_positions (L13-15) and linear (L25-44: the column parities c, the theta offsets d, then the rho and pi write out[64 PI[lane] + (z + RHO[lane]) mod 64] = a[64 lane + z] xor d[64 (lane mod 5) + z]), with PI and RHO from crates/keccak256/src/lib.rs (L74-88), and along from crates/verifier/src/keccak.rs (L84-87). The selected theorem Kp.bit_layout proves, for every XOR and every input: (1) the last loop's write map sends the 25 x 64 (lane, bit) pairs one to one onto the 1600 output positions, with an explicit inverse src (PI inverted as x = (3X + y) mod 5); (2) hence after linear every output position holds exactly the one value written to it, whatever out held before the call; this is what makes the stable and experimental provers' reuse of one buffer u across all 24 rounds without clearing it sound (crates/stable_prover/keccak_gkr/src/witness.rs L159-161); (3) the prover's row_positions and the verifier's along name the same chi rows: the five positions of a row and slice are distinct and in range, and along(row_positions(row, z)[x], k) = row_positions(row, z)[(x + k) mod 5]. The crate's tests check one pseudo random state against keccak_f and one adjoint pairing; they do not show that no position is missed or written twice, which a stale reused buffer would hide.",
+  "novelty": "No record covers positions.rs, linear, row_positions or along. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for row_positions, linear_transpose and positions.rs: no hits. Our open Keccak records (zero_prefix_state, streaming Hasher, permutation count, verifier keccak_hash) treat the permutation as a black box; this one is about its bit layout.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/positions.rs",
+      "relationship": "row_positions and linear transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "PI and RHO transcribed."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/keccak.rs",
+      "relationship": "along transcribed; the verifier side of the chi rows."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/stable_prover/keccak_gkr/src/witness.rs",
+      "relationship": "The caller that reuses one output buffer across rounds."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's bit-position Keccak layout shared by the GKR prover and the verifier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/positions.rs",
+        "title": "leanVM keccak256 positions.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "linear never clears out, and the provers reuse one buffer for every round, so correctness needs the rho and pi write map to hit every position exactly once; stated that for all inputs with an explicit inverse."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-bit-layout.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-keccak-bit-layout.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. Arrays are functions on naturals and the last loop is a fold of point updates in the Rust loop order; slice bounds and panics are not modelled. XOR is any binary operation: (2) needs no group law. This does not prove that a round equals Keccak-f; chi and iota are not modelled beyond the row layout, and linear_transpose is not covered."
+}

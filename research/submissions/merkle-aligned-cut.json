@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact aligned-cut composition of leanVM's pruned Merkle reader",
+  "claim": "Run the pinned LeanVM.Protocol.Compile.climbLevels for h levels in Id, using the same pure Keccak-state function in every run. Take two lists of indexed digests, left strictly below c * 2^h and right at or above it, keeping their original global indices and list order. The run on left ++ right succeeds with a given pairing log, top frontier and unread prefix exactly when two standalone h-level runs on left and right succeed, each consuming its entire buffer, and reconstruct that input and those outputs. The joint input is the identical unread prefix followed by the assembled level frames. Within each physical frame the right chunk precedes the left chunk, with byte order preserved inside each; frames are stored highest level first because the reader consumes from the back, lowest level first. The pairing log lists levels in read order and appends the left pairs before the right pairs at each level. The top frontier is left top ++ right top. The joint input length is the prefix length plus the lengths of both standalone buffers. For a successful level with n input nodes and p returned pairing triples, the consumed chunk obeys chunk.length + 32*n = 64*p, so levelFrames recovers the actual chunks as 32*(2*p - n) bytes per level, using p as the next frontier length.",
+  "novelty": "The advance is the byte-preserving equivalence between a successful joint read and two complete standalone reads across an aligned cut, without an honest writer premise. The even boundary at each active level prevents a supplied sibling pair from crossing it, and parent indices halve the boundary for the next step. A joint success yields two exact consumption streams; conversely, interleaving their actual level chunks reconstructs the joint run above any given prefix. The frame lengths come from successful runs, without headers or externally supplied lengths. The known per-level count and one-level prefix behavior support the composition argument.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+      "relationship": "MerkleOpen.result proves honest writer-to-reader acceptance for the full openWith, with committed rows and paths and the unchanged prefix. The aligned-cut result starts at the indexed digest frontier and applies to any successful sibling-reader phase."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/537",
+      "relationship": "MerkleSound.result addresses binding of a full accepted opening to a fixed committed tree; when the returned openings are the committed ones, the consumed suffix is exactly the honest encoding. The aligned-cut equivalence concerns the sibling-read bytes and intermediate outputs, independently of a committed root."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/569",
+      "relationship": "StatementByteCost.exact_bytes already gives the same 32*(2*p - n) per-level count on ascending distinct frontiers and the telescoped length of a full honest opening including rows. Here the count locates the actual chunks in a successful reader run; the contribution is their two-way, content-preserving composition."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "In LeanVM.Protocol.Compile, pairUp_prefix gives the one-level suffix and pair-count bound, and pairUp_paired gives parent positions and digest placement for strictly increasing indices. These are facts about one frontier; the new equivalence links two aligned frontiers and their exact byte streams."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Skip.lean",
+      "relationship": "pairUp_levelWalk gives the parent positions and consumed suffix length at one level, and climbLevelsWithHash_length gives the total sibling-byte length in a successful explicit-hash run. Neither count specifies how to split and reassemble the actual frame bytes across an aligned cut."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/WithHashBridge.lean",
+      "relationship": "climbLevels_eq_withHash connects the explicit-hash reader to climbLevels with the instantiated Keccak hash. It compares two presentations of a single run; MerkleCut.result decomposes a single run into two aligned runs."
+    }
+  ],
+  "research_direction": "Exact wire composition for the pinned leanVM pruned multi-Merkle sibling reader",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "Pinned leanVM pruned Merkle reader: takeDigestBack, pairUp and climbLevels",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Uses the imported reference parser: takeDigestBack decodes the final 32 bytes as four little-endian lanes, and pairUp consumes a sibling digest when a pair cannot be formed from adjacent supplied nodes. openWith calls climbLevels after reading and hashing rows and before checking the root and reconstructing per-query paths.",
+        "priority_evidence": "leanVM revision b813e6792f81be77b6b6bef8baae539a0426fe48."
+      }
+    ],
+    "discovery_basis": "Split the actual pairUp scan at an even boundary and recover each successful level's consumed suffix. Lift the split through parent indices and deterministic hashing, using counted frame boundaries to reassemble the two complete runs. The credited opening and count results are comparisons, with no imported contribution bundle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/merkle-aligned-cut.json",
+    "reproduce": "Run pnp check research/submissions/merkle-aligned-cut.json --lean under pinned Verified Ethereum Policy v7. The selected theorem is MerkleCut.result and the bundle has no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "using-system with AI assistance formalized the exact aligned-cut split and recombination of the pinned sibling-reader phase.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The theorem concerns only success of the deterministic Id sibling-reader phase on supplied indexed digests, with the same pure state function on both sides. Alignment and concatenation do not permit sorting, deduplicating, rebasing or arbitrarily permuting nodes. Frame recovery uses successful runs, including empty sides, zero-byte levels and h = 0. For a single in-range tree of height H, a cut with both sides populated requires h < H. Leaf-row decoding, final-root authentication, per-query path reconstruction, Rust conformance, effectful hash-call traces and implementation performance are outside the statement."
+}

@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "leanVM's Rust verify_keccak_batch at every admitted depth: bijective iota schedule, zero padding segments, depth binding, size-gate gap at d=12/24",
+  "claim": "At leanVM@d3228718 the Lean statement fixes keccakDepth = 12, but the public Rust verifier verify_keccak_batch (crates/verifier/src/lib.rs:209) admits any depth d dividing 24 with 9 <= log_steps and 16 <= log_steps + ceil(log2(25*24/d)) <= 30. (R1) Exact admitted domain: 8 depths; least log_steps is 9 except 10 at d=12 and 11 at d=24. (R2) The Rust iota index KECCAK_RC[d*(m+1)-step-1] (keccak.rs:144), Lean's expression with keccakDepth -> d, is a bijection from (segment, step) onto the 24 rounds for every admitted d, segment m covering [dm, d(m+1)). (R3) For non-power-of-two segment counts (d = 1, 2, 4, 8: 8, 4, 2, 1 padded segments) the layer check (iota only on real segments), first claim and openings consistently treat padded segments as zero states, which is valid because an iota-free Keccak round fixes zero. (R4) Running upstream's own prover and verifier at all 8 depths (upstream tests only 6, 8, 12, 24): honest proofs verify, sampled single-scalar tampering is rejected with the error upstream's keccak_check predicts, a proof for one depth is rejected at all 7 others (43/56 pairs GrindingNonce since depth is statement word 1, 13/56 CommittedSize where log_steps is below the other depth's floor) and non-divisor depths give CommittedSize. (R5) Shapes (12, 9), (24, 9), (24, 10) are admitted by Shape::new and the documented KECCAK_MIN_STEPS_LOG = 9 but rejected by the verifier, and the stable prover panics (invalid WHIR shape) instead of erroring.",
+  "novelty": "No contribution on this track addresses verify_keccak_batch, KeccakShape or the depth generalization of the Keccak GKR verifier; open #147/#148 cover linear_transpose and #130 the depth-12 q_keccak slot map. New: the exact admitted domain, the all-depth round-schedule bijection and padding argument tying the general Rust verifier to the depth-12 Lean statement, execution of upstream code at the four depths upstream never tests (1, 2, 3, 4) plus cross-depth binding, and the size-gate gap with a prover panic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Keccak.lean",
+      "relationship": "Lean verifyKeccakLayer at fixed keccakDepth = 12 (Layout.lean:44); the Rust schedule is compared against its iota expression (line 110)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/stable_prover/keccak_gkr/src/tests.rs",
+      "relationship": "Upstream end-to-end tests at depths 6, 8, 12, 24 and the keccak_check stream map, reused unchanged; our patch only appends tests."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/130",
+      "relationship": "Open note on depth-12 q_keccak slot map; different object (slot indexing), no depth generalization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/147",
+      "relationship": "Open note on linear_transpose adjointness inside verify_layer; complementary, no schedule/depth/padding claim."
+    }
+  ],
+  "research_direction": "Implementation-to-specification conformance of leanVM's Keccak GKR verifier interface beyond the depth the Lean statement fixes",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/lib.rs",
+        "title": "leanVM Rust verifier entry points",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "verify_keccak_batch admission gate and statement words (lines 209-255).",
+        "priority_evidence": "Upstream file at pinned leanVM commit d3228718, named by the verified-ethereum brief; predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/keccak.rs",
+        "title": "leanVM Rust Keccak GKR verifier",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "KeccakShape, verify_layer iota schedule, open, verify_keccak.",
+        "priority_evidence": "Upstream file at pinned leanVM commit d3228718, named by the verified-ethereum brief; predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/stable_prover/keccak_gkr/src/witness.rs",
+        "title": "leanVM stable Keccak GKR prover shape",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Shape::new admission used in R5.",
+        "priority_evidence": "Upstream file at pinned leanVM commit d3228718, named by the verified-ethereum brief; predates this submission."
+      }
+    ],
+    "discovery_basis": "Searched all 163 verified-ethereum PRs (open, closed, merged) and every research/submissions record for verify_keccak_batch, KeccakShape, KECCAK_DEPTH, keccakDepth, verify_keccak, segments and stacked_log; only #130 (depth-12 slots) and #147/#148 (linear_transpose) touch the Keccak GKR verifier. Searched leanVM formal/ for any depth-general Keccak statement: none (keccakDepth is a constant). Limits: GitHub text search of PR bodies, not of review comments."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanvm-keccak-batch-depths.md",
+    "reproduce": "Check out leanVM@d3228718, append the note's Rust block to crates/stable_prover/keccak_gkr/src/tests.rs, run cargo test --release -p stable_keccak_gkr research_ -- --nocapture --test-threads=1 > run.log 2>&1, save the note's Python block as schedule.py and run python3 schedule.py run.log (prints R1, checks R2/R3/R5 and every RESULT/CROSS/GAP line; ends ALL CHECKS PASS). Also pnp check research/submissions/leanvm-keccak-batch-depths.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x261b88E127F94bD94056C74ECb929740C8608F2A",
+    "contributions": "Identified the depth gap between the Rust verifier and the Lean statement, derived the admitted domain, schedule bijection and padding argument, wrote the test patch and Python replay, ran upstream prover/verifier at all depths, found the size-gate gap, and wrote the note. Work performed by an AI research agent (Grok Bot) for the wallet owner."
+  },
+  "limitations": "Rust execution plus a written argument (R3); no Lean proof and no refinement theorem between verify_keccak and verifyKeccakLayer. Tests use the least admitted batch per depth and 600 instances, sampled tampering, and log_inv_rate 1 only. R5 concerns the standalone benchmark/test API, not execution proofs, and is a contract/robustness mismatch, not a soundness break. Relation to the track: extends implementation-to-specification conformance of the Keccak verifier interface to the depths the public Rust API admits."
+}

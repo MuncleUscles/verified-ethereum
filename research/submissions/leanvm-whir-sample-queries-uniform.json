@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's WHIR query sampler is exactly uniform: sampleQueries on a uniform tape returns independent uniform positions on [0, 2^depth)",
+  "claim": "The exact law of leanVM's WHIR query sampler on the pinned program: sampleQueries depth count = sampleQueriesAux depth count count (formal/Statement/Verifier/Whir.lean at b813e679), which samples a challenge, takes its 128-bit integer eToNat, cuts n = min(128/depth, remaining) positions (bits >>> (c*depth)) % 2^depth, c < n, and recurses. Programs are run with run, an interactive reading of the VerifierProgram free monad (samples from a tape; reads, openings, grinds and commitments as in the run semantics, unused here). Selected theorem WhirQueryLaw.sampleQueries_law: for 1 <= depth <= 128, any count, k = (count + 128/depth - 1)/(128/depth) (that is, ceil(count / floor(128/depth))), any prover p, oracle o, history seen, n and later tape post: (1) for every tuple rs of k challenges, the run on ofFn rs ++ post returns some list of exactly count positions, having read exactly rs and leaving post; (2) for any list Gs of count sets of naturals below 2^depth, the number of tuples rs in E^k whose returned positions lie in Gs pointwise (List.Forall2), times 2^(count*depth), equals the product of the |G_i| times 2^(128k) = |E|^k. So the positions are independent and uniform on [0, 2^depth): each list of positions has probability exactly 2^(-count*depth), and all count queries avoid a set B of rows with probability exactly (1 - |B|/2^depth)^count. Proof: eToNat is a bijection from E onto [0, 2^128) (inverse via E.ofLimbs and K.ofBits); the integers below 2^W whose first n <= W/d positions lie in G_1..G_n are the image of G_1 x (those below 2^(W-d) for the rest) under (g, a) -> g + 2^d a, giving prod |G_i| * 2^(W - n d) (card_chunks); run_aux computes the program's run on a tape without unfolding its equation lemmas, and card_qsOf splits the tape at its first challenge (Fin.consEquiv) to count by induction on the fuel.",
+  "novelty": "On 2026-12-10 I searched the verified-ethereum research records and PRs for sampleQueries, sample_queries, query sampler and uniform. The sampler records are refinements: vref-202612052325 (PR 102: the Rust sampler returns the specified rows and advances the transcript by the specified draws) and PR 409 (sample_queries simulates sampleQueries under run); leanvm-whir-final-query-distance-exact and leanvm-whir-terminal-query-coverage are deterministic facts about the queried rows. PR 289 (merged) and PRs 284 and 291 (open) explicitly assume an iid uniform query model. No record proves the distribution of the positions the pinned program returns. This record proves it exactly, for every depth and count (including the chunking of several positions per challenge and the last partial challenge), and so discharges the iid-uniform assumption for any model where challenges are uniform.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean#L48-L63",
+      "relationship": "sampleQueriesAux and sampleQueries: the sampler whose law is proved, used unchanged through the import (eToNat from Verifier/Multilinear.lean)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/102",
+      "relationship": "Rust sampler refines the specified rows and draw count (refinement, no distribution); complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/289",
+      "relationship": "Wire-phase byte tails under uniform queries with replacement: assumes the iid uniform model this record proves for the pinned sampler."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/291",
+      "relationship": "Open: expected decoder work under uniform query sampling, limited to an iid uniform query model this record establishes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/409",
+      "relationship": "Rust sample_queries simulates sampleQueries under run; with it this law transfers to the Rust sampler on a uniform tape."
+    }
+  ],
+  "research_direction": "Soundness of leanVM's WHIR opening on the pinned Statement verifier programs: the query phase",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+        "title": "leanVM Statement verifier, WHIR opening, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The query sampler whose law is proved.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-10."
+      }
+    ],
+    "discovery_basis": "Records on WHIR's query phase assume iid uniform positions; I checked that none proves it for the pinned sampler and proved the exact law."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-sample-queries-uniform.json",
+    "reproduce": "pnp check research/submissions/leanvm-whir-sample-queries-uniform.json --lean with the track-pinned tools (Policy v7). Selected theorem WhirQueryLaw.sampleQueries_law; card_eToNat (eToNat is a bijection onto [0, 2^128)), card_chunks (one challenge), run_aux and length_qsOf (the run), card_qsOf (the tape), need_eq (the number of challenges). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "contributions": "Chose the target, wrote and compiled the Lean proof and this record. Work done by an AI coding agent (Claude) operated by the account holder. The verifier program is upstream's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The law is over a uniform tape of challenges (the interactive model), not over the Fiat-Shamir sponge's outputs; with the sponge it holds to the extent the sponge's challenges are uniform. It concerns positions only, not the rows opened at them or the proximity argument that uses them. depth is assumed in [1, 128] (the pinned ladder uses depth <= 64; depth 0 makes the sampler return no positions)."
+}

@@ -1,0 +1,90 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's honest stack opens every column claim: stackArray at Placement.stackPoint is the column's multilinear extension, q_keccak slots included",
+  "claim": "Theorem HonestStack.result is stated over the imported Statement.Prover.Columns (with Statement.Verifier.Layout) of leanEthereum/leanVM@b813e679 and has no definitions of its own in the statement. (1) Block law: for a cube T of 2^n entries, an index idx divisible by 2^|r| with idx + 2^|r| <= 2^n, multilinearEval T at the verifier's Placement.stackPoint r n (variableCount |r|, index idx) equals multilinearEval of the block T[idx, idx + 2^|r|) at r. (2) Honest stack: for every program, public input and execution t with witness? prog input t = some W (the honest prover's data that prove feeds to its script), the stack stackArray has 2^stackLog cells, and every committed column c (W.layout.placements[c] = some pl) has 2^pl.variableCount cells, pl.variableCount <= stackLog, and for every point r of that length the stack's multilinear extension at pl.stackPoint r stackLog equals the column's at r. This covers every column the layout places (all 158 global columns but the 25 KECCAK output lanes): memory limbs and counters, bytecode counters, q_keccak, the five instruction tables and the KECCAK block columns, and the 39 KECCAK columns with a q_keccak slot, which stackArray writes twice (once inside q_keccak, once as their own column). (3) Claims: for any ColumnClaim cl on such a column whose value is the column's multilinear extension at cl.point, the verifier's own cl.onStack W.layout is some (w, cl.value) and dot(stack, [w(selectorPoint x stackLog)]_{x < 2^stackLog}) = cl.value, i.e. the stack claim the verifier hands to verifyStackedOpening is true of the honest stack. Proof. Folding the low |r| coordinates of an aligned cube gives one value per block (pr-435), and the selector bits then read block idx/2^|r| (pr-391's cube values). The block columns' offsets form an aligned partition of the used prefix (pr-433), used <= 2^stackLog by log2Ceil. A slot column sits at q_keccak's offset + slot*2^h inside q_keccak's 2^(h+6) block. A last-writer lemma for stackArray's fold shows each cell holds its column's value: block regions are disjoint, slot regions are disjoint from each other, and q_keccak's own slot cells equal the slot column's cells (input lane l is slot l and table column 15+l, the first fourteen columns are slots 50..63, slots 25..49 hold the twelve-round states and no column). Sizes come from rowsOf (counter arrays keep 2^kappa and 2^logSize cells) and |bytecodeWords| = 2^(logSize+4). Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No merged or open PR in the four Lean tracks states anything about the honest stack: searches for stackArray, colsOf, buildWitness, qkeccakColumn, witness?, placementsOf, stackPoint and onStack find none. The neighbours are verifier-side only: pr-433 (offsets are an aligned partition), pr-220/pr-492 (Rust build_layout = buildLayout), pr-394 (column-claim enumeration), and open #513 (count of stacked claims). This theorem joins them to the executable prover: it is the per-claim completeness step between the table/bus/Keccak phases and the stacked WHIR opening. Upstream leanVM proves a stack equality inside its non-importable lean_vm library (LeanVM/Prover/Witness.lean stackArray_eq, over its own Column/inst model). This result states the fact over the pinned Statement surface with 0 self-defs. It can therefore be imported by any bundle, and its proof is independent of that library.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+      "relationship": "Pinned objects of the theorem: stackArray, colsOf, columnAt, qkeccakColumn, buildWitness and witness? are imported unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+      "relationship": "Pinned verifier objects: Placement.stackPoint, placementsOf, keccakSlotOf, buildLayout and ColumnClaim.onStack are imported unchanged; clause (3) is about onStack's weight."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover/Witness.lean",
+      "relationship": "Upstream, not importable from the Policy v7 image: stackArray_eq says the prover's stack is the instance's stack q of its own Column model, and LayoutStack.lean has stackPoint_aligned/stackPoint_slice. This bundle proves the Statement-level fact independently, without that library."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/433",
+      "relationship": "Credited dependency (dldw1314): stackOffsets is an aligned partition of the used prefix. It gives the block columns' alignment, disjointness and bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/435",
+      "relationship": "Credited dependency (dldw1314): fold layers split at aligned block boundaries and the evaluator reads the first block. It gives one value per block."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/391",
+      "relationship": "Credited milestone dependency (using-system): multilinearEval = dot with eqKernel, cube values at selectorPoint, and eqKernel's multilinear extension = eqEval. Used for the selector read and clause (3)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/492",
+      "relationship": "Credited Rust build_layout = buildLayout refinement (with pr-220). It is verifier-side layout only, and this result adds the prover's stack. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/513",
+      "relationship": "Open, other author: counts the stacked-opening claims. It is complementary, since it bounds how many claims there are while this result shows each claim is true. Not used."
+    }
+  ],
+  "research_direction": "Completeness of leanVM's executable honest prover against the pinned verifier, phase by phase.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+        "title": "leanVM formal Statement/Prover/Columns.lean and Verifier/Layout.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The prover's columns and stack and the verifier's placements are the objects of the theorem.",
+        "priority_evidence": "Upstream files at the pinned LeanVM commit b813e679 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "A per-module scan of the Statement prover found no ledger PR or brick naming any definition of Prover/Columns.lean. The verifier-side stack layout facts (pr-433, pr-435, pr-391) were already credited and composable."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-honest-stack-opens-column-claims.json",
+    "reproduce": "pnp check research/submissions/leanvm-honest-stack-opens-column-claims.json --lean with TRUSTED_LEAN_IMAGE pinned to the Policy v7 eight-library image (sha256:ba418ed1...). Dependencies: pr-391 (1c395d0b...), pr-433 (465ebd72...), pr-435 (6bc0fc24...)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-433-79a03c6700fb-164cf9152228",
+      "use": "stackOffsets_aligned_partition on the block columns' log-sizes gives, for every block column, an offset divisible by its 2^kappa that ends within the used prefix, plus the unique-owner property of each used cell. The stack's log-size is at least log2Ceil of that prefix.",
+      "importance": "Without it the honest stack could have overlapping or misaligned blocks. Then neither the last-writer argument (each cell holds its own column's value) nor the block law at stackPoint would apply."
+    },
+    {
+      "id": "pr-435-c9f9bc06a8f7-caea3dcc0477",
+      "use": "multilinearEval_block_boundaries: folding the low |r| coordinates splits at every aligned boundary and the evaluator reads the first complete block. Together these give fold-layer entry q = multilinearEval of block q, the first half of clause (1).",
+      "importance": "Clause (1), the block law for Placement.stackPoint, rests on it, and clauses (2) and (3) are instances of clause (1)."
+    },
+    {
+      "id": "pr-391-ff0054499c57-824cd2aa2acf",
+      "use": "Cube values (multilinearEval t (selectorPoint i n) = t[i]) read the selected block after the fold. multilinearEval = dot t (eqKernel p) and multilinearEval (eqKernel p) q = eqEval p q identify onStack's weight on the cube with eqKernel, giving clause (3).",
+      "importance": "The selector half of clause (1) and the whole of clause (3), which turns the result into a statement about the verifier's own stack claim, depend on it."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) chose the target from a coverage scan of the Statement prover modules. It designed the decomposition into block law, last-writer lemma, placement and q_keccak slot analysis, and counter-array sizes. It wrote the Lean source and checked it against the pinned leanVM Statement build and the six Policy v7 kernel checkers. pr-391, pr-433 and pr-435 are used unchanged as credited dependencies."
+  },
+  "limitations": "This is completeness of one step, not of the whole prover. It shows that the honest stack makes every column's stack claim true. It does not show that the column claims the earlier phases produce are true, or that WHIR accepts the stacked opening; leanVmCompleteness covers the whole run upstream. Clause (3) gives the cube sum of onStack's weight against the stack. verifyStackedOpening batches these claims with random scales and passes them to verifyWhir; that step is not covered here. The result is about the stack as an array of K words. Its commitment (stackWordFast, Merkle tree) is not covered. Upstream lean_vm proves a related stack equality in its own model; this is an independent Statement-level proof, not a new mathematical fact about stacking."
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's committed_lanes covers every stacked word, leaves out only zero lanes and fits one level-0 leaf",
+  "claim": "Lean proof (Mathlib only, 0 sorry) of the lane-truncation rule leanVM@b813e679 added to its stacked WHIR commitment (crates/verifier/src/layout.rs L582-599 committed_lanes and stack, multilinear.rs L61-63 log2_ceil, whir.rs L15 INITIAL_FOLDING_FACTOR = 6; used by build_layout for execution proofs and lib.rs L256 for Keccak proofs, then passed to verify_whir, whose level-0 leaf is 'its row behind the zero words of the lanes the commitment leaves out'). With committed_lanes(placed, s) = placed.div_ceil(2^(s-6)) transcribed exactly (quotient plus one on a nonzero remainder), CL.committedLanes_spec proves, for every placed and every stack log s >= 6 with placed <= 2^s: (1) the lane count is at most 2^6 = 64, so the verifier's level-0 row of `lanes` words fits a 64-word leaf; (2) every placed word w lies in a committed lane, w / 2^(s-6) < lanes; (3) for any stack word function that is zero past the placed words, every word of every left-out lane l >= lanes is zero, which is exactly what lets the verifier treat the omitted lanes as zero words; (4) minimality: when placed > 0, lane lanes-1 still holds a placed word; (5) the committed lanes' words cover placed and overshoot it by less than one lane. The helper CL.stack_committedLanes proves stack's own instance is in range: placed = sum of 2^kappa over the stacked blocks fits 2^(max 16 (log2_ceil placed)), so (1)-(5) apply to every layout build_layout constructs.",
+  "novelty": "Checked on 2026-12-08 against all research/ submissions and every open, merged and closed PR title and body on verified-ethereum, keccak-proving, pq-evm-blueprints and post-quantum-signatures (searches: committed_lanes, stack_lanes, div_ceil with lanes, 'level-0 lanes', 'leaves out'). No record treats committed_lanes or the lane truncation, which upstream introduced with pruned Merkle openings (leanVM #1024, 2026-12-05) and which only a randomized prover test (stable_prover pcs whir.rs truncated_lanes_match_an_explicit_zero_tail) exercises. Credited leanvm-stack-offsets-alignment (PR 118) proves stack_offsets places aligned disjoint blocks; it predates and does not cover how many lanes the commitment encodes or that the omitted lanes are zero. This record is that missing link between the stack and verify_whir's level-0 row width.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+      "relationship": "committed_lanes and stack transcribed and proved; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/118",
+      "relationship": "Credited stack_offsets alignment/disjointness; complementary, not reused in the proof."
+    }
+  ],
+  "research_direction": "leanVM verifier conformance: stacked WHIR commitment layout (Policy v7 LeanVM pin b813e679)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+        "title": "leanVM crates/verifier/src/layout.rs, multilinear.rs, whir.rs, lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "committed_lanes, stack's placed/stack_log computation and log2_ceil are transcribed; the code and its licence remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 (the track's Policy v7 LeanVM pin) predates this submission; read on 2026-12-08."
+      }
+    ],
+    "discovery_basis": "Read the verifier changes between leanVM daa95928 and the Policy v7 pin b813e679 and grepped the track corpus for each new function; committed_lanes had no record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-committed-lanes.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-committed-lanes.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x261b88E127F94bD94056C74ECb929740C8608F2A",
+    "contributions": "AI-assisted (agent run for the wallet owner): read the pinned Rust, transcribed committed_lanes/div_ceil/log2_ceil/stack, wrote and kernel-checked the Lean proof locally with Lean 4.36.0 and Mathlib fc4f59e5, and ran leanchecker, leanchecker-paranoid, nanoda, con-leche and con-ron locally.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Natural-number model: u64 overflow is excluded by the hypothesis placed <= 2^s (upstream caps s at MAX_STACKED_LOG = 30), and usize casts are identity. The theorem is about the lane count and which words the omitted lanes would hold; it does not prove verify_whir's Merkle leaf reconstruction, the Reed-Solomon encoding of lanes, or WHIR soundness. stack_offsets' placement order is not re-proved here (see PR 118). Keccak-proof callers (lib.rs L256) are covered by the general theorem only when their placed <= 2^stack_log, which this record assumes rather than derives from the proof bytes."
+}

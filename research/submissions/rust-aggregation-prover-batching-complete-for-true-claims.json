@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust aggregation prover's batching is complete: for true child claims it sends the true sumcheck messages and the imported batchWith accepts",
+  "claim": "One Lean theorem, Bc.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.LeanVmGuestBatching`, on top of our credited pr-556. It proves that the Rust aggregation prover's batching, aggregate_deferred_claims (crates/aggregation/src/deferred.rs L187-287), is complete: for child claims that hold, its final assert_eq! passes, each round message it sends is the true sumcheck message, and upstream's Lean batchWith (formal/Statement/LeanVmGuestBatching.lean L129-148), imported unchanged, accepts its hints and defers a claim that holds. batchWith is the check the aggregation guest makes on a node's batching hints, so the guest accepts the deployed prover's batching whenever the children's claims are true.\n\nHypotheses: a bytecode of 2^vars words; at most 16 children whose fresh and carried claims hold (upstream's BytecodeClaim.Holds); bytecode_rows returns its range of live rows. Then, for every Keccak permutation π:\n1. For every point of vars coordinates, the claim that DeferredBytecodeClaim::from_sums builds from its bytecode_sums holds. So the claims the Rust node builds itself (node.rs L116-120, L250-251) meet the hypothesis.\n2. Whenever the Rust, called as the node calls it (node.rs L256-260: `sums` holds the claim points' bytecode_sums), reaches its final assert_eq!, with batching challenge λ:\n(a) the claim its sumcheck starts from, upstream's batchedClaim, is the true sum over the Boolean cube of the bytecode's multilinear extension (upstream's multilinearEval) times the guest's weight batchedBytecodeWeight at λ;\n(b) for every round and every x, the round polynomial the guest rebuilds from the Rust's message (sumcheckRoundPolynomial) is the true partial sum at the challenges so far and x;\n(c) the last partial sum is the Rust's `value` times the weight at the challenges;\n(d) the assert_eq! passes, and batchWith on the Rust's hints returns the Rust's reduced claim;\n(e) that claim holds.\n\nThe bundle is above 32,768 B, so what its source comments cite is listed here. Transcribed by hand in this bundle: bytecode_rows (deferred.rs L74-90), the body of bytecode_sums for one point (L105-116), bytecode_value (L121-127), and the stable prover's combine_rows and dot_rows (crates/stable_prover/lean_vm_core/src/prover.rs L43-61, L63-75). The batching itself is pr-556's model.",
+  "novelty": "New in this bundle:\n1. Completeness of the Rust batching (2d, 2e). No credited result shows that the Rust's assertion passes or that batchWith accepts the Rust's hints; pr-556 proved only that the two agree, and its jury noted \"no soundness or completeness claim\".\n2. The Rust's round messages are the true sumcheck messages (2a to 2c), stated with upstream's multilinearEval, batchedBytecodeWeight and selectorPoint. Credited pr-421 builds honest hints inside its proof and does not name the Rust's.\n3. The Rust's shortcut is proved correct: ten rounds on per-claim sums of 1024-word rows (bytecode_sums), then rounds on row dot products (dot_rows), send the messages of the plain sumcheck on the whole table.\n4. Proved: the rows outside the range bytecode_rows returns are zero (credited pr-163 assumed it), and item 1.\n\nReused: pr-556 (the model, its agreement with batchWith, its folding lemmas). Proved again, for the Rust's tables over upstream's field: the round identity in characteristic two, which credited pr-163, pr-421 and pr-434 have over other definitions. It is a separate bundle because pr-556 holds for arbitrary tables and its statement (31.6 KB of a 32.8 KB cap) has no room for this one's.",
+  "limitations": "Hand transcription, not an extraction; the jury sees a summary of the bundle. Completeness only: nothing about a cheating prover. combine_rows and dot_rows are the stable prover's; the experimental prover's are not covered. Parallel folds are modelled as sequential, F128 arithmetic as upstream's field E. Item 2 covers runs that reach the final assertion: if the proof-of-work search finds no nonce, the Rust does not return (credited pr-432 bounds this for a random permutation; not imported). Index and slice panics are not modelled. The table is any list of 2^vars words, standing for unified_guest().stacked_bytecode(). pr-556's assumptions carry over: keccak256::hash is upstream's keccak256With, and the nonce search returns the smallest passing nonce. The guest program that runs the check is zkDSL and is not covered.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/deferred.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand with the line ranges given in the claim. Also transcribed: combine_rows and dot_rows of crates/stable_prover/lean_vm_core/src/prover.rs. The call site is crates/aggregation/src/node.rs L116-120, L206, L250-260."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestBatching.lean",
+      "relationship": "The specification, imported and not copied: batchWith (L129-148), batchedClaim, batchedBytecodeWeight and sumcheckRoundPolynomial (L80-96). The true sums are stated with multilinearEval, selectorPoint and sumE of formal/Statement/Verifier/Multilinear.lean (L37, L59, L102), and BytecodeClaim.Holds of formal/Statement/Verifier/Lib.lean (L128-130)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/556",
+      "relationship": "Our credited pr-556, the dependency: the Rust model of aggregate_deferred_claims and the theorem that batchWith on the Rust's hints returns what the Rust returns, for arbitrary tables. It does not show that the assertion passes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/421",
+      "relationship": "Credited pr-421 (using-system), Lean only: if batchWith accepts some hints with a nonce, honest hints with that nonce are accepted and defer a claim that holds. Its limitations say the Rust prover is not proved to compute these hints; this bundle proves that for the Rust's own messages. Not imported: its honest hints are not nameable from outside, and its import LeanVM.Parameters.Field (shared with its dependency pr-391) is not in our local toolchain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/163",
+      "relationship": "Credited pr-163 (nh0cksh0ck02), for commit d3228718, with no imports: over its own definitions and a ring instantiated on GF(2), the folds of deferred.rs compute multilinear evaluation, one round's algebra, and the split into live rows assuming the rows outside are zero. Credited pr-221 (zuoji-dev) has the eq table split likewise. Neither has batchWith, the transcript, upstream's field or the assertion; they cannot be imported here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited pr-434, Lean with its own transcription: the Rust product_sumcheck of the verifier's bus is complete against upstream's `sumcheck`. The same round algebra on a different routine and message format; not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/432",
+      "relationship": "Credited pr-432 (using-system), Lean only: the honest search for the batching's proof-of-work nonce fails with small probability over a random permutation. It complements item 2, which starts from a found nonce; it is stated for a lazily sampled permutation and does not apply to a fixed π."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/533",
+      "relationship": "Open draft by misaka-eth, Lean only: soundness of batchWith before the Fiat-Shamir step; the same account's drafts #528 and #548 extend it. The soundness side, by another account; none concerns the Rust."
+    }
+  ],
+  "research_direction": "Recursive aggregation bridge: the deployed Rust prover's batching is accepted by the guest's batchWith for true claims.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/deferred.rs",
+        "title": "leanVM aggregation, deferred claims and their batching (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/prover.rs",
+        "title": "leanVM stable prover, combine_rows and dot_rows (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestBatching.lean",
+        "title": "leanVM guest program, the batching of the children's claims (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.LeanVmGuestBatching; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The verdict on our pr-556, which named the missing completeness claim; a reading of deferred.rs, node.rs and the stable prover at the pinned commit; a search of the track's credited and open PRs up to #569 for batching, batchWith, aggregate_deferred_claims and honest hints."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-aggregation-prover-batching-complete-for-true-claims.json",
+    "reproduce": "pnp check research/submissions/rust-aggregation-prover-batching-complete-for-true-claims.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-556-527d3d660932-17fa3db0d3f7",
+      "use": "Its definitions Bt.run and Bt.finish are the Rust batching in this theorem's statement; its theorem Bt.result gives that batchWith on the Rust's hints returns what the Rust returns, and its lemmas on fold_lsb and the eq table are used in the proofs.",
+      "importance": "Without it the Rust's transcript (sponge, padding, challenges) would have to be related to batchWith again."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  }
+}

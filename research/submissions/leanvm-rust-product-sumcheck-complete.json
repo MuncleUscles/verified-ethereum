@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust product_sumcheck is complete against the pinned sumcheck verifier: every round accepted, final claim scale·ã(r)·b̃(r)",
+  "claim": "Prover-to-verifier completeness of the Rust stable prover's product sumcheck at leanVM b813e679. product_sumcheck (crates/stable_prover/primitives/src/multilinear.rs L28-L51, with interp L13-L15 and fold L18-L23) is transcribed at width = 1, the width of its two call sites stable_prover/lean_vm_core/src/leaf.rs L418 (bus bytecode share) and stable_prover/pcs/src/whir.rs L287 (WHIR tail): per round it accumulates zero and infinity over the zipped chunks_exact(2) of the tables (L37-L43), sends [scale*zero, 0, scale*infinity] through add_round_poly(_, false), which transmits every coefficient but the linear one (crates/fiat_shamir_prover/src/transcript.rs L95-L104), samples a challenge and folds both tables (L45-L48). rustProver is that prover as a strategy. The pinned verifier program LeanVM.Protocol.Verifier.sumcheck (formal/Statement/Verifier/Bus.lean L35-L54, the call shape of bytecodeShare L181 and Whir.lean L209: count 3, plain mode) is run with play, the interactive reading of its VerifierProgram free-monad term (reads answered by the prover, samples from a challenge tape, grinds pass). Selected theorem RustProductSumcheck.rust_product_sumcheck_complete: for any scale, tables a, b of 2^k entries and challenge tape rs of length k, play (sumcheck (scale * dot a b) 3 (replicate k none)) (rustProver scale a b) [] 0 rs = some ((rs, scale * (multilinearEval a rs * multilinearEval b rs)), rs, 2k, []). So the verifier never fails, consumes exactly the 2k scalars sent, returns the tape as the point, and ends on scale times the product of the two tables' multilinear extensions in the verifier's own multilinearEval. Proof: in characteristic two the verifier's derived linear coefficient claim + infinity is the honest one, the rebuilt quadratic at r is the dot product of the folded tables, and Rust's fold is the verifier's foldPairs.",
+  "novelty": "On 2026-12-09 I listed all 431 PR titles and bodies of verified-ethereum and searched research/ (research branch at 0ec3eea) for product_sumcheck, add_round_poly, prodRound and stable_prover. PR 246 (credited, at d3228718) proves one round of product_sumcheck on its own model: the folded product is the interpolating quadratic and a wrong quadratic survives at most two challenges; it is not run against the verifier program and does not cover the multi-round run, the wire encoding or the final claim. PR 267 refines the stable prover's row evaluation, PR 253/298 its eq tables, PR 150/409 the Rust verifier's sumcheck. None runs the Rust prover's product sumcheck against Statement's verifier. Upstream, lean_vm/LeanVM/Protocol/Whir/Complete/Levels.lean follows_tail proves the same conclusion for the Lean prover script Statement/Prover sumcheckBy prodRound prodFold under the Follows relation; this record is about the Rust code instead (its chunked accumulation, interp fold and add_round_poly encoding), which upstream does not model.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/multilinear.rs#L13-L51",
+      "relationship": "interp, fold and product_sumcheck, the Rust code transcribed (width 1). MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/fiat_shamir_prover/src/transcript.rs#L95-L104",
+      "relationship": "add_round_poly: in plain mode every coefficient but the linear one is sent; transcribed in rustProver."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean#L35-L54",
+      "relationship": "sumcheckRoundPoly and sumcheck, the verifier program the prover is run against; used unchanged through the import."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Whir/Complete/Levels.lean",
+      "relationship": "Upstream follows_tail: the Lean prover script sumcheckBy prodRound prodFold follows this verifier sumcheck to the claim w~(r) g~(r). Same conclusion for the Lean prover; this record proves it for the Rust prover's code. Not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/246",
+      "relationship": "Credited one-round algebra of Rust product_sumcheck at d3228718 on its own model. This record runs the whole multi-round Rust prover against the pinned verifier program and does not reuse that bundle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/427",
+      "relationship": "Our soundness bound for the same verifier program (play is the same interactive reading). Together: the Rust prover is accepted, and a false claim survives with probability at most k(count-1)/2^128. Not a dependency."
+    }
+  ],
+  "research_direction": "Rust-to-Lean refinement of the leanVM stable prover against the pinned Statement verifier programs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/multilinear.rs",
+        "title": "leanVM stable_prover primitives multilinear.rs, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust prover code refined here.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-09."
+      }
+    ],
+    "discovery_basis": "Read Statement/Prover/Mle.lean and found upstream already proves the Lean prover's completeness (follows_tail); looked for the Rust code behind it, found product_sumcheck at its two width-1 call sites, and checked that no record runs it against the verifier (search above)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-product-sumcheck-complete.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-product-sumcheck-complete.json --lean with the track-pinned tools. Selected theorem RustProductSumcheck.rust_product_sumcheck_complete; main is the round induction, core the per-round identity, fold1_eq the fold refinement. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10Ed833630413e6cC0000D3C5573C9a9C57B5b7e",
+    "contributions": "Chose the target, transcribed the Rust prover round, defined the interactive run, and wrote and compiled the Lean proof and this record. Work done by AI coding agents (Claude) operated by the account holder. The Rust code and verifier program are upstream's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription of the Rust on lists, with F128 arithmetic as the field E; Vec indexing, the chunks_exact(2*width) loop at width 1 and the parallelism-free control flow are modeled, field-operation implementations are not. Width 64 with a non-unit scale (keccak_gkr open.rs L152) is out of scope; the theorem holds for any scale at width 1. Challenges come from a tape, not the Fiat-Shamir sponge of run; the grind is treated as passing (zero bits at count 3). The final check the caller performs (bytecodeShare's claim = dot(eqKernel point) weights * value, WHIR's tail check) is not covered."
+}

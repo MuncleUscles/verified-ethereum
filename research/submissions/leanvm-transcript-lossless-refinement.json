@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Lossless leanVM verifier observations: checked Rust-model equivalence, an unframed two-tape inverse and first-fork Merkle collisions",
+  "claim": "Lossless.result imports Statement.Verifier.Transcript at leanVM b813e679. Fix any Keccak state function, IV, public input digest and VerifierProgram Unit. Start at the seeded sponge and empty roots and log; require success with no unread byte.\n\n1. Drive the credited Rust checked API from new to finish along this program, keeping the roots in caller locals. For every byte string its Option Read is exactly the imported Lean run's complete readout translated to Rust indices and digest bytes, including rejection. Moreover if two calls return the same successful Rust Read then the input proof bytes are equal. This is unconditional in the hash. The Rust clause assumes all branches have positive u32 raw grind counts, commitments of height <64 and row ≤ width, and u64 query indices. A missing root rejects. The driver, domain test and encoding are in the statement.\n\n2. Even without those domain bounds, take two distinct accepted proofs. Suppose the scalar lists (including nonce and root scalars) can be extended to the same list. Concatenate the openings in query order across all batches, each leaf's word bytes then its siblings' digest bytes. Retain no indices, lengths, delimiters, roots table, challenges or batch counts in this second tape. These two byte tapes cannot be extended to the same string. Thus even independent right padding of both observations preserves injectivity. Neither proof is assumed honestly generated.\n\n3. Under the very same scalar premise there is also a concrete collision. After a common prefix of whole opening batches, at the same query offset of the next batch, two openings have the same position and depth. For some common j between zero and that depth, their two distinct messages hash alike under the very keccak256With of the runs. At j=0 the message is the leaf bytes. At j>0 it is the ordered pair of the digest climbed through j−1 siblings and sibling j−1, ordered by that bit of the position. This is a witness on the first differing batch, not a collision somewhere in the hash domain.\n\nThese conclusions apply to adaptive continuations, including challenges after grinds and programs that use opened rows to select subsequent instructions. The Lean clauses in particular specialize to verifyExecution without needing a structural admissibility lemma for its call tree.",
+  "novelty": "Prior work establishes individual reader inverses, binding against an honest tree, and first-divergence or cross-proof opening comparisons. The additional obstacle here is recovering an arbitrary exhausted proof from observations that discard the byte cut, query indices, opening boundaries and all batch lengths. I prove this for adaptive programs and compatible rather than necessarily equal scalar logs, without an honest-tree hypothesis.\n\nA forward verifier simulation does not give an inverse: finish discards the cursors, and sorting, deduplication, computed sibling hashes and path replication obscure which bytes the verifier consumed. At one sorted level, equality of each occupied node's sibling fixes both the pairs and the exact common suffix consumed by pairUp. Every next-level pair has an occupied child, so path agreement descends to the next level; the converse byte argument then runs back down. Sorted row lookup inverts the other half of the query. No full tree is constructed or assumed.\n\nA second induction synchronizes two runs on extendible scalar streams. Until a query fork, both have the same challenge state, roots, next instruction and read prefix. A fork simultaneously rules out common extensions of the unframed opening tapes and forces a collision on corresponding paths. In the absence of a fork, the inverse restores all back bytes; the credited front partition fills the remaining cut. I also compose the Rust step simulations over the whole call tree and prove that its owned paths project to exactly this unframed tape. This distinguishes two questions for recursive witness transport: keeping both tapes gives information-theoretic identification; keeping scalars alone gives a local collision reduction. It is not a new WHIR folding inequality or a prover script equality.",
+  "limitations": "The implementation side is a driver over the hand-transcribed Rust methods of #370/#366, not extracted Rust or a compiler proof. The same typed program prescribes calls; this does not derive the Rust walk's call tree, or prove every syntactic branch of verifyExecution meets the Rust side conditions. Caller-local root construction uses the imported digestFromHalves representation justified by #370. The Merkle hash is the shared keccak256With model inherited through #366. The theorem establishes observational equivalence, not equality of panic behavior, error variants or hash-call traces. Errors and panics both map to none. As in #370, merkle starts after log2_strict; memory allocation, machine-size overflow and unchecked replay are not modeled. The observation theorem concerns successful exhausted runs for fixed program, seed inputs and permutation function, not raw proof prefix-freeness or proofs from different contexts. Repeated openings are retained. There is no claim about erasing guest cap entries, a space saving over the pruned wire, or an executable decoder. The local collision implication is deterministic, not collision resistance, a probability estimate, or execution knowledge soundness.",
+  "research_direction": "Bidirectional conformance of the checked verifier transcript and the owned proof observations passed to recursive aggregation.",
+  "dependencies": [
+    {
+      "id": "pr-360-a95619be3b00-3e69b422304c",
+      "use": "Apply run_verifierProgram_wire_partition_and_openings on both successful runs. Its second projection supplies the two actual front factorizations consumed by restore and recover. The bundle's sorted-pair, climb and run equations also support the reverse induction.",
+      "importance": "The synchronization invariant deliberately tracks only equal front lengths and the common back suffix. Without the partition the proof cannot identify the two front byte strings from the final scalar lists."
+    },
+    {
+      "id": "pr-370-f08c59128885-5f0eee6e2990",
+      "use": "Tr.result initializes related states at new and supplies the finish and five method simulations in simulation; the driver uses these actual Rust models. I also use byte and digest lemmas of its transitive dependency #366.",
+      "importance": "Supplies the representation relation and exact Rust method outcomes, including half-root absorption, ground-state rejection and the pruned reader. Without it the lossless observation theorem would only concern the Lean program."
+    }
+  ],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean#L108-L381",
+      "relationship": "Transcript.lean supplies the program, run, front and back readers, pairUp, climbLevels, openWith and proof exhaustion. The Lean observation reads the same final state as runProof but retains its Read. OpenWithHash.lean establishes structural reading and path authentication. #360 adapts those facts to Id; I use its interface and follow its case divisions to compare two arbitrary executions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited and used. Its back bytes are existential, and its per-opening soundness does not reconstruct them or compare two adaptive programs' runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/370",
+      "relationship": "Credited and used with #366. Gives exact method steps, not the quantified new-to-finish observation inverse. #158 treats a narrower call tree at an earlier pin. #68 proves injectivity of the earlier readProof wire reader, not of the verifier's unframed observations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/537",
+      "relationship": "Beyond binding against an honest buildTreeM root and reconstructing bytes when openings agree with the tree, #537 gives general inversion helpers including pairUp_inv and climbLevels_inv, and a generic path comparison in bind_gen. These inform the approach but are not imported. #112 earlier treated a single Rust-model path under an abstract hash. Here I synchronize two accepted readers directly, with no tree or in-range position hypothesis on the Lean side."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/674",
+      "relationship": "Re-prunes a compatible sparse chart to produce an accepted suffix. #866 isolates one query block. Neither is a whole-program inverse from two unframed observations. #561 inserts bytes in the unread middle; #1083 treats individual readers. On the honest-generation side, #1036 simulates the stable prover's levelsA and #1019 proves basisTableA equality. #1037 gives a terminal deletion code with folded side information. Here neither proof need be honestly generated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/757",
+      "relationship": "The accepted child to Rust Summary and gen_verify bridge is forward and specific to the execution walk. I do not infer injectivity of childHints from injectivity of Read. #519 compares verdicts for the actual walk."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/760",
+      "relationship": "For equal scalar logs, #760 synchronizes two accepting verifyWith runs up to the first differing opening batches at a shared root slot and ordered query list. Here the logs need only admit a common extension. I recover the exhausted proof if the unframed tapes are compatible; at a fork I exhibit colliding hash inputs on corresponding paths."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/696",
+      "relationship": "#696 already compares two accepted sparse openings of one intermediate WHIR commitment without an honest tree. Shared rows and path coordinates agree or the two parses supply a Keccak collision. Here I derive the shared query context from adaptive runs and locate the collision at the same query offset and level in the first differing batch."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM verifier program and compiled transcript",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported unchanged. The owned record and exact Merkle path formulas are those of the upstream verifier.",
+        "priority_evidence": "The policy pins leanVM b813e679 before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+        "title": "leanVM structural reading and Merkle path authentication",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The upstream path authentication argument informs the paired inverse through #360's adaptation to Id.",
+        "priority_evidence": "The policy pins leanVM b813e679 before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/transcript.rs",
+        "title": "leanVM Rust verifier transcript",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Implementation interface used via #370 and #366 by pyggie. Their transcriptions and #360 by using-system retain their original credit.",
+        "priority_evidence": "Pinned implementation and merged verifier refinements precede this work."
+      }
+    ],
+    "discovery_basis": "Checked the research branch, recent and open track PRs through #1091, related transcript and Merkle submissions and the pinned upstream. In particular, I compared #760's first-divergence extraction and #696's cross-proof binding with the whole-program inverse. The front partition in #360 leaves the reverse-cursor bytes unspecified. The original step is to synchronize two complete readers before inverting their consumed suffixes or locating the first conflicting authenticated input. This search cannot exclude unpublished work."
+  },
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the paired reader inverse, two-tape synchronization, collision certificate and Rust composition proof with AI assistance. Upstream definitions and credited proof dependencies are identified above."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-transcript-lossless-refinement.json",
+    "reproduce": "pnp check research/submissions/leanvm-transcript-lossless-refinement.json --lean"
+  }
+}

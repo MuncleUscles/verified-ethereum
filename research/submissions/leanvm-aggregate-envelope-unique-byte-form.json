@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM AggregateProof envelope at the pinned commit: decode refuses exactly below (bytecode_vars+1)*16 bytes and every accepted aggregate has one byte form",
+  "claim": "A checked refinement of the aggregate proof wire format at leanVM b813e679, closing the three gaps the credited leanvm-aggregate-proof-envelope (at d3228718) left in its limitations. The format has since changed: the u64 point-length prefix is gone and the point length is fixed by bytecode_vars(). Transcribed from crates/aggregation/src/proof.rs L20-55 (encode: deferred point coordinates then value, each F128 as two little-endian u64 limbs, then the VM proof bytes; decode: split_at_checked((vars+1)*16), point words then last word as value via F128::new on little-endian limbs, rest is the proof; from_bytes is decode at vars = bytecode_vars(), deferred.rs L65-69 and L131-133) and crates/stable_prover/primitives/src/field/gf2_64x2.rs L32-61 (F128 is the limb pair (c0,c1); F128::new is the identity constructor and to_limbs = [c0,c1], exact inverses with no normalisation). The selected theorem AggEnv.aggregate_envelope_canonical proves for every vars, with bytes as naturals below 256 and limbs below 2^64: (1) decode vars bs = none iff bs.length < (vars+1)*16, so refusal is exact and the threshold itself is accepted with an empty inner proof; (2) decode vars (encode point value proof) = some (point, value, proof) whenever point.length = vars; (3) whenever decode vars bs = some (point, value, proof), point.length = vars and encode point value proof = bs. Hence an aggregate proof whose deferred point has bytecode_vars() coordinates has exactly one byte form, unconditionally: the F128 limb inverse and the bytecode_vars length check are both modelled, and no canonicity condition on the inner proof bytes is needed because they are carried as the raw remainder.",
+  "novelty": "The credited envelope record covers the superseded d3228718 format with a forged-count prefix and explicitly does not model the F128::new/to_limbs inverse, the bytecode_vars length check, or unconditional whole-proof uniqueness. No open PR on verified-ethereum covers the pinned b813e679 envelope, bytecode_vars, or the aggregate codec (title search 2026-12-13: aggregate/envelope/codec/from_bytes/F128/limbs; nearest neighbours are EIP-8288/8504 frame coverage and daPick, different objects).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+      "relationship": "encode/decode/from_bytes transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/field/gf2_64x2.rs",
+      "relationship": "F128 limb pair, F128::new and to_limbs transcribed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-aggregate-proof-envelope.json",
+      "relationship": "Credited envelope at the older d3228718 format; this closes its stated limitations at the pinned commit."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM aggregate proof byte envelope canonicity",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+        "title": "leanVM aggregation proof.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission; read on 2026-12-13."
+      }
+    ],
+    "discovery_basis": "The credited envelope's limitations name the unmodelled F128 inverse and bytecode_vars check; the pinned format also dropped the count prefix, making the exact refusal threshold and unconditional unique byte form provable."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-envelope-unique-byte-form.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-aggregate-envelope-unique-byte-form.json. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Target, transcription, statement and Lean by gqzy1 with an AI agent; compiled locally with Lean 4.36.0 core (no imports), axioms checked.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. vars is universally quantified rather than evaluated at the guest's bytecode_vars() value, so the theorem applies at that value but does not compute it. verify() and the inner VM proof's own validity are not modelled; canonicity is about the envelope bytes only. usize overflow of (vars+1)*16 is not modelled (vars is a guest-derived coordinate count, far below overflow)."
+}

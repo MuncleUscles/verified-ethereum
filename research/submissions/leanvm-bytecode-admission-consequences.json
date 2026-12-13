@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Bytecode admission in leanVM: exact LeanIsaProgram equivalence, non-u32 backward offsets, and the Rust/Lean CLI gap",
+  "claim": "At leanVM@d3228718, credited formal record pr-103 proved that verifier::Bytecode::new accepts every isa::Program::from bytecode and also accepts a 1-instruction XOR(0, 0, 0) outside isa::Program, leaving open what non-encodings let a prover prove. Auditing the full Rust crates, formal Statement/ definitions, and both differential-verifier CLIs establishes four results. (1) Three strictly nested bytecode domains exist: S_isa subset S_check = S_LeanIsa subset S_LeanCLI. Specifically, is_valid_encoding_of_a_leanisa_program (crates/verifier/src/bytecode.rs L104-123) is an exact bijection with the image of LeanVM.bytecodeWords : LeanIsaProgram -> List K (formal/Statement/LeanIsa.lean L112-145, L383-413); the gap pr-103 found is between Rust isa::Op (u32 offsets in {g^e | e < 2^32}) and formal LeanIsaInstruction (arbitrary K = GF(2^64) operands). (2) Inside S_check \\ S_isa there is a sharp execution dichotomy: zero address operands (o = 0) are strictly unexecutable across all six opcodes (including KECCAK's unconditional output cell 0) because memory addresses are g^i in K*, so o = 0 survives only in unexecuted slots; whereas non-zero non-u32 offsets g^(-k) (e.g. g^(-1) = 0x800000000000000d, g^(-2) = 0xc00000000000000b) are executable and yield valid multi-step executions (explicit 4-instruction, 3-step Witness C) that read strictly below fp via direct frame offsets, which no isa::Program can express since m + e < 2^30 + 2^32 < 2^64 - 1. (3) Production aggregation, provers, and benchmarks construct Bytecode only via Program::from (S_isa), while Bytecode::new is a public API and raw-slice entry for rust-verifier-cli (L87) and unit test evaluate_matches_the_fold (L149). (4) Compiled Lean CLI leanvm-verify (LeanvmVerify.lean L52-64 -> Layout.lean L563-578) checks only bytecode length (4 <= logLength <= 34) with no slot-validity guard, so raw non-program bytecodes like [0u64; 16] (Witness B) are rejected by leanvm-rust-verify with BytecodeShape yet pass Lean's buildLayout and balance on a 0-step proof.",
+  "novelty": "pr-103 proved completeness of Bytecode::new for isa::Program and exhibited XOR(0,0,0), explicitly leaving the execution consequences open; open PR #98 treats g_pow and encode injectivity without auditing Bytecode::new consumers or LeanIsaProgram. This note resolves pr-103's open question with a full slot-by-slot equivalence proof sketch showing S_check = S_LeanIsa, separates unexecutable o = 0 operands from executable negative-exponent backward offsets (with a concrete 3-step ValidExecution Witness C and computed Fiat-Shamir IVs), maps every in-tree Bytecode::new and verify_execution call site, and uncovers the undocumented admission divergence between leanvm-rust-verify (S_check) and leanvm-verify (S_LeanCLI) on raw bytecode files (Witness B). No soundness break in leanVM or bug in crates/aggregation is claimed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/103",
+      "relationship": "Credited formal result pr-103-479ca912806e-e92517d60c53 (500 points): Bytecode::new accepts every isa::Program::from encoding and also accepts XOR(0,0,0). This note directly answers the open question recorded in pr-103's limitations and maps its tree-wide and CLI consequences."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+      "relationship": "Open PR on verified-ethereum proving g_pow split-table correctness and isa::encode injectivity when g has order >= 2^32. Cited as related work on the encoder side; this note analyzes verifier admission, LeanIsaProgram equivalence, backward offsets, and CLI parity."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/bytecode.rs",
+      "relationship": "Primary Rust implementation audited: Bytecode::new (L35-67), is_valid_encoding_of_a_leanisa_program (L104-123), and unit test evaluate_matches_the_fold (L131-152)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanIsa.lean",
+      "relationship": "Formal ISA specification audited: LeanIsaInstruction (L112-131), LeanIsaProgram (L142-145), executeWith (L245-280), busEntry (L383-395), and bytecodeWords (L411-413)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/cli/LeanvmVerify.lean",
+      "relationship": "Compiled Lean verifier CLI (L52-64) compared against formal/lean_vm/scripts/rust-verifier-cli/src/main.rs (L87-88) and Statement/Verifier/Layout.lean buildLayout (L563-578)."
+    }
+  ],
+  "research_direction": "Consequence audit of pr-103: Bytecode::new vs. LeanIsaProgram equivalence, non-u32 offset executability, and Rust/Lean CLI admission parity.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/bytecode.rs",
+        "title": "leanVM verifier bytecode.rs at pinned commit d3228718",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of Bytecode::new and is_valid_encoding_of_a_leanisa_program audited against LeanIsaProgram and isa::Program.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanIsa.lean",
+        "title": "leanVM formal LeanIsa specification at pinned commit d3228718",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of LeanIsaInstruction, LeanIsaProgram, executeWith, busEntry, and bytecodeWords showing exact equivalence with S_check.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/cli/LeanvmVerify.lean",
+        "title": "leanVM Lean and Rust differential verifier CLIs at pinned commit d3228718",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Compared with scripts/rust-verifier-cli/src/main.rs and Statement/Verifier/Layout.lean to identify the S_check vs. S_LeanCLI gap.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Surveyed all 78 credited records on verified-ethereum, all files under research/submissions and research/notes, and all 30 open PRs on 2026-12-06; identified pr-103's open limitations question; cloned leanVM@d3228718 and audited bytecode.rs, layout.rs, bus.rs, multilinear.rs, isa/program.rs, Statement/LeanIsa.lean, Statement/Verifier/Layout.lean, and both differential CLIs by tree-wide call-site search and Python field/Keccak verification."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanvm-bytecode-admission-consequences.md",
+    "reproduce": "Inspect the cited line ranges in leanVM@d3228718; verify g = 2 has order 2^64 - 1 in GF(2)[x]/(x^64+x^4+x^3+x+1), g^(-1) = 0x800000000000000d, g^(-2) = 0xc00000000000000b, and recompute the three Keccak-256 Fiat-Shamir IVs over b\"leanvm-v1\" || le_u64_words; trace Witness C's 3 steps against LeanIsa.executeWith; run pnp check research/submissions/leanvm-bytecode-admission-consequences.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2EaAc1D3964501b69e348F0B37A08dF19f0Fd7bC",
+    "contributions": "Audited leanVM@d3228718 by tree-wide call-site search across Rust crates, formal Statement/ files, and both verifier CLIs; established the S_isa subset S_check = S_LeanIsa subset S_LeanCLI hierarchy, analyzed o = 0 vs. negative-exponent executability across all six opcodes, constructed Witness C and computed all GF(2^64) inverses and Keccak-256 IVs in Python, and wrote the note with AI research assistance. Upstream results (pr-103, PR #98) are cited at their pinned revisions and not claimed as ours."
+  },
+  "limitations": "This is a non-formal consequence audit by source inspection at leanVM@d3228718 plus Python GF(2^64) and Keccak-256 verification; the Rust workspace and Lean executables were not compiled or executed in this environment, so Witness B's full WHIR proof bytes were not materialized and Witness C was traced against the transcribed LeanIsa.executeWith and bus rules rather than run through Prover::prove. Call-site exhaustiveness applies to the pinned repository tree; external crates calling public verifier::Bytecode::new are out of tree."
+}

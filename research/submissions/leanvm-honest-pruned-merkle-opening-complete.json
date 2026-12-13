@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's honest pruned Merkle opening is complete byte for byte: openWith accepts the Lean prover's openingBytes and returns its committed rows",
+  "claim": "Theorem MerkleOpen.result is stated over the imported Statement.Prover.Run (with Statement.Verifier.Transcript) of leanEthereum/leanVM@b813e679 and has no definitions of its own in the statement. Fix any function F on the Keccak state, run in Id, a height h, leaf width w, row width r, a matrix word and any list of positions, all below 2^h, with repeats and in any order. Each queried row must be w − r zero words followed by r words. Let t be the upstream prover's tree buildTreeM F h word. (1) Opening: for any bytes pre, the upstream verifier's openWith F t.root h w r positions (pre ++ t.openingBytes r positions) returns some (openings, pre). For each position q, in the given order, the opening holds q, the committed row word q, and the path of tree nodes levels[l][sibling (q / 2^l)] for l < h. So the pruned opening is accepted, it is read from the back exactly as written, nothing past it is consumed, and the verifier recovers the committed rows and the true authentication paths. (2) Query step: when the verifier state records (t.root, h, w, r) at index i and its bytes are pre ++ t.openingBytes r positions, Compile.run on .query i positions k continues as k (positions.map word). The bytes left are pre, and those openings are appended to the read log. This is the shape runFrom gives the bytes: the rest of the proof, then the opening. (3) Commit step: when the sponge waits on no challenge and the bytes start with digestBytes d (the prover sends digestBytes tree.root), Compile.run on .commit h w r k records the root d. It reads both halves and absorbs (digestHalves d).1 and then .2, as runFrom does, then continues with k. Proof. The level invariant states that the verifier's nodes at level l are the distinct ancestors q / 2^l, ascending, each holding the tree's node. The prover's sibling filter (sibling i ∉ nodes) and its eraseDups parents equal pairUp's reads and pairs on strictly sorted lists. The byte decoders invert the little-endian encoders: littleEndianLane (wordBytes w) 0 = w, proved bitwise. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "No merged or open PR states anything about leanVM's Lean honest prover tree, Statement.Prover.Run's buildTreeM, Tree.openingTokens or Tree.openingBytes. Searches of the verified-ethereum ledger for buildTree, openingBytes, openingTokens and runFrom return nothing. The verifier side is well covered but only for soundness, replay or Rust conformance. pr-360 (milestone) shows every accepted opening climbs to its root. pr-366 shows the Rust Transcript::merkle computes openWith. pr-476, pr-377, pr-480 and pr-488 cover schedule invariance, replay, digest counts and climb laws. None shows that any input is accepted. pr-112 proves single-path completeness for a hand transcription of the older Rust stable prover (own definitions, pin d3228718), and pr-141 a Rust wire writer/reader roundtrip at that pin. This is the first completeness result for the pinned pruned multi-opening, at the byte level. It is stated over upstream's own prover and verifier at b813e679, with no transcription.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+      "relationship": "Upstream Lean honest prover: Tree, buildTreeM, leafDigestsM, levelsM, sibling, Tree.openingTokens and Tree.openingBytes are imported unchanged. Clause (2) matches the byte shape runFrom gives a query (rest ++ openingBytes)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Upstream verifier: openWith, pairUp, climbLevels, siblingIn, takeRowBack, takeDigestBack, takeScalar and Compile.run are imported unchanged. The theorem is about these definitions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited milestone (soundness side): every opening an accepted run records climbs to a committed root. This result is the converse direction, that the honest opening is accepted. Not a proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Credited single-path completeness for a hand transcription of the older Rust stable prover's Merkle tree (pin d3228718, own definitions). This result covers the pruned multi-opening of the pinned Lean prover, at the byte level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/141",
+      "relationship": "Credited Rust wire conformance at pin d3228718, including a writer/reader roundtrip under its own WireDecodable hypothesis. Different code and pin. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/366",
+      "relationship": "Credited: Rust Transcript::merkle equals openWith. Composed with this result, the Rust verifier accepts the Lean prover's openings. pr-476, pr-377, pr-480 and pr-488 (open) treat verifier-only replay and byte laws."
+    }
+  ],
+  "research_direction": "Completeness of leanVM's pinned honest prover against its verifier program, piece by piece: Merkle commitments and openings.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+        "title": "leanVM formal Statement/Prover/Run.lean and Verifier/Transcript.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The prover's tree and pruned opening and the verifier's openWith and run are the objects of the theorem.",
+        "priority_evidence": "Upstream files at the pinned LeanVM commit b813e679 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "A ledger search found that no PR or brick names Statement.Prover.Run's tree or opening. All Merkle results on the track concern the verifier alone, a Rust transcription or an older pin."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-honest-pruned-merkle-opening-complete.json",
+    "reproduce": "pnp check research/submissions/leanvm-honest-pruned-merkle-opening-complete.json --lean with TRUSTED_LEAN_IMAGE pinned to the Policy v7 eight-library image (sha256:ba418ed1...). There are no dependencies, and the only import is Statement.Prover.Run."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) chose the target from a ledger gap: no result on Statement.Prover.Run. It designed the level invariant linking the prover's sibling filter and eraseDups to pairUp, and the byte-decoder inverses. It wrote and checked the Lean source against the pinned leanVM Statement build and the six Policy v7 kernel checkers."
+  },
+  "limitations": "This covers the Merkle commitment and opening parts of the honest proof only: the commit and query steps. It is not completeness of a whole runFrom proof. Read, sample and grind steps, and the sponge's waiting-challenge discipline, are not composed here. Positions must be below 2^h, and each queried row must be w − r zeros then r words. The verifier fills these zeros itself, and a row of another shape is not opened as committed. F is any pure function on the state (the theorem is about the code, not about Keccak), run in Id. Randomized oracles are not covered."
+}

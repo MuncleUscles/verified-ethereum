@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust Keccak-f backend (lanes.rs permute, in place and x86) equals the Lean statement's keccakF1600 on every state",
+  "claim": "A checked refinement of the permutation behind every leanVM Keccak call. crates/keccak256 (Rust d3228718) writes Keccak-f[1600] once over a lane type in lanes.rs, and keccak_f (lib.rs L105-110), the scalar permutation every hash, the sponge and the verifier's transcript run, is that code at the u64 lane outside AVX-512 builds. It computes a round a row at a time: theta from column parities carried over from the previous round's chi (parities L105-115, theta L117-124, t L127-131), rho and pi read off by output row (pi_row L134-172, 25 literal rotations), chi and iota per row (chi_row L177-192), each row folded into the next round's parities; x86 runs the rounds in pairs between two buffers (permute/round L207-252), other targets in place (L260-275). The selected theorem Kf.lanes_keccak proves, for every state of 25 u64 lanes: (1) the in-place permute and (2) the x86 two-buffer permute both equal the Lean statement's keccakF1600 (daa95928, Statement/Keccak.lean, transcribed verbatim: keccakRC, keccakRho, keccakPi, rot, round). The proof follows the carried parities as an invariant (after each round they are the column parities of the new state), shows each output row equals the statement's theta-rho-pi-chi-iota for that row, and inverts the statement's lane permutation (keccakPi) to match pi_row's source lanes. Supporting theorems in the same bundle, compiled by Lean but outside the selected statement, check that the transcribed RC is keccakRC (rc_eq), that pi_row's literal rows equal the table form used (piRow_lit), and that x86 permute_first_row, whose last round computes row 0 alone, returns the first row (first_row).",
+  "novelty": "Every credited keccak256 record on this track treats the permutation abstractly: leanvm-keccak-permutation-count states 'keccak_f is abstract ... the batched hash_many and the vector backends are not treated', and the streaming-hasher and zero-prefix records quantify over an arbitrary keccak_f. Checked on 2026-12-06 over the research branch and all PR heads: no record mentions lanes.rs, pi_row, chi_row or permute_first_row. This record discharges that abstraction for the code the crate actually runs at u64 lanes, by proving it equal to the statement's own keccakF1600, so the abstract-f results apply to leanVM's keccak_f.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lanes.rs",
+      "relationship": "The generic permutation and the u64 lane transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "keccak_f dispatch to lanes::permute and the RC constants."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Keccak.lean",
+      "relationship": "The specification: keccakRC, keccakRho, keccakPi, rot, round and keccakF1600 copied verbatim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/114",
+      "relationship": "Credited permutation-count record over an abstract keccak_f whose limitations exclude the vector backends; complementary."
+    }
+  ],
+  "research_direction": "Concrete refinement of leanVM's Rust Keccak-f[1600] backend against the Lean statement's permutation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lanes.rs",
+        "title": "leanVM keccak256 lanes.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/Statement/Keccak.lean",
+        "title": "leanVM formal statement Keccak.lean, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification side of the refinement.",
+        "priority_evidence": "Pinned commit daa959283d51d0c63bb85b475db02f271df5ba84, the track's pinned upstream reference."
+      }
+    ],
+    "discovery_basis": "Listed the functions of every pinned leanVM crate and searched the research branch and all PR heads for each; lanes.rs had no record, and the credited keccak256 records state that the permutation and the vector backends are abstract or untreated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-lanes-permutation.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-keccak-lanes-permutation.json --lean. Core Lean only, no imports; axioms propext, Classical.choice, Quot.sound; the export passes leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron; rendered formal_statement 31,258 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Target selection, the Rust transcription with line citations, the parity-carry invariant and pi inversion, the theorem statement and its Lean proof are this record's work; compiled with Lean 4.36.0 and kernel-checked by the six pinned checkers locally. The algorithm and the statement's Keccak definitions are leanEthereum's."
+  },
+  "limitations": "Hand transcription with line citations, not an extraction. The lane type is u64 only: the AVX2, AVX-512 and NEON Lane implementations (their xor, rotl and chi intrinsics) and the AVX-512 single-state permute are not treated, nor are load/store/gather. u64::rotate_left is modelled by the statement's rot, exact for the rotations 1..63 the code uses. The state is modelled as lanes Nat -> UInt64; the u64 arrays' bounds are not tracked. permute_first_row, rc_eq and piRow_lit are proved in the bundle but are not part of the selected statement, which is near the 32,768-byte limit."
+}

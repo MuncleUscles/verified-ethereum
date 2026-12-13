@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "leanVM Rust lean_vrf vs EthLib Cryptography/Vrf: seven incompatibilities, out-of-range u64 slot acceptance, and exact VrfKey::proof hash count",
+  "claim": "Comparing pinned leanEthereum/leanVM@d3228718029c792de015f75f469624ba2ac8f080 (crates/lean_vrf/src/lib.rs) against pinned ethereum/EthLib@212d502f4cdecf59985e427a7c31e5a623be5416 (EthLib/Cryptography/Vrf/{Constants,Hash,KeyGen,Verify,Serialization}.lean): (1) The two VRF implementations are mutually incompatible across seven axes: tree depth 31 vs 32, wire proof size 1,024 B vs 1,056 B, secret derivation ('VRF_SECRET'||seed||LE64 50 B vs 'PQ_VRF_SECRET'||seed||LE32 49 B), leaf hash ('VRF_LEAF'||secret||LE64 48 B vs index-free 'PQ_VRF_LEAF'||secret 43 B), internal node hash (unprefixed 64 B vs 'PQ_VRF_NODE' 75 B), missing output/mix stage in leanVM, and verifier Keccak-f[1600] permutations (32 vs 34, 35 with mixOutput); all nine hash roles are pairwise syntax-disjoint ({48,50,54,64} vs {43,49,74,75} with distinct 13 B prefixes at 49 B). (2) Unlike EthLib verifyBytes (Serialization.lean L54), leanVM::verify_vrf_proof (L229-237) omits slot < 2^31 and accepts crafted roots/proofs for arbitrary out-of-range u64 slots (e.g., 2^31, 2^31+42, u64::MAX) routed by low 31 bits while leaf hashes all 64 bits. (3) EthLib's index-free leafInput (Hash.lean L26-28) allows a valid 2^32-leaf root in 33 hashes with one repeated secret (preserving uniqueness up to collision, exposing all future outputs on first reveal). (4) For any full range R = 2^D (D >= 2) cached at level L, VrfKey::proof executes exactly H(D, L) = 3*2^L + 2^(D-L) - D - 3 Keccak-256 hashes (verified against a line-by-line simulator for 2 <= D <= 12): AM-GM gives >= 2*sqrt(3)*sqrt(R) (~3.4641*sqrt(R)), disproving lib.rs L23's 'about 3 sqrt(R)'; leanVM's level = D.div_ceil(2) (L218) is strictly suboptimal for every D >= 2, costing 229,342 hashes (4.949*sqrt(R)) at D=31, L=16 vs the exact minimum 163,806 hashes (-65,536, -28.58%) at L*=15 (at 2x cache size: 1 MiB -> 2 MiB).",
+  "novelty": "Across 203 ledger entries (32 credited research notes) and 100 open PRs on verified-ethereum as of 2026-12-07, only credited pr-93 and pr-110 touch lean_vrf (verifying VrfKey::new and cache_to_bytes/from_cache_bytes in isolation) and zero open PRs touch VRF. No prior work compares leanVM/crates/lean_vrf against EthLib/Cryptography/Vrf, documents the verify_vrf_proof u64 out-of-range slot acceptance, analyzes EthLib's 33-hash constant-leaf root degeneracy, or derives H(D, L) = 3*2^L + 2^(D-L) - D - 3 proving the AM-GM floor > 3*sqrt(R) and strict suboptimality of D.div_ceil(2).",
+  "prior_art": [
+    {
+      "reference": "pr-93 (credited formal, this track): leanVM's Rust lean_vrf tree: VrfKey::new returns compute_vrf_root",
+      "relationship": "Formalizes internal tree consistency of leanVM's crates/lean_vrf/src/lib.rs. Does not compare lean_vrf against EthLib/Cryptography/Vrf, does not check out-of-range u64 slots in verify_vrf_proof, and does not derive VrfKey::proof's exact hash count H(D, L)."
+    },
+    {
+      "reference": "pr-110 (credited formal, this track): leanVM's Rust lean_vrf from_cache_bytes takes back every cache_to_bytes",
+      "relationship": "Formalizes cache serialization round-trip inside leanVM's crates/lean_vrf/src/lib.rs. Orthogonal to our cross-implementation audit against EthLib, out-of-range slot witness, and exact proof-generation hash count."
+    },
+    {
+      "reference": "pr-69 (credited research-note, this track): leanXMSS conformance audit",
+      "relationship": "Genre precedent auditing a pinned EthLib/leanVM hash-based primitive against upstream specifications; covers XMSS rather than VRF."
+    }
+  ],
+  "research_direction": "Implementation-to-specification conformance between leanVM Rust crates/lean_vrf and EthLib Cryptography/Vrf",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_vrf/src/lib.rs",
+        "title": "leanVM Rust VRF implementation (crates/lean_vrf/src/lib.rs)",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned Rust implementation audited line by line (L1-237) for Results 1, 2, and 4.",
+        "priority_evidence": "Pinned upstream commit d3228718029c792de015f75f469624ba2ac8f080."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Vrf/Hash.lean",
+        "title": "EthLib VRF hash, constants, keygen, verification, and serialization specifications",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Pinned EthLib Lean specification (Constants.lean, Hash.lean, KeyGen.lean, Verify.lean, Serialization.lean at 212d502f) compared against leanVM/crates/lean_vrf in Results 1-3.",
+        "priority_evidence": "Pinned upstream commit 212d502f4cdecf59985e427a7c31e5a623be5416."
+      }
+    ],
+    "discovery_basis": "Inspected all 203 entries in verified-ethereum evidence/index.json (32 credited research notes) and 100 open PRs on 2026-12-07. Confirmed only credited pr-93 and pr-110 reference lean_vrf/VRF and 0 open PRs reference VRF. Scoped to this track's ledger and open PRs as of 2026-12-07."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanvm-ethlib-vrf-conformance.md",
+    "reproduce": "Run pnp check research/submissions/leanvm-ethlib-vrf-conformance.json. To reproduce all assertions, extract the Python 3 stdlib script in Appendix A of research/notes/leanvm-ethlib-vrf-conformance.md and run it with python3; it verifies all nine hash-role lengths/disjointness, out-of-range u64 slot acceptance witnesses, the 33-hash EthLib constant-leaf root, and the exact VrfKey::proof simulator matching H(D, L) = 3*2^L + 2^(D-L) - D - 3 across 2 <= D <= 12 plus D=31,32, printing 'all leanVM vs EthLib VRF conformance assertions verified'."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4a529400832AB51aBed9d03477Ff3f5E25abDfb9",
+    "contributions": "All cross-implementation conformance analysis, out-of-range slot witness construction, constant-leaf degeneracy analysis, closed-form H(D, L) derivation and AM-GM proof, Appendix A Python simulator/verifier, and note text were authored and verified by the contributor with AI-assisted drafting and verification."
+  },
+  "limitations": "Non-formal research note; no Lean 4 six-checker proof or compiled Rust benchmark is claimed. Appendix A uses Python stdlib sha3_256 as a structural 32-byte stand-in for Keccak-256 (domain disjointness, path routing, and exact hash counts depend only on 32-byte digest width and input lengths). Reducing cache level L from 16 to 15 doubles cache memory (1 MiB -> 2 MiB) in exchange for -28.58% proof hashing. Pruned non-power-of-two ranges with surrogates are outside H(D, L). Novelty and credit remain subject to independent GenLayer review."
+}

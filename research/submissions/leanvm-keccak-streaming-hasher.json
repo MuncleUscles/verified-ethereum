@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's streaming Keccak-256 Hasher equals hash of the whole message for every split, and prefixed_hasher is H(prefix|address|payload)",
+  "claim": "A checked refinement of the streaming Keccak-256 hasher of leanVM's Rust (d3228718), crates/keccak256/src/lib.rs: RATE = 136, absorb (L114-119), block_of (L122-126), final_block (L128-137), digest_of (L139-146), Hasher with new, update and finalize (L148-185: update fills buf, absorbing it each time buf_len reaches RATE; finalize absorbs final_block of buf[..buf_len]), prefixed_hasher (L196-200), hash (L229-232) and hash_from_state (L254-264). Every streaming caller depends on this: leanSPHINCS's tweakable hash starts from prefixed_hasher(pk_seed, adrs) (crates/lean_sphincs/src/hash.rs L82) and its PRFs and lean_vrf's secret (crates/lean_vrf/src/lib.rs L165) feed several update calls into one Hasher. The state is modelled as its lanes and Keccak-f[1600] as an arbitrary function f on states. The selected theorem Hs.streaming_hash proves, for every f: (1) for every list of byte strings ds, folding update over ds from Hasher::new keeps buf_len < RATE and finalize returns hash(concatenation of ds), so the result does not depend on how the message is cut into update calls; (2) for every prefix, address and payload, finalize after prefixed_hasher(prefix, address) and update(payload) is hash(prefix ++ address ++ payload), the Truncate_N(H(prefix | address | payload)) that the doc comment of prefixed_hasher states. The proof carries the invariant that hash_from_state from the hasher's state, applied to buf followed by any rest, equals the same before the update with the data in between.",
+  "novelty": "No record covers the streaming Hasher. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for Hasher, prefixed_hasher and finalize: no record treats them; the tweakable hash records (pq-evm-blueprints PRs 25 and 61) are about the tweak encoding of addresses on EthLib, not the Rust hasher, and the leanXMSS and leanSPHINCS refinements take the hash as abstract. The contributor's open PR 108 treats zero_prefix_state and final_state, not the streaming path. The crate's tests compare the hasher with hash on sample splits only.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+      "relationship": "Hasher, prefixed_hasher and the sponge routines transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/hash.rs",
+      "relationship": "Caller whose tweakable hash starts from prefixed_hasher; clause 2 is the equation it relies on."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/108",
+      "relationship": "Contributor's own open record on the zero_prefix_state and final_state shortcuts of the same crate; no shared statement, this record treats the streaming hasher."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's streaming Keccak-256 hasher against its one-shot hash",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lib.rs",
+        "title": "leanVM keccak256 lib.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "leanSPHINCS and lean_vrf hash through the streaming Hasher while every specification side states one-shot Keccak-256 of a concatenation; stated that equality for every split."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-streaming-hasher.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-keccak-streaming-hasher.json --lean. Axioms: propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. keccak_f is abstract, so nothing is said about Keccak itself. buf[..buf_len] is modelled as a list; the fixed array's stale bytes past buf_len, which finalize never reads, are not modelled. The model's update returns unchanged when no byte can be taken, a case the Rust loop never reaches under its buf_len < RATE invariant, which clause 1 shows is kept. Lanes are naturals and the u64 bound is not tracked. Truncate_N is not treated."
+}

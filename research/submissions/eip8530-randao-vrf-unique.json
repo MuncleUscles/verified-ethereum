@@ -1,0 +1,69 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8530 post-quantum RANDAO in EthLib: VRF reveals are binding up to a collision the verifier computes, so a proposer cannot choose the epoch mix",
+  "claim": "VeRandaoVrf.result, over EthLib@7e6e4b91 with no custom definition in the statement, proves three conjuncts. (1) VRF binding: for every 32-byte root R (honest or adversarial), slot and reveals p, q, if Vrf.isValidVrfProof R slot p and isValidVrfProof R slot q, then p = q, or p.get 0 != q.get 0 while computeVrfLeaf (p.get 0) slot = computeVrfLeaf (q.get 0) slot (a Keccak-256 collision on the two 48-byte leaf inputs 'VRF_LEAF' || secret || LE8(slot)), or EthLib's Merkle.findCollision, run on the two climbs (from those two leaves with the siblings p.toList.drop 1 and q.toList.drop 1), returns some c with c.Valid: two different child pairs, each one a pair that its climb hashes, with one hashVrfChildren output (a Keccak-256 collision on two 64-byte inputs). Every collision is computed from p and q; none is an arbitrary pair of byte strings, which would exist by counting alone. (2) No proposer choice: for every preset, fork >= .pq, config, signature checks, beacon state and bodies b1, b2, if processRandao accepts b1 with state s1 and b2 with s2, then s1 = s2, or there is a root R under which both reveals b1.vrfReveal and b2.vrfReveal are valid at state.slot while their secrets (entry 0) differ; (1) turns the second case into a computed collision. (3) For every seed and in-tree slot (slot < 2^31), the honest reveal computeVrfProof seed slot is valid under computeVrfRoot seed (EthLib's isValidVrfProof_computeVrfProof, restated so that the hypotheses of (1) and (2) are visibly satisfiable); with (1) for q the honest reveal, every valid reveal under an honest root is the honest one or collides with it. No property of Keccak-256 is assumed.",
+  "novelty": "EthLib proves only completeness of its post-quantum VRF. Binding of the verified function itself, with the collision computed from the two reveals, and its consequence for the EIP-8530 RANDAO step are not in EthLib and not on this ledger. The closest credited work is PR 93 (JspIIV) on leanVM's Rust lean_vrf; its binding clause ends in a collision existential that open PR 364 (akrusz) shows holds for every hash, so it does not bind. Here the collision is EthLib's own extractor output (findCollision with Collision.Valid) or the leaf pair, both computed from the two reveals, and it is proved for EthLib's isValidVrfProof, the function EthLib's consensus calls in randaoRevealValid. Carried through processRandao (with EthLib's processRandao_eq, randaoRevealValid_of_pq_le and mixReveal_of_pq_le), it gives the post-quantum replacement of what unique BLS signatures gave RANDAO before the fork: a proposer cannot pick among valid reveals of its slot. The result is a direct proof over imported EthLib post-quantum consensus infrastructure, the track's EthLib and post-quantum EIP scope, next to the credited lean_vrf work (PRs 93, 110). PR 286 (wallechj) studied the older EthLib@212d502f VRF layout; the pinned EthLib@7e6e4b91 uses the leanVM-style layout (depth 31, 'VRF_LEAF' || secret || LE8(index), untagged nodes) that this theorem covers. Conjunct (1) specialises EthLib's generic Merkle.climb_binding (Cryptography/Proofs/Merkle/Binding/Collision.lean) to the VRF climb; EthLib's related climb_root_honest (Merkle/Binding/Index.lean) gives the honest-opening form for generic Merkle trees, and no EthLib proof file applies either to VRF objects.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Vrf.lean",
+      "relationship": "Defines isValidVrfProof, computeVrfLeaf and hashVrfChildren, the verifier this theorem is about; imported, not modified."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/Transition/Block.lean",
+      "relationship": "EthLib's processRandao_eq (L214), randaoRevealValid_of_pq_le (L238) and mixReveal_of_pq_le, used to unfold processRandao, randaoRevealValid and mixReveal (defined in Consensus/Transition/Block.lean, EIP-8530 from the PQ fork)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Proofs/HonestVrf.lean",
+      "relationship": "EthLib's completeness theorem isValidVrfProof_computeVrfProof, restated as conjunct (3)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Merkle/Binding/Collision.lean",
+      "relationship": "EthLib's findCollision, Collision.Valid, climb_binding and findCollision_valid (position binding of a climb with an explicit extracted collision), used in conjunct (1); EthLib is CC0-1.0."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/94433ac718cc93de3a0cc1ce674c019ccd4d1d5f/EIPS/eip-8530.md#randao-reveals",
+      "relationship": "EIP-8530 RANDAO reveals, cited by EthLib's processRandao; the specification of the step in conjunct (2)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/93",
+      "relationship": "JspIIV, credited. leanVM Rust lean_vrf tree with a binding clause over an abstract hash; same idea for a different artefact, and its collision clause is one that open PR 364 shows vacuous. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/364",
+      "relationship": "akrusz, open. Shows that collision existentials over a finite-range hash hold for every hash (including PR 93's clause); this record states every collision as an output computed from the two reveals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/286",
+      "relationship": "wallechj, credited. leanVM Rust lean_vrf against the older EthLib@212d502f VRF layout; the pinned EthLib@7e6e4b91 adopted the leanVM-style layout covered here."
+    }
+  ],
+  "research_direction": "EIP-8530 post-quantum RANDAO soundness over EthLib: VRF reveal uniqueness and proposer-bias freedom of processRandao",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Consensus/Transition/Block.lean",
+        "title": "EthLib consensus block transition (processRandao)",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The pinned state transition whose RANDAO step is proved bias-free up to a collision.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b91 before this contribution."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 (08:20-08:35 UTC, statement repaired after review at 08:42 UTC) the contributor's agent listed all 370 pull requests of verified-ethereum (gh pr list --state all) and those of pq-evm-blueprints and post-quantum-signatures, searched them for VRF, RANDAO, EIP-8530 and mix, read the records of PRs 93, 110 and 286, and checked EthLib@7e6e4b91 for existing VRF proofs (only completeness). No record states uniqueness of EthLib's isValidVrfProof or proposer-bias freedom of processRandao."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8530-randao-vrf-unique.json",
+    "reproduce": "Run the pinned pnp check research/submissions/eip8530-randao-vrf-unique.json --lean, or the hosted pnp preflight PR_NUMBER --wait. The pinned pipeline (protocol 0eaa55ef, scripts/verify_open.py with the pinned ghcr image open-math-full-lean-v7@sha256:ba418ed1) passed on this exact artifact in 49 s wall under amd64 emulation, with six checkers, a rendered formal statement of 14,981 bytes and axioms propext, Classical.choice and Quot.sound; no declaration outside the bundle namespace."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Own and new: proof_eq, vrf_unique, processRandao_unique and result. Used from EthLib (CC0-1.0), not copied: findCollision, Collision.Valid, Merkle.climb_binding, findCollision_valid, isValidVrfProof_computeVrfProof, processRandao_eq, randaoRevealValid_of_pq_le, mixReveal_of_pq_le. An AI agent session (Claude Code) did the work for the contributor, who set the goal and the review rules."
+  },
+  "limitations": "Collision-explicit, not probabilistic: the theorem does not bound the probability of a Keccak-256 collision and assumes nothing about Keccak. Before the PQ fork (BLS RANDAO) nothing is claimed. Two bias channels stay open and are outside the theorem: withholding a block, and grinding at registration time, when the proposer chooses the seed and so every future reveal by registering its vrfRoot. The mix depends only on the revealed secret (entry 0), so (2) needs only secret uniqueness; (1) proves the stronger uniqueness of the whole reveal. Conjunct (3) covers in-tree slots (below 2^31), as EthLib's completeness theorem does. It is about the pinned EthLib model of EIP-8530, not client code, and says nothing about key secrecy or about how vrfRoot is registered."
+}

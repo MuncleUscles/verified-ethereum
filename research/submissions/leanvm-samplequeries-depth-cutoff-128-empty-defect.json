@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM sampleQueries depth-cutoff defect: depth 0 or above 128 returns 0 queries for any count yet squeezes count challenges, sharp at 128/129, 0 hypotheses",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM WHIR query sampler LeanVM.Protocol.Verifier.sampleQueries (LeanVM@b813e679, Policy v7), imported from Statement.Verifier.Whir, and drops the usual depth bound entirely: (1) for every depth and count with depth = 0 or 128 < depth, with no other hypothesis, sampleQueries depth count is exactly the VerifierProgram that squeezes count challenges (VerifierProgram.sampleChallenges count) and then returns the empty query list [] -- so a WHIR level asking for count queries at such a depth opens 0 rows while its transcript still advances by count squeezes; (2) the cutoff is sharp: sampleQueries 128 1 squeezes one challenge e and returns the single query [eToNat e % 2^128], whereas sampleQueries 129 1 squeezes one challenge and returns []; (3) at count = 0, sampleQueries depth 0 returns [] with no squeeze at every depth. The mechanism is exact: each round yields min (128 / depth) remaining positions, which is 0 exactly when depth = 0 or depth > 128, so remaining never decreases and the count rounds of fuel are spent squeezing challenges that produce no queries. This extends credited pr-553 (sampleQueries exactly uniform on [0, 2^depth), proved in the in-range regime the source comment bounds by depth <= 64) by removing that regime bound and quantifying the defect outside it: depth hypotheses go from the uniform-sampler regime to 0, at the price of total query emptiness past the 128-bit chunk width.",
+  "novelty": "New versus the credited records is the unconditional emptiness/cutoff law with its exact transcript cost: credited pr-553 (325 points) proves sampleQueries returns independent uniform positions on [0, 2^depth) on a uniform tape in the intended regime, pr-409 (304 points) proves the Rust sample_queries simulates the imported sampleQueries under run, and pr-102 (600 points) proves the Rust sampler returns the specified rows and advances the transcript by the specified draws; none states that at depth = 0 or depth > 128 the sampler returns no queries at all for any count, that it still squeezes exactly count challenges doing so, or that the boundary is sharp between depth 128 (one query per squeeze) and depth 129 (zero). Fresh duplication check 2026-12-11: GitHub search over MuncleUscles/verified-ethereum for sampleQueries returns exactly 3 PRs (closed pr-553 uniform sampler, pr-409 Rust simulation, pr-205 Rust whirLevels refinement), search for sampleQueries empty returns 0, and the fresh evidence-branch index.json (517 entries) mentions sampleQueries only in credited pr-553 and pr-409; open pr-419 (counting challenge tapes for ordered sampler outputs) and pr-390 (preimage counts for a 128-bit query chunk, rejected in the index) concern the in-range output distribution, not emptiness past the cutoff. The numeric improvement is explicit in the title: 0 queries for any count at depth 0 or above 128, count squeezes still spent, sharp 128/129 boundary, and 0 depth hypotheses where pr-553 works in the depth <= 64 regime.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum pr-553: leanVM's WHIR query sampler is exactly uniform: sampleQueries on a uniform tape returns independent uniform positions on [0, 2^depth) (credited, 325 points)",
+      "relationship": "Uniformity of the sampled positions in the intended depth regime (the pinned source comment bounds it by depth <= 64, each squeeze yielding min (128 / depth) remaining >= 1 positions). This result removes the regime bound: at depth = 0 or depth > 128 the same program returns [] for every count while still squeezing count challenges, so the uniformity conclusion's query count collapses from count to 0 exactly past the 128-bit chunk width."
+    },
+    {
+      "reference": "verified-ethereum pr-409: leanVM Rust sumcheck, sample_queries, read_ood and ring_switch simulate the imported sumcheck, sampleQueries, readOod and ringSwitch under run (credited, 304 points)",
+      "relationship": "Rust refinement of sampleQueries under run. The emptiness proved here is a property of the pinned Lean sampleQueries that the Rust sampler refines, so the same depth cutoff and wasted squeezes are inherited by the refined implementation."
+    },
+    {
+      "reference": "verified-ethereum pr-646: leanVM paddingWeight cutoff defect: exact period 2^(h+1), 2^h residues collapse to 0, 0 range hypotheses (credited, 150 points)",
+      "relationship": "Same defect shape on a different pinned leanVM function: an exact cutoff law with 0 range hypotheses extending a credited in-range record. Here the cutoff is the 128-bit challenge chunk: depth 128 still yields one query per squeeze, depth 129 yields none."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Whir.lean (sampleQueries, sampleQueriesAux) and formal/Statement/Verifier/Transcript.lean (VerifierProgram, sampleChallenge, sampleChallenges)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Verifier.Whir, not transcribed. The Statement library globs Statement.Verifier.+ so the module is built, and credited pr-553/pr-409 already import it to state results about sampleQueries."
+    }
+  ],
+  "research_direction": "leanVM WHIR sampleQueries depth-cutoff emptiness defect past the 128-bit chunk: count squeezes spent for 0 queries, sharp 128/129 boundary, 0 depth hypotheses",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier",
+        "title": "leanVM formal Statement verifier (pinned b813e679)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines sampleQueries and sampleQueriesAux in Statement/Verifier/Whir.lean and VerifierProgram/sampleChallenges in Statement/Verifier/Transcript.lean; the theorem is stated over these pinned definitions.",
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS."
+      }
+    ],
+    "discovery_basis": "Read the 2026-12-11 verdict analysis (anchoring gate: pinned-function defect law with 0 hypotheses extending a credited record, after the paddingWeight cutoff defect pr-646 and the openWith aliasing defect pr-647 were credited and the plain fiber shape was rejected). Read Statement/Verifier/Whir.lean at the Policy v7 pin b813e679: sampleQueriesAux yields min (128 / depth) remaining positions per squeeze with count rounds of fuel, which is 0 exactly at depth = 0 or depth > 128, leaving remaining unchanged while fuel burns. Derived the exact program equality to sampleChallenges count followed by [], the sharp depth-128 versus depth-129 single-query boundary, and the count = 0 clause; checked duplication against the fresh evidence-branch index (517 entries) and GitHub PR search for sampleQueries on 2026-12-11."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-samplequeries-depth-cutoff-128-empty-defect.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait, then pnp check research/submissions/leanvm-samplequeries-depth-cutoff-128-empty-defect.json --lean under Policy v7. Verified locally 2026-12-11: artifact source (single import Statement.Verifier.Whir, a built module under the Statement.Verifier.+ glob and already imported by credited pr-553/pr-409 for sampleQueries) compiled clean with Lean 4.36.0 --trust=0 -DwarningAsError=true against the real pinned leanVM b813e6792f81be77b6b6bef8baae539a0426fe48 Statement module (lake build Statement.Verifier.Whir, then lake env lean on import plus artifact source; exit 0, no warnings, no sorry, no native_decide; #print axioms Contribution.result = [propext, Quot.sound]); canonical statement size measured 2,758 / 32,768 bytes with 0 custom definitions."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9f18ef7f6f7b7823785deAe710E4ac303e525ddb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: duplication check against credited/open verified-ethereum records, derivation of the sampleQueries depth-cutoff emptiness defect over the pinned leanVM definitions, Lean proof and this record."
+  },
+  "limitations": "Scope is the pinned sampleQueries program itself, as a VerifierProgram equality, at depth = 0 or depth > 128 for every count, plus the depth-128/depth-129 single-query boundary and the count = 0 clause. Whether the WHIR ladder ever produces a level depth past 128, and any whirLevels-level soundness consequence of a level opening 0 rows, are outside this statement; the equality pins exactly what the sampler returns and how many challenges it squeezes, which is the input any such consequence must start from."
+}

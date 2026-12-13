@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM opcodeCountInRun counts n JUMPs from the final state of a one-instruction program, where run, the spec loop and the Rust executor execute none",
+  "claim": "Counterexample at leanEthereum/leanVM b813e679. Input: the program of log-size 0 whose one instruction is JUMP 1 1 1, the two-word memory [(1,0), 0], and the execution record (logMemorySize 1, that memory, stepCount n). Here the initial registers (g^0, g^0) are the final registers. Model's value: Execution.opcodeCount .jump = n for every n (opcodeCountInRun never tests the final state, and the JUMP at the final state succeeds and returns to it), so Execution.committedSize = 47158 + 14 * 2^clog2(n), unbounded in n. Specification's and code's value: 0 instructions. The specification's loop (doc/leanvm/body/02-vm-specification.tex, section 2) exits at the final state before fetching; the Rust executor's loop breaks on the same test before it counts a step or pushes a row; and the model's own run returns none for every n+1 steps from this state. The docstring of opcodeCountInRun asserts the count is of instructions \"executed in n steps from r, stepping as run does; the count stops at a step that fails\", and the docstring of run says that at logSize = 0 \"the only run is of zero steps\". The theorem Contribution.result proves, for every n: (1) run program mem (n+1) Registers.initial = none; (2) (trace n).opcodeCount .jump = n; (3) (trace n).committedSize = 47158 + 14 * 2^(Nat.clog 2 n); (4) ValidExecution program input (trace n) iff n = 0. The minimal instance is n = 1: the counter reports one executed JUMP where run executes nothing.",
+  "novelty": "A Lean-checked counterexample to a property the pinned source asserts in its docstring (the counter steps as run does), under the track's counterexample rule of 2026-12-11. It is not style: Execution.committedSize, which the docstring calls the number of cells the honest prover commits to and which CompletenessChoice.Valid caps at 2^30, is built from this counter, and on this record it exceeds any bound while the machine executes nothing. It is not documented as intended: the docstrings say the opposite, and the file has no remark restricting the counter to valid executions. It is not fixed later as far as checked: the definition on the repository's main branch on 2026-12-11 is the same. The credited opcode-accounting record observed in prose that the counter does not test the terminal registers and proved facts about successful runs only; it gives no counterexample, no value of the counter past the halt and nothing about committedSize. This is distinct from the three leanVM reports already filed upstream (the foldRow docstring, the hint builders' getD 0, the gen_verify caps).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-run-opcode-accounting.json",
+      "relationship": "Credited record: for a successful n-step run the six counters sum to n, and a terminal run has a unique length. Its novelty text notes that the counter does not test terminal registers. It proves no disagreement; this record proves one on a concrete input, on a record whose run fails."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean#L342-L355",
+      "relationship": "The pinned model under test: opcodeCountInRun with its docstring (stepping as run does) and Execution.opcodeCount. The same file defines run with the halt test before each step."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/doc/leanvm/body/02-vm-specification.tex#L34-L36",
+      "relationship": "The specification the model formalises: the execution loop exits when (pc, fp) is the final state, before fetching an instruction."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/execute.rs",
+      "relationship": "The Rust executor: its loop breaks at the final state before the step counter and the per-opcode rows are touched, so it reports zero JUMP rows on this program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVm.lean",
+      "relationship": "Defines Execution.committedSize from Execution.opcodeCount and uses it, capped at 2^30, in CompletenessChoice.Valid together with ValidExecution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/437",
+      "relationship": "Open pull request on periodic non-acceptance after a register revisit in the same interpreter; it relies on run's pre-step final-register guard and does not consider the opcode counter."
+    }
+  ],
+  "research_direction": "Conformance of the pinned leanISA model to its specification and Rust executor: auxiliary definitions that drop a check the execution loop makes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean#L342-L355",
+        "title": "Pinned leanISA semantics: opcodeCountInRun and Execution.opcodeCount",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The clause shown false: the docstring says the counter steps as run does, and the definition omits run's test for the final state.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this record."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/doc/leanvm/body/02-vm-specification.tex#L34-L36",
+        "title": "leanVM specification, section 2: the execution loop",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification's value: the loop exits at the final state, so no instruction executes on this input.",
+        "priority_evidence": "Same pinned commit b813e679, which predates this record."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/execute.rs",
+        "title": "leanVM stable prover executor",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The code's value: execute breaks at the final state before counting a step or pushing an opcode row.",
+        "priority_evidence": "Same pinned commit b813e679, which predates this record."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1126",
+        "title": "Upstream report: formal: `opcodeCountInRun` does not step \"as `run` does\": it counts instructions from the final state (so `Execution.committedSize` is unbounded on a program that executes nothing)",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "The upstream report of the disagreement this record proves, filed before this claim as the track's counterexample rule asks.",
+        "priority_evidence": "Opened 2026-12-11 22:35 UTC, before this claim's pull request."
+      }
+    ],
+    "discovery_basis": "Compared the pinned definitions of run and opcodeCountInRun (printed from the built Statement library) with their docstrings, the specification's loop and the Rust executor's loop at the pinned commit. Searched the track's credited records and the open pull requests of 2026-12-11 22:20 UTC for opcodeCountInRun, opcodeCount and committedSize: only the accounting record above mentions the counter. The three leanVM issues named in the brief concern other definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/v-lvcx-202612112219.json",
+    "reproduce": "Run the board's own bundle check on this record's bundle: Lean 4.36.0, Mathlib fc4f59e5 and the track's Policy v7 libraries (leanVM b813e679). The selected theorem is Contribution.result; it depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dc755B3Ad15dAD2755A374e925904fe7d917A79",
+    "contributions": "Filed by @banse. The result was produced by a Claude Code agent run by its owner on the owner's Mac (bin/aid pq-agent).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The disagreement is in an auxiliary counter of the Lean model, on execution records that are not valid: by part (4) only n = 0 is a ValidExecution here, and for every valid execution the credited accounting record shows the counters sum to the step count. So no pinned theorem that assumes ValidExecution is contradicted, and this is no soundness or completeness break of the verifier or of the Rust code, whose executor agrees with the specification. What fails is the docstring's claim that the counter steps as run does, and with it the reading of committedSize as the honest prover's committed cells on an arbitrary Execution record. The theorem is about the Lean model alone; the Rust executor's and the specification's value (no instruction executed) is read from the cited sources, not modelled. The line anchor of the Rust halt test is not given. Whether upstream regards the counter's behaviour past the halt as a defect or as out of scope is for upstream to say."
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust GF(2^64) multiplication: the integer-multiplication clmul_low, the bit-reversed high half and reduce equal the crate's reference on all inputs",
+  "claim": "A checked refinement of the base-field multiplication every leanVM verifier operation runs on (Rust d3228718, crates/verifier/src/field.rs). clmul_low (L9-22) computes the low half of a 64x64 carry-less product with sixteen integer multiplications: both operands are split into the four classes of bit positions mod 4, the class products are combined per output class with XOR and masked; the source comment argues that a coefficient below bit 60 sums at most 15 bits, so its carries never reach the next bit of its class. clmul (L24-28) takes the high half from the low half of the bit-reversed operands, reversed back and shifted by one; reduce (L42-48) folds the high word by x^64 = x^4 + x^3 + x + 1 with a precomputed spill; base_mul = reduce(clmul). The crate checks these against its test reference reference_mul (schoolbook carry-less product, then bit-by-bit long division by the modulus) on a few dozen operands. The selected theorem Cm.base_mul_correct proves, for all 2^128 pairs of u64 operands: (1) clmul_low a b is the schoolbook product mod 2^64; (2) clmul a b is the whole schoolbook product; (3) base_mul a b = reference_mul a b. Clause 1 formalizes the carry argument: a class of an operand is a list of base-16 digits in {0,1}, the product of two classes is the digit convolution (whose digit m counts coefficient pairs and is at most m + 1), and a value whose lower digits are all below 16 has digit m's parity at bit 4m; summing the four class pairs of an output class regroups the schoolbook count. Clause 2 reindexes the count under bit reversal. Clause 3 uses that reduce and the long division are both XOR-linear and agree on the 128 unit vectors, checked by evaluation.",
+  "novelty": "No record treats this code. Checked on 2026-12-06 over the research branch and every PR head: PR 97 certifies the Scaled table branch and states that 'the separate clmul_low/Karatsuba scalar branch' is not verified; PR 106 states that 'Rust's clmul, reduce and compiled code are outside the proof'. Upstream leanVM's FastFields/FieldWords.lean proves a Lean word-level shift-fold product and a reduction written with tailLow/tailHigh equal to the statement's BF64 multiplication; it is a different algorithm from the Rust integer-multiplication trick, the bit-reversal high half and the Rust spill reduction treated here, and it does not mention the Rust code. The carry bound itself is the source comment's argument; formalizing it for all inputs, with the high-half and reduction identities, is this record's work.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+      "relationship": "clmul_low, clmul, reduce, base_mul and the test reference_mul transcribed; MIT OR Apache-2.0, leanEthereum contributors. The carry argument is the source comment's."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/daa959283d51d0c63bb85b475db02f271df5ba84/formal/fast_fields/FastFields/FieldWords.lean",
+      "relationship": "Upstream's own word-level GF(2^64) multiplication proof for the Lean statement; a different algorithm, not the Rust code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/97",
+      "relationship": "Certifies the Scaled fixed-scalar table and lists clmul_low as unverified; complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/106",
+      "relationship": "WHIR row fold refinement; lists Rust's clmul and reduce as outside its proof."
+    }
+  ],
+  "research_direction": "Concrete refinement of leanVM's Rust verifier: the base-field multiplication against the crate's reference",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+        "title": "leanVM verifier field.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines and the reference transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Listed every function of the pinned verifier crate and searched the research branch and all PR heads; clmul_low, clmul, reduce and base_mul had no record and two records name them as outside their proofs. Searched upstream formal/ for the Rust algorithm and found only the different FastFields word-level product."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-gf64-clmul-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-gf64-clmul-refinement.json --lean. Core Lean only, no imports; axioms propext, Classical.choice, Quot.sound; the export passes leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche and con-ron; rendered formal_statement 16,976 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf69A259a7DfA29322e0a5F85477ba76aD8AE4F02",
+    "contributions": "Target selection, the Rust transcription with line citations, the base-16 digit formalization of the carry argument, the reversal and linearity arguments, the theorem statement and its Lean proof are this record's work; compiled with Lean 4.36.0 and kernel-checked by the six pinned checkers locally. The algorithms, the carry argument in the source comment and the reference are leanEthereum's."
+  },
+  "limitations": "Hand transcription with line citations, not an extraction; u64 and u128 operations are modelled on naturals (wrapping_mul as * mod 2^64, shifts mod 2^64, reverse_bits by its bit specification, as u64 as mod 2^64). The specification side is the crate's own test reference_mul, not the Lean statement's CompPoly BF64, which this core-only bundle cannot import; their agreement is upstream's FastFields result for its own algorithm, not proved here. The extension field E, inversion, square/spread and Scaled are not treated."
+}

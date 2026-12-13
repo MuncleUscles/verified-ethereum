@@ -1,0 +1,98 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust statement_digest hashes the imported statementPreimage; AggregateProof::verify is true iff lists sorted, verifier accepts, deferred claim Holds",
+  "claim": "One Lean theorem, Ag.result, for leanVM@b813e679 under Policy v7, with `import Statement.LeanVmGuest`. For every bytecode bc : List K, Rust claims c (two lists of (key, message) and an optional DA root), deferred claim (point, value) and challenge function mc, let s : NodeStatement be the statement the Rust values denote (stmt: keys and messages as upstream's 32-byte wrappers LeanXmss.PublicKey, Sphincs.PublicKey and HashSig.Message, daDigest = zeroDigest or daClaimDigest of (Digest::words root, mc root), deferredClaim = (point, value)). Then:\n1. the bytes the Rust statement_digest hashes, cell_bytes of its eight header cells and defer.to_words(), are LeanVM.Node.statementPreimage (fiatShamirIv bc) s;\n2. public_input_bytes(statement_digest(..)), the 32 bytes AggregateProof::verify passes to verify_execution, are digestBytes (statementDigest (fiatShamirIv bc) s);\n3. if is_sorted accepts c, then s.claims.xmss and s.claims.sphincs have no duplicates;\n4. if bc.length = 2 ^ point.length and point.length < 64, then for every verifier V and proof, AggregateProof::verify does not panic, and it returns true exactly when is_sorted accepts c, V accepts digestBytes (statementDigest (fiatShamirIv bc) s) with the proof, and s.deferredClaim.Holds bc.\n\nAt bc = bytecodeWords Guest.guestProgram the IV is deployedIv Guest.guestProgram by definition (formal/Statement/LeanVmGuest.lean L264), so the right-hand side of item 4 gives the two conditions that the event of upstream's AggregateSound (Corollaries.lean L47-64) places on the statement: the public input is its digest under the deployed IV, and its deferred claim holds of the bytecode.\n\nSpecification side: statementPreimage (LeanVmGuest.lean L102-107), statementDigest (L111-112), claimListDigest (L85-87), daClaimDigest (L92-93), zeroDigest (L97), NodeStatement, BytecodeClaim.Holds (Verifier/Lib.lean L128-130), fiatShamirIv (L175-176), keccak256 and digestBytes (Keccak.lean L137-145) are the imported upstream constants, unchanged. stmt only applies upstream's constructors to the Rust values.\n\nRust model, a hand transcription with lines cited at each definition: statement.rs (claim_list_digest L35-37, claim_cells L41-48, cell_hash L66-68, statement_digest L81-89), cells.rs L17-28, guest.rs fiat_shamir_iv_scalars L39-41 with Bytecode::new's IV (verifier bytecode.rs L40-47), da.rs digest L38-43, hash.rs words, halves and from_halves L104-125, hash_to_scalars (fiat_shamir_prover merkle.rs L9-12), public_input_bytes (stable lean_vm_core cpu/mod.rs L259-261), proof.rs is_sorted L41-43 and verify L61-73, deferred.rs recompute L44-62 and to_words L65-69. The cell-level functions are pr-117's definitions and Bytecode::evaluate is pr-228's.",
+  "novelty": "Upstream: no Lean file at the pin transcribes statement.rs, proof.rs or recompute (searched formal/ for statement_digest, AggregateProof, recompute). Upstream proves the guest program's own statement_digest against statementDigest (formal/lean_vm/LeanVM/Guest/B1/Digest/StatementRef.lean), not the Rust host's. formal/LIMITATIONS.md L17 says the Rust verifier is 'tested against the Lean, not proved equal to it', and L19 that it is not proved 'that AggregateProof::verify accepts an honest root'. No upstream pull request targets it: leanVM #1036 and #762 (closed) and #913 (merged) change the Rust only.\n\nTrack (362 PRs against research searched on 2026-12-08): pr-117 proves the layout and binding of claim_list_digest inside its own model, pr-228 the grouped evaluator against a copy of multilinearEval, pr-254 the IV, pr-206 da::digest against the guest's own_da. None states the Rust statement digest or AggregateProof::verify against upstream's NodeStatement.\n\nMy own open PR #343 proved a version for the previous pin d3228718 against copied definitions. It was never judged; proof.rs and the key types were rewritten at the new pin, and this bundle supersedes it. What is new against #343: upstream's module is imported, so keys, statementPreimage, statementDigest and Holds are upstream's constants and not copies; the model follows the rewritten verify (the verifier runs first, the value travels with the proof and is compared last); the derived order of the claims is concrete and its consequence (no duplicate claim) is proved; E is upstream's field, so #343's hypotheses on the field are gone (F128::new(k.lane, 0) = ofK k holds by rfl); and the bytes of both claim lists come from pr-117's credited theorem.\n\nIt is also the first bundle to combine two credited bundles of different lineages (pr-117 needs Mathlib.Tactic, pr-228 changes under any import), which Policy v7's stage modules allow.\n\nA formalization: the equalities are the expected ones; no divergence was found.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+      "relationship": "The implementation, with statement.rs, cells.rs, deferred.rs and guest.rs of the same crate, crates/verifier/src (bytecode.rs, da.rs, hash.rs, merkle.rs) and crates/claims/src/lib.rs. Authors: leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuest.lean",
+      "relationship": "The specification, imported and not copied: NodeStatement, statementPreimage, statementDigest, claimListDigest, daClaimDigest, deployedIv; with Verifier/Lib.lean (BytecodeClaim.Holds, fiatShamirIv) and Corollaries.lean (AggregateSound, a definition that this bundle neither proves nor uses)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/B1/Digest/StatementRef.lean",
+      "relationship": "Upstream's proof that the guest program (leanISA) computes statementDigest. It is about the program run inside the VM, not the Rust host function of the same name; not importable (outside Statement.*) and not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/117",
+      "relationship": "Credited, another account: the Rust claim_list_digest layout and binding in its own cell model. Imported as a dependency: its definitions are this bundle's cell-level model and its first conjunct gives the bytes of each claim list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/228",
+      "relationship": "Credited, another account: the grouped Rust Bytecode::evaluate equals a flat multilinear evaluation. Imported as a dependency for recompute's general branch. Written at d3228718; bytecode.rs differs at the pin only in spelling E::sum(..) as .sum::<E>()."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/343",
+      "relationship": "My own open, unjudged PR for the previous pin, against copied definitions and the previous verify. Superseded by this bundle; see novelty for what differs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/254",
+      "relationship": "Credited, other accounts: pr-254 (the Rust and Lean Fiat-Shamir IV agree) and pr-206 (da::digest against the guest's own_da), each in its own model. Not imported; the IV and DA digests are related here directly to upstream's fiatShamirIv, daClaimDigest and zeroDigest, in a few lines each."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/163",
+      "relationship": "Credited, another account: the value of a multilinear extension at the all-zeros point, for its own evalMle. The same fact is proved again here for upstream's multilinearEval (mle_zero, for recompute's leaf shortcut) and is not claimed as new."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust aggregate statement digest and AggregateProof::verify against LeanVmGuest.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/statement.rs",
+        "title": "leanVM aggregation, verifier and claims crates (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM guest statement (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.LeanVmGuest; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/117",
+        "title": "pr-117 and pr-228, credited bundles of this track",
+        "authors": [
+          "their contributors"
+        ],
+        "relationship": "Imported as dependencies and used in the proof; see dependencies.",
+        "priority_evidence": "Credited records pr-117-01be14e0c117-d04f267a6d85 and pr-228-4ddef9032c4f-e06ee16d3c01."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md L17 and L19; Corollaries.lean L47-64, whose event is stated on statementDigest and BytecodeClaim.Holds; the track objective's priority on direct conformance over imported Statement.* modules; a diff of the two pins (d3228718..b813e679) for crates/aggregation and crates/verifier; a search of the track's 362 PRs, of upstream's formal/ tree at the pin and of upstream's pull requests."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aggregate-verify-leanvmguest-statement-refinement.json",
+    "reproduce": "pnp check research/submissions/aggregate-verify-leanvmguest-statement-refinement.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-117-01be14e0c117-d04f267a6d85",
+      "use": "Its definitions le, ofLe, toU128, cellBytes, claimCells, hashToScalars and claimListDigest are the cell-level Rust model of this bundle (cell_bytes, claim_cells, hash_to_scalars, claim_list_digest). The first conjunct of Sd.claim_list_digest gives the bytes each claim list's digest hashes (cl_dig).",
+      "importance": "Items 1 and 2 need the hashed bytes of both claim lists. They come from the credited theorem instead of a second model of claim_cells and pack_16_bytes."
+    },
+    {
+      "id": "pr-228-4ddef9032c4f-e06ee16d3c01",
+      "use": "BytecodeGrouped.evaluate is the model of Bytecode::new and Bytecode::evaluate inside this bundle's recompute. BytecodeGrouped.result, instantiated at upstream's field E with the embedding w -> F128::new(w, 0), gives the general branch of recompute: when it errors, and that its value is the multilinear extension of the table (recompute_eq). bg_mle identifies its copy of multilinearEval with upstream's.",
+      "importance": "Without it item 4's Holds would rest on an assumed evaluator. With it the only code path that evaluates the bytecode is the credited model of the grouped Rust evaluator."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum (TomWambsgans and contributors). The cell model and the claim-list bytes: the author of pr-117. The grouped evaluator theorem: the author of pr-228."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines, and this is the local-model part of the result. The checked part is the relation between that model and upstream's imported definitions.\n\nModelling choices. keccak256::hash and the verifier's keccak_hash are taken to return digestBytes of upstream's keccak256; nothing is proved about the keccak256 crate. An F128 or verifier::E is the element of upstream's E whose limbs' lanes are its fields (c0, c1), and Rust's field addition and multiplication are taken to be E's (to_scalar and from_scalar are then the identity); the Rust carry-less arithmetic is not modelled. usize is a natural number. The derived order of a claim is modelled as the lexicographic order on its three byte arrays.\n\nParameters. verify_execution with unified_guest()'s bytecode is an arbitrary V: nothing is proved about it, and that its acceptance is the accepted outcome of upstream's verifier is other work. membership_challenge is an arbitrary mc and is not related to LeanDa.membershipChallengeWith. The stacked bytecode is an arbitrary bc : List K read through K.lane; that unified_guest() compiles to bytecodeWords Guest.guestProgram is not proved here or upstream.\n\nItem 4 assumes bc.length = 2 ^ point.length and point.length < 64. from_bytes reads bytecode_vars() = len.trailing_zeros() coordinates (proof.rs L52-58, deferred.rs L131-133) and Bytecode::new accepts only power-of-two tables; this is read off the code, not modelled: decode, from_bytes and the wire format are outside the model. Outside these hypotheses recompute can panic, or accept an all-zeros point of the wrong length.\n\npr-228 was written at d3228718; its model was compared with bytecode.rs at the pin by diff. AggregateSound is upstream's definition, neither proved nor used. Not covered: the prover side, aggregate(), encode, leaf(), and list_split."
+}

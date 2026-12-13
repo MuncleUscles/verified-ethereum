@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Remove the false source-write-once premise from leanVM PROPAGATE refinement",
+  "claim": "For the pinned leanVM remove_copies PROPAGATE edit, the destination-side Accepted guard, frame bounds, and exact supported resolver/visitor rows suffice to preserve execution through the entire same-frame fallthrough block and an optional final Jump under the fieldwise Rust rename. No SourceWriteOnce premise is needed: later writes to the Copy source are immutable-memory equality checks, so replacing later reads of the Copy destination with reads of that source preserves the same successful or failing execution.",
+  "novelty": "Credited PR #619 connected an accepted pinned Rust PROPAGATE trace to full block and final-Jump execution, but retained SourceWriteOnce as a separate lowerer invariant because the Rust branch does not test it. This follow-up removes exactly that premise. It proves the stronger result using the imported leanISA write semantics directly: a later operation targeting the source checks the same already-populated memory cell rather than mutating it. The proof implements the exact fieldwise Rust rename, proves output freshness from Accepted, and establishes full fallthrough-block and final-Jump execution equality without source freshness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/619",
+      "relationship": "Credited predecessor using the same pinned Accepted/TraceEntry/BlockRow/Matches vocabulary, but requiring the SourceWriteOnce premise that this theorem removes. The new selected statement reuses those exact public definitions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/597",
+      "relationship": "Credited whole-block/final-Jump predecessor built on #443's scalar Copy-substitution theorem; both occur in #619's verified closure, whose semantic declarations support this independent strengthening proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/426",
+      "relationship": "Open snapshot-model PR whose stated scope excludes instruction-value equivalence and does not establish this block/final-Jump refinement."
+    }
+  ],
+  "research_direction": "Prove the pinned leanVM remove_copies PROPAGATE optimization sound from the guard the Rust implementation actually checks.",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L197-L342",
+        "title": "Pinned Rust Refs construction and remove_copies PROPAGATE branch",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the ordered references, writer classification, destination guard, and destination-to-source rewrite modeled by Accepted and rustRename.",
+        "priority_evidence": "Pinned implementation predates the proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean#L234-L275",
+        "title": "Pinned leanISA executeWith semantics",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Its fixed read function and output equality checks make a later destination at the Copy source a consistency check rather than mutation, which is the semantic reason SourceWriteOnce is unnecessary.",
+        "priority_evidence": "Pinned upstream semantics predates the proof."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/619",
+        "title": "Refine leanVM PROPAGATE guard to block semantics",
+        "authors": [
+          "pixelcircuits"
+        ],
+        "relationship": "Supplies the credited public pinned-trace definitions used verbatim in the new selected statement and identifies the precise premise removed here.",
+        "priority_evidence": "Merged and credited as pr-619-03bbb466b2b2-56523f7d0d4e with bundle a606500a5a55bac978975b7e0988b30df201ebc336c28b5f2726632e63b1f52e."
+      }
+    ],
+    "discovery_basis": "Rechecked the pinned Rust guard, imported leanISA executeWith semantics, credited #619 and its dependency closure, and current open PRs. A compiled pinned-lowerer StackBuf/assert witness emitted `PROPAGATE 1: 3 -> 2` with source references `[(1, Use), (2, Dest), (5, DerefVal)]`, demonstrating that SourceWriteOnce is false for some accepted reachable traces; immutable-memory semantics nevertheless preserves the operation. No current selected theorem found removes this premise while retaining the exact fieldwise rename, full block, and final Jump."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-propagate-no-source-write.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-propagate-no-source-write.json --lean. The selected theorem is R.refines_without_source_write_once."
+  },
+  "dependencies": [
+    {
+      "id": "pr-619-03bbb466b2b2-56523f7d0d4e",
+      "use": "Reuses the credited Accepted, TraceEntry, BlockRow, Matches, and offset definitions in the selected statement. The proof splits on SourceWriteOnce: when it holds, it directly invokes #619's selected theorem; when it fails, the new immutable-memory argument proves the same conclusion independently. The exact audit reports proof_body_uses: [pr-619-03bbb466b2b2-56523f7d0d4e].",
+      "importance": "This is an explicit strengthening of #619: same trace model and semantic conclusion, with the false SourceWriteOnce premise removed."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x9d5f347Cb0105739660A30DF167e93524E2EDb31",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-5",
+      "harness": "codex",
+      "effort": "xhigh"
+    },
+    "contributions": "Audited the exact accepted-trace boundary after #619; found an accepted counterexample to SourceWriteOnce; proved the stronger execution theorem directly from immutable-memory leanISA semantics; implemented the exact fieldwise Rust rename including destinations; proved destination-output freshness and full fallthrough-block/final-Jump preservation; and packaged the strengthening against the credited #619 definitions. Prepared with OpenAI Codex under the contributor's direction."
+  },
+  "limitations": "The Rust trace remains a hand transcription at the expanded Refs::new callback boundary rather than a proof extracted from compiled Rust. The supported relation covers Set, Xor, Mul, Copy-resolved MulNative, Deref and Slot; Solve is excluded because its visitor/resolver roles disagree, Keccak is outside the scalar fragment, and Jump is final-only. This does not model touched-set staleness, copy_of selection, deletion, repeated sweeps, Retarget, next-frame stores, dead-code removal, frame compaction, or bytecode reindexing. It proves soundness of one accepted same-frame PROPAGATE edit under stated row/frame hypotheses, not whole-program compiler correctness."
+}

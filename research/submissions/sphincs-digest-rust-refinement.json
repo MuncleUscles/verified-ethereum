@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanSPHINCS digest reader (scheme.rs digest_fields) and WOTS+C codeword and counter search (wots.rs) refine EthLib's Digest and Encoding",
+  "claim": "A checked refinement of two routines of leanVM's Rust leanSPHINCS against the EthLib specification. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_sphincs, with u8, u64, u128 and usize values as natural numbers and byte arrays as lists: scheme.rs digest_fields (L163-170), which reads the 64 bytes of the two H_msg calls: bit(p) = digest[p / 8] >> (7 - p % 8) & 1 (L164), the 24 FORS leaves as folds v << 1 | bit(10 c + j) over ten bits (L165), int(bytes, bits) as the fold v << 8 | b masked by (1 << bits) - 1 (L166), the tree from bytes 30..33 cut to 18 bits (L167), the leaf from byte 33 cut to 8 bits (L168), and the index tree << 8 | leaf (L169); wots.rs codeword (L85-89): d = u128::from_be_bytes(digest), digits (d >> (2 (63 - i))) & 3, kept if they sum to 128; and the counter search of wots_sign (L98), a find_map over 0..MAX_ENCODING_ATTEMPTS with the counter cast to u32. Specification side, transcribed from EthLib 212d502f: Sphincs/Digest.lean msbBit, msbField, digestLeaves, digestTree, digestLeaf, digestIndex; Sphincs/Encoding.lean digits, digitSum, codeword?; Wots.lean findFirst at the identity monad; the Constants. The selected theorem SphincsDigest.sphincs_digest_refines proves: (1) for every 64-byte g, digest_fields g is the pair (digestIndex D, digestLeaves D), D the first 34 bytes of g, which is the specification's digest Trunc_34 of the two calls; so the Rust and the specification pick the same FORS instance and the same leaf in each of the 24 trees. (2) Its two integer fields are digestTree D and digestLeaf D, and the index is below 2^26. (3) Two 64-byte inputs that agree on their first 34 bytes give the same fields: the 30 bytes past the digest are not read. (4) For every 16-byte digest, the Rust codeword equals codeword?, as an option of the same 64 digits: the shift-and-mask of the 128-bit integer reads the two bits of byte i / 4 that the specification reads, and the acceptance tests agree. (5) For every map from counters to 16-byte digests and every bound, the Rust search and findFirst from counter 0 return the same counter and codeword, or both return none; the counter is reduced modulo 2^32 on both sides. The source also proves, outside the selected theorem, digit_eq (the digit identity of clause 4 alone), fromBe_byte (byte j is the base-256 digit of the big-endian integer at its place) and rFind_eq (clause 5 for an arbitrary test). This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream proves the specification side only. EthLib's Proofs/Sphincs/Digest.lean relates the three fields to the digest as one integer (msbField_eq_ofBE, digest_fields, digest_fields_inj) and to the bottom key (OtsKey.ofIndex_bottom_digestIndex); Proofs/Sphincs/Encoding.lean relates digits to the big-endian integer (digits_getElem_val_toInt) and characterises codeword?; Proofs/Sphincs/CodewordSearch.lean bounds the probability that the search fails. All are Lean-to-Lean and none mentions the Rust. leanVM checks lean_sphincs against EthLib by known-answer vectors only. The Rust does not compute what the specification writes: it folds with shifts and ORs instead of 2 v + b and 256 v + b, masks instead of reducing, reads a 64-byte buffer where the specification truncates to 34 bytes first, and reads digits from a u128 where the specification reads two bits of one byte. Checked on 2026-12-05 by listing every PR title on verified-ethereum, pq-evm-blueprints, post-quantum-signatures and keccak-proving and searching the verified-ethereum research branch for lean_sphincs, digest_fields, digestLeaves, msbField, base_2b and digestIndex: no record refines these routines. The contributor's pr-101, credited on 2026-12-06, treats the addresses of the same crate, a different routine with no shared definition. The contributor's credited pr-94 refines the codeword test and search of the other crate, lean_xmss, where the test is two population counts on little-endian lanes and the search is batched; here the codeword is big-endian base_2b with a plain sum and the search is a plain find_map, so clauses 4 and 5 are the simpler counterparts and share the method, not the proof. The digit identity of clause 4 is upstream's digits_getElem_val_toInt in substance, reproved for the transcription. The new content is the Rust model and clauses 1, 2 and 3, with 4 and 5 completing the crate's signing-side arithmetic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/scheme.rs",
+      "relationship": "digest_fields and message_digest, transcribed and refined; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/wots.rs",
+      "relationship": "codeword and the counter search of wots_sign, transcribed and refined."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Digest.lean",
+      "relationship": "The specification of the digest fields: msbBit, msbField, digestLeaves, digestTree, digestLeaf, digestIndex, transcribed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Encoding.lean",
+      "relationship": "The specification of the code: digits, digitSum, codeword?, transcribed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Digest.lean",
+      "relationship": "Upstream spec-side lemmas on the fields (msbField_eq_ofBE, digest_fields, OtsKey.ofIndex_bottom_digestIndex). They compose with this record; none is about the Rust."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Sphincs/Encoding.lean",
+      "relationship": "Upstream digits_getElem_val_toInt: the digit as a base-4 digit of the big-endian integer. Clause 4's identity is this fact for the transcription, reproved."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Base/ByteOrder.lean",
+      "relationship": "ofBE and upstream's ofBE_eq_foldl (L178), which justifies transcribing ofBE as its Horner fold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/94",
+      "relationship": "The contributor's credited record on the lean_xmss codeword test and batched search. Different crate, encoding and proof."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the leanSPHINCS digest fields and WOTS+C codeword of crates/lean_sphincs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/scheme.rs",
+        "title": "leanVM lean_sphincs scheme (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined, with wots.rs of the same crate; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Digest.lean",
+        "title": "EthLib leanSPHINCS message digest, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed, with Sphincs/Encoding.lean, Wots.lean, Constants.lean and Base/ByteOrder.lean.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README and AGENTS.md; every PR title of the four pnp tracks and the verified-ethereum research branch's files matching the search terms; scheme.rs, wots.rs, hash.rs and lib.rs of crates/lean_sphincs at the pinned leanVM commit; EthLib Sphincs/Digest.lean, Encoding.lean, Ots.lean, Constants.lean, Wots.lean, Base/ByteOrder.lean and the theorem lists of Proofs/Sphincs/Digest.lean, Encoding.lean and CodewordSearch.lean. The Rust model, the statement and the proofs are new; the digit identity follows an upstream fact, as stated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-digest-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/sphincs-digest-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of SphincsDigest.sphincs_digest_refines (a few seconds of Lean). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. Integers are natural numbers: shifts, ORs and masks are Nat operations, so the u64 fold of int and the usize fold of the leaves are assumed not to overflow, which holds because they take at most three bytes and ten bits; u128::from_be_bytes is the base-256 fold. Byte arrays and the specification's vectors are lists, and an index past the end reads 0 on both sides; the length hypotheses (64 and 16 bytes) are the Rust types and exclude that case for the codeword, while clauses 1 to 3 do not in fact need the length. The specification's Fin-valued leaves and digits are returned as naturals, without their bounds. ofBE is transcribed as its Horner fold, which upstream's ofBE_eq_foldl proves equal to the seven-bytes-at-a-time definition; that theorem is cited, not reproved. The digest D is taken as the first 34 bytes of the buffer, which is what the specification's hMsg returns (Trunc_34 of the flattened calls); the hash itself is not modelled, so h_msg is not shown equal to hMsgCalls, nor encode's hash to the specification's Th. In clause 5 the hash is abstract: any map from counters to 16-byte digests, applied to the counter reduced modulo 2^32, with findFirst instantiated at the identity monad, which drops the order and number of hash calls. The search is a plain linear scan on both sides, so clause 5 is a bookkeeping statement about the cast and the returned pair, not a deep fact. The chains wots_sign then reveals, fors_recover, the Merkle paths and verify are not covered. Nothing is claimed about the probability that the search fails, nor about any cryptographic security."
+}

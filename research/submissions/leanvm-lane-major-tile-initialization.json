@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove the full tiled lane-major initializer writes every padded row in reversed lane order",
+  "claim": "For every positive lane count n, padded row width w with n<=w<=4096, row exponent k and arbitrary message values, the exact experimental transpose tile size min(2^floor(log2(4096/w)),2^k) is positive, divides the entire 2^k-row domain and occupies at most 4096 words. Every destination belongs to a valid full tile with an exact quotient/remainder address. A fold over all source columns, beginning with Option.none for every scratch word, initializes each local word to Some of its specified value. Across the entire output the value at address d is zero if d%w<w-n and otherwise msg[(w-1-d%w)*2^k+d/w]. Every nonpadding source read is below n*2^k. Every tile word has a unique column/row writer pair, and the exact step_by(w) slot inverse is proved. Six checks include a non-power-of-two row width, width 4096, a one-row message, padding, reversed lanes and the last output word.",
+  "novelty": "On 2026-12-12 searched all-state verified-ethereum PRs for transpose_lane_major, ntt/stage.rs, lane-major with transpose, and transpose, then searched research at aa8b607e for the exact routine/path and row-tile phrases. No submission for this routine was found. Reviewed stable NTT #272 and stable commitment #563, experimental WHIR transpose work #593/#610/#654, and row-domain reuse #695. Those results concern different source computations. #973 covers only layer planning; #975 covers the separate replica-copy helper. This proof independently establishes the complete lane-major transpose initializer, including its cache tile computation, scratch initialization and direct output layout, rather than supplying an additional lemma for those routines.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/ntt/stage.rs#L37-L90",
+      "relationship": "The complete tiled lane-major initializer, with power-of-two tile computation, zero padding and reversed source lanes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "Stable-prover commitment refinement explicitly excludes the experimental prover."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/654",
+      "relationship": "Adaptive sparse WHIR transpose windows. Its arithmetic transpose and strip-buffer schedule differ from this lane-major message initializer in ntt/stage.rs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/695",
+      "relationship": "Cross-domain agreement of the imported forward NTT word constructors. It does not establish this experimental source-layout initializer."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/973",
+      "relationship": "Experimental layer planning. Memory initialization and source layouts are explicitly excluded there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/975",
+      "relationship": "Separate experimental replica-copy helper in ntt/source.rs. No result or definition from it is imported."
+    }
+  ],
+  "research_direction": "leanVM experimental WHIR encoder conformance: complete lane-major message-region initialization and bounds.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/ntt/stage.rs#L37-L90",
+        "title": "transpose_lane_major complete Rust initializer",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "tileRows transcribes rows and tile_rows; value transcribes the padding branch and reversed-lane source formula. writeLane/fillTile transcribe the strided column loop as a pointwise fold with uninitialized initial state. output decodes the disjoint chunks_mut destination tile. The slots lemma proves that the pointwise column predicate is exactly its strided slot traversal.",
+        "priority_evidence": "Pinned file blob 642a69ca85a10d9627197b70a910da72d1ff529f matches the local source."
+      }
+    ],
+    "discovery_basis": "Selected an uncredited complete source-layout routine after separating prior stable NTT, sparse WHIR transpose arithmetic, layer planning and replication results."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-lane-major-tile-initialization.json",
+    "reproduce": "pnp check research/submissions/leanvm-lane-major-tile-initialization.json --lean with the pinned v7 tools. Selected theorem LT.transpose_correct. Local Lean 4.36.0 trust-zero build, warnings as errors, six checks and axiom audit passed. Native leanexport with the unchanged official renderer measured 13769 canonical bytes under the production outer-namespace shape. Hosted independent-kernel preflight is required."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "JspIIV contributes the pinned routine transcription, power-of-two tiling proof, strided-writer uniqueness, source bounds, complete initialization proof, checks and submission. Rust implementation is attributed to leanEthereum/leanVM. Mathlib supplies logarithm, divisibility, division and list-fold results."
+  },
+  "limitations": "This is a pointwise functional transcription of the complete initializer, not a mechanized Rust operational-semantics proof. Natural-number addresses represent valid nonoverflowing machine arithmetic. The message and destination have the lengths asserted in the source. F64 values are abstracted by an arbitrary type and distinguished zero because the routine performs no field arithmetic. Both writeback branches are treated as exact copies of the initialized scratch tile; architecture-specific Stream::copy behavior, allocation, pointer aliasing and scheduling implementations are assumed. The theorem proves no cache or performance advantage and does not cover Stage::fill, NTT butterflies or the commitment as a whole."
+}

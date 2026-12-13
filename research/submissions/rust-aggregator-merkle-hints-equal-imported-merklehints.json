@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust aggregator's child Merkle advice (merkle_hints, merkle_cap_depth) equals the imported merkleHints and capDepthOf, with no panic",
+  "claim": "One Lean theorem, Ch.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.LeanVmGuestProver` and no dependency. A line-cited hand transcription of the Rust aggregator's merkle_hints (crates/aggregation/src/child.rs L164-237), with a Rust panic as `none`, returns exactly upstream's merkleHints, imported unchanged: for every level of a child proof's stacked WHIR opening, the Merkle advice the recursive verifier (the guest program) reads in its opening walk.\n\nFor all queries, depth, zeros and openings: if the three lists have one entry per level, and at every level there is one path per query, at least one query, every path has `depth` siblings and a position below 2^depth, and the leaves of level 0 have at least `zeros` words, then\n1. merkle_hints queries depth zeros openings = some (merkleHints true zeros openings): the same entries in the same order (merkle_distinct, merkle_slots, merkle_leaf_rows, merkle_children, merkle_repeats, merkle_caps, merkle_cap_active), and no slice, index or ilog2 panics.\n2. With no hypothesis, merkle_cap_depth (L42-48) equals capDepthOf.\n\nThis is prover-to-verifier wire serialization in recursive aggregation, for pruned Merkle openings: the aggregator turns the paths rebuilt from a child's pruned opening into the hint streams from which the guest verifier walks every query's path into its tree's cap. merkleHints is the Merkle part of childHints and so of guestStreams, the advice on which upstream's end theorem field guestExecutionComplete runs the guest.",
+  "novelty": "New in this bundle:\n1. The Rust merkle_hints against the imported merkleHints, on every level, with no panic. No earlier result relates this Rust to an import.\n2. merkle_cap_depth against capDepthOf for all inputs.\n3. Differences proved to change nothing: a stable sort_by_key with chunk_by against eraseDups, mergeSort and a filter per position; ilog2 of an XOR, never of 0, against Nat.log2; nodes[1] written after each run against all cap steps first and the roots last; panicking indices and slices against set!, drop and take.\n4. A difference found by evaluation: at a level with no path upstream takes depth 0 from the missing first opening and the Rust the configured depth, so the cap arrays differ. Hence the hypothesis of one query at least.\n\nNot new: upstream #1024 rewrote this Rust and its Lean transcription. Credited #263 and #135 (other accounts) treat the code of commit d3228718 against their own specifications; credited #540 is Lean only, on other rows of childHints. Lemmas on eraseDups, mergeSort and count are proved again from my credited #545 and #556.\n\nUse: a later bundle can discharge the hypotheses from my #366 and add gen_verify's other streams.",
+  "limitations": "Hand transcription, not an extraction. usize and u64 are natural numbers (no overflow). Assumed, not proved: keccak256::hash is upstream's keccak256, F64::pow is exponentiation, sort_by_key is the stable mergeSort, chunk_by is splitBy.\n\nCovered: merkle_hints and merkle_cap_depth only, not gen_verify's stream padding, table_logs or group orders, nor whir_levels, which supplies queries and depth; so merkleHints, not all of childHints.\n\nThe hypotheses are not discharged. They hold for a proof the verifier accepts: it returns one path per sampled query, of the tree's depth and with a position inside the tree, and every count in WHIR_QUERIES (crates/verifier/src/whir.rs L43-48) is between 14 and 230. By evaluation, a position of 2^depth or more makes the Rust panic.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/child.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: L42-48 (merkle_cap_depth, with QUERY_WINDOW_BITS L34) and L164-237 (merkle_hints). Callees: crates/aggregation/src/cells.rs L6-8 (count), crates/fiat_shamir_prover/src/merkle.rs L9-17 (hash_to_scalars, hash_words), crates/keccak256/src/lib.rs L231-241 (hash, hash_pair), crates/verifier/src/hash.rs L104-112 (words, halves), crates/verifier/src/merkle.rs L19-25 (MerklePath), crates/stable_prover/primitives/src/field/gf2_64x2.rs L46-48 (F128::new)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean",
+      "relationship": "The specification, imported and not copied: count (L73), climbSteps, leafCells, capDepthOf, openedPositions, pathTie, levelHints and merkleHints (L275-352). childHints (L412-423) calls merkleHints on what the deferring verifier read; honestPushes and guestStreams (L466-506) carry it to the guest, and GuestExecutionComplete (LeanVmGuestCompleteness.lean L46) is stated for that advice. Upstream says the streams are the deployed prover's 'entry for entry' on the evidence of a differential test (`guest-diff`), not a proof."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1024",
+      "relationship": "Upstream's merged change 'proofs as bytes, with pruned Merkle openings', which rewrote merkle_hints (runs of one position, ties, repeats, the flags) and its Lean transcription at the commit the track pins. It contains no proof relating the two."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/263",
+      "relationship": "Credited (banse), for commit d3228718: two orders of emitting the aggregate Merkle hints agree, and when a cap slot is independent of the order, over its own abstract model. Not an import and not this commit's code; the order of cap writes is proved again here on upstream's arrays."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/135",
+      "relationship": "Credited (huckof1), for commit d3228718: arithmetic properties of merkle_cap_depth (window alignment, bounds) and of the group routines, against its own specification. Here merkle_cap_depth is proved equal to the imported capDepthOf."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/540",
+      "relationship": "Credited (using-system), Lean only: the `stream` rows of the imported guestStreams for a NodeRelation witness. It does not concern the Rust or the Merkle entries."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/366",
+      "relationship": "My credited result: the Rust verifier's Transcript::merkle equals the imported openWith, which produces the paths this bundle takes as input. Not a dependency; it is where the hypotheses could be discharged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/545",
+      "relationship": "My credited result on the Rust prover's Merkle tree and pruned opening (with #563 on the commitment and #558 on the prover transcript): the other prover-side serialization results. Not dependencies; lemmas on eraseDups and mergeSort (#545) and count n = g^n (#556) are proved again here, as is a little-endian lane lemma of an earlier bundle of mine."
+    }
+  ],
+  "research_direction": "Prover-to-verifier serialization in recursive aggregation: the Rust aggregator's Merkle advice against the imported guest prover's merkleHints.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/child.rs",
+        "title": "leanVM aggregation, a child's witness (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean",
+        "title": "leanVM guest prover (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.LeanVmGuestProver; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A diff of the track's two pinned leanVM commits for crates/aggregation/src/child.rs and formal/Statement/LeanVmGuestProver.lean (upstream #1024 rewrote both), a survey of the track's credited and open PRs for merkle_hints, merkleHints, childHints and merkle_cap_depth, and evaluation of the model against the imported definitions on sample openings with up to 300 queries."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-aggregator-merkle-hints-equal-imported-merklehints.json",
+    "reproduce": "pnp check research/submissions/rust-aggregator-merkle-hints-equal-imported-merklehints.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  }
+}

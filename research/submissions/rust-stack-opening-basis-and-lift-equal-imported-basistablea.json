@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust stack opening: the factored starting weight (initial_basis, Terms::lift, RingWeight) equals the imported basisTableA, closing #618's basis gap",
+  "claim": "Basis.result, for leanVM at commit b813e679 (the commit this track pins), Statement.Prover.Whir imported unchanged, no dependency. It proves that the Rust stable prover's factored starting weight of the stacked opening is the imported basisTableA (Prover/Whir.lean L149-156, through addClaim L121-140, basisNat L143-145, ringPhi L51-53), the weight the honest openingFast (L281-286) starts from. #618 proved level 0's rounds from arbitrary coefficient and term matrices A, B and left their construction unproved; this result supplies them.\n\nRust, transcribed by hand (crates/stable_prover/pcs/src): stack_open/basis.rs table L52-58, point_factors L62-70, the claim blocks, patterns and rings L73-96, Terms::lift L166-198, initial_basis L302-384; ring_switch.rs coordinate_weights L48-50, apply_map L53-70, RingWeight::apply L95-104; stack_open.rs open L121-138 (the powers of lambda, ring claims first, each ring's map scaled by its power, lane_vars = log_n - 6).\n\nInputs: a stack of 2^(b+6) words, b >= 6; any imported column claims, each Rust point claim at the column's block (blockOff) and point, then the out-of-domain claim at offset 0; any number of ring-switched points on q_keccak's block; 16 map challenges, f the first 8 and g the last 8; lambda. Hypotheses: stackLog = b+6, every point has its placement's variable count, at most b+6, the out-of-domain point has b+6 coordinates. With A(l, t) the Rust table row l and B(c, t) = lift(e_t)[c] (Terms::lift on the unit row t):\n1. lift(a) is #618's weight 1 a for every row a: lift is the linear map with term matrix B.\n2. #618's weight 64 A, entry c*64 + l = sum_t A(l, t) B(c, t), equals basisTableA (b+6) (powers lambda n) (ring claims ++ column claims ++ [out-of-domain claim]).\n\nThe weight table is what the prover folds against at level 0 and lifts at its end; with #618 it fixes the first WHIR level's messages on the prover-to-verifier wire.",
+  "novelty": "New:\n1. The Rust initial_basis table A and Terms::lift against the imported basisTableA: the patterns' grouping, the claim ranges and both zero skips are shown not to change the weight.\n2. RingWeight::apply and coordinate_weights are lambda * ringPhi on all of E: the 128-bit decomposition of E and the additivity of ringPhi in characteristic two, proved.\n3. Finding, observed: the Rust asserts lane_vars >= 6, so it needs b >= 6 (stack of at least 2^12 words); basisTableA is defined from 2^6.\n\nBuilds on: #618 (credited, Lord-Bogdanoff) states its theorem for arbitrary A, B; ours fixes them, so the two together run from the Rust claims to the fold rounds. Not a dependency: no Lean theorem composes them. Proved again: the scatter facts of #948 and the additivity behind #596. Our #976 (fold rounds above level 0) and #841 (induce_basis) are other routines; our closed #560 started from a given weight table.",
+  "limitations": "Hand transcription, not an extraction. F128 is the imported E and its operations are assumed to compute E's; u128 conversions are modelled limb by limb. BitFold::fold_row is modelled by its defining sum (the byte tables are not), apply's set-bit loop by a sum over the 128 bits, parallel chunks by their sequential meaning, and the Rust powers by the imported powers.\n\nNot covered: Terms::project (the projections #618 assumes equal sum_c v(c) B(c, t)), the asserts of initial_basis and open (the inputs above satisfy them), how the caller builds the point claims from the layout (taken as stated), and any soundness statement.",
+  "research_direction": "Rust WHIR stacked-opening prover against Statement.Prover.Whir: the starting weight; next, Terms::project and the composition with #618.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/stack_open/basis.rs",
+      "relationship": "The implementation: table L52-58, point_factors L62-70, Terms::lift L166-198, initial_basis L302-384. Also ring_switch.rs (coordinate_weights L48-50, apply_map L53-70, RingWeight::apply L95-104) and stack_open.rs (open L91-140)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+      "relationship": "The specification, imported: ringPhi L51-53, blockOff L107, addSlice L110-112, addClaim L121-140, basisNat L143-145, basisTableA L149-156, openingFast L281-286; eqTable in Prover/Mle.lean L21-22; the claims list in Prover/Prove.lean L61-62."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/618",
+      "relationship": "Credited #618 (Lord-Bogdanoff): level 0's six projected rounds equal foldRoundsA for arbitrary matrices A, B; its limitations name the basis construction as not proved. Our statement uses its weight form; not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/948",
+      "relationship": "Credited #948 (lsinatra): addSlice, addClaim, basisNat and basisTableA characterized in Lean alone. We prove the scatter facts we need again; nothing about the Rust."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/596",
+      "relationship": "Credited #596 (PowerVANO): ringPhi equals the Frobenius sum of ringCoefficients. #486 (meitipro1) treats the verifier's map and its F_2-linearity. We prove ringPhi additive directly; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/976",
+      "relationship": "Our credited #976: the Rust fold rounds above level 0 equal foldRoundsA. Our credited #841: induce_basis equals queryTableA. Other routines of the same prover; not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/560",
+      "relationship": "Our #560, closed and not credited (rejected 0/0/0 as prover code outside the scope): the Rust open equal to levelsA from a given weight table. It modelled neither initial_basis nor lift; nothing is reused."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Whir.lean",
+        "title": "Ring switching and the WHIR opening, honest prover on arrays (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/stack_open/basis.rs",
+        "title": "leanVM stable prover: the opening's weight as terms (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The limitations of credited #618 and the track's PRs up to #1018, 2026-12-12."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Rust code and specification: leanEthereum contributors. The weight form of the statement follows #618 (Lord-Bogdanoff)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-stack-opening-basis-and-lift-equal-imported-basistablea.json",
+    "reproduce": "pnp check research/submissions/rust-stack-opening-basis-and-lift-equal-imported-basistablea.json --lean"
+  }
+}

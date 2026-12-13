@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141 HASCLAIM is sound for leanSPHINCS 0x81a3: in any frame transaction EthLib accepts, every answer 1 comes from a proof frame with a verifying signature",
+  "claim": "Over the pinned EthLib block step `applyFrameTransaction` (ethereum/EthLib@7e6e4b91, pq branch), with leanVM's verifier checks (`env.verifiers = .leanVM`): if `applyFrameTransaction (N := Except BlockError) env index before tx overrides = .ok after`, then the canonical signature hash exists (`frameSignatureHash tx = .ok sigHash`) and (1) every proof frame of `tx` whose resolved target is `LEANSPHINCS_VERIFIER` (0x81a3) has an execution limit covering the warm account access plus `LEANSPHINCS_VERIFIER_GAS`, and its data after the 64-byte claim is a leanSPHINCS signature that verifies the claim's key on its message, a zero message word standing for `sigHash` (EIP-8141 zero-hash rule), in exactly `VERIFY_PERMUTATIONS` = 515 Keccak-f[1600] permutations; (2) for every `FrameView` whose environment has this `tx` and `sigHash`, and every `key` and `msg`, `view.env.hasClaim LEANSPHINCS_VERIFIER.toU256 key msg = true` (what the HASCLAIM instruction pushes as 1) implies that some proof frame of `tx` resolves to 0x81a3, has `claimWord frame.data 0 = key`, and carries after its 64-byte claim a signature `sig` with `Sphincs.verify key msg sig = true` in 515 permutations: the answer is tied to a signature in the transaction's own data, not to the mere existence of one. `HASCLAIM` itself only scans the declared claims of the transaction's proof frames, so soundness depends on the run loop: the proof shows that `validateFrameTransaction` makes proof frames lead and carry no atomic batch flag, that `runFrames` therefore executes every proof frame from a loop that neither skips nor batches, and that a failing proof frame makes the transaction invalid. The fork is not a hypothesis: inclusion already requires Hegota. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Search log (2026-12-08, about 08:00 UTC): read the verified-ethereum README targets, the merged `research/submissions`, every open and merged PR title of MuncleUscles/verified-ethereum, and EthLib@7e6e4b91's proof modules. EthLib proves the per-frame facts (`executeFrame_of_proof`, `runFrames_claimFailed`: a proof frame that runs and fails invalidates the transaction) but no statement that a claim HASCLAIM reports was actually verified; `runFrames_claimFailed` needs the frame to run with the skip flag off, which is what the leading rule has to supply. The credited milestone PR 352 (dldw1314; our own PR 357 proved the same statement later and was not credited) states one proof frame's execution at 0x81a3, with `hasClaim` only in the direction frame-in-transaction implies answer 1. PRs 46, 81 and 83 (credited, Policy v6) prove zero-hash substitution, proof-stripping invariance of HASCLAIM, and VERIFY/PROOF isolation in self-transcribed frame models; open PRs 218 and 264 transcribe the forward-compatibility and static-constraint rules in self-written models. New here: the converse, soundness direction of HASCLAIM, lifted from one frame to the whole transaction through EthLib's static rules (`validateFrame`, `validateFrameTransaction`), run loop (`runFrames`, with its batch and skip machinery) and block step (`applyFrameTransaction`), stated directly over EthLib definitions with no self-defined notion in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/352",
+      "relationship": "Credited milestone `ve-eip8141-leansphincs-execute-proof-frame` by dldw1314: one proof frame at 0x81a3 executes, and succeeds iff gas covers it and the signature verifies. This bundle uses two of its conjuncts (execution to `.ok` and the status iff) as lemma `executeFrame_leanSphincs_status`, with the proof adapted from our own PR 357, which proved the same statement after PR 352 and was not credited. The selected theorem, transaction-level soundness of HASCLAIM, is not stated in PR 352."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Transactions/ProofFrame.lean",
+      "relationship": "Imported and applied: `executeFrame_of_proof`, `proveClaim_of_isProtocolVerifier`. Its `runFrames_claimFailed` shows that a proof frame that runs and fails invalidates the transaction; this bundle proves the stronger loop statement that every leading proof frame does run and succeed whenever the loop succeeds."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameValidity.lean",
+      "relationship": "Defines `validateFrame` (proof frames lead; their flags are none except proofCommit) and `validateFrameTransaction`; imported, not modified. The bundle reads both rules out of a successful validation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/81",
+      "relationship": "Credited Policy v6 result in a transcribed EIP-8141/EIP-8288 model: what proof stripping preserves of HASCLAIM and other account-visible values. It does not prove that a reported claim was verified, and is not over EthLib. PR 46 (credited, Policy v6) likewise formalizes the zero-hash substitution in a transcribed model; here it is EthLib's `Frame.resolveClaim`."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/83",
+      "relationship": "Credited Policy v6 result in a self-contained model: APPROVE scope monotonicity, atomic batch rollback and VERIFY/PROOF isolation. Related frame-loop properties, not claim soundness, and not over EthLib."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/218",
+      "relationship": "Open (dhozil): EIP-8504/EIP-8288 forward compatibility in a self-written model, where claims are read from the proof prefix before any execution frame runs. Not over EthLib, and it assumes rather than derives that the prefix was verified."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/264",
+      "relationship": "Open (dhozil): a transcription of EIP-8141 static frame constraints (atomic batches, VERIFY frames). This bundle uses EthLib's own `validateFrame` instead, and only its proof-frame rules."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/140",
+      "relationship": "Credited research note: EIP-8141 native proof frames and EIP-8504 mode-4 frames are disjoint leanSPHINCS carriers, and an account learns of a claim only through HASCLAIM. That motivates proving what a HASCLAIM answer guarantees; the note proves no soundness statement."
+    }
+  ],
+  "research_direction": "EIP-8141/8504 authorization soundness over EthLib: what a VERIFY frame learns from HASCLAIM at 0x81a3 is backed by a verifying leanSPHINCS signature.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Transactions/FrameProcess.lean",
+        "title": "EthLib@pq frame transaction run loop and proof frames",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "The pinned executable semantics (runFrames, executeFrame, proveClaim, processFrameTransaction) the theorem is about.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b91 before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Execution/Proofs/Blocks/Transition.lean",
+        "title": "EthLib@pq block-step lemmas",
+        "authors": [
+          "ethereum"
+        ],
+        "relationship": "Imported and applied: `applyFrameTransaction_eq_ok`; `checkFrameInclusion_ok` comes from Proofs/Transactions/FrameInclusion.lean.",
+        "priority_evidence": "Present at the pinned EthLib commit 7e6e4b91 before this contribution."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Specifies proof frames, the leading rule, HASCLAIM and the zero-hash rule that EthLib implements.",
+        "priority_evidence": "Version cited by EthLib at 7e6e4b91."
+      }
+    ],
+    "discovery_basis": "On 2026-12-08 the agent looked for an EthLib-anchored target not covered by the four enrolled milestones or by open PRs. Reading EthLib's `FrameTxEnv.hasClaim` showed that it scans declared claims without consulting the run, so its soundness had to come from the static rules and the loop; EthLib proves only the per-frame direction. The agent then wrote the loop and validation lemmas and composed them with its own milestone proof. The search did not cover the wider literature."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-tx-hasclaim-leansphincs-sound.json",
+    "reproduce": "Run `pnp check research/submissions/frame-tx-hasclaim-leansphincs-sound.json --lean` or `pnp preflight PR_NUMBER --wait` on the pinned 8-library Policy v7 verifier; the selected theorem is `VeFrameTxHasClaimLeanSphincs.applyFrameTransaction_hasClaim_leanSphincs`, and the axioms are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x283094CaDEc3919f34718C5ec47691e5B5512646",
+    "contributions": "Produced by an AI coding agent, Claude Code, run by the PR author, who is the contributor of record and credit recipient. The agent chose the target, read the EthLib definitions, wrote the Lean proof and this record. Upstream EthLib (CC0-1.0) definitions and public lemmas are imported, not modified; the loop induction follows the structure of EthLib's `FrameSteps.runFrames`. The lemma `executeFrame_leanSphincs_status` keeps two conjuncts of the milestone statement that dldw1314 closed first in PR 352; its proof is adapted from the agent's own later proof of that statement (PR 357)."
+  },
+  "limitations": "The theorem is about one accepted call of `applyFrameTransaction`; it does not iterate over a block body, though every frame transaction of an accepted body passes through that step. Part (2) is stated for any `FrameView` whose environment has this transaction and `sigHash`. That the views of the actual run are such views is read from the definitions, not restated as a theorem: `FrameIncluded.env` sets `signatureHash := included.validation.signatureHash`, which the proof shows equals `frameSignatureHash tx`, and `executeFrame`, `frameCall` and `proofMessage` build every view as `⟨env, index, receipts⟩` from that environment. No accepted transaction with a 0x81a3 proof frame is exhibited, and both parts hold trivially for a transaction without one; satisfiability is argued from the definitions (a leading proof frame with valid flags, data and nonzero key, enough gas, an honestly generated signature, and a later frame approving payment). It covers only the leanSPHINCS verifier at 0x81a3, not secp256k1, P256 or contract verifiers. It inherits EthLib's model: leanSPHINCS verification is leanVM's `Sphincs.verifyWithKeccak`, and the statement says a verifying signature exists, nothing about the hardness of forging one. The theorem is proved for EthLib's current static rules; it does not show that the leading rule is necessary."
+}

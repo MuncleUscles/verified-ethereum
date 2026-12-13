@@ -1,0 +1,85 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: search-first duplication check for keccakPhase in MuncleUscles/verified-ethereum and leanEthereum/leanVM (total=0 in both, 2026-12-12 21:49 WIB), comparison of the pinned Lean keccakPhase definition against the Rust verifier's indexing of evaluations[OP_KECCAK], values[KECCAK_OUT..KECCAK_OUT + STATE_LANES] and table_log_heights[OP_KECCAK], which panic on short input, generalisation to exact 0-hypothesis laws, Lean proof and this record. Upstream issue leanEthereum/leanVM#1148 is a placeholder in this draft and must be filed before this record is submitted; no deployed soundness impact claimed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM verifier (LeanVM@b813e679, Policy v7), imported only from Statement.Verifier.Lib, and pins the exact behaviour of keccakPhase (formal/Statement/Verifier/Lib.lean:74-78), whose docstring says the KECCAK table's point and its output lanes' evaluations, values[keccakOut..keccakOut + 25], are the Keccak reduction's claim: the definition reads the point and values with evaluations.getD opKeccak ([], []), the log-height with layout.tableLogHeights.getD opKeccak 0, and each of the 25 output slices with values.getD (keccakOut + lane) 0, so every short input is silently zero-fabricated instead of failing. The Rust counterpart it formalises, step 6 in crates/verifier/src/lib.rs:339-346, instead indexes evaluations[OP_KECCAK] and slices &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES], and keccak_shape in crates/verifier/src/layout.rs:519-524 indexes table_log_heights[OP_KECCAK], all panicking on short input. The theorem proves, with 0 hypotheses: (1) for every layout and evaluations with evaluations.length ≤ opKeccak and layout.tableLogHeights.length ≤ opKeccak, keccakPhase layout evaluations = verifyKeccak 0 [] (List.replicate 25 0), so the Keccak phase runs in full on a fabricated empty point, 25 zero slices and log-height 0; (2) for every layout, keccakPhase layout [] = verifyKeccak (layout.tableLogHeights.getD opKeccak 0) [] (List.replicate 25 0); (3) the exact general form: whenever evaluations.getD opKeccak ([], []) = (point, values), keccakPhase layout evaluations = verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point ((List.range 25).map fun lane ↦ values.getD (keccakOut + lane) 0); (4) short values are zero-padded in full: values.length ≤ keccakOut gives (List.range 25).map (fun lane ↦ values.getD (keccakOut + lane) 0) = List.replicate 25 0; (5) concretely, keccakPhase on the empty layout ⟨0, 0, [], [], [], [], [], 0, 0, []⟩ and evaluations [] equals verifyKeccak 0 [] (List.replicate 25 0). This is the Lean-checked counterexample for leanEthereum/leanVM issue #1148 (placeholder in this draft; to be filed upstream before submission). No deployed-verifier soundness impact is claimed: verifyExecution only reaches keccakPhase with the tablePhase evaluations and a buildLayout layout, so this is a statement/model-versus-code accuracy defect in the pinned model, proved as general laws, not only at the concrete witness.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-keccakphase-short-input-defect.json",
+    "kind": "formal",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local format check: pnp check research/submissions/leanvm-keccakphase-short-input-defect.json. Artifact imports only Statement.Verifier.Lib, zero custom definitions, no sorry, no native_decide; theorem Contribution.result states the exact keccakPhase short-input zero-fabrication laws for the pinned definitions (LeanVM@b813e679)."
+  },
+  "kind": "lemma",
+  "limitations": "Scope is the pinned keccakPhase definition itself, for arbitrary layouts and evaluation lists, plus the exact slice list it hands to verifyKeccak. verifyExecution reaches keccakPhase only with the evaluations produced by tablePhase and a layout produced by buildLayout, whose tableLogHeights has one entry per table, so deployed runs never pass a short evaluations list, short values or short tableLogHeights, and no live-network, deployed-verifier soundness, Keccak-reduction or verifyExecution consequence is claimed. The defect is envelope-only: the shape preconditions are enforced by the Rust indexing panics, but not in the Lean definition, which fabricates an empty point, 25 zero slices and log-height 0 through three getD defaults instead of failing; verifyKeccak's own documented unchecked shape is a separate, already-documented matter and is not the claim here. The suggested upstream fixes, reading the evaluations, values slice and log-height through an Option/length check that fails the program, or documenting and enforcing the shape preconditions, are upstream's decision and are not proved here. The Rust comparison is by reading the pinned lib.rs/layout.rs source; no Rust execution or Lean-to-Rust refinement theorem is claimed.",
+  "novelty": "New versus the credited and open records is the short-input fabrication law for keccakPhase itself, with 0 hypotheses: short evaluations and short tableLogHeights give exactly verifyKeccak 0 [] (List.replicate 25 0), and short values give 25 zero slices. Search-first check 2026-12-12 21:49 WIB: GitHub search for keccakPhase returns total=0 in MuncleUscles/verified-ethereum and total=0 in leanEthereum/leanVM; the name must be re-searched immediately before the upstream issue is filed and again before the PR is opened. Neighbouring verifier-phase records concern other definitions (for example tableColumnClaims in PRs #394/#507 and publicInputPhase/ringSwitchClaim in PRs #507/#809) and do not state what keccakPhase does with short evaluations, values or tableLogHeights.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM issue #1148: keccakPhase zero-fabricates short evaluations, values and tableLogHeights where Rust panics (placeholder, to be filed)",
+      "relationship": "Upstream report to be filed before this record is submitted, as the model-bug rule requires; the issue number is a placeholder in this draft. It gives the concrete witness keccakPhase on the empty layout and [] equalling verifyKeccak 0 [] (List.replicate 25 0) against the Rust indexing panics, and concedes no deployed soundness impact. This record is the Lean-checked counterexample over the pinned definitions, stated as general 0-hypothesis laws, not only the witness."
+    },
+    {
+      "reference": "verified-ethereum PR #777: leanVM foldRow head-taking defect, too few rounds silently returns the head, not 0 (merged, 325 points)",
+      "relationship": "Same defect shape on a different pinned leanVM verifier function: total list operations (headD there, getD defaults here) silently diverge from the documented/Rust behaviour outside the matched envelope, characterised exactly with 0 hypotheses. No overlap in definitions or statement."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 formal/Statement/Verifier/Lib.lean:70-78 (keccakPhase)",
+      "relationship": "Pinned Policy v7 source of every object in the statement; imported from Statement.Verifier.Lib, not transcribed. The docstring's values[keccakOut..keccakOut + 25] phrasing presupposes the shape the three getD defaults fabricate when it is absent."
+    },
+    {
+      "reference": "leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 crates/verifier/src/lib.rs:339-346 and crates/verifier/src/layout.rs:519-524 (step 6, keccak_shape)",
+      "relationship": "The Rust code the Lean model formalises: evaluations[OP_KECCAK], &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES] and table_log_heights[OP_KECCAK] panic on short input. This is the behaviour the pinned Lean definition disagrees with outside the shape envelope."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Docstring-versus-definition sweep of the pinned leanVM Statement verifier (2026-12-12): keccakPhase reads evaluations, tableLogHeights and the 25 output slices through getD defaults, fabricating an empty point, log-height 0 and zero slices on short input, whereas the Rust step 6 and keccak_shape at the same pin index and slice, panicking instead. Generalised the concrete empty-layout/[] witness (verifyKeccak 0 [] (List.replicate 25 0)) to exact 0-hypothesis laws: the short-evaluations-and-heights law, the empty-evaluations law for arbitrary layout, the exact general form, and full zero-padding of short values. Search-first for keccakPhase returned total=0 in verified-ethereum and total=0 in upstream leanVM on 2026-12-12 21:49 WIB.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "TODO: filing account"
+        ],
+        "priority_evidence": "PLACEHOLDER: upstream issue not yet filed at draft time. Replace #1148, the reference URL, the author and this evidence with the filed issue's number, URL, author and creation time before submitting; the issue must predate the PR.",
+        "reference": "https://github.com/leanEthereum/leanVM/issues/1148",
+        "relationship": "Upstream issue to be filed before this record, giving the concrete witness and the Rust indexing comparison. This record supplies the Lean-checked proof over the pinned model.",
+        "title": "keccakPhase zero-fabricates short evaluations, values and tableLogHeights where Rust panics"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum .open-math/open-policy.json (version 7, branch research) checked on the main config branch 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean#L70-L78",
+        "relationship": "Defines keccakPhase; the theorem is stated over this pinned definition.",
+        "title": "leanVM formal Statement verifier Lib (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum .open-math/open-policy.json (version 7, branch research) checked on the main config branch 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/lib.rs#L339-L346",
+        "relationship": "Rust evaluations[OP_KECCAK] and &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES] panic on short input. The comparison target for the counterexample.",
+        "title": "leanVM Rust verifier step 6 (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 per the verified-ethereum .open-math/open-policy.json (version 7, branch research) checked on the main config branch 2026-12-12.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs#L519-L524",
+        "relationship": "Rust table_log_heights[OP_KECCAK] panics on a short heights list, where Lean fabricates log-height 0.",
+        "title": "leanVM Rust verifier keccak_shape (pinned b813e679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM keccakPhase short-input zero fabrication versus Rust indexing panics, 0 hypotheses",
+  "schema_version": 3,
+  "title": "leanVM keccakPhase short-input defect: short evaluations, values and tableLogHeights are zero-fabricated instead of failing"
+}

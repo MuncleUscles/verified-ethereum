@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove experimental Merkle LeafHasher direct and reusable staging branches prepare identical padded leaves",
+  "claim": "A faithful functional transcription of the experimental LeafHasher constructor, Direct/Staged dispatch, lane-aligned tile capacity, reusable Tile::extend and complete batching loop returns exactly one hash of zero-padded row bytes per input row, in order. For all positive row widths and lane counts with row<=leaf, the constructor image equals row+(leaf-row)%136, and its whole-zero-block prefix plus image is exactly the leaf width. Direct mode occurs exactly when the remainder padding is zero. In staged mode the computed capacity is positive, fits the 16384-byte tile, and is a multiple of lanes whenever at least one full vector fits. Chunking covers all rows, including empty input and the last partial tile. A fold over row writes preserves every padding byte of the persistent tile for any sequence of reuses, even when stale data remains outside a shorter returned prefix. Every batch's actual prepared images equal the specified zero prefix followed by its current rows; the complete output list is exactly the direct leaf-hash specification. Hashing from the shared state is interpreted by its established zero-prefix byte-image contract. Six checks cover direct/staged padding, vector alignment, one-slot capacity, partial batches and a large-to-small tile reuse.",
+  "novelty": "On 2026-12-12 searched all-state verified-ethereum PRs for LeafHasher, Tile::extend, experimental Merkle, and merkle.rs padding. Searched research at eb8df3eb for experimental_prover/pcs/src/merkle, LeafHasher and the selected helpers. #108 mentions this file as a consumer of zero_prefix_state but expressly excludes the caller's leaf layout. #112 assumes leaf digests are padded hashes. #545 and #563 concern the stable prover. In particular #563's stable LeafHasher allocates a fresh zeroed images buffer on every call and explicitly excludes the experimental prover. It does not establish persistence of padding in the experimental fixed-size reused tile, or its lane-rounded chunk scheduler and direct branch. This result proves those complete experimental preparation paths, without reproving the sponge shortcut or the stable commitment theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/merkle.rs#L403-L475",
+      "relationship": "Full constructor, Direct/Staged hash dispatch, SIMD-rounded batch capacity and persistent Tile::extend implementation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/108",
+      "relationship": "Proves the Keccak zero-prefix shortcut and cites this caller, but explicitly excludes the caller's leaf layout. This contribution assumes that primitive contract and proves the prepared byte images and batching, with no sponge proof reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Merkle paths/root/binding proof takes leaf digests as hashes of padded rows. The present experimental initializer is outside that proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "Stable commitment refinement covers the stable LeafHasher's freshly allocated images buffer and explicitly excludes experimental code. It does not establish the experimental persistent-tile or chunking invariant."
+    }
+  ],
+  "research_direction": "leanVM experimental WHIR commitment byte-image conformance and persistent Merkle leaf staging invariants.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/pcs/src/merkle.rs#L403-L475",
+        "title": "Experimental LeafHasher and reusable Tile",
+        "authors": [
+          "leanEthereum/leanVM contributors",
+          "succinctlabs/flock contributors"
+        ],
+        "relationship": "blocks/image transcribe the constructor, capacity the lane-rounded per_tile expression, write/extend the suffix-only slot writes, staged the repeated use of the same tile, and hashAll the Direct/Staged branch. prefixHash interprets the zero-prefix primitive by its byte-image contract; the theorem establishes equality of its exact padded inputs rather than Keccak internals.",
+        "priority_evidence": "Pinned file blob 2b1b917ef2fb039f5689f64c3b1e92e23e3bc02c. The selected lines 403 to 475 were fetched at the fixed track pin and compared with the local selected lines."
+      }
+    ],
+    "discovery_basis": "Reviewed prior sponge and stable commitment results, then selected the uncredited experimental fixed-size persistent staging and exact lane-aligned batching paths."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-merkle-reusable-leaf-staging.json",
+    "reproduce": "pnp check research/submissions/leanvm-merkle-reusable-leaf-staging.json --lean with the pinned v7 tools. Selected theorem LH.leaf_hasher_correct. Local Lean 4.36.0 trust-zero compilation with warnings as errors, six checks and axiom audit passed. Native leanexport and the unchanged official renderer measured 20759 canonical bytes under the production outer-namespace shape. Hosted independent-kernel preflight is required."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "JspIIV contributes the line-cited constructor/dispatch/staging transcription, persistent padding invariant, batch coverage and leaf-image equivalence proofs, checks and submission. Rust implementation is attributed to leanEthereum/leanVM and its credited flock source. Mathlib and Lean core supply list and natural-division results."
+  },
+  "limitations": "This is a hand-transcribed functional memory and row-list model, not a mechanized Rust operational-semantics proof. It assumes representable nonoverflowing geometry, the source's positive row and lane counts, exact whole input rows and one digest slot per row. Staged images must fit the tile, matching the constructor assertion; Direct images need not fit it. Bytes are abstract values with a distinguished zero and rows are indexed functions read only at their declared width. cast_slice endianness, MaybeUninit digest representation, SIMD hash_many, Keccak and zero_prefix_state are not proved. prefixHash interprets shared-state hashing by the zero-prefix image contract established separately in #108; it is not an imported proof dependency. The new theorem concerns exact byte images, persistent staging and batching under this primitive contract. The fuel-bounded chunks model uses the number of input rows as fuel; positive capacity is proved sufficient to finish, so it implements the complete finite chunks iteration. No Merkle root/path theorem or runtime/performance claim is made."
+}

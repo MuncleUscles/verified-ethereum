@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanXMSS codeword test (two popcounts and a shift) and batched randomizer search (wots.rs) refine EthLib's codeword? and findFirst",
+  "claim": "A checked refinement of the codeword parser and the randomizer search of leanVM's Rust leanXMSS against the EthLib specification. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_xmss/src/wots.rs, with u128 values as natural numbers: is_codeword (L82-86: d >> (W*V) == 0 && (d & LOW).count_ones() + 2 * (d & !LOW).count_ones() == TARGET_SUM, LOW = u128::MAX / 3), codeword (L72-75: digits (d >> (W*i)) & 3 for i < 58), wrapping_add on the randomizer, and least_trial (L96-111: (0..MAX).step_by(64).find_map over batches of n = min(MAX - first, 64) trials, returning first + hit). Specification side, transcribed from EthLib 212d502f: Xmss/Encoding.lean digit, digits, digitSum and codeword? on two UInt64 lanes, Xmss/Ots.lean trialRandomizer (a two-lane add with carry), Wots.lean findFirst, the Constants, and Lanes2.toNat = lo + 2^64 hi. The selected theorem XmssCodeword.codeword_search_refines proves: (1) for every digest D, the Rust codeword on the integer of D equals codeword? D, as an option of the same 58 digits: the Rust accepts exactly the digests the specification accepts and returns the same digits. (2) The identity behind the test, for every natural d: popcount(d & LOW) + 2 popcount(d & !LOW), over the 128 bits, is the sum of the 64 base-4 digits of d; with the shift test (digits 58 to 63 zero, proved equivalent for d < 2^128) it is the specification's sum over the 58 chains. (3) trialRandomizer base c has integer (base + c) mod 2^128, the Rust base.wrapping_add(c), for every c. (4) least_trial returns the least admissible trial: for every test, bound and batch size > 0 the batched search equals the linear search (List.range max).find?; the min in the last batch is covered, not assumed away. (5) Composition: for any function from randomizers to digests, the specification's findFirst over the 2^32 trials (at the identity monad) and the Rust least_trial with the is_codeword test choose the same randomizer, or both return none. So a key signs the same randomizer, hence the same codeword, in both. Supporting lemmas: digit_val (a lane digit is a base-4 digit of the integer), countOnes_digitSum, tail_iff, findFirst_id. This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream proves the specification side only. EthLib's Proofs/Xmss/Encoding.lean relates codeword? to base-4 digits (digit_val, codeword?_eq_some_iff) and Proofs/Xmss/Words.lean gives toNat_trialRandomizer; Proofs/Xmss/Trials.lean shows its own Keccak fast path equals hashing each trial. All are Lean-to-Lean. The Rust does not compute what the specification writes: it replaces the 58-digit sum and the six tail tests by two population counts under masks and one shift, and it searches in batches of 64 with a truncated last batch. leanVM checks this against EthLib only by known-answer vectors (crates/lean_xmss/tests/lean_xmss/ethlib). Nothing upstream or on the pnp tracks proves the popcount test equal to codeword? or the batched search equal to findFirst. Checked on 2026-12-05 by listing every PR title on verified-ethereum, pq-evm-blueprints, post-quantum-signatures and keccak-proving and searching the research branches for is_codeword, count_ones, least_trial, popcount and wots.rs: the only records citing wots.rs are the contributor's own pr-84 and pr-87 (address encoder; Merkle tree), which do not treat the codeword. The open PR 91 (Hex-Capital) verifies the batched chain reconstruction of the same file and states that 'the codeword parser' is outside its scope. Credited pr-76 refines the verifier's duplex sponge. This record is a different routine from pr-84 and pr-87, with a different proof (bit-level population counts, UInt64 lanes, list search), and its lemmas digit_val and trial_refines restate upstream facts for the transcription, with attribution; the new content is clauses 1, 2, 4 and 5.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/wots.rs",
+      "relationship": "The Rust routines transcribed and refined (codeword, is_codeword, least_trial, the wrapping_add of wots_sign); MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Encoding.lean",
+      "relationship": "The specification of the code: digit, digits, digitSum, codeword?, transcribed."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Ots.lean",
+      "relationship": "trialRandomizer and the search otsSign runs (findCodeword over Wots.findFirst with MAX_RANDOMIZER_TRIALS), transcribed at the identity monad."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Encoding.lean",
+      "relationship": "Upstream spec-side lemmas digit_val and digitSum_eq_sum; their proofs are adapted here for the transcribed definitions. They do not mention population counts or the Rust."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Words.lean",
+      "relationship": "Upstream toNat_trialRandomizer: clause 3 is this fact for the transcription, proof adapted."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/91",
+      "relationship": "Open: batched chain reconstruction of the same Rust file against the scalar walk; excludes the codeword parser. Complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/87",
+      "relationship": "The contributor's credited record on tree.rs (Merkle tree and path). Different routine."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/84",
+      "relationship": "The contributor's credited record on hash.rs (address encoder). Different routine."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: the leanXMSS WOTS+C codeword test and randomizer search of crates/lean_xmss",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/wots.rs",
+        "title": "leanVM lean_xmss WOTS+C (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Encoding.lean",
+        "title": "EthLib leanXMSS target-sum code, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, transcribed; two upstream proofs adapted (digit_val, digitSum_eq_sum) and one from Proofs/Xmss/Words.lean.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README and AGENTS.md; every PR title of the four pnp tracks and the research branches' files matching the search terms; wots.rs at the pinned leanVM commit; EthLib Xmss/Encoding.lean, Constants.lean, Ots.lean, Types.lean, Wots.lean and the theorem lists of Proofs/Xmss/Encoding.lean, Words.lean, Trials.lean and CodewordSearch.lean. The Rust model, the statement and the proofs of clauses 1, 2, 4 and 5 are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-codeword-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/xmss-codeword-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of XmssCodeword.codeword_search_refines (a few seconds of Lean). Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the tracks' PRs; transcribed the Rust and the specification; designed the statement and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. u128 values are natural numbers: count_ones is the number of set bits among the low 128, !LOW is the constant 2^128 - 1 - LOW, and the shift, the masks and the digit extraction are Nat operations; clause 1 applies them to integers of digests, which are below 2^128. The digest's 16 bytes are identified with the integer lo + 2^64 hi; that this is u128::from_le_bytes of the bytes is upstream's Lanes2.ofLE_bytes and is not reproved. The hash is abstract: clause 5 takes any function from randomizers to digests, so the Rust fast path (keccak256::final_state and digest_halves_from, one permutation per trial) is not shown equal to message_digest, and neither is the assert on the randomizer's position; upstream's keccakTrials_eq is the specification-side counterpart. The SIMD batching inside digest_halves_from is not modelled: the batch is a list of 64 or fewer tests. The trial counter is a natural number below 2^32, so the u64 arithmetic first + hit cannot overflow, which is argued and not formalised. Clause 5 compares the chosen randomizers; that wots_sign then recomputes the codeword of that randomizer's digest is clause 1 applied once more, and the chain values it reveals (chain, wots_secrets) are not covered. EthLib's findFirst is monadic; it is instantiated at the identity monad, which drops the order and number of hash calls. Nothing is claimed about the probability that the search fails, nor about any cryptographic security."
+}

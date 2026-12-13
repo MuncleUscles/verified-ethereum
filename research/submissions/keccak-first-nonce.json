@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove least-hit semantics of leanVM’s batched first_nonce search",
+  "claim": "For the pinned leanVM first_nonce_with loop, suppose each active scatter output agrees with the scalar first-row output for the nonce gathered into that lane. The source-level model returns the same Option as scanning the half-open u64 range in increasing order for a word whose bitwise AND with the given u64 mask is zero. Every returned nonce is in range and least among the hits, and None excludes all hits. In a live lane, wrapping addition equals ordinary addition. The live prefix and saturating update partition the remaining range correctly even for a partial batch ending at u64::MAX.",
+  "novelty": "The contribution proves the batch traversal that the prover Fiat-Shamir simulation in PR #334 treats as a first_nonce premise. It covers live-prefix selection, no wrap of a selected nonce, and absence of gaps when advancing by a saturated lane width. It concerns the least-hit obligation at the transcript prover's nonce search boundary. PR #319 proves the separate AVX-512 absorption and digest-store layouts for hash_many.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lanes.rs#L402-L442",
+      "relationship": "Pins the Rust wrapper and exact batch loop, including its wrapping and saturating u64 operations."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/fiat_shamir_prover/src/lib.rs#L159-L199",
+      "relationship": "Uses first_nonce in the Fiat-Shamir prover's scalar and parallel grinding paths."
+    },
+    {
+      "reference": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.position",
+      "relationship": "Specifies the first successful position used to select a live lane."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/334",
+      "relationship": "Proves higher-level prover transcript conformance conditional on first_nonce and thread-pool search specifications."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/319",
+      "relationship": "Proves separate AVX-512 hash_many input and digest routes and does not establish nonce selection."
+    }
+  ],
+  "research_direction": "Verified Ethereum Goal 4, leanVM Fiat-Shamir transcript grinding conformance for the pinned batched nonce picker.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/keccak256/src/lanes.rs#L402-L442",
+        "title": "leanVM first_nonce_with at the track's pinned Rust revision",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The source provides the exact wrapping gather, first-row scatter, live prefix, mask predicate, return value, and saturating batch update modeled in Lean.",
+        "priority_evidence": "The cited revision predates this proof. The search algorithm and contract come from that implementation."
+      },
+      {
+        "reference": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.position",
+        "title": "Rust Iterator::position documentation",
+        "authors": [
+          "Rust project contributors"
+        ],
+        "relationship": "The documentation specifies that position returns the index of the first true item and does not scan beyond the supplied iterator.",
+        "priority_evidence": "The documented iterator semantics are public prior art for the scalar prefix scan."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/334",
+        "title": "Verified Ethereum PR #334, prover Fiat-Shamir simulation",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Its grinder theorem assumes the least-hit specification of first_nonce. This proof supplies the corresponding source-level lane search obligation independently.",
+        "priority_evidence": "PR #334 was already open when this result was prepared and explicitly records first_nonce as a premise."
+      }
+    ],
+    "discovery_basis": "Read the pinned Rust search and its transcript caller, the track's grinding goal, and open and merged track PR titles and scopes for first_nonce, find_first and grinding. PR #334 explicitly leaves the search functions as premises. The checked result here concerns the Rust lane search inside first_nonce_with."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/keccak-first-nonce.json",
+    "reproduce": "Run the pinned pnp check research/submissions/keccak-first-nonce.json, then run pnp preflight PR_NUMBER --wait for Lean 4.36 and all six checkers. The selected theorem is FirstNonce.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6104e7dd06e06d8405a2a14f907983154d0b7d80",
+    "contributions": "Prepared with Codex. Transcribed the loop and UInt64 mask predicate, proved least-hit selection, live-lane bounds and saturated progress, and compared the model with a scalar list search on empty, partial, full and maximum-endpoint intervals."
+  },
+  "limitations": "This is a source-level Lean transcription for a valid at index, an out index in the first row and a positive lane width as used by the Rust backends. Scalar first-row Keccak agreement of each live backend lane is an explicit premise. CPU dispatch, the permutation implementation, the Rust-to-machine-code translation and the caller's thread-pool find_first are outside the proof."
+}

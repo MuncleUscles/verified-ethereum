@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust stack_offsets places every block as an aligned, disjoint subcube of the stack, so Placement's high-bit selector is exact",
+  "claim": "A checked refinement of the block stacking that leanVM's verifier uses to lay every committed column and every bus block into one multilinear cube (d3228718). Transcribed from crates/verifier/src/multilinear.rs: log2_ceil (L61-63: 64 - (v - 1).leading_zeros(), v - 1 saturating, the bit length of v - 1), Placement with stack_point and eq_above (L114-132, which locate a block by the high bits index >> variables) and stack_offsets (L134-146: blocks of 2^size laid end to end, largest first, ties by index, returning each block's offset and the total's log2 rounded up); its callers are bus_layout (crates/verifier/src/bus.rs L97-110) and stack (crates/verifier/src/layout.rs L558-567). The sort is represented by its contract: any order of the block indices along which sizes never increase, which the (Reverse(size), index) key yields. The selected theorem So.stack_offsets proves, for every block sizes and every such order: (1) every block gets exactly one offset, in the sort order; (2) blocks do not overlap, each ending at or before every later block's start; (3) every block ends inside the stack: within total <= 2^log2_ceil(total), and log2_ceil is the least such exponent; (4) alignment: every offset is a multiple of its block's size 2^size, because every block before it is at least as large; (5) hence a stack position p lies in block i exactly when p >> size_i = offset_i >> size_i, so the selector Placement::stack_point and eq_above build from index >> variables picks out exactly that block's subcube. The crate's only test checks that the sizes at the limits do not overflow u64; it does not check alignment, which (5) needs and which fails for an order that is not largest first.",
+  "novelty": "No record covers stack_offsets or Placement. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching the research branch for stack_offsets, Placement, stack_point and log2_ceil: no hits. leanVM's formal/ tree states the verifier's sumchecks over the stacked cube but takes the placement of blocks as given.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/multilinear.rs",
+      "relationship": "stack_offsets, log2_ceil and Placement transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/bus.rs",
+      "relationship": "bus_layout, a caller whose Placements this justifies."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/layout.rs",
+      "relationship": "stack, the column stacking caller, and its overflow test stack_offsets_fit_at_size_limits."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's verifier block stacking and the placement selector it feeds",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/multilinear.rs",
+        "title": "leanVM verifier multilinear.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routines transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Placement selects a block by index >> variables, which is only its subcube if the offset is aligned; traced the alignment to the largest-first sort in stack_offsets and stated it for all inputs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-stack-offsets-alignment.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-stack-offsets-alignment.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction. sort_by_key is represented by its contract (a permutation with non-increasing sizes), not transcribed. Integers are naturals: u64 overflow of the running total is not modelled (the crate's test covers it at the size limits), and log2_ceil is the bit length of v - 1 rather than its leading_zeros form. The field-valued selector_point and eq_eval are not modelled; clause 5 is about the integer selector they are built from."
+}

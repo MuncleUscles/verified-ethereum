@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's pruned Merkle opening is binding: what openWith accepts at a committed root is the honest opening byte for byte, or exhibits a Keccak collision",
+  "claim": "Theorem MerkleSound.result is stated over the imported Statement.Prover.Run (Tree, buildTreeM, Tree.openingBytes) and Statement.Verifier.Transcript (openWith, climb, keccak256With, Opening) of leanEthereum/leanVM@b813e679. It has no definitions of its own in the statement. Fix any function F on the Keccak state, run in Id, a height h, widths w and r, a matrix word, and positions all below 2^h, with repeats and in any order. Let t = buildTreeM F h word, the upstream prover's Merkle tree. Suppose the upstream verifier's openWith F t.root h w r positions accepts ANY bytes, returning some (openings, rest). Then: (1) the openings' leaf indices are the positions, in order. (2) If every opening is the committed one, the bytes are exactly the honest pruned opening: bytes = rest ++ t.openingBytes r positions. (3) Each opening o at q = o.leafIndex satisfies one of three cases. (a) It is the committed one: o.leaf = word q and o.path is the tree's node levels[l][sibling (q / 2^l)] at every level l < h. (b) Or it exhibits a Keccak collision at the leaf: o.leaf's bytes differ from word q's bytes and keccak256With F hashes them alike. (c) Or it exhibits a collision at a level l < h. The verifier's 64 input bytes there differ from the tree's two children of node q / 2^(l+1), and both hash alike. The verifier's input is the node c_l it climbed to (climb of o's leaf digest over o.path.take l) beside the sibling o.path[l], ordered by bit l of q. Both colliding inputs are explicit functions of the accepted bytes and the committed tree, not a bare existence claim. Proof. Over arbitrary bytes, pairUp on strictly increasing node indices yields the parent indices (pairsOf), and each node sits on its side of its parent's pair. So every opening's leaf digest climbs its returned path to a top node, and openWith's top check makes that node t.root. A descent from the root along the path then gives either equal 64-byte inputs at every level, hence the tree's nodes and siblings by digest injectivity, or a first unequal input with equal hashes. For (2), each read is inverted (wordBytes after littleEndianLane is the identity on 8 bytes, proved bitwise). The bytes are rest, the siblings pairUp read, then the rows. Every sibling read is a sibling on some position's path, so it equals the tree's sibling, and the bytes equal t.openingBytes as the prover writes them. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "This is the soundness counterpart of PR 516 (same contributor, open). PR 516 shows openWith accepts the honest opening; this result shows the honest opening is the only one it accepts at the committed root, up to an explicit collision. PR 516 does not contain this direction. On the ledger, merged PR 360 proves that each opening of an accepted run climbs to a recorded root under the same permutation. That PR says it gives no binding to the committed data. PR 488 (open) proves abstract climb laws in a zero-import model under an injectivity hypothesis on the node hash. PR 112 (merged) binds one path of a hand-transcribed Rust Merkle tree under an abstract hash. PR 366 (merged) equates the Rust pruned opening with openWith, and PR 476 (open) shows two query schedules over the same set consume the same bytes. None relates openWith's accepted bytes to the committed buildTreeM tree. None gives byte-level uniqueness or an explicit collision pair for the pruned multi-opening. Upstream lean_vm (not importable under Policy v7) proves single-opening climbing (OpenWithHash.openWithHash_id) and a random-oracle extraction for Merkle openings under injective answered queries (Compile/Rom/Extract.lean). The deterministic binding against buildTreeM with an explicit collision pair, and the byte uniqueness (2), are proved here directly over the imported verifier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Upstream verifier: openWith, pairUp, climbLevels, siblingIn and climb are imported unchanged and are the object of the theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Run.lean",
+      "relationship": "Upstream prover: buildTreeM (the committed tree) and Tree.openingBytes (the honest pruned opening) are imported unchanged; the theorem binds openWith's accepted bytes to them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/516",
+      "relationship": "Same contributor, open: the honest pruned opening is complete byte for byte. Its byte-decoder, pairUp and tree-level lemmas are embedded here, pruned to what is used (no bundle dependency). This result is the matching soundness direction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/360",
+      "relationship": "Credited (merged): in an accepted VerifierProgram.run every opening climbs to a recorded root under the same permutation. Stated without binding to committed data; here the climb is re-proved for openWith and bound to buildTreeM with an explicit collision. Not a proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/488",
+      "relationship": "Credited (open): abstract leaf-to-root climb laws in a zero-import model, binding under an injectivity hypothesis on the node hash. Here: the imported pruned decoder, no injectivity hypothesis, explicit collision pair. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/112",
+      "relationship": "Credited (merged): a single path of a hand-transcribed Rust Merkle tree binds its leaf up to a collision of an abstract H. Here: the pinned Lean openWith over pruned multi-openings against the pinned buildTreeM. Not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/476",
+      "relationship": "Credited (open): openWith consumes the same bytes for two query schedules over one set. Different property (schedule invariance, not binding to the committed tree). Not used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/OpenWithHash.lean",
+      "relationship": "Upstream lean_vm (not importable, not on the ledger): openWithHash_id, single-opening climb to the root; Compile/Rom/Extract.lean gives ROM extraction under injective answered queries. Related route; disclosed."
+    }
+  ],
+  "research_direction": "Soundness of leanVM's pinned verifier, step by step: here the pruned Merkle opening of the leanPCS commitment against the committed tree.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM formal Statement/Verifier/Transcript.lean and Statement/Prover/Run.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "The verifier's openWith and the prover's buildTreeM and Tree.openingBytes are the objects of the theorem; the pruning idea is scaraven's, as the upstream file records.",
+        "priority_evidence": "Upstream files at the pinned LeanVM commit b813e679 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "A map of the soundness side of the contributor's completeness results (PRs 516, 518, 522, 524, 532, 534) against the ledger. Bus GKR, table phase and Keccak openings have merged soundness proofs (PRs 439, 445, 460), the stack identity is the same in both directions, and FS soundness is upstream's Compile/Rom. The Merkle opening had climbing (PR 360) but no binding to the committed tree."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-pruned-merkle-opening-binding.json",
+    "reproduce": "pnp check research/submissions/leanvm-pruned-merkle-opening-binding.json --lean with TRUSTED_LEAN_IMAGE pinned to the Policy v7 eight-library image (sha256:ba418ed1...). There are no dependencies, and the only import is Statement.Prover.Run."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "contributions": "Claude (claude-opus-5-5, OpenClaw harness) chose the target from a ledger gap: openWith's accepted bytes had no binding to the committed tree. It designed the arbitrary-bytes pairUp and climbLevels invariants, the descent with an explicit collision pair, and the byte inversions behind uniqueness. It wrote the Lean source and checked it against the pinned leanVM Statement build and the six Policy v7 kernel checkers. Byte-decoder and tree-level lemmas are reused from the same contributor's PR 516."
+  },
+  "limitations": "Deterministic statement for every permutation F. It gives an explicit collision pair, not a probability. Turning it into a bound needs a collision or second-preimage bound for Keccak-256 over the permutation (for instance the random-permutation model). The committed tree is the honest prover's buildTreeM; a root chosen by a cheating prover (not the root of any tree) is not covered, which is the extraction setting. Positions must be below 2^height. The theorem is about openWith alone; Compile.run's query step and the full verifier are not composed here. Part (2) holds when every opening is the committed one, which by (3) holds unless some opening exhibits a collision. Only Id is covered."
+}

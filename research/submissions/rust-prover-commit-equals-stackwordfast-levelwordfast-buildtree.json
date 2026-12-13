@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover commitments (parallel Reed-Solomon encoder, LeafHasher, tree) equal the imported stackWordFast, levelWordFast and buildTreeM",
+  "claim": "One Lean theorem, Cr.result, for leanVM at commit b813e679 (the commit this track pins), with Statement.Prover.Ntt and Statement.Prover.Run imported unchanged and my credited pr-545 as dependency. A hand transcription of the stable prover's whole commitment step returns what upstream's Lean prover defines, for every Keccak permutation π and every thread count:\n1. Stack. `commit` (crates/stable_prover/pcs/src/whir.rs L103-129) on n lane blocks of 2^κ words returns as codeword, row by row, the last n words of each leaf of the imported stackWordFast, and as Merkle tree every level of the imported buildTreeM on that word. The other 64-n words of each leaf are zero.\n2. Level. `commit_ext` (L132-154) on 2^(κ+k) extension-field elements returns the leaves of the imported levelWordFast and every level of its buildTreeM.\n3. Twiddles. twiddle(layer, block) of AdditiveNttF64::standard(dim) is the imported hatAt (dim-1-layer) (block·2^(dim-layer)).\n\nThe honest Lean prover commits these two words (commitS in Prover/Prove.lean L49 and Prover/Whir.lean L266). The verifier link is not in the theorem but through credited pr-545, pr-558 and the imports: add_root sends the root (stack_open.rs L72-74, whir.rs L295-296), whose bytes pr-558 equates with runScript's for upstream's tree; the verifier reads it as two scalars (Verifier/Transcript.lean L356-365) and checks each pruned multi-Merkle opening against it, a leaf being zeros then the row as in item 1 (openWith L308-326; crates/verifier/src/transcript.rs L202-260), whose bytes pr-545 gives.\n\nTranscribed (the bundle exceeds 32,768 bytes, so its source comments are not shown): crates/stable_prover/pcs/src/ntt.rs forward L35-38, butterfly L68-70, copy_cyclic L73-80, written L84-90, standard L104-116, twiddle L120-129, transform L133-162, top_layers L168-186, layers L190-209, transform_block L213-237, transform_in_cache L240-247, encode_rows L267-278, encode_lane_major L282-308; merkle.rs LeafHasher L14-43; crates/keccak256/src/lib.rs zero_prefix_state L248-254, hash_from_state L258-266.\n\nHypotheses, each an assertion of the Rust: for item 1, 1 ≤ n ≤ 64, message length n·2^κ, κ ≥ 1, rate ≥ 1, κ + rate ≤ 63; for item 2, the message length and κ + rate ≤ 63; for item 3, dim ≤ 63, layer < dim, block < 2^layer.",
+  "novelty": "New in this bundle:\n1. The Rust Reed-Solomon encoder against the imported ntt, stackCodes and levelCodes, all lanes of a row together.\n2. Its schedule, proved to change nothing for any thread count: the first layers in one pass cut into runs, then each block depth first, three layers per pass above 16,384 words.\n3. Lanes: Rust lane t is message block n-1-t where upstream reverses 64 lanes; the Rust row is the last n words of the Lean leaf, the absent lanes its leading zeros (proved).\n4. The LeafHasher, which starts each leaf's sponge after the whole blocks of zeros, against the imported keccak256With on the whole leaf. This removes the limitation stated in pr-545.\n5. Both commitments end to end: codeword and every tree level.\nAlso proved: Rust layer L is Lean stage dim-1-L; the flat twiddle table agrees with upstream's 64 by 64 table.\n\nNot new: the tree builder is pr-545's theorem, used as a dependency. Credited pr-272 (another account) covers transform_in_cache, copy_cyclic and the table at commit d3228718 against its own specification, one lane, no schedule; credited pr-108 (another account) proved the zero-prefix shortcut there in its own sponge model. Both are proved again here against the imports.\n\nScope (policy items: pruned multi-Merkle openings, prover-to-verifier wire serialization): pr-545 and pr-558 took the tree as upstream's; this bundle shows the Rust commitments build it. Upstream's proof ntt_getD now applies to the Rust codeword.",
+  "limitations": "Hand transcription, not an extraction: its fidelity rests on inspection of the cited lines (the statement shows the model). Assumed, not proved: F64 addition, multiplication and inverse are the field K's, the eight-word SIMD path of zip_rows being eight scalar steps; hash_from_state and hash_many_from_state compute upstream's sponge (absorbWith) from the given state over the same π, as pr-545 assumed for hash; cast_slice of an extension element is its two limbs in order. Modelling choices: a mutable slice is a list; the tasks of parallel::chunks_mut and loops over disjoint slices are their turns in order (freedom from data races is Rust's guarantee, not proved); usize is a natural number. Only assertions are modelled as panics; index panics are not. encode_interleaved_in_place, inverse_transform and the experimental prover are not covered. The result is about an honest prover's values, not soundness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/ntt.rs",
+      "relationship": "The implementation, by leanEthereum contributors (the file credits succinctlabs/flock), transcribed by hand at the lines listed in the claim; with merkle.rs L14-43 (LeafHasher), whir.rs L103-154 (commit, commit_ext), lib.rs L21-25 (collect_chunks), crates/stable_prover/parallel/src/lib.rs L309-316 (chunks_mut), crates/keccak256/src/lib.rs L231-266 and lanes.rs L449-455."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Ntt.lean",
+      "relationship": "The specification, imported and not copied: vanRow, hatRow, hatAt (L31-50), nttStage, ntt (L56-90), stackCodes, stackWordFast, levelCodes, levelWordFast (L96-129); with buildTreeM of Prover/Run.lean (L69-90). Credited pr-453 (another account) is a Lean-only result about levelWordFast; it does not concern the Rust."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover/Ntt.lean",
+      "relationship": "Upstream's Lean proofs about the same definitions: ntt_getD (ntt is the Annex D encoder encKAt), stackWordFast_eq and levelWordFast_eq. They relate Lean to Lean, are not importable under the track's policy, and none concerns the Rust. With this bundle they apply to the Rust codeword."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/272",
+      "relationship": "Credited pr-272 (another account), for commit d3228718: the twiddle table, transform_in_cache and copy_cyclic of the same file against its own Annex D specification, in a single-lane scalar model; its limitations exclude batching and scheduling. Not an import, no parallel schedule, no lane-major encode, no commitment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/545",
+      "relationship": "My credited pr-545, the declared dependency: the Rust from_leaves, root and open equal the imported buildTreeM, Tree.root and Tree.openingBytes. It took the leaf digests as hash_words of the leaf and named the LeafHasher as not covered; this bundle supplies those leaves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/108",
+      "relationship": "Credited pr-108 (another account), for commit d3228718: zero_prefix_state and hash_from_state give the hash of the whole image, in its own sponge model with lanes as natural numbers. Proved again here for the LeafHasher against the imported absorbWith and keccak256With."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/535",
+      "relationship": "Upstream's open Verus work (with #534), 386 commits behind the pinned commit: annotated copies of the NTT kernels and of the parallel driver, refined to a scalar layer reference in Rust. Not Lean, not the imported specification, and by its own text not the production planner. A proof on the production Rust would be stronger than this transcription."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open proof about the compiled RV64IM image of the Rust verifier. It covers the verifier, not the prover crates."
+    }
+  ],
+  "research_direction": "Rust prover commitments (encoder, leaf hashing, tree) against the imported Lean prover's; the verifier's pruned Merkle openings are checked against their roots.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/ntt.rs",
+        "title": "leanVM stable prover, additive NTT (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/whir.rs",
+        "title": "leanVM stable prover, commit and commit_ext (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations, together with LeafHasher of merkle.rs; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Ntt.lean",
+        "title": "leanVM additive NTT and committed words (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.Ntt, with Statement.Prover.Run; nothing is copied. (c) 2026 leanEthereum, MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "A survey of the track's credited and open PRs up to #562 and of upstream's pull requests for the encoder and the commitment, and evaluation of the model against the imported definitions, including buffers of 65,536 words with 0 to 16 threads, before proving."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-prover-commit-equals-stackwordfast-levelwordfast-buildtree.json",
+    "reproduce": "pnp check research/submissions/rust-prover-commit-equals-stackwordfast-levelwordfast-buildtree.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-545-e55a0011c60d-c2e0eb0f33e5",
+      "use": "Mp.from_leaves is the last step of the model of commit and commit_ext, and Mp.enc states the tree. Mp.result is applied once in each commitment to turn from_leaves on the leaf digests into every level of buildTreeM.",
+      "importance": "Without it the tree builder would have to be proved again or assumed, and the result would stop at the leaf digests."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors (the encoder credits succinctlabs/flock)."
+  }
+}

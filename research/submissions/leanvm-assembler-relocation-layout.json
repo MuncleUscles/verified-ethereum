@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove leanVM assembler address layout and halt-slot isolation",
+  "claim": "For arbitrary lowered function bodies and jump-table slots, provided the enlarged main frame fits u32 and the padded bytecode size is at most 2^32, the modeled layout and SET relocation stages of Rust assemble produce exactly B instructions, where B is the least power of two strictly exceeding the real instruction count. The count includes every table initializer. Initializers are emitted in slot order at consecutive frame offsets beginning at the old main-frame end, with their symbolic constants resolved through the final entry map. For every last occurrence of a function name, that map records precisely its cumulative PC and frame size, and its resolved body occupies the matching contiguous interval. With distinct function names this applies to every body. Earlier duplicate definitions use the final map too, as Rust does. Every real instruction PC is strictly below the halt sentinel B-1, and the complete final suffix consists of SET offset-0 zero instructions. All table destinations and real PCs fit u32. The proof includes exact-power-of-two, empty-code, duplicate-name and table-induced entry-shift examples.",
+  "novelty": "On 2026-12-12 searched all-state verified-ethereum PRs for assembler, assemble, sentinel plus compiler, jump tables, zkDSL plus resolve, and the exact lib.rs path. Searched the current research branch for EndSentinel, __jump_tables, assembler layout, halt sentinel and the compiler file. The only credited same-file record is #443, which uses Copy-to-MUL resolution for scalar-use substitution. #232 remaps local targets after instruction deletion in opt.rs. Neither proves this layout stage. Upstream Guest.Code assemble_fetch and assemble_fetch_pad already prove fetch behavior for functions supplied with consecutive entry PCs. This result addresses the Rust construction of cumulative PCs, final entry-map overwrites, table prelude, six KVal resolutions and strict sentinel sizing; it does not claim a new native fetch theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lib.rs#L109-L238",
+      "relationship": "Source of the jump-table prelude, cumulative entry/frame map, total+1 power-of-two sizing and SET-zero padding modeled in the proof."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lib.rs#L304-L319",
+      "relationship": "Source of all six KVal branches used to resolve SET immediates. Other opcode resolution is a supplied parameter."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Code.lean#L246-L287",
+      "relationship": "Existing upstream assembly fetch and padding proofs assume already assigned consecutive function entries. Their proof terms are not imported or reproved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/443",
+      "relationship": "Same Rust file cited for Copy-to-MUL lowering. The credited scalar-substitution theorem does not establish entry assignment, table initialization or halt sizing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/232",
+      "relationship": "Prior optimizer drop_dead target remapping. This proof starts with the lowered bodies supplied to assemble and assigns global PCs after such optimization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+      "relationship": "Prior g_pow evaluation and encoding proof. Here the common power function is a parameter, and no field-power implementation or encoding injectivity result is claimed."
+    }
+  ],
+  "research_direction": "leanVM zkDSL compiler conformance, assembler layout, symbolic SET relocation and halt-slot separation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lib.rs#L109-L238",
+        "title": "Pinned Rust zkDSL assembler",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "The prelude insertion, layout loop and final padding are manually transcribed. Instruction metadata and runtime hints are omitted.",
+        "priority_evidence": "The fixed track library commit b813e679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lib.rs#L304-L319",
+        "title": "SET immediate relocation in resolve",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "FrameSize, Const, Entry, EndSentinel, Local and At are transcribed separately, preserving literal values and applying the common power function to indices.",
+        "priority_evidence": "Same pinned source as the assembler."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Code.lean#L246-L287",
+        "title": "Existing native guest assembly fetch interface",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Prior-art boundary, the native interface consumes consecutive entry PCs rather than constructing the Rust maps and table prelude.",
+        "priority_evidence": "Existing at the pinned LeanVM revision."
+      }
+    ],
+    "discovery_basis": "After checking recent rejection reasons and eliminating previously covered Keccak preparation work, read the pinned Rust assembler and native fetch lemmas. Identified the table-prelude shift, last-write-wins map and total+1 sentinel calculation as one distinct construction-stage obligation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assembler-relocation-layout.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-assembler-relocation-layout.json --lean with the current Policy v7 tools. Selected theorem AL.assembly_layout_snapshot. The source is also compiled with Lean 4.36.0, pinned Mathlib, trust zero and warnings as errors. A local leanexport 3.1.0 export under the bundle namespace renders a 30,095-byte canonical statement with the unchanged official renderer. Independent hosted checker verification remains required."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "JspIIV contributes the Rust layout and SET-relocation transcription, all proof declarations, six boundary examples, prior-art comparison and submission. The assembler and its sentinel design are attributed to leanEthereum/leanVM. Mathlib supplies list, natural-number and ceiling-logarithm lemmas."
+  },
+  "limitations": "This is a layout and SET-relocation theorem, not whole compiler or machine-execution correctness. Non-SET instructions use a supplied fixed resolver; source lines, hint maps and allocation hints are omitted. Arithmetic is over naturals, under explicit enlarged-main-frame and bytecode-size fit assumptions; it does not model overflow panics or failed allocations. Rust input field values and original frame sizes are assumed representable by their source integer types. The power function is a parameter, so no binary-field calculation, address-encoding injectivity or execution halt theorem is claimed. The total functional entry map defaults to (0,0) for absent names; correspondence to successful Rust HashMap indexing applies to present names, while unknown-symbol failure behavior is outside this model. B is represented by 2^clog(2,n+1), the mathematical specification of next_power_of_two; the standard-library bit algorithm is not transcribed. The verifier's stricter bytecode cap and synthetic-name validation are not established here."
+}

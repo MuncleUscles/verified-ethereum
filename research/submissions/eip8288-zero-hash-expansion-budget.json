@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8288 zero-hash substitution expansion budget law for the block dependency count",
+  "claim": "Core-only Lean 4.36 formalization (imports []) of the counting law for EIP-8288/EIP-8504 dependency rows (scheme, data_hash, pk) when a zero data_hash is replaced per transaction by that transaction's signature hash before block-level deduplicate_and_sort (only deduplication affects the count, so sorting is abstracted away). Substitution is not a function of the raw row: the same zero-hash row resolves to different rows under different carrying signature hashes, so raw equality and resolved equality are two different equivalence relations and the count must track fibers (resolve_not_function). Main theorem ZeroHashExpansion.expansion_budget_law: for every transaction list, resolvedCount <= expansionBound, where expansionBound = distinct nonzero raw rows + sum over distinct zero-hash raw rows of the number of distinct carrying signature hashes; exactly, resolvedCount + mergeDeficit = expansionBound, where mergeDeficit counts fiber images colliding with a pre-existing nonzero row (distinct zero-hash rows have disjoint fibers, so these are the only collisions); and resolvedCount = rawCount + expansionSurplus - mergeDeficit, where expansionSurplus sums (carrierCount - 1) per zero-hash row. Hence resolvedCount = rawCount iff expansionSurplus = mergeDeficit: equality does not require no expansion and no merging, since surplus and deficit can cancel (cancellation_example: raw = resolved = 2 with surplus = deficit = 1, refuting the naive equality characterization). The two counts are incomparable in both directions (counts_incomparable): one zero-hash row carried by two transactions with different signature hashes gives rawCount 1 < resolvedCount 2 (deduplicating before substitution undercounts the witness table), while a zero-hash row resolving onto a pre-existing nonzero row gives resolvedCount < rawCount; no universal inequality holds either way. The bound is sharp for every n (expansion_bound_sharp): n transactions with distinct signature hashes carrying one common zero-hash row attain resolvedCount = expansionBound = n. This gives implementers the exact block dependency-table / aggregate witness count accounting: budget by carrier-hash fibers, subtract only collisions with pre-existing nonzero rows.",
+  "novelty": "Credited eip8504-zero-hash-forward-compat proves single-transaction substitution soundness, deduplicate_and_sort canonicality and a two-transaction replay witness, but never states the cross-transaction expansion count, the sharp bound, or the equality condition. Credited eip8504-witness-order explicitly assumes already-normalized (post-substitution) dependency lists, which is exactly the gap this result fills: it starts from raw rows, where resolve is not a function of the row and the two equivalence relations diverge. The independent obstacle is fiber accounting in core Lean (no Finset): disjointness of distinct zero-hash fibers, the exact conservation identity resolved + deficit = bound, and the two-sided iff for equality, including the cancellation case that refutes the naive 'no expansion and no merging' characterization. Open PR #330 covers deduplication itself and #270 incremental pruning; neither treats substitution expansion.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8504-zero-hash-forward-compat.json",
+      "relationship": "Credited: single-transaction zero-hash substitution soundness, deduplicate_and_sort canonicality, forward compatibility and a replay witness. It does not state any cross-transaction resolved-count bound, surplus/deficit accounting, incomparability, or equality condition; this submission proves exactly that counting law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8504-witness-order.json",
+      "relationship": "Credited: exact witness pairing after merging already-normalized dependency lists. Its already-normalized hypothesis starts after substitution, so it cannot see fiber expansion or merge deficit; this submission removes that hypothesis and counts from raw rows."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/330",
+      "relationship": "Open: deduplication sortedness/membership/idempotence of the dedup operation itself. This submission is not about dedup properties but about how per-transaction substitution interacts with dedup counting across two different equivalence relations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/270",
+      "relationship": "Open: incremental pruning (discard/arrival) accounting. It does not treat zero-hash substitution fibers, expansion surplus, or merge deficit, and gives no resolved-versus-raw count law."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8288.md",
+      "relationship": "Specification source: EIP-8288 dependencies(tx)/dependencies(block), the zero data_hash replacement by compute_sig_hash(tx), and deduplicate_and_sort. The model anchors each definition to these clauses; the budget law itself is not stated in the EIP."
+    }
+  ],
+  "research_direction": "Verified Ethereum EIP-8288/EIP-8504 cross-transaction dependency aggregation: exact witness-count accounting under zero-hash substitution.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8288.md",
+        "title": "EIP-8288 dependency rows and zero-hash substitution",
+        "authors": [
+          "EIP-8288 authors"
+        ],
+        "relationship": "Defines dependencies(tx), dependencies(block), replacement of zero data_hash by compute_sig_hash(tx), and deduplicate_and_sort; the Lean model mirrors these clauses with fields abstracted to Nat.",
+        "priority_evidence": "EIP-8288 draft at ethereum/EIPs commit 2531ce094ea203db1999382143aa12b081b524e1, as cited by credited eip8504-zero-hash-forward-compat."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8504-zero-hash-forward-compat.json",
+        "title": "Credited zero-hash forward-compatibility record",
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "relationship": "Prior credited substitution soundness and dedup canonicality; distinguished above, not reused as a proof dependency (this artifact imports nothing).",
+        "priority_evidence": "Record present on the research branch of MuncleUscles/verified-ethereum before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/eip8504-witness-order.json",
+        "relationship": "Credited already-normalized witness-order record; its hypothesis marks the gap this result fills. Not a proof dependency.",
+        "title": "Credited witness-order record",
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "priority_evidence": "Record present on the research branch of MuncleUscles/verified-ethereum before this submission."
+      }
+    ],
+    "discovery_basis": "Searched the research-branch submission index and open PRs for zero-hash, dedup and witness-count work; credited records cover single-transaction substitution and already-normalized ordering, open #330/#270 cover dedup itself and pruning. No record states the raw-versus-resolved count law, sharp fiber bound, or surplus-equals-deficit equality condition formalized here."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8288-zero-hash-expansion-budget.json",
+    "reproduce": "Run pnp preflight PR_NUMBER --wait for the hosted 6-checker verification of ZeroHashExpansion.expansion_budget_law; the source is core-only Lean 4.36.0 with imports [] and also compiles standalone with lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the raw/resolved fiber model, proved the expansion budget law, incomparability, sharpness family and cancellation counterexample in core-only Lean 4.36.0, and screened credited/open prior art; AI-assisted Lean authoring and verification."
+  },
+  "limitations": "Fields (scheme, data_hash, pk) and signature hashes are abstracted to Nat and sorting is abstracted away because only deduplication affects the row count; the 96-byte serialization, compute_sig_hash cryptography, witness validity, gas and client implementation behavior are out of scope. The law counts distinct rows exactly but does not prove the sorted order of dependencies(block) or positional witness pairing, which credited already-normalized work covers."
+}

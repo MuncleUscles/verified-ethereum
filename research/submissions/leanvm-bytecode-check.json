@@ -1,0 +1,49 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust bytecode check accepts every encoded program, so Program::from never panics, but it also accepts non-encodings",
+  "claim": "A checked refinement of the verifier's bytecode admission check against the prover's encoder in leanVM's Rust (d3228718). Verifier side: crates/verifier/src/bytecode.rs is_valid_encoding_of_a_leanisa_program (L101-122), which Bytecode::new (L35-37) uses to reject 'a bytecode that is not the encoding of a program', with BUS_BITS = 4, MAX_LOG_BYTECODE = 30 and opcodes 0..5 (crates/verifier/src/layout.rs L12, L91, L377-382). Prover side: crates/isa/src/program.rs Program::from (L30-44), which stacks each instruction's encode tuple (L69-104) at (OPCODE_SLOT + i) * n + pc with OPCODE_SLOT = 3 and then calls Bytecode::new(..).expect(\"encode gives the encoding of a program\"); Op and its DEREF and KECCAK flags from crates/isa/src/lib.rs (L69-167). The g-power word of an exponent is an arbitrary map gw, constrained only by the fact that the six opcodes give the words 1 << op (true for K = GF(2^64) and g = K(2)). The selected theorem Bc.bytecode_check proves: (1) Completeness: for every program of 2^k <= 2^30 instructions, every operand value and every DEREF mode and KECCAK flag combination, the stacked encoding passes the check, so the expect in Program::from never panics. (2) The check is weaker than its documentation: it accepts the one-instruction bytecode of an XOR whose three offset words are 0, and if no power of g is the word 0 (true in a field), no program stacks to it. The check constrains slots 0-2, the opcode word and the flag and padding slots, but never the operand words, so Bytecode::new admits bytecode that is not the encoding of any program.",
+  "novelty": "No record covers the verifier's bytecode admission check. Checked on 2026-12-06 by listing every PR title on verified-ethereum and pq-evm-blueprints and searching their research branches for is_valid_encoding_of_a_leanisa_program and bytecode.rs: the only related titles are the contributor's own open PR 98 (g_pow and encode injectivity, which does not treat the verifier's check or stacking) and pq-evm-blueprints PR 58 (an EVM verifier refinement predicate, unrelated). leanVM's formal/ tree has no statement about it, and the Rust side has no test of the check against encode beyond its use in Program::from.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/bytecode.rs",
+      "relationship": "is_valid_encoding_of_a_leanisa_program and Bytecode::new transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/isa/src/program.rs",
+      "relationship": "Program::from stacking and encode transcribed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+      "relationship": "Contributor's own open record on g_pow and encode injectivity; this record does not depend on it and treats the verifier's check instead."
+    }
+  ],
+  "research_direction": "Concrete refinement of a pinned implementation routine: leanVM's verifier bytecode admission check against the ISA encoder",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/bytecode.rs",
+        "title": "leanVM verifier bytecode.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Read the verifier's admission check after the ISA encoder; Program::from relies on it accepting every encoding through an expect, and its documentation claims it rejects every non-encoding, which the operand slots it never inspects contradict."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-bytecode-check.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanvm-bytecode-check.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "contributions": "Target, transcription, statement and Lean by JspIIV with an AI agent; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction or a compiled-binary proof. g_pow is abstracted to a map gw on exponents; that the opcode words are 1 << op and that no power of g is 0 are hypotheses (both hold in a field with g = x in GF(2^64) polynomial basis) and are not proved here. Clause 2 shows the check admits a non-encoding; whether such bytecode lets a prover prove anything it could not otherwise (an offset 0 addresses fp times 0) is not examined. Integers are naturals and vectors are lists."
+}

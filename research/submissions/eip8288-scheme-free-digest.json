@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8288 get_deps_hash without the scheme byte is sound up to a collision or a cross-scheme key coincidence, which is accepted; a tagged digest fixes it",
+  "claim": "A Lean model of EIP-8288's block dependency proof (ethereum/EIPs master 2349232, eip-8288.md last changed in 7188434f), extended with EIP-8479's LeanDA scheme (EIPs PR #12604, head 6884a13). It states what get_deps_hash gives up by hashing only data_hash || verification_key_hash, without the scheme byte (8288 L159-162; 8479 L348 reuses this digest for LEANDA_SCHEME). Transcribed with line citations: dependencies(block) with zero data_hash substitution and deduplicate_and_sort (8288 L91-117), and the recursive circuit (L174-208): direct dependencies checked by a per-scheme verifier, inner recursive proofs of any depth accepted for get_deps_hash(inner_deps), discards keyed by get_deps_hash([d]), and the final digest check. DEPS_HASH, compute_sig_hash and the verifiers are abstract. STARK knowledge soundness at AGGREGATED_VK is an explicit hypothesis: every accepted proof has a satisfying circuit run whose inner proofs have smaller rank. DepsScheme.result has four conjuncts. (1) If a proof is accepted for get_deps_hash(dependencies(block)) (L229, L232), then DEPS_HASH has a collision, or every dependency of the block is valid under its own scheme or under a different scheme for the same (data_hash, verification_key_hash). (2) The different-scheme case is really accepted. There is an instance with the identity hash (no collisions), a leanSTARK witness and no leanSPHINCS signature for (h, k), where a proof is accepted for a block whose dependencies contain (0x10, h, k). The proof's witness is Test Case 1's block (L515) with a two-level proof: an inner proof checks the leanSTARK witness and an outer proof aggregates it. (3) If every get_deps_hash call hashes the 96-byte triple including the scheme byte (L60-64), only the collision case remains. (4) Under the circuit's dispatch (L184-189) with 8479's verify_leanda_dependency (L332-345), a witness under any scheme other than leanSPHINCS is already a witness for a leanSTARK dependency, or for a LeanDA dependency carrying the guest key hash. So 0x11/0x12 confusion is harmless, and the different-scheme case is only leanSPHINCS against the leanSTARK family. Also proved in the file, outside the selected statement: every resolved mode-5 triple is in dependencies(block) (declared_mem), the fuller 8479 case split (refine8479), and an instance of (3)'s hypotheses in which the repaired digest separates the digests that (2) equates (taggedWitness). 8288 L75 reserves 0x11 in frames, but the circuit pseudocode still verifies leanSTARK witnesses (L186-187), so that reservation alone does not remove the different-scheme case. This is a theorem about draft pseudocode, not about an implementation; no reference implementation exists (L566-568).",
+  "novelty": "Related work, credited for what each shows. verified-ethereum#66 (credited) proves the structural facts: the scheme-free single-dependency digest makes filterDiscards drop a 0x10 triple whenever a 0x11 triple with the same (data_hash, vk_hash) is discarded, while the 96-byte wire form separates schemes. #129 (open, formal) proves that changing the scheme leaves the single-dependency digest unchanged, and compares preimage order with leanVM's claimBytes. #153 (open note) gives a Python demonstration of equal digests and the discard interaction, and proposes hashing the scheme byte. #217 (open note) documents the same digest collision between (0x10, H, V) and (0x12, H, V) under EIP-8479 L348. #46 (credited) transcribes deduplicate_and_sort and the zero data_hash rule; this file re-transcribes them independently rather than depending on it. New here: a soundness theorem for the whole recursive circuit (direct witnesses, nested proofs of any depth, discards, dedup and sort) under an explicit knowledge-soundness hypothesis, showing the omission costs exactly the different-scheme case and nothing more. Also new: an in-kernel accepted instance of that case through two levels of aggregation with the identity hash; the EIP-8479 consequence (0x11/0x12 confusion is harmless; the leanSPHINCS vs leanSTARK-family pairs are what remain); the point that 8288's frame-level 0x11 reservation leaves the circuit's 0x11 branch; and a checked statement of the scheme-byte repair. Read against #153: in this model, accepting a confused dependency needs a valid witness under the other scheme for the same key. Equal digests alone do not give that. Checked 2026-12-06 against all open and merged PRs on this track: none states these results.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2349232722d54d6f82db4ac339e05afa93b9aaff/EIPS/eip-8288.md",
+      "relationship": "Specification transcribed with line citations (CC0): data_triples, dependencies, deduplicate_and_sort, get_deps_hash, the recursive circuit with discards, and the block validity rules. The file has been unchanged since 7188434f (2026-12-05)."
+    },
+    {
+      "reference": "https://github.com/frisitano/EIPs/blob/6884a13b7afebc2fab68d6354964f06df53b80f4/EIPS/eip-8479.md",
+      "relationship": "Draft EIP-8479 (open PR #12604) transcribed for LEANDA_SCHEME = 0x12 (L69), verify_leanda_dependency (L332-345) and the reuse of the scheme-free digest (L348) (CC0)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/66",
+      "relationship": "Credited. Its filterDiscards and depWire96 lemmas give the structural single-dependency facts this work starts from; it has no soundness statement for the recursive circuit, no 8479 scheme and no repaired digest."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/129",
+      "relationship": "Open formal lemma: get_deps_hash drops the scheme tag (equal single-dependency digests for 0x10 and 0x11) and its preimage order differs from leanVM's. This work proves what that omission does and does not allow."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/153",
+      "relationship": "Open note with an executable demonstration of equal digests and the discard interaction, proposing the scheme-byte fix. This work gives the exact acceptance condition and a machine-checked repair."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/46",
+      "relationship": "Credited transcription of deduplicate_and_sort and zero data_hash substitution for EIP-8504/8288; the same rules are re-transcribed here without importing it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/13",
+      "relationship": "Open organiser work binding EIP-8288 frame rows to a certified leanVM signature statement for scheme 0x10 only; it does not model other schemes, inner proofs or discards."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/217",
+      "relationship": "Open research note (opened 2026-12-06) that documents, among other EIP-8479 audit findings, the structural get_deps_hash collision between (0x10, H, V) and (0x12, H, V) under EIP-8479 L348. It is the 0x12 analogue of #129; this work proves what that collision does and does not allow."
+    }
+  ],
+  "research_direction": "IV-D / Goal 6: cross-scheme soundness of EIP-8288's dependency digest (leanSPHINCS, leanSTARK, EIP-8479 LeanDA) and the scheme-byte repair",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/2349232722d54d6f82db4ac339e05afa93b9aaff/EIPS/eip-8288.md",
+        "title": "EIP-8288: In-mempool signature and proof aggregation (draft), master",
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "relationship": "Specification transcribed into Lean definitions with line citations; CC0.",
+        "priority_evidence": "eip-8288.md last changed by commit 7188434ff8a816c192663fb8b150ae344ad52fa3 (2026-12-05); identical at master 2349232722d54d6f82db4ac339e05afa93b9aaff."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/pull/12604",
+        "title": "Add EIP: Post-Quantum PeerDAS (EIP-8479, draft)",
+        "authors": [
+          "Francesco Risitano",
+          "Thomas Coratger",
+          "Tom Wambsgans",
+          "Benedikt Wagner"
+        ],
+        "relationship": "Draft text for LEANDA_SCHEME and its verifier transcribed with line citations; CC0.",
+        "priority_evidence": "Open PR, head 6884a13b7afebc2fab68d6354964f06df53b80f4, last updated 2026-11-30."
+      }
+    ],
+    "discovery_basis": "Read eip-8288.md at master and eip-8479.md at the #12604 head line by line, and compared the frame wire format (L60-64) with the digest preimage (L159-162) and the circuit's scheme dispatch (L184-189). Read the records of #66, #129, #153, #46 and #13. Re-listed all open and merged PRs on this track at the start and end of the work (2026-12-06) to check for overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8288-scheme-free-digest.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/eip8288-scheme-free-digest.json, then the hosted six-checker preflight for DepsScheme.result. Locally, Lean 4.36.0 with Mathlib fc4f59e5 compiles the source with no warnings, and #print axioms DepsScheme.result reports propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB00a3a3D2B40F9aD70FA58cE7c1Fd5df701BA138",
+    "contributions": "Prepared by a Claude Opus 5.5 agent session run by the contributor: EIP reading, Lean model, proofs and record. The contributor chose the direction and approved the submission. EIP-8288 and EIP-8479 texts are their authors (CC0)."
+  },
+  "limitations": "A model of draft pseudocode (EIP-8288 at master 2349232; EIP-8479 at PR #12604 head 6884a13), not of client or circuit code; neither draft has a reference implementation. DEPS_HASH, compute_sig_hash and the leanSPHINCS, leanSTARK and LeanDA verifiers are abstract. STARK knowledge soundness, including finite recursion depth via a rank, is assumed, and no soundness error is bounded. Dependency fields are typed as 32-byte strings (8288 L63-64); a circuit that accepted variable-length private fields would make the concatenation ambiguous, and the theorem would not apply. Python's tuple order in sorted() is modelled as list order on the 96-byte triple, which is the same order for fixed widths; the proofs use only membership preservation. EIP-8479 adds LEANDA_SCHEME to the accepted schemes and defines verify_leanda_dependency but does not write out the circuit branch; we take that function as the branch. In (4), the LeanDA guest key hash is a hypothesis, since 8479 L330's 'MUST equal' can be read as a frame rule or as the verifier check. Frames are given as (mode, parsed data_triples): frame byte parsing and the frame validity rules (L74-82) are not modelled. Mempool wrappers and FOCILs reuse the same proof relation but are not modelled separately. The practical cost of the different-scheme case (by L217, a verification key hashing to someone's leanSPHINCS public key, or a leanSPHINCS key equal to a fixed vk hash) is an informal reading, not a theorem."
+}

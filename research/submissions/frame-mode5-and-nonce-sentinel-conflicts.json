@@ -1,0 +1,106 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Frame mode 5 is both EIP-8288's dependency frame and EIP-8209's COMMIT, and EIP-8141's nonce bound excludes EIP-8266's sentinel",
+  "claim": "Two cross-EIP constant conflicts between drafts, created by ethereum/EIPs #12714 and #12603; no protocol flaw is claimed. Same class as the mode-4 overlap of open EIP-8504 (#12672, PROOF_FRAME_MODE = 4) with EIP-7906's ASSERT = 4. EIP-8209 and EIP-8266 are not among the EIPs the track README names, but both extend EIP-8141, and one side of each conflict is EIP-8141 or EIP-8288. Lines are at ethereum/EIPs master 430e1563 (2026-12-07). (1) Mode 5. #12714 changed EIP-8288's DEP_VERIFY_FRAME_MODE from 4 to 5 (eip-8288 L37); EIP-8209 has used 0x05 for COMMIT since #12509 (eip-8209 L77-91). Both add 5 to EIP-8141's mode set (eip-8141 L120, L157; eip-8288 L58; eip-8209 L122). A dependency verification frame has 96k data bytes, 1 <= k <= 256, each triple starting with 31 zero bytes and scheme 0x10, absent target, value 0, flags 0, execution limit 3000k, state limit 0 (eip-8288 L74-82). A COMMIT frame has flags 0, target 0x00, limits [0, 0], value 0 and 32-byte data (eip-8209 L82-91). (2) Sentinel. #12603 changed eip-8141's static check to 'tx.nonce < 2**64 - 1' (L145; before: '< 2**64'). EIP-8266 selects its mode by tx.nonce == 2**64 - 1 (L37, L48) and replaces the stateful nonce check (L75) and the nonce increment (L79), but does not relax L145; it says the range '(< 2**64) already covers' the sentinel (L126). FrameConflicts.result keeps the two static rules of eip-8141 the conflicts are about (nonce bound L145, mode set L157) and all mode-5 rules of both drafts, and proves: SameMode: DEP_VERIFY_FRAME_MODE = COMMIT. FrameWitnesses: each mode-5 rule is satisfiable. FrameDisjoint: no frame satisfies both (96k bytes with k >= 1, against 32). TxReject: every transaction with a mode-5 frame is invalid under EIP-8141+8288 or under EIP-8141+8209. TxWitnesses: one transaction is valid under 8288 and invalid under 8209, another the reverse, both passing L145 and L157 under either mode set (in the proof, [self_verify, dependency frame] and [self_verify, COMMIT frame]). SentinelDead: no transaction passing L145 is in expiring-nonce mode, whatever modes the fork adds. SentinelWitness: a transaction passes EIP-8266's expiring-nonce checks (L66-73: one expiry frame, deadline within 60 s, unwritten ring slot; necessary conditions) and passes L145 and L157 under a bound b exactly when 2**64 - 1 < b. RangeClaim: L126 holds for '< 2**64', not for the current bound. In the bundle, outside the statement, witnesses_rest proves that the same witnesses meet every other static rule of eip-8141 L142-193 and L347-354 (widths, blobs, proof frames, batch neighbours, gas totals, the EIP-7825 cap from the intrinsic and floor formulas, expiry frames), EIP-8288 L80 and EIP-8209's COMMIT shape (L92-96). More rules can only reject more, so the universal parts also hold under the full rule set.",
+  "novelty": "The proofs are short; the contribution is a line-referenced transcription of four drafts and concrete witnesses that each side accepts and the other rejects, checked against the remaining static rules. Not found upstream (searched 2026-12-07): the comments and reviews of #12714 and #12787 do not mention EIP-8209 or mode 5, and the only pull requests with 8209 in the title are EIP-8209's own updates. Open #12787 (Update EIP-8288: aggregate leanSPHINCS proof frames) would delete DEP_VERIFY_FRAME_MODE; its diff removes the pre-#12714 value 4, so it predates the bump and does not discuss the collision. For EIP-8266: the #12603 review cites EIP-2681 but not EIP-8266. Open #12538 (2026-10-17, before #12603) defines the mode under EIP-8250 and lifts EIP-8250's rejection of the sentinel with an empty key set, but not eip-8141 L145. The same bound problem for EIP-8250's single-use form was handled in #12659 and in #12855 (opened 2026-12-07), which states that EIP-8250 replaces eip-8141's 'tx.nonce < 2**64 - 1'; EIP-8266 has no such sentence. On this track: the 361 pull requests (by title) and the 165 records on research (by content) were searched for 8209, 8266, frame mode, mode 5, sentinel and expiring; none treats these conflicts, and the records that cite DEP_VERIFY_FRAME_MODE = 5 do not compare it with EIP-8209. Nearest: #140 (EIP-8141 PROOF and EIP-8504 mode 4 as disjoint carriers), #264 and #258 (other parts of eip-8141's static rules and introspection grids).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8141.md",
+      "relationship": "Specification transcribed (CC0): payload and frame fields (L74-78), modes (L113-120), flag bits (L125-136, L763-767), the static checks (L142-193, with the nonce bound at L145), expiry verifier frames (L345-354), gas formulas (L512-559), self_verify (L958). Blob 3e74b7f4."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12714",
+      "relationship": "Merged 2026-12-05. Added PROOF = 3 to EIP-8141 and renumbered EIP-7906's ASSERT from 3 to 4 and EIP-8288's DEP_VERIFY_FRAME_MODE from 4 to 5, the value EIP-8209 had taken."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12509",
+      "relationship": "Merged 2026-10-15: moved EIP-8209's COMMIT and REVEAL to the then free frame modes 5 and 6."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12603",
+      "relationship": "Merged 2026-11-01: changed eip-8141's static check from 'tx.nonce < 2**64' to 'tx.nonce < 2**64 - 1'; the review cites EIP-2681 (a transaction with nonce 2**64 - 1 would push the sender's nonce past its limit). The thread does not mention EIP-8266."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12787",
+      "relationship": "Open. Rewrites EIP-8288 around EIP-8141 proof frames and deletes DEP_VERIFY_FRAME_MODE; if merged, conflict (1) disappears. Its diff removes the value 4, so it was written before #12714's bump."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12538",
+      "relationship": "Open (2026-10-17). Selects EIP-8266's mode under EIP-8250 and lifts EIP-8250's rejection of the sentinel with an empty key set. It does not address eip-8141 L145, which #12603 changed later."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12855",
+      "relationship": "Open (2026-12-07). EIP-8250 built on EIP-8141's nonce_keys; it states that EIP-8250 replaces eip-8141's static constraints 'tx.nonce_keys == []' and 'tx.nonce < 2**64 - 1', the step EIP-8266 lacks. #12659 made the same point earlier for EIP-8250's single-use form."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12672",
+      "relationship": "Open, EIP-8504: PROOF_FRAME_MODE = 4, the value #12714 gave EIP-7906's ASSERT (moved from 3). A mode clash of the same class, not formalised here."
+    }
+  ],
+  "research_direction": "Consistency of the frame-mode and nonce constants that EIP-8141 extensions assume, after the PROOF-frame rewrite of EIP-8141",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transaction (draft), master",
+        "authors": [
+          "Vitalik Buterin",
+          "lightclient",
+          "Felix Lange",
+          "Yoav Weiss",
+          "Alex Forshtat",
+          "Dror Tirosh",
+          "Shahaf Nacson",
+          "Derek Chiang"
+        ],
+        "relationship": "Static rules transcribed into Lean definitions with line citations; CC0. Authors listed: the first eight of eleven (also Toni Wahrstätter, Stavros Vlachakis, Thomas Thiery).",
+        "priority_evidence": "Blob 3e74b7f4257a9591632f924353a3577971ce10cf at master 430e1563 (2026-12-07); L145 last changed in dc5d5fa6 (#12603)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8288.md",
+        "title": "EIP-8288: In-mempool signature and proof aggregation (draft), master",
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "relationship": "Transcribed with line citations (CC0): DEP_VERIFY_FRAME_MODE = 5 and constants (L37-41), the mode-set extension (L58), the triple layout (L60-64), the dependency verification frame's constraints (L74-82). Last changed by #12714.",
+        "priority_evidence": "Blob 4478997e2df763c121921fc63f160c948a1b91e1; the value 5 dates from 7188434f (#12714, 2026-12-05)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8209.md",
+        "title": "EIP-8209: Commit-Reveal Transaction Frames (draft), master",
+        "authors": [
+          "Alex Forshtat",
+          "Shahaf Nacson"
+        ],
+        "relationship": "Transcribed with line citations (CC0): COMMIT = 0x05, REVEAL = 0x06 (L77-91, L101, L112), the COMMIT transaction shape (L93-95), the mode-set extension (L122). Last changed in cae82202 (2026-10-20).",
+        "priority_evidence": "Blob 31e4310b7f092b58223d7db8bb305293c230ce2f; mode 0x05 since #12509 (2026-10-15)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/430e1563bfa9825a9b0d724d15a557196815e255/EIPS/eip-8266.md",
+        "title": "EIP-8266: Expiring Nonces for Frame Transactions (draft), master",
+        "authors": [
+          "Toni Wahrstätter",
+          "lightclient"
+        ],
+        "relationship": "Transcribed with line citations (CC0): EXPIRING_NONCE_SENTINEL = 2**64 - 1 (L37), MAX_EXPIRY_SECS (L38), mode selection (L48), stateful validity (L64-75), and the claim that the existing range covers the sentinel (L126). Last changed in e19c2a87 (2026-10-22), when eip-8141 still read '< 2**64'.",
+        "priority_evidence": "Blob 08e4662c36aff46b7d6639299614561b7240918b, last changed in e19c2a87 (2026-10-22)."
+      }
+    ],
+    "discovery_basis": "A scouting pass over the drafts that require EIP-8141, after #12714, #12848 and #12852, listed every frame-mode value and every TXPARAM index they assign and compared them with git history (the #12714 diff of eip-8288.md, #12509 for eip-8209.md) and with the history of eip-8141's nonce check (dc5d5fa6, #12603). The cited lines were then re-read at master 430e1563, and the threads of #12603, #12714 and #12787 and the open pull requests touching EIP-8250, EIP-8266 and EIP-8209 were searched."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-mode5-and-nonce-sentinel-conflicts.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/frame-mode5-and-nonce-sentinel-conflicts.json, then the hosted six-checker preflight for FrameConflicts.result. Locally, Lean 4.36.0 (Mathlib fc4f59e5 checkout) compiles the bundle, assembled as lean/full_lean/bundle.py does (import Init only; no Mathlib imports), with no errors or warnings in about 7 s, and #print axioms B_2d3746ac37be8c39e2780c14964682b96214bc84178f33b8cb84e173a6667335.FrameConflicts.result reports [propext, Classical.choice, Quot.sound]. The hosted six-checker preflight has not been run."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB00a3a3D2B40F9aD70FA58cE7c1Fd5df701BA138",
+    "contributions": "Prepared by Claude sessions (AI agent sessions run by the contributor). A scouting session found both conflicts while comparing the constants of the drafts that extend EIP-8141 with their git history. An orchestrating session re-read the cited lines and set the shape of the theorem. A prover session wrote the Lean model, the witnesses and the proofs. A review session re-checked every transcription and the cited history against ethereum/EIPs, cut the statement to its current size, compiled the assembled bundle and revised this record. The contributor (GitHub akrusz) chose the direction and decides on submission. The EIP texts are their authors' (CC0)."
+  },
+  "limitations": "A model of draft text, not of client code. These are conflicts between drafts that may never be scheduled together; one line resolves each (another mode number in EIP-8288 or EIP-8209, or #12787 merging; an exception for the sentinel in EIP-8266 or EIP-8141). Frame data is the list of its byte values; addresses are numbers. EIP-8209's 'target=0x00' is read as the zero address; FrameDisjoint uses only the data length, so no reading of the target changes it. The statement's static validity is eip-8141 L145 and L157; the other static rules are proved for the witnesses in witnesses_rest, outside the statement, and the universal conjuncts hold a fortiori under them. The witness conjuncts are existential; their witnesses are named in the proofs. EthLib@7e6e4b91 models frame modes as a closed inductive (codes 0-4, ASSERT at 4) and frame transactions with EIP-8250's nonce fields, so neither conflict can be stated over EthLib's types; this is a line-cited transcription of the EIP text, not a refinement of EthLib. Not modelled: execution, gas settlement, mempool rules, EIP-8209's REVEAL rules, gas reservation and escrow, EIP-8288's block-level dependency proof (a further condition, which can only reject more) and EIP-8266's ring updates; for EIP-8266 only the L66-73 checks are modelled, with the ring slot value as a parameter. EIP-8250 replaces L145 when active (#12855), so SentinelDead is about EIP-8141 without EIP-8250, which EIP-8266 permits (it requires only EIP-8141). Whether the authors of EIP-8209 or EIP-8266 already know is not established beyond the searches listed; the Ethereum Magicians threads were not read."
+}

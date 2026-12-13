@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust leanXMSS address encoder (crates/lean_xmss hash.rs) refines EthLib's Address.encode byte for byte, with sharp range conditions",
+  "claim": "A checked refinement of leanVM's Rust leanXMSS hash-address encoder against the EthLib specification it implements. Implementation side, hand-transcribed from leanVM d3228718 crates/lean_xmss/src/hash.rs with release-mode semantics on UInt8/UInt32: TOP = 1 << 23 (L38), layer_hi(layer, field) = field | (layer as u32 * TOP) (L41-43), struct Tweak and tweak (L48-58), Tweak::step with step as u8 (L62-68), and address (L73-79): lo.to_le_bytes(), the first three bytes of hi.to_le_bytes(), the byte t | step << 5, then eight zero bytes. Specification side, from EthLib 212d502f: enc(lo, hi, tau, mu) is the body of Address.encode (Cryptography/Xmss/Address.lean L127) as a function of its four fields, and Lanes2.bytes is copied from Cryptography/Hash/Keccak.lean (L537), as a list.\n\nThe selected theorem XmssAddr.conformance proves twelve clauses. Clauses 1-7, one per kind of address (A_prf, A_chain, A_leaf, A_node, A_param, A_rnd, A_msg), each say Conf tw lo hi tau mu: the 16 bytes address(tw) of the tweak tw the Rust builds at that kind's call site (prf_tweak, chain_input, leaf_tweak, the randomizer and message hashers in wots.rs L41-53, L65, L125, L129; node_tweak in tree.rs L16-17; public_param in hash.rs L154) equal the bytes of enc at the fields EthLib's Address.lo, hi, tau, mu (L81-110) assign that kind, for both layers, every u32 key or node index, all 29 chain pairs, 3 chain steps and 17 levels; and tw satisfies the three Rust debug_assert conditions t < 32, step < 8, hi < 2^24, so the bitwise OR really is the specification's addition there. Clause 8: on that debug_assert domain the Rust address function is injective on Tweak. Clauses 9-12: each range condition is necessary; outside it release builds (debug_assert compiled out) alias silently: layer_hi(1, 2^23) = layer_hi(1, 0); a layer value 2 gives the same address as layer 0, because 2 * TOP = 2^24 is cut by the 3-byte hi; type 32 at step 0 equals type 0 at step 1; step 8 equals step 0.\n\nThe artifact also transcribes EthLib's Layer, layerHi, the seven-constructor Address, tau, mu, hi, lo and encode verbatim, proves encode a = enc a.lo a.hi a.tau a.mu by rfl, and derives the corollary XmssAddr.refines: for every Address a, address (site a) = (Address.encode a).bytes and site a is in range. That corollary is kernel-checked in the same bundle but kept out of the selected statement, whose canonical rendering would otherwise exceed the 32,768-byte limit. This is a refinement of a transcription of the Rust source, not of a compiled binary, and not a security statement.",
+  "novelty": "Upstream proves the Lean-to-Lean side only. EthLib's Proofs/Xmss/Address.lean has Address.toNat_encode, Address.bytes_encode and Address.encode_injective for its own encode, and its XmssSecurity/Address.lean shows EthLib addresses have the byte layout of its own security model. leanVM's formal/Statement/LeanXmss.lean models the address with natural numbers (layerHi := field + 2^23 * layer.val, L104) and only says it follows hash.rs. Nothing upstream or on this track relates the Rust encoder itself, with its bitwise OR, u32-to-3-byte truncation, u8 shift and elided debug_asserts, to either model; the Rust crate is checked against EthLib only by test vectors (crates/lean_xmss/tests/lean_xmss/ethlib). This record supplies that missing link for all inputs, proves the debug_assert domain is both sufficient and necessary, and exhibits the four concrete release-mode aliasings just outside it. On this track the credited pr-76 does the same kind of Rust-to-Lean refinement for the verifier's duplex sponge (transcript.rs), a different crate and routine; the open note PR 69 audits EthLib leanXMSS against its specification and does not treat the Rust. The proof reuses the structure of EthLib's Address.toNat_encode_lo for the specification lane (attributed) and adds the Rust-side lemmas, the call-site field map and the injectivity and aliasing results.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/hash.rs",
+      "relationship": "The Rust address encoder transcribed and refined (TOP, layer_hi, Tweak, tweak, step, address); MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/wots.rs",
+      "relationship": "Call sites prf_tweak, chain_input, leaf_tweak and the randomizer and message hashers, which the site function follows; tree.rs node_tweak likewise."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Address.lean",
+      "relationship": "The specification: Layer, layerHi, Address, tau, mu, hi, lo, encode, copied verbatim apart from module and inline annotations and with the in-definition bound proofs moved to named lemmas (layerHi_lt, le1-le3)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Proofs/Xmss/Address.lean",
+      "relationship": "Upstream theorems about EthLib's own encode (toNat_encode_lo, bytes_encode, encode_injective). The lemma enc_lo here follows the proof of Address.toNat_encode_lo; none of these mention the Rust."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/LeanXmss.lean",
+      "relationship": "leanVM's natural-number address model (layerHi L104, tweakFields L123, hash domains L141-158), stated to follow hash.rs but not proved against it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited pr-76: Rust-to-Lean refinement of the verifier duplex sponge (transcript.rs). Same method, different crate and routine; not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/69",
+      "relationship": "Open research note auditing EthLib leanXMSS against its specification; no Rust refinement."
+    }
+  ],
+  "research_direction": "Concrete refinement of hand-written Rust to its Lean specification: the leanXMSS hash-address encoder of crates/lean_xmss against EthLib Address.encode",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_xmss/src/hash.rs",
+        "title": "leanVM lean_xmss hash and address (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The routine transcribed and refined; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission; read on 2026-12-05."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Xmss/Address.lean",
+        "title": "EthLib leanXMSS addresses, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "The specification definitions, copied; and the upstream proof of Address.toNat_encode_lo, whose structure enc_lo reuses.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission; read on 2026-12-05."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-05: the track README and AGENTS.md, all 83 PR titles and the bodies of the related ones, the pinned Rust files hash.rs, wots.rs and tree.rs, EthLib Xmss/Address.lean with its Proofs/Xmss/Address.lean, and leanVM formal/Statement/LeanXmss.lean. The statement and the Rust-side proofs are new; enc_lo is adapted from upstream as stated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-address-rust-refinement.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/xmss-address-rust-refinement.json, then the hosted pnp preflight PR_NUMBER --wait for the isolated six-kernel check of XmssAddr.conformance (about 3 seconds of Lean); XmssAddr.refines is the Address-level corollary in the same source."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6785294BB5AFD6c0302272d6469365ccf8BB3563",
+    "contributions": "Chose the target after surveying upstream proofs and the track's PRs; transcribed the Rust and the specification; designed the statement (call-site refinement, exact injectivity domain, aliasing witnesses) and wrote the Lean. An AI agent session (Claude) performed the survey, transcription and Lean development under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not a hax or Aeneas extraction or a compiled-binary proof; its fidelity is by inspection. Release-mode semantics are assumed: debug_assert compiled out, u32 multiplication wrapping, usize-to-u32 and usize-to-u8 casts truncating (modelled by UInt32.ofNat and UInt8.ofNat on a natural number), u8 shift by 5 dropping high bits. In a debug build the out-of-range inputs of items (3)-(6) would panic instead of aliasing, and the multiplication in layer_hi would panic on overflow. The aliasing witnesses are not reachable from the crate's own call sites, which item (1) shows stay in range; they describe what the public functions tweak, layer_hi and Tweak::step do for other callers, and are not a vulnerability report. The site function fixes which Rust call corresponds to which specification address by reading the call sites; that the callers pass pair index below 29, step below 3 and level at most 16 is the specification's typing, not proved of the Rust loops. Only the 16 address bytes are covered: the hash itself, the payloads, key generation, signing and verification are not modelled. Lanes2.bytes is transcribed as a list rather than a Vector UInt8 16. The selected statement is phrased on the four-field form enc; the link to the Address type is the separate checked corollary refines. Nothing is claimed about cryptographic security."
+}

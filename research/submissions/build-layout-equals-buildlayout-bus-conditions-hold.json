@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust build_layout equals the imported buildLayout on six row counts, and the layout it builds meets the four index conditions of verify_bus_balance",
+  "claim": "One Lean theorem, `Bl.result`, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Verifier.Lib` and one dependency, my credited pr-446. A line-cited transcription of the Rust build_layout (crates/verifier/src/layout.rs L613-660, with its helpers) is compared with upstream's Lean buildLayout (formal/Statement/Verifier/Layout.lean L573-588), imported and unchanged. For every bytecode, memory log-size and row counts:\n1. Six row counts: the Rust returns the image of what buildLayout returns: an Err where the Lean is none, otherwise (no panic) Ok of the layout with the same sizes, bus blocks, placements, stack log, lanes and table heights.\n2. Any other number: the Lean is none. On fewer the Rust returns no Ok. On more it returns what it returns on the first six (an Err if a count exceeds 2^30), so the two sides differ; the caller reads exactly six.\n3. For every layout L that buildLayout returns: (a) the four index conditions `wf` of pr-446 hold; (b) so the Rust verify_bus_balance on L simulates the imported verifyBusBalance L under upstream's `run`, with no condition left: an Err or a panic means the Lean run rejects, an Ok means it continues with the related value; (c) `fit`: six table heights, each at most the depth of the push stack, the KECCAK height at least 9; placements for columns 0 (memory) and 4 (q_keccak); every placement has its column's log-size as its variables, at most the stack log; at most 64 committed lanes.\nNo other hypothesis.\n\nThis is the layout step of the entry point walk (lib.rs L278). It closes the case split pr-446 left at the next step (L291), for a later bundle on walk against verifyWith.",
+  "novelty": "New:\n1. Items 3(a) and 3(b). pr-446 proved verify_bus_balance under four index conditions, which its record says hold at the call in walk by inspection only. Here they are proved, on pr-446's own definitions.\n2. Item 3(c): the layout facts the Rust table phase, Keccak phase and stacked opening index by. No credited result has them.\n3. Items 1 and 2 against the imported buildLayout at b813e679, where the Rust gained stack_lanes and committed_lanes. Differences, all proved: the disagreement of item 2; a BTreeMap lookup against a position found by idxOf; qkeccak_slot searches the spare slots, then the input lanes, keccakSlotOf the reverse (equal on all 158 columns); u64::div_ceil against (p + d - 1) / d; is_power_of_two against v &&& (v - 1) = 0; Rust constants against values the Lean computes from column names.\n\nNot new: credited pr-220 (another account) has build_layout against a hand copy of buildLayout at the previously pinned d3228718; item 1 repeats it against the import. stack_offsets, log2_ceil, gpow and the simulation of verify_bus_balance are pr-446's and are not proved again.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: layout.rs L613-660 (build_layout), L527-533 (table_log_heights), L535-551 (table_bus_blocks), L554-567 (column_kappas), L572-578 (stacked_blocks), L582-593 (stack), L597-599 (committed_lanes), L453-459 (qkeccak_slot), L429-431 (spare_local), L519-524 (keccak_shape), L215-217 (count_columns), L130-132 (col), L96-110 and L198-204 (Layout, Table); multilinear.rs L65-68 (log2_strict); keccak.rs L70-72 (slot_bits); lib.rs L278 and L291 (the calls)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+      "relationship": "The specification, imported: Layout.lean L573-588 (buildLayout), L551-565 (placementsOf), L544-545 (committedLanes), L536-539 (columnKappas), L526-532 (keccakSlot, keccakOutputColumns), L516-521 (busBlocks), L485-501 (Layout), L410-416 (tables), L406-407 (countColumns), L245-254 (keccakCommitted, keccakSlotOf); Multilinear.lean L66-70 (log2Ceil, log2Strict)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/446",
+      "relationship": "My credited pr-446, the dependency: the Rust verify_bus_balance simulates verifyBusBalance when the index conditions `wf` hold. Its theorem is applied in item 3(b); its model of stack_offsets, log2_ceil, gpow and of a bus block is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/220",
+      "relationship": "Credited pr-220 (another account), previous commit d3228718: build_layout refines a hand copy of buildLayout on six row counts. It has no committed lanes (added since), no import of the specification, and none of item 3. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/374",
+      "relationship": "Credited pr-374 (another account): committed_lanes covers the placed words and fits one level-0 leaf, on a Mathlib-only model. Credited pr-417 (another account): min_execution_stacked_log, on its own model of column_kappas and stacked_blocks. Credited pr-433 and pr-118 (other accounts): stackOffsets and stack_offsets give aligned, disjoint blocks. Credited pr-345 (another account): log2_strict on u64 at d3228718. Credited pr-235 (another account): five of the six tables at d3228718. None relates build_layout to the imported buildLayout; nothing of them is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/240",
+      "relationship": "Open #240 and #178 (other accounts): ceilings of the stack bound, and gates of layout.rs. Neither is about build_layout against buildLayout."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/878",
+      "relationship": "Upstream's open PR #878: total correctness of the RV64IM image of the verifier against a Lean mirror of the Rust. Prior art for the method; it is far from the pinned commit and nothing of it is used."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust verifier's layout step, and the bus phase after it with no condition left.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); the limitations of my pr-446; a search of the track's PRs up to #490 and of the credited records, 2026-12-09."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/build-layout-equals-buildlayout-bus-conditions-hold.json",
+    "reproduce": "pnp check research/submissions/build-layout-equals-buildlayout-bus-conditions-hold.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-446-f9374442d19d-104a36335ee9",
+      "use": "Its theorem `result` is applied to the layout buildLayout returns, with its index conditions `wf` proved here, to give item 3(b). Its definitions at_, wf, blk, bus_layout, stack_offsets, log2_ceil and gpow are used in the statement and the model, and its lemmas on stack_offsets and log2_ceil in the proofs.",
+      "importance": "Items 3(a) and 3(b) are statements about pr-446's definitions; without it they could only be stated on a copy."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription; fidelity is by inspection of the cited lines.\nThe Rust table list tables() (layout.rs L472-496, with the flush builders) is not transcribed: it is taken as the image of upstream's `tables`, as in pr-446.\nusize and u64 are natural numbers. For sizes that pass the require, every shift is below 64 bits and every sum below 2^64 (by inspection: sizes are at most 36, in 158 columns).\nis_power_of_two and trailing_zeros are written by their meaning, a BTreeMap as its entries in key order, the Rust constants (KECCAK_IN = 15, GLOBAL_COLUMN_BASES[5] = 66, others) as their values. The layout's fields bytecode and tables are passed through and left out.\nNot covered: the caller walk and the layout's other users."
+}

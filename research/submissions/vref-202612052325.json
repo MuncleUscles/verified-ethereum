@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The leanVM Rust WHIR query sampler returns the specified Merkle rows and advances the transcript by exactly the specified draws",
+  "claim": "For every u64 block length b, count n and starting state, Contribution.result characterizes the Rust sample_queries model. For b = 2^d, 1 ≤ d ≤ 63, put p = ⌊128/d⌋. Entry i < n takes the d bits starting at (i mod p)·d of challenge ⌊i/p⌋, with c0 the low limb. The projected transcript advances by exactly ⌈n/p⌉ draws. This determines all n rows in order, including duplicates, cross-limb windows, full and partial batches, and n = 0. Block length one reaches division by zero even for n = 0. All non-powers of two, including zero, return NotPowerOfTwo.\n\nThe relation projects the Rust array to unsigned naturals and sets Lean's remaining count to n minus its size. loop_refines works from any accumulated prefix. valid_refines identifies the successful call with Lean's sampleQueriesAux d n n interpreted in state. empty_queue_refines instantiates the draw relation for the post-grind sponge, including its lanes and cache, for every common permutation. batch_eq_iff shows that two words emit identical m-slot batches exactly when their low m·d bits agree.",
+  "novelty": "Upstream already proves the schedule for Lean. The bridge adds Rust's u128 limb packing, shift, u64 cast and mask, the growing buffer and the two block-length failure paths. On non-final WHIR levels the draw immediately following these rows supplies the batching scalar. Agreement of the final state therefore matters as well as equality of the rows. The supplied snapshot contains no matching claim. V#76 handles a single duplex draw, V#84 and V#87 cover leanXMSS, and open V#100 concerns grinding_bits.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/whir.rs",
+      "relationship": "sample_queries at lines 95–107, blob e69cee091e23e2ad6fcdd720ed5a2ec16d67186e. verify_whir grinds and uses the rows at 281–283 and 315–319."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Whir.lean",
+      "relationship": "sampleQueriesAux and sampleQueries at lines 47–62, blob 730caf55ed194676c29ba26923cd929f208201fc. Both opening call sites occur at 202–205 and 223–227."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Multilinear.lean",
+      "relationship": "Lines 27–32 define kToNat and eToNat using low limb plus 2^64 times high limb. The helper called by Rust is crates/verifier/src/multilinear.rs lines 65–68 at the same revision."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Guest/B1/Whir/Squeezes.lean",
+      "relationship": "sqPositions, sqCount and sqCount_step supply the indexing and ceiling recurrence. sampleQueriesAux_run and sampleQueries_runG prove the schedule for Lean sponge executions. The scheduling induction is adapted here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/lean_vm/LeanVM/Protocol/Whir/Sound/Spec.lean",
+      "relationship": "eNatEquiv_val, card_chunks and retExp_sampleQueries_le give the Lean representation, chunk counts and idealized probability bound. This proof works pointwise in the challenges."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/transcript.rs",
+      "relationship": "Lines 26–31, 51–60, 75–88 and 131–133 explain the zero logical pending count after grinding, cached first sample, rate clearing and delegation by Transcript::sample. The two-word Rust E is in crates/verifier/src/field.rs lines 106–109 at this pin."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Lines 47–63, 73–95, 150 and 271 provide the specification state, pending lanes, squeeze, absorbNonce and interpretation of sampleChallenge used by the concrete empty-queue instance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76",
+      "relationship": "Credited refinement of the adjacent duplex operation. The present proof covers its WHIR caller and an empty-queue instance. No board bundle is imported."
+    }
+  ],
+  "research_direction": "Verified Ethereum README, “Prove a concrete refinement”. The implementation operation is WHIR query sampling in the deployed Rust verifier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/whir.rs",
+        "title": "leanVM WHIR verifier in Rust",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Implementation, both verifier call sites, word layout and batching control flow.",
+        "priority_evidence": "The pinned d3228718 file predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/formal/Statement/Verifier/Whir.lean",
+        "title": "leanVM verifier statement for WHIR openings",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the sampleQueriesAux transcription and the mathematical meaning of a sampled query.",
+        "priority_evidence": "The pinned d3228718 file predates this submission."
+      }
+    ],
+    "discovery_basis": "Compared the README and 52 records at https://github.com/MuncleUscles/verified-ethereum/tree/a9964ed8346bb21f4daf5ecfbdbee8e1112aa6d7 with the 29 open PRs fetched at 2026-12-05 23:25 UTC (https://github.com/MuncleUscles/verified-ethereum/pulls). Parts 2–3 of the D.S.I. report provided historical context at https://github.com/Identity-md/research/blob/247824b46f395d2f3950b2c80b6c0ed617df396b/jobs/3cdb32c2-e251-4f5f-84b8-e5553ea41200/files/artifacts/goal/writeup/report.md. Searched the pinned verifier and its formal proofs. Related upstream lemmas are in LeanVM/Wire/Honest.lean (sampleQueriesAux_returns), LeanVM/Guest/B1/Bits/QueryWindows.lean and LeanVM/Protocol/EndToEnd/Sound/CutXrun.lean (xrun_sampleQueriesAux), under formal/lean_vm/. formal/Statement/Keccak.lean defines lane. Library lemmas use Lean 4.36.0 and Mathlib fc4f59e5."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/vref-202612052325.json",
+    "reproduce": "Reconstruct the Lean file from the bundle imports and source. With Lean 4.36.0 and Mathlib fc4f59e5, run lake env lean --trust=0 on the reconstructed bundle and check Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x887b86B6B6957F7bbeA88B8CEfD392f39236A88C",
+    "contributions": "Filed by @banse. The result was produced by a Codex agent run by its owner on the owner's Mac (bin/aid pq-agent --engine codex)."
+  },
+  "limitations": "Hand transcription of the Rust source. The 64- and 128-bit word operations are fixed-width. Counts and lengths use naturals, with representable counts and successful allocation assumed for Rust execution. Fuel n suffices because each active valid iteration emits at least one row. divisionByZero denotes a Rust panic. The main theorem assumes agreement of a single draw. The concrete instance discharges this premise for an empty logical pending queue with either cache state, erasing inactive slots and sharing the permutation. Keccak implementation correctness, grind validation, compiled Rust and end-to-end WHIR security are outside the claim."
+}

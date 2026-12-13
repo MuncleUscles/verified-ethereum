@@ -1,0 +1,117 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust ISA encoder is the pinned leanISA encoding: encode = instructionSlots, Program::from = bytecodeWords; #98 and #103 with no field hypothesis",
+  "claim": "One Lean theorem, `RustIsaEncode.result`, over leanVM at b813e679 (the commit this track pins), with three dependencies: credited #98 (`Isa.isa_bytecode`), #103 (`Bc.bytecode_check`) and #752 (`AddressIndexExact.address_index_exact`). No hypothesis.\n\n#98 and #103 model the Rust prover-side encoder (crates/isa/src/program.rs: `g_pow`, `encode`, `Program::from`) over an abstract field. #98 proves `encode` injective if e -> word(g^e) is injective on u32. #103 proves that the stacked encoding passes the verifier's bytecode check if the six opcode words are 1 << op, and that the accepted bytecode `zeroXor` is no program's if no power of g is the zero word. Both records list these hypotheses as not proved. Neither relates the Rust encoder to the pinned Lean encoding (`instructionSlots`, `bytecodeWords`, Statement/LeanIsa.lean); the credited records on that encoding (#599, #724, #919) leave the Rust `encode` out.\n\nThe theorem instantiates both models at the pinned field K, its generator g and the lane reading (word x = x.lane.toNat, gw e = word(g^e)) and proves:\n\nField facts. (1) gw a = gw b iff a = b mod 2^64 - 1. (2) gw e is never 0; gw e = 2^e for e < 64; gw 64 = 27 (0x1B).\n\n#98 with no hypothesis. (3) `Isa.gPow g e = g^e` for every u32 e, and `Isa.encode word g` is injective on instructions with u32 operands.\n\n#103 with no hypothesis. (4) Every program of 2^k <= 2^30 instructions stacks to a bytecode that `Bc.valid` accepts, so the `expect` in `Program::from` cannot fail. (5) `Bc.valid` accepts `zeroXor`, and no program stacks to it.\n\nConformance, new. (6) The two records' encoders agree: `Bc.encode gw (toBc op) = Isa.encode word g op` for u32 operands; `toBc` identifies their two copies of `isa::Op`. (7) For an instruction with u32 operands whose 13 words are u64, the sixteen slots of the pinned `instructionSlots (toInstr op)`, read as words, are [0,0,0] ++ `Isa.encode word g op`. `toInstr op` is the leanISA instruction with every offset e replaced by g^e and SET's immediate `E.ofLimbs (K.ofBits c0) (K.ofBits c1)`. (8) For 2^k <= 2^30 such instructions, the words of the pinned `bytecodeWords` of the leanISA program with instructions `toInstr prog[i]` are exactly `Bc.stack gw (prog.map toBc)`, the model of the bytecode `Program::from` stacks. (9) `Program::from` is injective on programs with u32 operands: equal stacked bytecodes give equal programs.\n\nConsequences. The honest Rust prover's bytecode is, word for word, the bytecode of an explicit leanISA program, so upstream's statements about `bytecodeWords program` are statements about it. With #599 (the check accepts exactly the lanes of some `bytecodeWords`), (8) puts the prover's bytecodes inside the verifier's accepted set in pinned terms; (5) shows the inclusion is strict. By (9) the bytecode determines the program.\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes (see evidence). Axioms: propext, Classical.choice, Quot.sound. No sorry.",
+  "novelty": "New: (7) and (8), a machine-checked relation between the Rust prover-side `encode` / `Program::from` and the pinned Lean encoding. The credited neighbours name this gap. #724: \"the Rust encode of crates/isa (#98's) and the verifier's admission check (#103, #154) are not modelled\". #599: \"The Rust prover-side isa::Program writes offsets as powers of g, a smaller set (pr-103); nothing is claimed about it.\" #919: \"it does not model the Rust encode of crates/isa\". Also new: #98 and #103 freed of their field hypotheses, (3), (4), (5). #98: \"that K(2) has multiplicative order at least 2^32 is the hypothesis of clause 3 and is not proved here\". #103: \"that the opcode words are 1 << op and that no power of g is 0 are hypotheses ... and are not proved here\". New as statements: (6) and (9). No artifact on research or in an open PR depends on #98, #103 or #752.\n\nNot new, and not claimed:\n- The models `Isa.*` and `Bc.*` and their theorems are JspIIV's (#98, #103). The order of g is #752's (acastellana) and upstream's (orderOf_g, lean_vm/LeanVM/Parameters/Generator.lean); (1) restates it on words.\n- (2): upstream's lean_vm has g_pow_eq_ofBits (g^a = K.ofBits (2^a) for a < 64, Guest/Value/FieldBits.lean; not built in the Policy v7 image). #599 has the six opcode words as an internal lemma (lop); credited concrete-field-inverse-wire-words has g^64 = K.ofBits 27 internally.\n- Credited #154, a non-formal note, states the inclusion S_isa in S_check = S_LeanIsa from source inspection. #724 proves instructionSlots injective and #919 its image; they are not used.\n- The helpers flat_get and words_get are adapted from #599's helpers of the same names.\n\nSearch, 2026-12-12 19:50 UTC: records and artifacts on research at 64b9496, heads of open PRs #880 to #983, the evidence index, upstream formal/ at b813e679 (Statement and lean_vm).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+      "relationship": "Credited (JspIIV, 400 points). Dependency. Its model of g_pow and encode is used unchanged and its theorem isa_bytecode is applied at the pinned K, g and lane reading; its injectivity hypothesis, which its record lists as not proved, is proved here with #752."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/103",
+      "relationship": "Credited (JspIIV, 500 points). Dependency. Its model of Program::from and of the verifier's check is used unchanged and its theorem bytecode_check is applied at gw e = word(g^e); both of its hypotheses, which its record lists as not proved, are proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/752",
+      "relationship": "Credited (acastellana, 475 points). Dependency. Its theorem address_index_exact (the index finds g^i at i for i < 2^kappa, kappa <= 63) gives the injectivity of e -> g^e on u32; its lemmas orderOf_g_eq, lane_inj and gen_ne_zero give (1) and the non-zero words."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/599",
+      "relationship": "Credited (pyggie, 225 points): the verifier's admission check accepts exactly the lanes of bytecodeWords of some LeanIsaProgram; about the Rust prover-side isa::Program it claims nothing. Not a dependency. Two list helpers (flat_get, words_get) are adapted from it; its internal lemma lop has the six opcode words."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/724",
+      "relationship": "Credited (acastellana, 150 points): the pinned instructionSlots is injective and slot 3 is the bus code. Credited #919 (busrolana1212, 475 points) characterizes its image. Both exclude the Rust encode of crates/isa in their limitations. Neither is used; (7) connects their object to the Rust encoder."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/154",
+      "relationship": "Credited research note (blvckxbt, 300 points), not formal: from source inspection it states S_isa inside S_check = S_LeanIsa. (8) and (5) prove the first inclusion and its strictness in Lean, with the explicit program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+      "relationship": "The pinned definitions, imported unchanged: LeanIsaInstruction, LeanIsaProgram, instructionSlots, bytecodeWords; K, g, K.lane, K.ofBits and E.ofLimbs from Statement/Field.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Value/FieldBits.lean",
+      "relationship": "Upstream, not built in the Policy v7 image: g_pow_eq_ofBits (g^a = K.ofBits (2^a) for a < 64); Parameters/Generator.lean has orderOf_g. The field facts (1) and (2) are these in word form, re-derived here from #752 and by kernel evaluation."
+    }
+  ],
+  "research_direction": "Implementation-to-specification conformance for leanVM: the Rust prover's bytecode against the pinned leanISA encoding",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+        "title": "leanVM's Rust ISA bytecode: split-table g_pow is g^e for every u32 exponent, and encode is injective when g has order at least 2^32",
+        "authors": [
+          "JspIIV"
+        ],
+        "relationship": "Extended: its injectivity theorem is made unconditional on the pinned field, and its encoder model is proved equal to the pinned instructionSlots on the instruction toInstr op.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research on 2026-12-06 (431997f) and credited as pr-98-0cc7cd886a8b-cb356ca84427."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/103",
+        "title": "leanVM's Rust bytecode check accepts every encoded program, so Program::from never panics, but it also accepts non-encodings",
+        "authors": [
+          "JspIIV"
+        ],
+        "relationship": "Extended: both of its hypotheses are proved on the pinned field, and its model of the stacked bytecode is proved equal to the pinned bytecodeWords of an explicit leanISA program.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research on 2026-12-06 (fc1d993) and credited as pr-103-479ca912806e-e92517d60c53."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/752",
+        "title": "leanVM's executable address index is exact: powIndex sends the lane of g^i to i for every i < 2^kappa, and gLogIn through it is addressIndex? on every address",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Used: its theorem and its lemmas on the order of g and on K.lane supply the field facts #98 and #103 assume.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research on 2026-12-12 (388204b) and credited as pr-752-00174f819dc7-ed509896ae46."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/599",
+        "title": "leanVM Rust verifier's bytecode admission check accepts a word list exactly when it is the imported bytecodeWords of a leanISA program",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Two helper lemmas (flat_get, words_get) are adapted from its artifact. Its theorem is not imported or applied.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research on 2026-12-10 (44b46bd) and credited as pr-599-045a492c11ee-8caa790d17a0."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-12 by reading the limitations of the credited records #98 and #103 (field hypotheses left open) and of #599, #724 and #919 (the Rust encode left out). A search of the merged records and artifacts, the open PR heads and the evidence index found no proof of the hypotheses on the pinned field and no relation between the Rust encoder and instructionSlots. The search is dated (19:50 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-isa-encode-is-instruction-slots.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-isa-encode-is-instruction-slots.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned Policy v7 verifier (image ba418ed1). Dependencies pr-98-0cc7cd886a8b-cb356ca84427, pr-752-00174f819dc7-ed509896ae46, pr-103-479ca912806e-e92517d60c53 (no ancestors). Selected theorem RustIsaEncode.result. A local run of scripts/verify_full_lean.py at protocol 8435d80, with the three accepted artifacts passed as --dependencies, passed all six checkers in 390 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists the three dependencies; rendered statement 23707 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-98-0cc7cd886a8b-cb356ca84427",
+      "use": "Its selected theorem isa_bytecode is applied at M = K, word x = x.lane.toNat and the pinned g; its third clause, with the hypothesis proved here, is item (3). Its definitions Isa.Op, Isa.gPow and Isa.encode appear in the statement.",
+      "importance": "Items (3), (6), (7) and (9) are statements about #98's encoder model; without it there is no Rust-side object to relate to the pinned encoding."
+    },
+    {
+      "id": "pr-752-00174f819dc7-ed509896ae46",
+      "use": "Its selected theorem address_index_exact, at kappa = 32, gives that e -> g^e is injective on u32 exponents, the hypothesis of #98. Its lemmas orderOf_g_eq, lane_inj and gen_ne_zero give item (1) and the non-zero words, a hypothesis of #103.",
+      "importance": "It is the source of the order of g on the pinned field; without it that order would have to be re-proved from the factorization of 2^64 - 1."
+    },
+    {
+      "id": "pr-103-479ca912806e-e92517d60c53",
+      "use": "Its selected theorem bytecode_check is applied at gw e = (g^e).lane.toNat with both hypotheses proved here; this gives items (4) and (5). Its definitions Bc.stack, Bc.valid and Bc.zeroXor appear in the statement; its lemmas slot_stack and slots_stack are used for (8) and (9).",
+      "importance": "Items (4), (5), (8) and (9) are statements about #103's model of Program::from and of the verifier's check."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the open hypotheses, the maps toBc and toInstr, the conformance proofs, the prior-art search and the local six-checker run. The Rust encoder models are JspIIV's, the order of g on the pinned field is acastellana's, two list helpers are adapted from pyggie's #599, and the pinned definitions are by leanEthereum contributors."
+  },
+  "limitations": "The Rust side is the hand transcription of #98 and #103 (JspIIV), not an extraction or a compiled-binary proof; its fidelity is by inspection of their cited lines. This bundle adds no new transcription.\n#98 and #103 cite leanVM d3228718. program.rs and lib.rs of crates/isa are byte-identical there and at the pinned b813e679; in verifier/src/bytecode.rs only `evaluate` changed (checked by diff). #599 is not a dependency: the composition with #599 in the claim's consequences is prose, not Lean.\nItems (7) and (8) need every word of the tuple to be a u64. This only constrains SET's two limbs, which the models keep as unbounded naturals; in Rust they are u64 by type. Items (3), (6) and (9) need u32 operands, as in #98.\ntoInstr and toBc are defined in this bundle and appear in the statement. toInstr sends an offset e to g^e and SET's limbs to E.ofLimbs (K.ofBits c0) (K.ofBits c1); that this is the instruction the Rust `Op` denotes for execution is by inspection of the Rust and Lean field names, not a theorem about the executor.\nItem (8) covers programs of exactly 2^k <= 2^30 instructions, the shape Program::from asserts. Nothing is proved about the compiler, the Fiat-Shamir IV, or how the tables use the slots.\nThe field facts (1) and (2) are known upstream in other forms (see novelty); the words below e = 65 come from kernel evaluation.\nItem (9) is injectivity on the models; it does not say the verifier's check decodes a program."
+}

@@ -1,0 +1,96 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "EIP-8141 native PROOF and EIP-8504 mode-4 are disjoint leanSPHINCS carriers",
+  "claim": "At EIPs master 7188434f, ethereum/EIPs EIPS/eip-8141.md defines a native PROOF frame (mode 3) whose data is key(32) || msg(32) || proof; for leanSPHINCS that is 32 + 32 + 7740 = 7804 bytes. At PR #12672 head 96da3c17, eip-8504.md defines PROOF_FRAME_MODE = 4, whose data is k 96-byte triples with 1 <= k <= 256, i.e. 96 to 24576 bytes. The two leanSPHINCS data languages are disjoint by length: 7804 = 96*81 + 28, 96*81 = 7776 < 7804 < 96*82 = 7872, and no integer k in 1..256 satisfies 96k = 7804. The predicates are also disjoint. The native account of EIP-8141 Example 4 requires HASCLAIM(LEANSPHINCS_VERIFIER, pk, TXPARAM(0x08)); HASCLAIM matches only proof frames and a mode-4 frame is not a PROOF frame, so it never satisfies HASCLAIM. The mode-4 account of PR #28 scans frames with FRAMEPARAM(0x02,i) = 4 and a triple (scheme 31 zero bytes and 0x10, data_hash, pk); a native-only transaction has no mode-4 frame, so that predicate is false. The modes are also not interchangeable for introspection: eip-8141 frame_data exceptionally halts on every PROOF frame, so a mode-4 scanner that copies frame data before testing the mode invalidates the transaction rather than reading it. Therefore an unmodified native account and an unmodified mode-4 account each reject every transaction that uses only the other carrier; each rejects rather than mis-approves, so this is a liveness and interoperability failure, not a soundness failure. Payer accounts inherit the split: a payer that approves on a mode-4 triple cannot approve a native frame, a payer that approves on HASCLAIM is blind to a mode-4 triple, and no payer can reconstruct a triple from a native frame because FRAMEDATACOPY halts on mode 3. Aggregation inherits it too: PR #12672's dependencies(tx) iterates only over frame.mode == 4, so a native mode-3 leanSPHINCS frame contributes zero dependencies, its 7740-byte proof must stay in the transaction, and the EIP-8288 aggregate path cannot replace it. Exact carrier accounting: a native leanSPHINCS transaction contributes 0 dependencies and 7804 calldata bytes; a one-dependency mode-4 transaction contributes 1 dependency and 96 declaration bytes, with its 7740-byte witness beside the transaction. PR #28's P12672-to-M8288 equivalence is therefore carrier-conditional: it holds inside the mode-4 carrier but not between the two carriers that current master and PR #12672 jointly define. Interoperability requires an account to test the mode before reading frame data and then accept HASCLAIM(...) OR a mode-4 triple match, and requires a sponsor to name the carriers it accepts.",
+  "novelty": "No verified-ethereum contribution relates the native PROOF mode to PR #12672's mode-4 carrier. PR #28, the track's credited read-interface edge for P12672 against P12710/P12787, pins EIP-8141 at 2531ce09, which predates PR #12714's merge at 7188434f and states the equivalence only within the mode-4 carrier. PR #59 covers gas, mempool admission and sponsor cost, not predicates. PR #46 proves the mode-4 triple codec and does not mention mode 3. PR #13 binds dependency frames to a leanVM claim inside the mode-4 carrier. PR #19 predates the native mode. New here: the exact length disjointness 7804 mod 96 = 28 with no 96k = 7804; the byte-accounting contrast of 7804 calldata bytes and 0 dependencies against 96 bytes and 1 dependency; the mutual rejection of the two account predicates, including the exceptional-halt hazard of copying a PROOF frame before testing the mode; the payer/sponsor carrier split; and the conclusion that the P12672-to-EIP-8288 upgrade path and PR #28's equivalence are carrier-conditional rather than universal.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/28",
+      "relationship": "The track's credited read-interface note for PR #12672 against PRs #12710 and #12787, pinned to EIP-8141 at 2531ce09, before the native PROOF mode merged at 7188434f. Its P12672-to-M8288 equivalence is correct inside the mode-4 carrier; this note shows it does not extend to the native carrier and supplies the inter-carrier statement PR #28 could not make at its pin. No sentence is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/19",
+      "relationship": "A credited audit in this track that predates EIP-8141 7188434f. It does not analyse native PROOF frames or compare them with PR #12672 mode-4 frames, and no statement is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/59",
+      "relationship": "Open contribution on gas, mempool admission and sponsor cost across EIP-8504 and EIP-8288. It mentions EIP-8141 proof frames only through MAX_VERIFY_GAS; it does not compare account or payer predicates, so this note does not overlap its claims."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/46",
+      "relationship": "Merged formal contribution on the mode-4 triple codec, zero-hash substitution and deduplicate_and_sort. It fixes the mode-4 encoding this note reads but contains no native mode-3 frame and no cross-carrier statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/13",
+      "relationship": "Open formal contribution binding EIP-8288 dependency frames to a leanVM claim, inside the mode-4 and signature-list carrier. A different object from the native PROOF carrier compared here; no claim is reused."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+      "relationship": "Pinned source of the native carrier, at the commit that merged PR #12714. It defines mode 3, the key||msg||proof layout, the PROOF-frame data halt, HASCLAIM and Example 4, and states no relation to PR #12672 mode 4; the observation of disjointness is this note's."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/post-quantum-signatures/pull/133",
+      "relationship": "Our own credited research note on the FORS+C last-tree omission tradeoff. Different track, layer and constraint; it compares signature size against conditional security in SPHINCS-, not frame carriers, and no statement is reused or re-parameterised."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/117",
+      "relationship": "Our own credited research note on EIP-8288 batch QROM capacity. Different track and object, multi-key QROM accounting rather than frame-carrier predicates; the constraints are unrelated and no statement is reused."
+    }
+  ],
+  "research_direction": "Goal 1: carrier compatibility of EIP-8141 native PROOF mode 3 and EIP-8504 mode-4 leanSPHINCS frames",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Read on 2026-12-06 the verified-ethereum config README and AGENTS.md, EIPS/eip-8141.md at master 7188434f (fetched with gh api after the merge of PR #12714), EIPS/eip-8504.md at PR #12672 head 96da3c17 and EIPS/eip-8288.md at PR #12710 head 81146412; compared the mode table, claim layout, frame_data rule, HASCLAIM scope, Example 4, PROOF_FRAME_MODE triples, dependencies(tx) and FRAMEDATACOPY; listed the PRs and read the bodies of 13, 19, 25, 28, 46, 47, 52, 53, 59 and 129 to confirm no PR states the carrier relation; recomputed the byte lengths in Python and modelled both predicates before writing.",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8141.md",
+        "title": "EIP-8141: Frame Transactions (master at PR #12714 merge)",
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "relationship": "Defines PROOF mode 3, claim (verifier, key, msg), data key||msg||proof, frame_data halt on PROOF, HASCLAIM and Example 4.",
+        "priority_evidence": "Commit 7188434f merged PR #12714 on 2025-12-05, before this note; it is current master."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+        "title": "EIP-8504 at PR #12672 head: proof frame mode 4",
+        "authors": [
+          "EIP-8504 authors"
+        ],
+        "relationship": "Defines PROOF_FRAME_MODE = 4, the 96-byte triple, the k bound, limits.execution, FRAMEDATACOPY readability and dependencies(tx).",
+        "priority_evidence": "PR #12672 head 96da3c17 predates this note and is the pinned draft."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/811464127e42fe49a05112fafe351716ed026304/EIPS/eip-8288.md",
+        "title": "EIP-8288 at PR #12710 head: signature list and SIGPARAM",
+        "authors": [
+          "EIP-8288 authors"
+        ],
+        "relationship": "Defines the signature-entry list, SIGPARAM and SIGDATACOPY used in the aggregation half of the claim.",
+        "priority_evidence": "PR #12710 head 81146412 predates this note and is the pinned draft."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/pull/12714",
+        "title": "EIPs PR #12714: add native PROOF frames to EIP-8141",
+        "authors": [
+          "ethereum/EIPs contributors"
+        ],
+        "relationship": "The merge that introduced the native carrier at 7188434f; recorded so the pinned master and its provenance can be checked.",
+        "priority_evidence": "Merged 2025-12-05, before this note; the diff is the source of mode 3."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/eip8141-leansphincs-carriers.md",
+    "reproduce": "Run pnp check research/submissions/eip8141-leansphincs-carriers.json, then save the note's Python block as m.py and run python3 -I m.py. It asserts 32+32+7740 = 7804, that no k in 1..256 has 96k = 7804, that 96*81 = 7776 < 7804 < 96*82 = 7872 and 7804 mod 96 = 28; it models the native HASCLAIM predicate and the mode-4 triple predicate over frame records and shows each accepts its own carrier and rejects the other; and it shows a scheme-prefix key is 0^31 || 0x10, one of 2^256. Expected last line: PASS."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xbbf25562944D25040a21DBa7EA2448867412b48f",
+    "contributions": "Prepared with Claude (Anthropic): the discovery that the native PROOF mode merged after PR #28's pin creates a second leanSPHINCS carrier, the exact length and dependency arithmetic, the mutual-rejection analysis of the two account predicates including the PROOF-frame halt hazard, the payer and aggregation consequences, and the reproduction script. The EIP texts, the mode-4 account model and the credited PR #28 equivalence are prior art by their authors; the inter-carrier statement is new."
+  },
+  "limitations": "Research note, not a Lean formalization. The predicates are transcribed from EIP-8141 lines 904-925 and PR #12672 lines 152-162 and modelled in Python; the universal disjointness is the length arithmetic, not a kernel check. Native PROOF is recent, merged 2025-12-05, and the drafts move, so line numbers hold only at the pinned commits. The length disjointness is exact for leanSPHINCS; for other native claims 64 + p can be a multiple of 96, and only the scheme-prefix condition, one key of 2^256 plus structured proof blocks, bounds that overlap, so semantic non-interoperability for every claim is not proved. The note does not model gas, mempool admission or APPROVE_PAYMENT accounting, which PR #59 covers, and it does not claim a consensus bug: each account rejects rather than mis-approves, so the finding is lost liveness and lost aggregation coverage. The mode-4 account is PR #28's model account; deployed accounts may implement both checks, which is the recommended fix."
+}

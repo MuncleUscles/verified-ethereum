@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8479 leaf/inner tags: one shared tag keeps Merkle inputs apart from the other Keccak inputs iff it is not 0x16; with EIP-8521 sizes, which tag pairs do",
+  "claim": "For the leaf/inner separators the EF review of EIP-8479 asked for (EIPs PR #12604, draft 6884a13b), modelled as four-byte tags tL 00 00 00 and tI 00 00 00 like the existing prefixes, every pair of modelled Keccak-256 inputs involving a tagged leaf (2048-byte cell) or tagged inner node is disjoint iff tI ≠ 0x16 (fixed_tagged_iff): one shared tag other than 0x16 suffices, because a tagged inner node is 68 B, the length of the 0x16 data_hash input. Untagged, the five input kinds modelled here (leaf, inner node, binding, challenge seed, data_hash) are pairwise disjoint (fixed_disjoint). No property of Keccak is used and nothing is claimed about binding. Both are conjuncts of the selected statement PeerDasPreimages.result, which also covers EIP-8521's sizes and encodings. Byte formats under EIP-8479: inner node left ‖ right (64 B); binding and seed inputs 0x14000000 or 0x15000000 ‖ uint64_le(n) ‖ roots (12+32n B); data_hash input 0x16000000 ‖ binding ‖ challenges (68 B). EIP-8521 (Variable-Size Blobs, PR #12720 at bed4c360) reuses this tree and these prefixes with cells of 2^(4+k) B, k = 0..9, and encodes commitment lists as uint64_le(n) ‖ (root ‖ uint64_le(len))*. Under EIP-8521 the selected statement further proves: (1) for every size, a leaf is never a binding or seed input (12+40n B), a data_hash input or a versioned-hash input (root ‖ uint64_le(len), 40 B), and leaf vs inner node is disjoint iff k ≠ 2: at 8192-byte blobs a 64-byte cell can be byte-for-byte an inner-node input. (2) Under EIP-8521 as written, where a proof batch may combine transactions under one challenge pair (L142) and so hashes lists of several entries, every pair involving a tagged leaf or inner node is disjoint at all ten sizes iff tL ≠ tI, tI ≠ 0x16, tL ≠ 0x16, tL ≠ 0x14 and tL ≠ 0x15 (anyList_tagged_iff); a tagged 128-byte cell is as long as a three-entry binding or seed input. (3) If only one-commitment lists were hashed (one blob per transaction, L168), the condition is tL ≠ tI, tI ≠ 0x16 and tL ≠ 0x16 (tx_tagged_iff). (4) The ten sizes are exactly those admitted by EIP-8521's is_valid_blob_byte_length. Definitions are transcribed with line citations. The 8192-byte coincidence is not a binding break: depth is fixed at 7, so any root clash still needs a Keccak collision. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The EF review of EIP-8479 asked for leaf/inner domain separation (b-wagn, EIPs #12604 r4736335324); the author asked whether one separator or two is needed (r4736988216); no bytes were chosen. Credited verified-ethereum #50 (separated, merkleBytes) separates only EIP-8479's challenge-seed input from 64- and 2048-byte Merkle inputs and from the binding and public inputs, untagged and at the fixed size. This result covers every pair of inputs, models EIP-8521's length-bound encoding and sizes, locates the one size where untagged leaves and inner nodes coincide (8192-byte blobs), and gives exact if-and-only-if conditions on the new tags, including the constraint that a four-byte inner tag must not be 0x16 (both inputs are then 68 bytes). It answers the author's question: one tag suffices for EIP-8479 alone; with EIP-8521 two distinct tags are needed, the inner tag not 0x16 and the leaf tag outside 0x14 to 0x16 while batches combine transactions. Of the track's newest credited PeerDAS records, pr-35 bounds the 32-byte seeds that pass the guest checks and pr-51 proves the byte-exact systematic encoding; neither compares hash inputs, and #71, #73 and #74 (point values, opening and repair costs) do not either. None of them is used here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/50",
+      "relationship": "Credited adaptive challenge soundness for the EIP-8479 guest. Its lemmas separated and merkleBytes prove the seed input (12+32n B, prefix 0x15) is disjoint from 64- and 2048-byte Merkle inputs and from the binding and public inputs, at the fixed size and untagged; it has no leaf/inner tags. This result covers all other pairs, EIP-8521's encodings and sizes, and gives the exact condition on four-byte leaf/inner tags: tI ≠ 0x16 for EIP-8479 alone; tL ≠ tI, tI ≠ 0x16 and tL outside 0x14 to 0x16 under EIP-8521 as written (batches combine transactions)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/24",
+      "relationship": "Credited guest-to-cell opening; defines the 0x14/0x15/0x16 tagged inputs and the EIP-shaped Merkle path (up with i % 2, auth, authentic, signedOpening). Binding of the fixed-depth tree is proved there and is not re-proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/13",
+      "relationship": "Credited Keccak column opening: path generation, completeness and a collision reduction for the nine blueprint sizes, including 64-byte cells. Binding of the fixed-depth tree therefore already holds at the 8192-byte size; the coincidence found here concerns separation of hash inputs, which random-oracle style arguments use, not binding."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12604#discussion_r4736335324",
+      "relationship": "The EF review comment asking for Merkle domain separation, with the author's question (r4736988216) and the reviewer's 'one for leaves, one for inner' (r4737516270). The tags are parameters here because no bytes have been chosen."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/6884a13b7afebc2fab68d6354964f06df53b80f4/EIPS/eip-8479.md",
+      "relationship": "Specification transcribed: constants L66-72, prefixes L100, uint64_le L92-93, compute_blob_merkle_root L103-113, binding L159-174, challenge seed L205-213, encode_rs_challenges L196-203, data_hash L350, compute_root_from_path L544-556."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/bed4c36026dabc30fb165b3a6f26be0afd7a5512/EIPS/eip-8521.md",
+      "relationship": "EIP-8521 reuses the EIP-8479 tree, prefixes and depth (L28, L43, L80) with sizes from its predicate (L38-60), length-bound commitments and encoding (L87-112), the root ‖ uint64_le(len) versioned-hash input (L117-123) and one commitment per transaction (L168)."
+    }
+  ],
+  "research_direction": "IV-C: concrete EIP-8479 review items (leaf/inner domain separation and preimage families)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/6884a13b7afebc2fab68d6354964f06df53b80f4/EIPS/eip-8479.md",
+        "title": "EIP-8479: Post-Quantum PeerDAS (draft at 6884a13b)",
+        "authors": [
+          "frisitano"
+        ],
+        "relationship": "Source of every preimage definition, transcribed with line citations in the artifact.",
+        "priority_evidence": "Draft head 6884a13b of ethereum/EIPs PR #12604 (2026-11-30)."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/bed4c36026dabc30fb165b3a6f26be0afd7a5512/EIPS/eip-8521.md",
+        "title": "EIP-8521: Variable-Size Blobs (draft at bed4c360)",
+        "authors": [
+          "frisitano"
+        ],
+        "relationship": "Source of the ten permitted sizes, the length-bound commitment encoding used by the binding and seed inputs, the versioned-hash input and the one-commitment transaction rule.",
+        "priority_evidence": "Draft head bed4c360 of ethereum/EIPs PR #12720."
+      },
+      {
+        "reference": "https://github.com/ethereum/EIPs/pull/12604#discussion_r4737516270",
+        "title": "EIP-8479 review thread on Merkle domain separation",
+        "authors": [
+          "b-wagn",
+          "frisitano"
+        ],
+        "relationship": "Source of the question answered: one separator or one for leaves and one for inner nodes.",
+        "priority_evidence": "Review comments of 2026-11-30, after the draft head; no separator bytes were chosen."
+      }
+    ],
+    "discovery_basis": "The per-size characterisations (varTagged_iff, fixed_tagged_iff), the 8192-byte leaf/inner coincidence, the 0x16 constraint and the 0x14/0x15 constraint for multi-entry lists were formulated and proved for this contribution."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8479-merkle-preimage-separation.json",
+    "reproduce": "Run pnp check research/submissions/eip8479-merkle-preimage-separation.json --lean (Policy v6: Lean 4.36.0, Mathlib fc4f59e5), or pnp preflight on the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb922EF713Eb02f449765Ef7fAc969AF8bB9E32F4",
+    "contributions": "acastellana, with Claude Opus 5.5. EIP-8479 and EIP-8521 texts: their authors; review question: b-wagn (EIPs #12604)."
+  },
+  "limitations": "A statement about hash inputs only: no Keccak property, no collision or random-oracle bound, and no binding claim. In particular the 8192-byte leaf/inner coincidence is not a binding break (fixed depth 7; binding is credited in pq-evm-blueprints #13 and verified-ethereum #24). EIP-8521 is a separate draft that reuses EIP-8479's tree; it is taken at bed4c360 and may change. The leaf and inner tags are in neither text; they are modelled as four-byte strings t 00 00 00 like the existing prefixes, and other shapes (one byte, as in RFC 6962) need their own check. is_power_of_two is read as 'equals 2^m'. Digests are fixed 32-byte vectors and cells have exactly the size-index length, as both EIPs require decoders to enforce. Cross-profile comparisons (fixed-profile inputs against variable-profile inputs) and Keccak uses outside these inputs (for example EIP-8288 aggregation) are not covered. The versioned-hash truncation of EIP-8479 and the sqrt(Q·eps) loss are not addressed."
+}

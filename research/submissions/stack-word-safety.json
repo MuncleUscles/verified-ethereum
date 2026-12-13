@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's stacking arithmetic stays in u64: sizes at most 36, shifts below 64, every sum below 2^44",
+  "claim": "Lean theorems for leanVM at commit b813e679 (the commit this track pins), Mathlib only, no dependency. `layout_stack_safe` (headline): for every announcement the `require` of `build_layout` (layout.rs L613-660) accepts, that is log_memory in [1, 30], every table_rows entry at most 2^30 and the bytecode's log in [4, 34], the column sizes of `column_kappas` (L554-567; the five framework columns, then the six tables of widths 13, 13, 7, 14, 14, 92) number 158 and are at most 36 (q_keccak's h + 6 being the largest); for whichever columns `stacked_blocks` picks and in whichever order `stack_offsets` takes them every shift exponent `1 << size` is below 64, the blocks sum below 2^44, every value `total` takes in `stack_offsets` (multilinear.rs L137-142) and the `placed` sum of `stack` (layout.rs L587) is below 2^64, `log2_ceil` of the total is at most 64, the stack's log `max(16, ...)` is in [16, 64], and `stack_log - INITIAL_FOLDING_FACTOR` neither underflows nor reaches 64. `bus_side_safe`: the same for a bus side, the framework blocks [0, log_memory, log_bytecode] and any fewer than 2^33 table blocks of height at most 30 (bus.rs L82-112), taken in any sub-order, which covers push, pull and the count side. `qkeccak_placement_safe`: `offsets[QKECCAK] + (slot << kappa)` in `build_layout`'s placement stays below 2^64 for slot < 64 and kappa <= 30. Supporting lemmas: `log2Ceil_le_30`, `log2Ceil_fifty` (slot_bits is 6), `runningTotals_lt`, `blockSum_*`. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "Incremental over accepted work, and it says so. The side condition is stated but unproved in merged records: pr-492's limitations read 'for sizes that pass the require, every shift is below 64 bits and every sum below 2^64 (by inspection: sizes are at most 36, in 158 columns)', and its build_layout docstring leaves it out of the model; pr-118 and pr-446 model usize and u64 as naturals and note the u64 overflow of the running total is not modelled, relying on the crate's unit test `stack_offsets_fit_at_size_limits` (layout.rs L669), which checks one worst case, the limits. This record proves the universal statement: for every admissible announcement and every order, derived from the sizes' monotone bounds rather than a single run, with the numbers 36, 158 and the 2^44 bound as theorems and the Rust test's worst case (sum 237,296,943,104) as a check that the bound is not vacuous. Checked on 2026-12-12 by listing the title, body and changed files of all 343 open and 472 merged PRs on verified-ethereum and searching the Lean sources of 703 open and merged artifacts for stackOffsets, stack_offsets, columnKappas and overflow vocabulary: none proves it. Merged pr-857 (committed_lanes below stackLog 6) and pr-492 note that the call in build_layout has stack_log >= 16; that is stated there, here it is proved, with the upper bound (stack_log - 6 below 64) the shift needs. pr-857's divergence of the isolated function below 6 is not claimed here. Open pr-130 states 'the u64 range is not tracked'; pr-240 is a research note on the 2^30 ceiling; neither proves this.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/multilinear.rs",
+      "relationship": "log2_ceil (L61-63) and stack_offsets (L133-144) transcribed; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+      "relationship": "table_log_heights, column_kappas, stack, committed_lanes, build_layout, the constants and widths, and the unit test stack_offsets_fit_at_size_limits, whose single worst case this generalizes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/bus.rs",
+      "relationship": "framework_log_rows, bus_block_sizes and bus_layout, the three bus callers of stack_offsets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/492",
+      "relationship": "Merged. States the u64 fact by inspection only (limitations, docstring); this record proves it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/118",
+      "relationship": "Merged. Alignment and disjointness of stack_offsets; leaves u64 overflow to the Rust test."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/446",
+      "relationship": "Merged. verify_bus_balance with usize and u64 as naturals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/857",
+      "relationship": "Merged. committedLanes below stackLog 6 against Rust's underflow; it and pr-492 note stack_log >= 16 at the call in build_layout, which is proved here (with the upper bound) rather than noted."
+    }
+  ],
+  "research_direction": "Integer-range side conditions of leanVM's Rust verifier that conformance proofs leave to inspection: stacking arithmetic first",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs",
+        "title": "leanVM verifier layout.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The arithmetic proved safe; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission; read on 2026-12-12."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/multilinear.rs",
+        "title": "leanVM verifier multilinear.rs (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "log2_ceil and stack_offsets transcribed.",
+        "priority_evidence": "Same pinned commit; read on 2026-12-12."
+      }
+    ],
+    "discovery_basis": "Found by reading merged pr-492 and pr-118: both list u64 overflow as outside the model, and pr-492 gives the figures (36, 158) by inspection. Searched all open and merged PR titles, bodies, changed files and the Lean sources of 703 artifacts on 2026-12-12 for a proof of it; none. The block counts of a bus side are bounded by a hypothesis (fewer than 2^33), not counted from tables()."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/stack-word-safety.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/stack-word-safety.json --lean. Axioms: propext, Classical.choice, Quot.sound. Locally: lake env lean on the artifact source, Lean 4.36.0 and Mathlib fc4f59e5."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC0b375B75eAc118b2743D3Edc944Cd73dC39eE43",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "unspecified",
+      "harness": "arc-studio"
+    },
+    "contributions": "Target selection, overlap search, transcription, statement and Lean proof written by an AI agent working for the wallet owner; compiled locally with Lean 4.36.0 and Mathlib fc4f59e5, axioms checked. The Rust is upstream's."
+  },
+  "limitations": "Hand transcription of log2_ceil, table_log_heights, column_kappas and the widths; fidelity is by inspection of the cited lines, and the sizes come from the value of the constants (widths 13, 13, 7, 14, 14, 92; five framework columns; ROUNDS 24, KECCAK_DEPTH 12, STATE_LANES 25). The Rust list tables() and its flush builders are not transcribed: the number of blocks on a bus side is a hypothesis (fewer than 2^33), which holds by a wide margin (a push and a pull per Flushes::pair, 28 at most for KECCAK, a handful for each other table; the count side has one block per cnt column), not a proved count. stacked_blocks and the sort order of stack_offsets are not modelled: the bounds hold for any sub-order of the columns, which includes the Rust one. usize and u64 are natural numbers, so the theorems are the absence of wrap-around, not a model of wrapping; they do not cover the panicking indexing table_log_heights[OP_KECCAK] when fewer than six row counts are passed (pr-492 covers it), the committed_lanes defect in isolation (merged pr-857) or any later use of the offsets. This does not address the verifier's soundness."
+}

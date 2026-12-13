@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verifier keccak_f and keccak_hash equal the imported keccakF1600 and keccak256; the keccak256 crate's sponge equals keccak256With",
+  "claim": "One Lean theorem, Kh.result, for leanVM at commit b813e679 (the commit this track pins), with `import Statement.Keccak`, no dependency and no hypothesis. A line-cited hand transcription of the Rust verifier's Keccak (crates/verifier/src/hash.rs) is proved equal to upstream's Lean definitions (formal/Statement/Keccak.lean), imported unchanged:\n1. keccak_f (L49-68, with its tables L10-48) equals keccakF1600 on every state of 25 lanes.\n2. keccak_hash (L78-96, with xor_block L70-74) returns digestBytes (keccak256 data) for every byte list data.\n3. The keccak256 crate's sponge (crates/keccak256/src/lib.rs: hash, hash_pair and their helpers), with the crate's permutation as a parameter f: hash f data is digestBytes of keccak256With over f, and hash_pair f left right the same on left ++ right, for every f.\n4. The Rust tables are upstream's: KECCAK_RC = keccakRC, KECCAK_RHO = keccakRho, entry i of KECCAK_PI is keccakPi i for i < 25; and rotate_left x n = Keccak.rot x n for n < 64.\n\nUse in the verifier: keccak_f is the permutation of the transcript's sponge (transcript.rs L41, L56); keccak_hash hashes every Merkle node and leaf (merkle.rs L10, L14) and gives the Fiat-Shamir IV (bytecode.rs L46). These are under the track's items \"transcript\" and \"pruned Merkle openings\". The credited results on the Rust verifier hold for an arbitrary permutation π and take as an unproved convention that keccak_f is π and keccak_hash is Keccak-256 over π (pr-366, pr-370, and pr-519, which rests on them). Items 1 and 2 prove that convention for the code the verifier runs, at π = keccakF1600.",
+  "novelty": "New in this bundle:\n1. Item 2: no credited or open result relates keccak_hash to a Lean Keccak-256, at this commit or the previously pinned d3228718.\n2. Item 1 against the imported keccakF1600, with the three constant tables proved equal (item 4), not assumed.\n3. Item 3: the crate's sponge against the imported keccak256With.\n4. Finding, proved: rotate_left equals upstream's Keccak.rot for counts below 64, which covers the tables. Observed by evaluation, not proved: they differ from 65 on.\n\nNot new: hash.rs is unchanged since d3228718. For that commit, with definitions copied, credited pr-146 proves the crate's lanes.rs permute, different code, equal to keccakF1600; open, unclaimed #304 treats this keccak_f with the tables taken from the specification; open #113 and credited pr-108, pr-111, pr-114 relate Rust sponges to each other. Nothing is reused.\n\nFor later work: a bundle depending on this one can instantiate π in the verifier results at keccakF1600 and drop their convention; item 3 serves the prover's Merkle results (pr-545, pr-563) likewise once the crate's permutation is proved.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/hash.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: hash.rs L10-48 (tables), L49-68 (keccak_f), L70-74 (xor_block), L78-96 (keccak_hash); crates/keccak256/src/lib.rs L114-119 (absorb), L123-125 (block_of), L129-136 (final_block), L140-146 (digest_of), L231-233 (hash), L236-241 (hash_pair), L258-266 (hash_from_state)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean",
+      "relationship": "The specification, imported: L22-36 (keccakRC, keccakRho, keccakPi), L54-82 (Keccak.rot, linear, round, keccakF1600), L105-138 (littleEndianLane, absorbBlockWith, padBlock, absorbWith, keccak256With, keccak256), L142-145 (wordBytes, digestBytes). Upstream's Statement/Fast/Keccak.lean restates these definitions in Lean for compilation; it transcribes no Rust and is not used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/146",
+      "relationship": "Credited pr-146 (another account), commit d3228718, definitions copied: the keccak256 crate's lanes.rs permute equals keccakF1600. A different file and algorithm from hash.rs keccak_f; no sponge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/304",
+      "relationship": "Open, unclaimed (another account), commit d3228718, definitions copied: hash.rs keccak_f equals keccakF1600 lane by lane, with the constant tables taken from the specification. Here the import is used, the tables are proved, and keccak_hash is added."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/113",
+      "relationship": "Open (another account), d3228718: the verifier's keccak_hash equals the crate's hash, Rust against Rust with the permutation abstract. Credited pr-108, pr-111 and pr-114 of the same account: the crate's zero-prefix state, streaming Hasher and permutation count, also Rust against Rust."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/366",
+      "relationship": "My credited pr-366 (Transcript::merkle equals the imported openWith) and pr-370 (the transcript API under run) state the convention that items 1 and 2 prove; my credited pr-519 (verify_execution) rests on them. My credited pr-545 and pr-563 assume the crate's hash is keccak256With over the same permutation, which item 3 proves for the sponge. None is a dependency."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the hash under the Rust verifier's transcript and Merkle openings against Statement.Keccak.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/hash.rs",
+        "title": "leanVM verifier and keccak256 crate (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand, with line citations; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Keccak.lean",
+        "title": "leanVM Keccak specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #596 and of the credited records, 2026-12-10."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-verifier-keccak-f-and-keccak-hash-equal-imported-keccak256.json",
+    "reproduce": "pnp check research/submissions/rust-verifier-keccak-f-and-keccak-hash-equal-imported-keccak256.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and a Claude Opus subagent. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nModelling choices. A byte slice or array is a byte list, [u64; 25] a vector, usize and u32 natural numbers. u64::rotate_left, from_le_bytes and to_le_bytes are modelled by their defining formulas. Index panics are not modelled: an index is a read with default zero; every index is below the fixed array length, by inspection. Loops over rows of five lanes are written over the lane index i, with row i / 5 and column i % 5.\n\nItem 3 does not cover the crate's permutation (lanes.rs, the AVX-512 code), its Hasher or its batched forms; final_block's assertion, which holds at its one call, is not modelled.\n\nThe bundle is not composed with the verifier results named in claim; a later bundle has to instantiate them."
+}

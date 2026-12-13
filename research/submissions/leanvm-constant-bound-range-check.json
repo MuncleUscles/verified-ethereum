@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove soundness and exact memory completeness of leanVM constant-bound range checks",
+  "claim": "For every multiplicative monoid, generator of order 2^64-1, constant bound 1 <= k <= 2^30, announced memory height h <= 30 and arbitrary words x and y, the two bounded-address membership constraints and the intermediate write-once multiplication constraint emitted by lower_assert_lt/range_check hold exactly when x = g^e for some e < k, y = g^(k-1-e), and max(e,k-1-e)+1 <= 2^h. Thus every successful check pins the complement uniquely and rejects all out-of-range canonical input exponents for every permitted announced memory size. The same selected theorem proves that all inputs e < k have valid address and complement witnesses at a single memory height exactly when k <= 2^h. Supporting lemmas prove no modular wraparound, uniqueness of the complement exponent, and the precise minimum cell count for each input.",
+  "novelty": "On 2026-12-12 searched all-state verified-ethereum PRs for lower_assert_lt, range_check, complement plus exponent, and lower.rs, and searched the research branch for the function names and three-cycle/instruction range checks. No existing submission formalizes this gadget. Same-file PR #199 proves ABI frame slot nonaliasing; #443 proves native ISA Copy substitutions using SET and MUL. PR #98 proves g_pow table evaluation and encoding injectivity. Those results neither establish the two-DEREF range predicate nor characterize the complement's honest-memory requirement. The source specification already supplies the informal soundness argument; this contribution is its quantified Lean proof together with the exact per-input and uniform completeness thresholds.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lower.rs#L929-L1004",
+      "relationship": "Rust constant-bound validation, bound_cell and the DEREF/Solve/DEREF sequence whose algebraic constraints are characterized."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/doc/leanvm/body/09-isa-programming.tex#L43-L53",
+      "relationship": "Existing informal three-cycle proof, attributed to leanEthereum. Its soundness argument is formalized here, with a necessary and sufficient honest-memory threshold."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Parameters/Generator.lean#L94-L111",
+      "relationship": "Native orderOf_g certificate establishes the generator-order premise used by the parametric theorem. This bundle does not reprove or import that certificate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/98",
+      "relationship": "Prior split-table exponentiation and instruction encoding refinement. No proof term or artifact is reused; range-check constraints and completeness are different obligations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/199",
+      "relationship": "Same compiler file, separate ABI frame-layout routine. It does not address range_check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/443",
+      "relationship": "Existing ISA Copy-substitution preservation theorem. It does not prove this range predicate or its memory requirement."
+    }
+  ],
+  "research_direction": "leanVM zkDSL compiler conformance, constant-bound exponent range-check soundness and honest-memory completeness.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/lower.rs#L929-L1004",
+        "title": "Pinned leanVM range-check compiler lowering",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "The supported constant-bound interval and the three emitted constraints are transcribed from this routine.",
+        "priority_evidence": "Fixed track library commit b813e679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/doc/leanvm/body/09-isa-programming.tex#L43-L53",
+        "title": "leanVM ISA programming, range checks",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines the bounded address witnesses and write-once product equality being formalized.",
+        "priority_evidence": "Same pinned source tree as the implementation."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/layout.rs#L83-L90",
+        "title": "Verifier memory-height cap",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "MAX_LOG_MEMORY = 30 supplies the universal announced-memory bound.",
+        "priority_evidence": "Same pinned source tree as the implementation."
+      }
+    ],
+    "discovery_basis": "Read the pinned lowering and programming specification, separated soundness for any capped memory from honest completeness, identified the complement as the missing capacity obligation, and proved the exact equivalence with Mathlib power injectivity below orderOf."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-constant-bound-range-check.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-constant-bound-range-check.json --lean with the current pinned Policy v7 tools. The selected theorem is CompilerRangeCheck.constant_bound_correct. Native Lean 4.36.0 at trust zero with warnings as errors checks the source and four arithmetic boundary examples."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC5Dcc18f5b320CBc9873c01Ba3df2876690D002C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "JspIIV contributes the constraint-level statement, proof declarations, capacity characterization, boundary checks, source comparison and submission. The Rust gadget and its informal soundness argument are attributed to leanEthereum/leanVM; Mathlib supplies generic power injectivity and arithmetic lemmas."
+  },
+  "limitations": "This proves the algebraic constraints of the constant-bound gadget, assuming each DEREF supplies a bounded address witness and the write-once MUL supplies its product equality. It does not establish memory-bus soundness, write-once enforcement, compiler instruction emission or runner back-solving over full machine executions. The carrier is an abstract multiplicative monoid; orderOf g = 2^64-1 is an explicit premise, matching the cited native certificate but not instantiated to GF(2^64) within this bundle. Memory capacity counts indexable cells and does not prove allocation or initialization of every other cell used by the enclosing program. Runtime-bound expression lowering, constant-cell caching, fresh-cell aliasing and the verifier's minimum permitted memory height are outside the theorem. The four small arithmetic examples illustrate the capacity formula and are not execution tests of the Rust routine."
+}

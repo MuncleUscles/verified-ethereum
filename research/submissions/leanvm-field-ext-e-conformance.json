@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust K and E = GF(2^128) arithmetic (field.rs): conformance of K::square/inv and E::add/mul/mul_k/square/frobenius/inv modulo clmul",
+  "claim": "Checked refinement of leanVM's Rust extension field E = K[y]/(y^2 + x*y + 1) and concrete base-field K::square/K::inv in crates/verifier/src/field.rs (L31-195, commit d3228718), modulo modelling clmul as exact 64x64 carry-less polynomial product cMul 64, composing directly with credited pr-165 (LeanVmKInv.kInv_eq_inv). Over any fields K, E with CharP K 2, Nat.card K = 2^64, ring hom f : K -> E (f 1 = 1, additive, multiplicative), xK^64+xK^4+xK^3+xK+1 = 0, yE^2+f(xK)*yE+1 = 0, and yE not in range(f), LeanVmExtE.rust_ext_field_conformance proves 8 clauses for canonical 64-bit limbs (p2 a := a < 2^64) and pairs (Ok (c0,c1) := p2 c0 and p2 c1): (1) concrete K::inv (rKInv, L69-86) = (e64 xK a)^-1 via pr-165's Itoh-Tsujii chain; (2) K::square (rKSq, L64-66) = (e64 xK a)*(e64 xK a); (3) Add for E (rAdd, L166-171); (4) Karatsuba Mul for E (rMul, L179-188), with two-fold spill reduction rRed (L42-48) and non-overflow p1 < 2^127 => (p1 << 1) < 2^128 proved internally; (5) Mul<K> for E (rMulK, L190-195) = Enc f xK yE a * Enc f xK yE (k,0); (6) E::square (rSq, L129-133), with 6-stage spread mask invariant rSpr (L31-39) and u128 non-overflow of s1 << 1 proved internally; (7) E::frobenius (rFrob, L136-138) using times_x (rTX, L116-118) = (Enc f xK yE a)^(2^64); (8) E::inv (rInv, L153-157): e64 xK (rMul a (rFrob a)).2 = 0 and Enc f xK yE (rInv a) = (Enc f xK yE a)^-1 (0 -> 0).",
+  "novelty": "Closes the entire extension-field arithmetic layer of crates/verifier/src/field.rs (E::add, Karatsuba E::mul, Mul<K>, E::square, E::frobenius, E::inv) plus concrete bit-level K::square and K::inv in one unified theorem composing directly with credited pr-165 (authored independently). Credited pr-165 proves only K::inv on an abstract 2^64-element field and explicitly excludes E::inv and K::square/spread; open PR #137 proves base-field clmul_low/clmul/reduce (rRed overlaps #137 and is re-proved solely as an internal prerequisite) and excludes E, spread/square, and inversion; merged PR #97 covers Scaled::new/mul only. Main new proofs: 6-stage spread interleaving, u128 non-overflow of p1<<1 and s1<<1, Frobenius a^(2^64) via root counting and times_x, concrete lifting of pr-165 to rKInv, and vanishing norm c1-evaluation in E::inv.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+      "relationship": "Pinned Rust source (L31-195) transcribed and proved modulo clmul: spread L31-39, reduce L42-48, base_mul L50-52, K::square L64-66, K::inv L69-86, times_x L116-118, E::square L129-133, E::frobenius L136-138, E::inv L153-157, Add/Mul/Mul<K> for E L166-195."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/165",
+      "relationship": "Credited dependency (pr-165) supplying LeanVmKInv.kInv_eq_inv and sq on an abstract 2^64-element field; excludes K::square/spread, concrete u64 K::inv, and all E ops."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/137",
+      "relationship": "Open PR verifying clmul_low/clmul/reduce; rRed overlaps #137 as an internal lemma only. PR #137 excludes spread/square, inversion, and E."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/97",
+      "relationship": "Merged PR targeting Scaled::new/mul; disjoint from K::square, K::inv, E::add, Karatsuba E::mul, Mul<K>, E::square, E::frobenius, and E::inv."
+    }
+  ],
+  "research_direction": "Conformance of leanVM Rust GF(2^64) and GF(2^128) field arithmetic in field.rs",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/verifier/src/field.rs",
+        "title": "leanVM Rust verifier field.rs at commit d3228718",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Exact Rust definitions (L31-195) transcribed and verified modulo clmul.",
+        "priority_evidence": "Committed upstream at d3228718 prior to this formalization; audited 2026-12-06."
+      }
+    ],
+    "discovery_basis": "Audited crates/verifier/src/field.rs (d3228718) against credited and open verified-ethereum PRs; concrete K::square/K::inv and all E arithmetic (add, Karatsuba mul, Mul<K>, square, frobenius, inv, spread, times_x) were unverified."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-field-ext-e-conformance.json",
+    "reproduce": "pnp check research/submissions/leanvm-field-ext-e-conformance.json --lean (Policy v6, Lean 4.36.0, standard axioms only)."
+  },
+  "dependencies": [
+    {
+      "id": "pr-165-c71e9f00511b-d0b61c2d32d1",
+      "use": "Uses LeanVmKInv.kInv_eq_inv (via kInvB) and sq (via L5) in L6 to prove concrete bit-level rKInv equals field inversion in K, and composes L6 into M6 for E::inv.",
+      "importance": "Discharges concrete K::inv conformance and E::inv norm inversion by linking pr-165's abstract Itoh-Tsujii schedule to concrete u64 spread/reduce/carry-less multiplication."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x2c6Cc0c3880Fd0b69ABC0BeED3D25b69709B1866",
+    "contributions": "Target audit, line-by-line Rust transcription of field.rs L31-195 modulo clmul, Lean 4.36.0 proofs composing pr-165, and local 6-checker Docker verification."
+  },
+  "limitations": "Hand-transcribed from crates/verifier/src/field.rs (L31-195, d3228718) into Lean Nat/bit ops (fidelity by inspection, not compiler extraction). 64x64 clmul is modelled by exact carry-less product cMul 64 rather than clmul_low (open PR #137); rRed overlaps #137 as an internal prerequisite only. No concrete in-bundle instantiation of the GF(2^64)->GF(2^128) field tower hypotheses or e64/Enc injectivity (following from irreducibility of x^64+x^4+x^3+x+1) is proved in-bundle, so E::inv proves e64 xK norm.2 = 0 in K rather than raw Nat norm.2 = 0. The leading And.right wrapper in rust_ext_field_conformance lets proof-reference DFS reach kInvB within its bounded WHNF budget; kInvB is substantively used in both L6 (K::inv) and M6 (E::inv). Scaled (merged PR #97) and E::pow are excluded."
+}

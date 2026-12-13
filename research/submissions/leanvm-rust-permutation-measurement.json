@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "research-note",
+  "title": "Production Rust Keccak-f counts of the pinned leanVM verifier match the credited PR #34 and PR #60 formulas on 32 real proofs, with three measured differences",
+  "claim": "Measurement note, not a proof. Credited PR #34 counts Keccak-f[1600] calls of the Lean verifyWith (seed, transcript C, Merkle M) and leaves production Rust conformance separate; credited PR #60 counts wire-unpruning calls P = S + d*(2+floor(8w/136)) - 1 with no Rust refinement. With a 42-line counting patch to leanVM@d3228718 crates/verifier (verifier logic unchanged, cargo test -p verifier passes), 32 deterministic proofs from the stable prover (Fibonacci n=10^3..10^6 and Keccak chains k=8..4096, log_inv_rate 1-4) were verified by verify_execution and round-tripped through Proof::to_bytes/from_bytes. In every accepting run the Rust counts equal PR #34's transcript formula (evaluated verbatim on the logged absorb/sample/grind sequence), PR #34's Merkle sum q*(floor(8w/136)+1+h), and PR #60's unpruning formula, with seed = 1; line citations explain why (Sponge::absorb/sample/absorb_nonce, Transcript::merkle, MerklePath::root, read_phase). Three differences from the pi-interface accounting are measured: (1) Rust hashes the Fiat-Shamir IV once in Bytecode::new (31 to 7,711 calls per program), not per verification; (2) build_layout -> tables() runs one extra keccak_f on the zero state for the Keccak padding row, which Lean computes with a direct keccakF1600 outside pi, so Rust verify costs 1 + C + M + 1 in all 32 runs; (3) on the bytes path the decoder already computes every node and root (P calls) and verify recomputes every opening path (M calls), which is 74-90% of the verifier's own calls and 48-61% of bytes-to-verdict calls. Rejected runs stop early and follow neither formula.",
+  "novelty": "Both credited permutation-count notes (PR #34, PR #60) are about the Lean model and explicitly leave the Rust implementation open. The credited Rust refinements (sponge PR #76, transcript reads PR #133, wire read PR #141, Merkle commitment PR #112) prove equal outputs and states step by step with an abstract hash, not call counts of verify_execution or from_bytes. No record or open PR instruments or executes the production verifier on real proofs. This note supplies that execution-level cross-check on 32 proofs and three concrete cost differences (IV placement, the extra tables() permutation outside pi, duplicated Merkle hashing on the bytes path), with numbers.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/34 (credited: Count permutation calls in the pinned leanVM verifier)",
+      "relationship": "Source of the transcript and Merkle formulas checked here; its stated open item, production Rust conformance, is what this note measures."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/60 (credited: Exact Keccak permutation budget for leanVM wire unpruning)",
+      "relationship": "Source of the unpruning formula and count_tree used verbatim; its note disclaims any Rust refinement, which this note measures."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/76 (credited: rust-sponge-refinement) and https://github.com/MuncleUscles/verified-ethereum/pull/133 (credited: transcript-call-refinement)",
+      "relationship": "Prove the Rust sponge and stream-reading calls step-equivalent to Transcript.lean with one permutation on both sides; they explain why the transcript counts agree but do not count verify_execution's calls (PR 133 lists that as a limit)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/141 (credited: Rust wire read equals Lean read plus unpruning) and https://github.com/MuncleUscles/verified-ethereum/pull/112 (credited: PCS Merkle commitment refinement)",
+      "relationship": "Output-level refinements of from_bytes and MerklePath::root for a pure hash; this note adds measured call counts and the duplicated-hashing observation, and cites PR 112 as the binding argument a root-returning decoder would need."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080 crates/verifier (transcript.rs, merkle.rs, wire.rs, bytecode.rs, layout.rs, lib.rs) and formal/Statement/Verifier/Layout.lean",
+      "relationship": "The production code instrumented and the Lean definition compared for the tables() padding permutation."
+    }
+  ],
+  "research_direction": "Execution-level conformance of the production leanVM Rust verifier's Keccak-f call counts with credited Lean cost formulas",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/tree/d3228718029c792de015f75f469624ba2ac8f080",
+        "title": "leanVM at the track pin",
+        "priority_evidence": "Read crates/verifier and formal/Statement/Verifier at d3228718 on 2026-12-07; built and executed the stable prover and verifier.",
+        "relationship": "Implementation measured and specification compared."
+      },
+      {
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/tree/research/research",
+        "title": "Credited records and notes",
+        "priority_evidence": "Read PR 34, 60, 76, 112, 133, 141 records on 2026-12-07 and searched all records and open PR titles for permutation, count, measured, instrument, unprune.",
+        "relationship": "Formulas checked and refinements cited."
+      }
+    ],
+    "discovery_basis": "On 2026-12-07 I listed all credited records on the research branch and all open and closed PR titles, and grepped them for permutation counts, measurement, instrumentation and unpruning. PR 34 and PR 60 are the only count results and both exclude Rust; the Rust refinements are output-level. No record executes the verifier on proofs. I then read the pinned Rust verifier and built an instrumented copy."
+  },
+  "evidence": {
+    "kind": "research-note",
+    "artifact_path": "research/notes/leanvm-rust-permutation-measurement.md",
+    "reproduce": "The note contains the results for all 32 runs, the line-cited argument and the checker core, which reproduces all 32 matches from the logs. Full harness: DikaCream/verified-ethereum@4ffd30a76bb1c4d639e17f7f858b1accfe6b7106 (branch verifier-permutation-harness): instrument.patch for leanVM@d3228718, driver, check.py, runall.sh, raw logs. git apply instrument.patch && cargo build --release -p pcount && ./runall.sh && python3 check.py grid.jsonl. Proofs are deterministic, so the numbers reproduce exactly."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7DEDE15F9180b54bd3387cDf47be678d565f6BBd",
+    "contributions": "Wrote the counting patch and the driver; built leanVM at the pin and generated and verified the 32 proofs; wrote the checker that applies the credited PR 34 and PR 60 formulas to the logs; found and measured the three differences; wrote the note. The formulas are PR 34's and PR 60's, and the step refinements are PR 76, 112, 133 and 141. Prepared with AI agent assistance under the contributor's direction and reviewed before submission."
+  },
+  "limitations": "Empirical evidence on 32 executions of two program families plus a line-cited argument; not a kernel-checked refinement and not a bound over all layouts or rejected inputs. Aggregation-guest proofs, verify_keccak_batch, the experimental prover and wall-clock time are not measured. The duplicated-hashing point is a cost observation; replacing verify's Merkle checks by decoder roots would need an API change and a binding argument that is not checked here. No security claim."
+}

@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust verify_layer (Keccak reduction verifier) simulates the imported verifyKeccakLayer under run, and its iteration simulates keccakLayers",
+  "claim": "One Lean theorem, Kk.result, for leanVM at commit b813e679 (the commit this track pins) under Policy v7, with `import Statement.Verifier.Lib` and my credited pr-409 as a dependency. A line-cited transcription of the Rust verify_layer (crates/verifier/src/keccak.rs L123-204), with linear_transpose (L90-108), instance_weights (L111-120), along (L84-87) and eq_kernel and dot of multilinear.rs, is related to upstream's Lean program verifyKeccakLayer (formal/Statement/Verifier/Keccak.lean L90-127), imported and unchanged, as run by upstream's `run`. This is one layer of the Keccak reduction verifier of Statement.Verifier.Keccak, a part of the leanVM verifier. It is not about Keccak-f gate bounds or RMFE packing.\n\nSim π s p x v (pr-409's relation) reads: the Rust outcome x simulates the program p from the state s. For every continuation k: if x is a panic or an Err, run π (p >>= k) s rejects; if x is Ok(b) leaving the transcript t', then run π (p >>= k) s = run π (k (v b)) s' for a state s' that t' holds (pr-370's relation Rel), with the same roots.\n\nFor every permutation π, Rust transcript t and state s with Rel t s, every log_steps, and every claim with exactly 1600 position weights (any value, instance weights and point):\n1. verify_layer at depth 12, for every step, simulates verifyKeccakLayer log_steps step on the same claim, and returns the same claim. The model follows the Rust: 47 scalars read, the product check with the iota term, a grind, a sample, two sumchecks, 3 scalars, the check at the local point, a grind, a sample, the next claim.\n2. An Ok result has 1600 position weights, 16 instance weights and a point as long as the claim's.\n3. Calling verify_layer along any list of steps, each call on the previous result, simulates keccakLayers log_steps steps.\n4. For all arguments: eq_kernel = eqKernel, dot = dot, instance_weights = keccakInstanceWeights, linear_transpose = keccakLinearTranspose, along = keccakAlong.\n\nHow the two sides differ, all proved equal. The Rust splits the equality table of the 11 local coordinates into eq_z (6 coordinates) and eq_lane (5), sums the check lane by lane over chunks(64), and builds the next weights from 25 lane weights times eq_z; the Lean uses one table of 2048 entries, a dot product with its first 1600 entries, and keccakAlong on positions. linear_transpose accumulates 1600 entries into 320 column buckets in place; the Lean gives each bucket as a sum of five entries and fills its vector by array updates. The Rust sums filter bit tests over index ranges with indexing; the Lean zips and uses filterMap. The powers of the sample are a loop against powersFrom.",
+  "novelty": "New in this bundle:\n1. Item 1: verify_layer as a whole against the imported verifyKeccakLayer under run. No credited bundle, at this commit or the previously pinned d3228718, relates the two. Every transcript call and both sumchecks are proved through the dependencies, and linear_transpose and instance_weights are proved equal to the Lean functions, not taken as parameters.\n2. Items 2 and 3: the shape of the result and the chaining of layers against keccakLayers.\n3. A finding, observed and not proved here: for a claim with more than 1600 position weights the Rust and the Lean differ. The Rust sums claim.weights.chunks(64).zip(&eq_lane), up to 32 lanes (L176-181); the Lean takes dot (eq.take 1600) claim.weights (Keccak.lean L120), 25 lanes. No caller produces such a claim: verify_keccak builds 1600 weights and every layer returns 1600 (item 2). So the theorem is stated for 1600 weights; no conjunct exhibits a claim on which the two differ.\n\nNot new, reused or proved again:\n- next_scalars, sumcheck, grinding_bits, poly_eval and Sim are my credited pr-409, a dependency, with my credited pr-370 under it. Nothing of them is proved again.\n- eq_kernel = eqKernel is credited pr-131 (another account) for d3228718 against a copied definition; proved again here against the import. keccak.rs is unchanged since d3228718 apart from renames.\n- Open, unclaimed PRs of other accounts for d3228718 (#176, #208, #354; see prior_art) treat parts of verify_layer given assumed transcript, sumcheck and linear_transpose steps. The same identities are proved here independently, without those hypotheses.\n\nWhy a separate bundle from pr-409: that one is the transcript loops and sumcheck every sub-verifier calls; this is the first routine of keccak.rs on top of it. open and verify_keccak do not fit the size caps with it and are left to a follow-up that depends on this bundle.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/keccak.rs",
+      "relationship": "The implementation, by leanEthereum contributors, transcribed by hand: keccak.rs L30-51, L84-87, L90-108, L111-120, L123-204; multilinear.rs L7-19, L22-43, L79-86; hash.rs L10-48 (tables); field.rs L216-220 (sum)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Keccak.lean",
+      "relationship": "The specification, imported: Keccak.lean L59-62, L66-76, L80-84, L90-127, L130-134; Multilinear.lean L37, L42-50, L77-78."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/409",
+      "relationship": "My credited pr-409: the Rust next_scalars, sumcheck and grinding_bits simulate readScalars, sumcheck and grindingBits under run. A dependency; its Sim, sequencing lemmas and sumcheck are applied at every step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/131",
+      "relationship": "Credited pr-131 (another account), previous commit, copied definitions: the in-place eq_kernel equals eqKernel over every commutative ring. Proved again here against the import."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/147",
+      "relationship": "Credited pr-147/pr-148 (another account), previous commit: linear_transpose is the adjoint of the provers' linear map. Not its equality with keccakLinearTranspose. Credited pr-119 covers along against the provers' row positions; credited pr-166 is a note on the iota schedule at other depths."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/176",
+      "relationship": "Open, unclaimed #176 and #208 (one other account), previous commit, copied definitions: the two halves of verify_layer given simulating sample, grind and sumcheck steps and a linear_transpose equal to the Lean one, for claims with 1600 position weights; #208 reports the panics for step >= 12 and a short mu or point. Open #354 (another account): the algebra of linear_transpose and of the factored check, given eq_kernel = eqKernel."
+    }
+  ],
+  "research_direction": "Direct conformance over imported Statement.* modules: the Rust Keccak reduction verifier against Statement.Verifier.Keccak under run, one routine at a time.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/keccak.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Keccak.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Upstream formal/LIMITATIONS.md ('The Rust verifier and prover are tested against the Lean, not proved equal to it'); a search of the track's PRs up to #416 and of the credited records, 2026-12-08."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifier-keccak-layer-simulates-run.json",
+    "reproduce": "pnp check research/submissions/verifier-keccak-layer-simulates-run.json --lean"
+  },
+  "dependencies": [
+    {
+      "id": "pr-409-5bee9ce2526d-91e67837619a",
+      "use": "Sc.next_scalars, Sc.sumcheck, Sc.grinding_bits and Sc.poly_eval are called inside the model, Sc.Sim is the relation of the theorem, and Sc.sim_bind, Sc.sim_scalars, Sc.sim_sumcheck, Sc.sim_sample and the grind lemma are applied for every transcript step.",
+      "importance": "Without it the layer would rest on assumed sumcheck and transcript steps, as the open attempts on this routine do."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Fable 5.2 and Claude Opus subagents. Rust code and specification: leanEthereum contributors."
+  },
+  "limitations": "Hand transcription, not an extraction: its fidelity is by inspection of the cited lines.\n\nIndex panics are not modelled. An index v[i] is List.getD with default zero and a slice is take or drop, as in the Lean; dot and linear_transpose are modelled without their length assertions. So the theorem is about the Rust on claims where no index is out of range: at least 16 instance weights, a point of at least log_steps - 4 coordinates, log_steps >= 4, and step < 12. Outside that range the Rust panics where the Lean goes on (a short mu or point, a usize underflow in the round-constant index; open PR #208 reports these). Item 2 shows that a layer hands on a claim of the right shape; that the first claim has it is for the follow-up on verify_keccak.\n\nThe claim's position weights are quantified as a vector of 1600 entries; see novelty item 3 for why.\n\nModelling choices. The field type E and its operations are upstream's, as in pr-370 and pr-409: field.rs is not transcribed, and Scaler::mul, which switches to a multiplication table from 256 uses on, is taken as the multiplication it computes (no call here reaches 256). The tables KECCAK_RC, KECCAK_RHO, KECCAK_PI, RMFE_EMBED and RMFE_PROJECT are taken as upstream's Lean lists of the same numbers, compared by reading. eq_kernel is modelled by the live prefix of its buffer. usize is a natural number. keccak_f is the parameter π.\n\nScope. Checked mode only (transcript.checked() is true). The model takes the depth as an argument, as the Rust does, but the theorem is at depth 12, the value build_layout passes. open and verify_keccak, and so the reduction as a whole, are not covered."
+}
