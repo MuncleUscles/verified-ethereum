@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-7579: modular account execution-mode, module registry and batch execution laws",
+  "claim": "Lean core formalisation (no imports) of the ERC-7579 modular account skeleton; the main theorem is one conjunction, with auxiliary lemmas for further laws. Modes are naturals <2^256, bytes are natural lists, registry is (typeId,module) pairs, batch subcall is (success,delta). (1) Module types validator 1, executor 2, fallback 3, hook 4; standard type id exactly 1..4. (2) Mode codec: 1+1+4+4+22=32 byte layout packs callType/execType/unused/selector/payload, decoding recovers every field, mode <2^256, encoding injective on in-range fields, plain iff unused/selector/payload zero, plain standard mode examples, plain single/default is 0 and batch/try/staticcall/delegatecall differ by call-type byte. (3) execute requires supported mode and caller EntryPoint or account itself; unsupported modes rejected. (4) Single calls pack 20-byte target, 32-byte value, callData (52+len, decode round-trip); delegatecalls pack 20-byte target and callData (20+len, round-trip); batch abi.encode(Execution[]) is 64 empty, grows 32+tupleLen per element, padded length is a 32-multiple in [n,n+32), total batch length a 32-multiple. (5) Registry: install reverts iff already installed under that type, else prepends, is then installed, length +1; uninstall reverts iff absent, else removes exactly that entry preserving the rest; one module can hold validator and executor types. (6) executeFromExecutor requires supported mode and type-2 installation; non-executors are not authorised. (7) Batch failure: successful deltas <= total, default applies full sum if all succeed and reverts to initial on any failure, try applies exactly successful deltas, default <= try <= all-success total. (8) Hooks: outcome reached only if pre/post-checks pass; hook trace length is execution length +2. (9) Fallback routes by selector, first match wins, none if no handler; ERC-2771 forwarding appends 20-byte sender preserving prefix, selector and suffix recovery. (10) accountId vendor.account.semver joined length. Auxiliary lemmas also prove eight plain standard modes enumeration/membership, single-call injectivity, tuple-length bounds, uninstall length and install-uninstall restore, allSuccess characterisation, hook trace markers, route skipping, selector length and accountId nonemptiness. Example in the main theorem: batch/try mode selector 0x12345678 and payload 0xABCD decode back, batch [(true,5),(false,7),(true,3)] from 100 gives 100 default and 108 try, a two-element batch encodes to 416 bytes, and selector 0x12345678 routes to handler 999.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 7579, modular, execution mode, module type, validator module, executor module, fallback module, hook module, supportsExecutionMode and isModuleInstalled, so there is no competing submission. Distinct from results already in this line: the ERC-4337 result covers packed user-operation nonce/prefund/gas laws, the ERC-1271/EIP-6492 result contract signature validation, the ERC-165 result interface detection, the delegatecall/staticcall result EIP-7/EIP-214 context laws and the ABI encoding result head/tail offsets; none formalises the ERC-7579 bytes32 execution-mode codec, typed module install/uninstall registry with type differentiation, executor authorisation gate, default-vs-try batch failure semantics, hook wrapping, or selector-routed fallback forwarding with the ERC-2771 sender suffix.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-7579",
+      "relationship": "ERC-7579 specifies minimal modular smart accounts: execute/executeFromExecutor take a bytes32 execution mode (callType 1 byte: 0x00 single, 0x01 batch, 0xfe staticcall, 0xff delegatecall; execType 1 byte: 0x00 revert, 0x01 handle failure; unused 4 bytes; modeSelector 4; modePayload 22), unsupported modes revert, single calls pack target/value/callData, delegatecalls pack target/callData, batch is abi.encode of an Execution array, accounts declare supportsExecutionMode/supportsModule and vendor.account.semver accountId, modules install/uninstall by type id (validator 1, executor 2, fallback 3, hook 4; one module may hold several types) reverting on duplicate install or missing uninstall, only installed executors call executeFromExecutor, hooks wrap execution with preCheck/postCheck, fallback handlers route by selector with ERC-2771 sender appended. Specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-4337",
+      "relationship": "ERC-4337 defines the EntryPoint singleton and PackedUserOperation validation flow that ERC-7579 builds on: execute is authorised only by the EntryPoint or the account itself, and validators validate user operations. Read for the specification only; no code reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2771",
+      "relationship": "ERC-2771 defines meta-transaction forwarding in which the original sender address (20 bytes) is appended to the calldata sent to the recipient, which ERC-7579 requires when forwarding calls to fallback handlers so they can recover the original sender instead of relying on msg.sender. Read for the specification only; no code reused."
+    }
+  ],
+  "research_direction": "Ethereum account abstraction: ERC-7579 modular accounts, execution-mode codec, typed module registry, batch failure, hooks and fallback routing.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-7579",
+        "title": "ERC-7579: Minimal Modular Smart Accounts",
+        "authors": [
+          "ERC-7579 contributors"
+        ],
+        "relationship": "ERC-7579 specifies minimal modular smart accounts: execute/executeFromExecutor take a bytes32 execution mode (callType 1 byte: 0x00 single, 0x01 batch, 0xfe staticcall, 0xff delegatecall; execType 1 byte: 0x00 revert, 0x01 handle failure; unused 4 bytes; modeSelector 4; modePayload 22), unsupported modes revert, single calls pack target/value/callData, delegatecalls pack target/callData, batch is abi.encode of an Execution array, accounts declare supportsExecutionMode/supportsModule and vendor.account.semver accountId, modules install/uninstall by type id (validator 1, executor 2, fallback 3, hook 4; one module may hold several types) reverting on duplicate install or missing uninstall, only installed executors call executeFromExecutor, hooks wrap execution with preCheck/postCheck, fallback handlers route by selector with ERC-2771 sender appended. Specification only; no code reused.",
+        "priority_evidence": "ERC-7579 states the execution mode is a bytes32 of callType (1 byte), execType (1 byte), unused (4 bytes), modeSelector (4 bytes) and modePayload (22 bytes), that unsupported modes must revert, and that module types are validation 1, execution 2, fallback 3 and hooks 4 with install reverting if already installed and uninstall reverting if not installed."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-4337",
+        "title": "ERC-4337: Account Abstraction Using Alt Mempool",
+        "authors": [
+          "ERC-4337 contributors"
+        ],
+        "relationship": "ERC-4337 defines the EntryPoint singleton and PackedUserOperation validation flow that ERC-7579 builds on: execute is authorised only by the EntryPoint or the account itself, and validators validate user operations. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-4337 states that a singleton EntryPoint validates and executes user operations on smart contract accounts, which is the trusted caller ERC-7579 execution authorisation is stated against."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2771",
+        "title": "ERC-2771: Secure Protocol for Native Meta Transactions",
+        "authors": [
+          "ERC-2771 contributors"
+        ],
+        "relationship": "ERC-2771 defines meta-transaction forwarding in which the original sender address (20 bytes) is appended to the calldata sent to the recipient, which ERC-7579 requires when forwarding calls to fallback handlers so they can recover the original sender instead of relying on msg.sender. Read for the specification only; no code reused.",
+        "priority_evidence": "ERC-2771 states that a trusted forwarder appends the original sender address to the calldata sent to the recipient contract, which recovers it from the last 20 bytes instead of using msg.sender."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 7579, modular, execution mode, module type, validator/executor/fallback/hook module, supportsExecutionMode and isModuleInstalled returned zero matches in either set, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc7579-modular-account-execution-mode-module-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc7579-modular-account-execution-mode-module-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): bytes32 execution-mode packing with field round-trip, injectivity, plain-mode characterisation and the eight plain standard modes; execute/executeFromExecutor authorisation gates with unsupported-mode rejection and module-type differentiation; packed single/delegatecall calldata encodings with decode round-trips and injectivity; batch abi.encode length and 32-byte padding laws; typed module install/uninstall registry lifecycle including duplicate/missing reverts, length changes, restore and multi-type modules; default-vs-try batch failure arithmetic; hook outcome and trace wrapping; selector-routed fallback with ERC-2771 sender suffix; accountId length laws; and a concrete selector-0x12345678/module-100/batch example, assembled as the selected theorem. Design from the published ERC-7579, ERC-4337 and ERC-2771 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the protocol skeleton is formalised: modes are naturals and byte strings are lists of naturals without a <256 byte bound; there is no EVM execution, EntryPoint validation, ERC-1271 signature forwarding, validator selection sanitisation, gas metering, reentrancy or onInstall/onUninstall callback modelling; batch subcalls are abstract (success, valueDelta) pairs rather than real calls with returndata, and the batch encoding is modelled by its abi.encode length/padding laws rather than byte-for-byte offset words; fallback handler authorisation via hooks and account-specific supported-mode sets are abstract."
+}
