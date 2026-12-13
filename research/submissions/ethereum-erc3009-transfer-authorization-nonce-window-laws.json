@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-3009: signed transfer authorization, nonce and window laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of the ERC-3009 signed-transfer skeleton, proved as one conjunction. Addresses, amounts, times and nonces are naturals; balances and the used-nonce table are pointwise-updated functions, and signatures are abstract predicates over exactly the signed fields. (1) Constants: the TransferWithAuthorization, ReceiveWithAuthorization and CancelAuthorization EIP-712 typehashes are pairwise distinct and nonzero. (2) Window: the strict validity window validAfter < now < validBefore is nonempty exactly when validAfter + 1 < validBefore, witnessed by now = validAfter + 1. (3) Balance move: exact debit of the payer and credit of the payee, pair-sum conservation when the value is covered, frame law for every other account, and self-transfer / zero-value invariance. (4) Used-nonce table: consuming a (authorizer, nonce) pair makes authorizationState read true there, leaves every other pair unchanged, and is monotone (used stays used). (5) transferWithAuthorization succeeds exactly under the strict window, unused nonce, accepting signature, covered value and nonzero parties, returning the balance move plus the consumed nonce; it reverts if any single condition fails (now at-or-before validAfter, now at-or-after validBefore, used nonce, bad signature, insufficient balance, zero payer or payee). (6) Relayer neutrality: transfer and cancel results are independent of the caller. (7) receiveWithAuthorization called by the payee is exactly the transfer, and any other caller reverts unconditionally, which is the front-running block. (8) cancelAuthorization succeeds exactly for an unused nonce with an accepting cancellation signature and nonzero authorizer, leaving balances untouched, and reverts otherwise. (9) Single use: after a successful transfer the same (authorizer, nonce) can never transfer again for any payee, value, window or time and can never be cancelled; after a cancellation it can never be spent or cancelled again. (10) Concrete walk: payer 111 holding 1000 authorises payee 222 holding 50 for 300 in window (100, 200) under nonce 7; relayer 999 submits at time 150 leaving 700/350 with authorizationState(111, 7) true and (111, 8) false; replay at 160, submission at both boundaries 100 and 200, a front-running receive by 999, an over-balance value 1001 and an unsigned payee 333 all revert; the payee 222 itself receives successfully to 700/350; cancelling nonce 8 leaves 1000/50, marks it used, and then blocks both its spend and a second cancel.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 3009, transferWithAuthorization, receiveWithAuthorization, cancelAuthorization, authorization, validAfter, validBefore, gasless, metatransaction, relayer and frontrunning, so there is no competing submission. Distinct from the earlier ERC-2612 permit result (a sequential-nonce signed allowance that still needs a separate transferFrom, with a one-sided deadline) and from the ERC-712 encoding result (the hashing layer, not a token function): ERC-3009 signs the transfer itself under a random single-use nonce and a strict two-sided window, adds the payee-only receive variant and nonce cancellation, none of which those results state.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-3009",
+      "relationship": "ERC-3009 defines transferWithAuthorization and receiveWithAuthorization: the payer signs one exact (from, to, value, validAfter, validBefore, nonce) transfer, anyone may relay the former while only the payee may call the latter, the nonce is random and single-use per authorizer, authorizationState reports used-or-cancelled, and cancelAuthorization consumes an unused nonce. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-712",
+      "relationship": "ERC-712 typed structured data hashing is the signature layer ERC-3009 requires: the three typehashes TransferWithAuthorization, ReceiveWithAuthorization and CancelAuthorization domain-separate the three signed messages. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-20",
+      "relationship": "ERC-20 is the fungible-token baseline ERC-3009 extends: the authorized call performs the underlying balance transfer from payer to payee. Read for the specification only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum token standards: ERC-3009 signed transfer authorization, random single-use nonces, strict validity windows, relayer/front-running laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-3009",
+        "title": "ERC-3009: Transfer With Authorization",
+        "authors": [
+          "Peter Jihoon Kim",
+          "Kevin Britz",
+          "David Knott"
+        ],
+        "relationship": "ERC-3009 defines transferWithAuthorization and receiveWithAuthorization: the payer signs one exact (from, to, value, validAfter, validBefore, nonce) transfer, anyone may relay the former while only the payee may call the latter, the nonce is random and single-use per authorizer, authorizationState reports used-or-cancelled, and cancelAuthorization consumes an unused nonce. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-3009 states the authorization is valid only after validAfter and before validBefore, that nonces are randomly generated 32-byte data unique to the authorizer, that receiveWithAuthorization requires the caller to be the payee, and that authorizationState returns true if the nonce is used or cancelled."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-712",
+        "title": "ERC-712: Typed structured data hashing and signing",
+        "authors": [
+          "Remco Bloemen",
+          "Leonid Logvinov",
+          "Jacob Evans"
+        ],
+        "relationship": "ERC-712 typed structured data hashing is the signature layer ERC-3009 requires: the three typehashes TransferWithAuthorization, ReceiveWithAuthorization and CancelAuthorization domain-separate the three signed messages. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-712 defines hashStruct and the domain separator construction that ERC-3009 requires for signing its TransferWithAuthorization, ReceiveWithAuthorization and CancelAuthorization messages."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-20",
+        "title": "ERC-20: Token Standard",
+        "authors": [
+          "Fabian Vogelsteller",
+          "Vitalik Buterin"
+        ],
+        "relationship": "ERC-20 is the fungible-token baseline ERC-3009 extends: the authorized call performs the underlying balance transfer from payer to payee. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-20 defines transfer, balanceOf and totalSupply, the fungible-token interface that ERC-3009 extends with signed transfer authorizations."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 3009, transferWithAuthorization, receiveWithAuthorization, cancelAuthorization, authorization, validAfter, validBefore, gasless, metatransaction, relayer and frontrunning returned zero matches in either set, and ERC-3009 is absent from the already-submitted topic list, so the family is unoccupied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc3009-transfer-authorization-nonce-window-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc3009-transfer-authorization-nonce-window-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the three EIP-712 typehash constants and their distinctness; strict-window nonemptiness characterisation; balance-move debit/credit, conservation, frame, self-transfer and zero-value laws; used-nonce table update, authorizationState and monotonicity; transferWithAuthorization exact success and single-condition revert laws; relayer neutrality; receiveWithAuthorization payee-only equality and front-running revert; cancelAuthorization success/revert laws; replay and cancel-then-spend impossibility for any later payee, value, window or time; and a concrete payer-111/payee-222 walk at value 300 in window (100, 200) under nonces 7 and 8, assembled as the selected theorem. Design from the published ERC-3009, ERC-712 and ERC-20 specifications; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the authorization skeleton is formalised: addresses, amounts, times and nonces are unbounded naturals (no uint256/bytes32 width or overflow), signatures are abstract predicates over the signed fields rather than EIP-712 hashing with ecrecover (the typehashes are the published constants), there is no ERC-20 allowance/transfer surface, mint/burn, pausing or blacklist policy, no gas metering, and event emission (AuthorizationUsed/AuthorizationCanceled) is represented only by the used-nonce state it records."
+}
