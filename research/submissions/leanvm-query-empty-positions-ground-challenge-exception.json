@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM query escapes ground-challenge barrier: empty query authenticates nothing, stale challenge sampled verbatim",
+  "claim": "Theorem QueryGroundException.result is stated over the pinned leanVM b813e679 definitions (LeanVM.Protocol.Compile.run, openWith, runProof, squeeze in Statement/Verifier/Transcript.lean), for any lawful monad m and any permutation oracle pi (parts 1-3) and the deterministic Id reading (part 4), with no paper-local definitions. The transcript spec says what absorbs rejects while a grind's challenge waits (ground = some c). The paper proves the query step is the unique exception, with an exact dichotomy: (1) openWith pi root height width row [] bytes = pure (some ([], bytes)) for every root, height, width, row and byte string -- an empty opening succeeds, consumes nothing, and never checks the root; (2) with s.roots[i]? = some (root,height,width,row) and s.sponge.ground = some c, run pi (.query i [] (.sample k)) s = run pi (k c) s' where s' differs only in ground cleared (by the sample) and the recorded empty opening -- the sampled challenge is exactly the one drawn before the query, independent of commitment parameters and proof bytes; (3) in the same waiting state read, grind and commit all reject (pure none) whatever the proof bytes; (4) at the entry point, runProof pi (.commit h w r (.query 0 [] (.ret ()))) seed proof = pure true for every h w r, seed, and every 32-byte proof.",
+  "novelty": "The ground-challenge barrier as previously stated (open PR #490) covers read/grind/commit rejecting and sample consuming; it does not state the query exception. Stale-challenge rejection work (open PR #781) covers grind/sample schedules only. Credited openWith defects (position aliasing modulo 2^height, row>width) concern nonempty positions; the empty-positions vacuity of openWith itself, its combination with the waiting ground challenge, and the commit+empty-query entry-point acceptance are unstated. Collision search 2026-12-13 over credited slugs, open/closed/merged PR titles (operation names openWith/run/runProof/query and title concepts empty query, empty positions, vacuous opening, ground challenge query, stale challenge) returned no hit for this result; nearest neighbours are #490, #781 and the sampleQueries depth vacuity #650 (different function, upstream of the opening).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/490",
+      "relationship": "Open ground-challenge barrier: read/grind/commit reject and sample consumes while ground waits. It does not state that query neither rejects nor clears, nor the empty-opening vacuity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/781",
+      "relationship": "Open stale-challenge rejection for grind/sample schedules; query steps are outside its schedule language."
+    },
+    {
+      "reference": "leanvm-samplequeries-depth-cutoff-128-empty-defect",
+      "relationship": "Credited vacuity when sampleQueries returns [] at out-of-envelope depth; a different function upstream of the opening, not openWith at empty positions or the ground-challenge interaction."
+    }
+  ],
+  "research_direction": "Exact acceptance/rejection semantics of the leanVM verifier transcript steps, including vacuous openings and stale-challenge paths.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "Pinned leanVM verifier transcript: run, openWith, climbLevels, squeeze, runProof",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Exact definitions the theorem is stated over; the file's spec says absorbing steps reject while a ground challenge waits, and openWith rejects unless every top node is the root -- both fail to cover the empty query.",
+        "priority_evidence": "Pinned upstream commit b813e679 in the track library set."
+      }
+    ],
+    "discovery_basis": "Read the pinned Transcript.lean run/openWith definitions against the file's own barrier spec: query is the only non-sample step with no ground match, and openWith at positions=[] has distinct=[], leaves=[], climbLevels on [] nodes and a vacuous top.all root check. Searched the track corpus and GitHub PRs (open+closed+merged) on 2026-12-13 by operation name and title concept; nearest neighbours #490/#781/#650 read at statement level, none states the query exception or empty-opening vacuity."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-query-empty-positions-ground-challenge-exception.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-query-empty-positions-ground-challenge-exception.json --lean. The selected theorem is QueryGroundException.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the query step's exception to the ground-challenge barrier and the vacuous empty opening in the pinned verifier transcript, stated the exact dichotomy including entry-point acceptance, and proved it in Lean 4 by induction on climb height and unfolding of run/openWith/squeeze."
+  },
+  "limitations": "In verifyExecution, query positions come from the query table (at least 14 per level), so empty positions do not arise on that path; this is a defect of the VerifierProgram/openWith entry-point semantics, the same level as the credited position-aliasing and row-width opening defects. No claim is made that the deployed verifyExecution accepts empty queries."
+}
