@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-211 return-data buffer: RETURNDATASIZE/RETURNDATACOPY exact boundary, slice partition/split, memory write, copy gas",
+  "claim": "Self-contained Lean core formalisation (no imports) of the EIP-211 (Byzantium) return-data buffer, proved as one conjunction: (1) RETURNDATASIZE is opcode 0x3d=61 with gas 2 pushing one word (depth<1024 stays within the 1024 stack limit) and RETURNDATACOPY is 0x3e=62 popping three words, distinct from RETURN 0xf3 and REVERT 0xfd; (2) the copied slice buffer[offset..offset+size) has length min(size, buffer.length-offset) in general and exactly size when in bounds, and its bytes are buffer bytes, preserving the byte range 255; (3) exact validity boundary with no zero-padding past the end (unlike CALLDATACOPY): valid iff offset<=length and size<=length-offset, offset+size=length is valid, offset+size=length+1 exceptionally halts, a zero-size copy is valid iff offset<=length, every copy is valid or out of bounds, and on the initial empty buffer only offset 0 with size 0 is valid; (4) validity is monotone decreasing in offset and size; (5) a copy is a pure read: prefix ++ slice ++ suffix reconstructs the buffer, adjacent sub-copies split compositionally slice(offset,a+b)=slice(offset,a)++slice(offset+a,b), copying the whole buffer at offset 0 returns it, and size-0 slices are empty; (6) writing the copied bytes into memory at the destination zero-extends memory to length max(mem.length, dst+size), the written range is recovered exactly, and the memory prefix before dst and suffix after dst+size are preserved when inside the original memory; (7) buffer lifecycle: a frame starts empty, a call-like opcode overwrites the buffer with the returned or reverted output bytes (whole-buffer copy then valid and exact), and an exceptional halt clears it to empty; (8) RETURNDATACOPY gas excluding the separate memory-expansion term is 3+3*ceil(size/32): 3 at size 0, 6 on [1,32], 9 on [33,64], 12 on [65,96], with size<=32*words, words=0 iff size=0, 32*(words-1)<size for size>0, bounds 3+3*(size/32)<=gas<=6+3*(size/32) and gas<=3+3*size, and monotonicity in size; (9) concrete examples: slice [0xaa,0xbb,0xcc,0xdd] at offset 1 size 2 is [187,204], offset 2 size 2 valid but size 3 invalid, offset 4 size 0 valid but offset 5 size 0 invalid, copyGas at sizes 1 and 32 is 6, sizes 33 and 64 give 9, 65 gives 12, 1024 gives 99 with 32 words, 32768 gives 3075, writeMem [1,2,3,4] at 1 with [187,204] is [1,187,204,4], and writing [7] at offset 2 into empty memory gives [0,0,7].",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json) found zero hits for returndata, return-data, return data, returndatacopy, returndatasize, eip-211, eip211, buffer-copy and byzantium. New family relative to the results already in this line (code-distance bounds, NTT/CRT, transcript birthday, SIS, Johnson/Plotkin, Montgomery, sphere packing, Gilbert-Varshamov, Kraft/ULEB128/RLP/hex-prefix codecs, Casper FFG, EIP-1559, DEEP quotient, Freivalds, logs bloom, Poseidon2, EIP-2/EIP-155, effective-balance hysteresis, history ring buffer, memory-expansion gas, BLS rogue-key, optimistic-rollup bisection, EIP-4844 blob gas, KZG/Verkle, SSZ, shuffle, EOF container header, and the EIP-150/170/3860/2929/2930/7623/7825/1153/5656/2565/1014/2200/3529/196/197/1108/6780/7/214/145/2718 metering, precompile, call-context, account-deletion, shift and typed-transaction-envelope laws, execution requests, Osaka CLZ/P256VERIFY, LMD-GHOST, validator churn, Altair sync committee and base rewards, Capella withdrawals): the EIP-211 return-data buffer itself - its exact no-zero-pad copy boundary, slice partition and split compositionality, memory-write recovery and preservation, overwrite/clear lifecycle, and word-ceiling copy gas. The MCOPY overlapping-copy laws already in this line concern memory-to-memory copies, not the return-data buffer or its out-of-bounds halt.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-211",
+      "relationship": "Source specification: RETURNDATASIZE 0x3d pushes the return-data buffer size at gas 2, RETURNDATACOPY 0x3e copies from the buffer like CALLDATACOPY at gas 3+3*ceil(amount/32), call-like opcodes populate the buffer, activated at Byzantium. Specification text only; no proof reused."
+    },
+    {
+      "reference": "https://kadenzipfel.github.io/smart-contract-vulnerabilities/vulnerabilities/unbounded-return-data.html",
+      "relationship": "Background on the buffer lifecycle formalised here: arbitrary-length return-data buffer created empty for each new call frame, copied wholly or partly into memory by the caller. Expository text only; no proof reused."
+    }
+  ],
+  "research_direction": "Ethereum execution layer call-frame data flow: EIP-211 return-data buffer, RETURNDATASIZE and RETURNDATACOPY.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-211",
+        "title": "EIP-211: New opcodes: RETURNDATASIZE and RETURNDATACOPY",
+        "authors": [
+          "Christian Reitwiessner"
+        ],
+        "relationship": "Defines the return-data buffer, the two opcodes, their gas costs and Byzantium activation formalised here. No proof code reused.",
+        "priority_evidence": "EIP-211 specification document, Final status, activated in the Byzantium network upgrade in 2017."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all 543 merged research submissions and all 431 open PR titles on 2026-12-14 (work1/dedup-titles.json); keyword scans for returndata, return-data, return data, returndatacopy, returndatasize, eip-211, eip211, buffer-copy and byzantium returned zero merged or open matches, confirming no competing submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip211-returndata-buffer-copy-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip211-returndata-buffer-copy-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the buffer slice and its length, membership and byte-range laws; the exact in-bounds boundary including zero-size and empty-buffer cases and monotonicity; the prefix/slice/suffix partition and adjacent-split compositionality via take/drop append lemmas; zero-extending memory write with length, exact recovery and prefix/suffix preservation; the overwrite-on-output and clear-on-exceptional-halt buffer lifecycle; word-ceiling copy gas with exact intervals, ceiling characterisation, linear bounds and monotonicity; and the concrete slice, boundary, gas-table and memory-write examples, assembled as the selected theorem. Design from the EIP-211 specification; no contributor-PR code was reused. Assisted by Muse (Meta)."
+  },
+  "limitations": "Only the return-data buffer layer is modelled: the memory-expansion gas term added to RETURNDATACOPY is excluded (formalised separately in this line), offsets and sizes are naturals so 256-bit wraparound of offset+size is not modelled, the enumeration of call-like opcodes and gas forwarding into sub-calls are abstracted into the output/exceptional-halt lifecycle, and byte values are naturals in byte range where stated."
+}
