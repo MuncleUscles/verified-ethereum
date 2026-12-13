@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM multilinearEval: two-stage block decomposition over a concatenated point p ++ q",
+  "claim": "Formal theorem directly over the pinned Statement.Verifier.Multilinear definitions (leanEthereum/leanVM@b813e679) over E = GF(2^128): for every table t and points p q with t.length = 2^(p.length + q.length), multilinearEval t (p ++ q) = multilinearEval ((List.range (2^q.length)).map fun j => multilinearEval ((t.drop (j * 2^p.length)).take (2^p.length)) p) q. I.e. evaluating a multilinear extension table at a concatenated point decomposes into two stages: first evaluate each consecutive block of 2^|p| entries at the low coordinates p, then evaluate the resulting 2^|q| block values at the high coordinates q, for every split. This is the composition law behind splitting a multilinear opening into low coordinates evaluated inside blocks and high coordinates evaluated across blocks (stacked/WHIR-style layered openings). Proof composes credited PR #489 (multilinearEval as dot with eqKernel; eqKernel length) and credited PR #873 (eqKernel tensor factorization over a concatenation) with a new induction over the weight list: dotting a table against scaled eqKernel blocks equals dotting its per-block p-evaluations against the weights. Zero custom definitions in the statement; auxiliary lemmas are private and over pinned constants only.",
+  "novelty": "Crowding check 2026-12-14: no merged submission or open PR states the block decomposition of multilinearEval over a concatenated point. Credited #489 gives the single-point dot form multilinearEval mle point = dot mle (eqKernel point) and interpolation, but never splits the point or the table into blocks. Credited #873 factors eqKernel itself over p ++ q as scaled blocks, but says nothing about multilinearEval of a table. The merged leanvm-multilinear-fold-block-boundaries concerns fold boundaries of concatenated tables (table append, not point append); open #1303 is the reverse-append milestone direction; open #1239 is the indexMleFrom append/split law for a different recursion; open multilinear PRs (#1327 line restriction, #1323 finite differences, #1247 Lagrange, #1093 inner product, #1052 batching, #993 prefixes, #936 codewords) state none of this. The new content is the composition: point concatenation on the evaluation side equals blockwise evaluation followed by evaluation across blocks, proved by composing the two credited bricks through a new dot-over-scaled-blocks induction.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/489",
+      "relationship": "Credited dependency (pr-489-f533a93c0958-17905f019a9a). Clause 1: (eqKernel point).length = 2^point.length; clause 4: multilinearEval mle point = dot mle (eqKernel point) under the length hypothesis. Used at three points (both sides and per block). It does not state any splitting of point or table into blocks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/873",
+      "relationship": "Credited dependency (pr-873-39423d4cbc68-fb42e6ad02a6). Clause 5: eqKernel (p ++ q) = (eqKernel q).flatMap (fun h => (eqKernel p).map (· * h)). Used to expose the scaled-block structure of the concatenated kernel. It factors the kernel table only; the multilinearEval block law for an arbitrary table is the new composition here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1239",
+      "relationship": "Open. Append/split law for indexMleFrom/indexMle over concatenated points (base advances to g^(2^|p|)). Different function and statement: it explicitly makes no claim about multilinearEval. Disclosed because both are concatenation laws in the same pinned file."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+      "relationship": "Pinned upstream definitions anchoring the statement: multilinearEval as foldl of foldPairs over the point, eqKernel as the doubling weight table, dot as zipWith-multiply foldl-sum. Imported directly; zero custom definitions in the headline statement."
+    }
+  ],
+  "research_direction": "leanVM verifier multilinear algebra: multilinearEval composition over concatenated points and table blocks",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean",
+        "title": "leanVM Statement.Verifier.Multilinear: multilinearEval, eqKernel, dot definitions",
+        "relationship": "Defines the multilinear extension evaluation (foldPairs fold over the point, first coordinate lowest bit), the equality-weight kernel table, and dot, whose two-stage block decomposition over a concatenated point is proved here.",
+        "priority_evidence": "Pinned leanVM@b813e679 in the verified-ethereum Policy v7 stack, as in credited submissions over the same file (#489 multilinear soundness, #873 eqEval/eqKernel tensor factorization).",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-14 against the merged research branch (543+ submissions) and open PR titles: single-function exact specs in Statement.Verifier.Multilinear are saturated, but no result composed the credited dot form (#489) with the credited eqKernel tensor factorization (#873) into a multilinearEval law over a concatenated point. The block decomposition was derived from those two clauses plus an induction over the weight list (dot against scaled kernel blocks = dot of per-block evaluations against weights), then formalised directly over the pinned definitions with both bricks as declared dependencies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-multilinear-eval-append-blocks.json",
+    "reproduce": "Hosted Lean verification on the PR after the signed claim is submitted (6 checkers, pinned Policy v7 library), plus Open-Mathematics-Check static preflight. Locally compile-checked with Lean 4.36.0 against a same-definition stub (E := Rat; multilinearEval/eqKernel/dot/foldPairs definition shapes identical to pinned; the two credited brick clauses taken as hypotheses of exactly their credited types): exit 0, no sorry/native_decide/bv_decide, axioms exactly propext, Classical.choice, Quot.sound plus the two declared dependency theorems. The submitted artifact imports pinned Statement.Verifier.Multilinear directly."
+  },
+  "dependencies": [
+    {
+      "id": "pr-489-f533a93c0958-17905f019a9a",
+      "use": "Clauses 1 and 4: eqKernel length 2^|point| and multilinearEval mle point = dot mle (eqKernel point). Used to rewrite both sides of the block law and each per-block evaluation into dot form.",
+      "importance": "Without the credited dot form, multilinearEval (a foldPairs fold) would have to be analysed directly; the dot form is what makes the block decomposition a statement about scaled kernel blocks."
+    },
+    {
+      "id": "pr-873-39423d4cbc68-fb42e6ad02a6",
+      "use": "Clause 5: eqKernel (p ++ q) = (eqKernel q).flatMap (fun h => (eqKernel p).map (· * h)). Used to expose the scaled-block structure of the concatenated-point kernel that the new induction consumes.",
+      "importance": "The tensor factorization is exactly the bridge from point concatenation to table blocks; without it the kernel of p ++ q has no block structure to dot against."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Original Lean proof of the two-stage block decomposition of pinned multilinearEval over a concatenated point, composing credited #489 (dot form + eqKernel length) and credited #873 (eqKernel tensor factorization) through a new self-contained induction: dot against a flatMap of scaled eqKernel blocks equals dot of per-block evaluations against the weights, with supporting foldl-add/dot append and dot scale lemmas proved inline. Crowding checked 2026-12-14 against merged records and open PRs. Compile-checked locally against a same-definition stub with Lean 4.36.0 (exit 0, axioms propext/Classical.choice/Quot.sound plus the two dependency theorems); hosted verification is the pinned-library check."
+  },
+  "limitations": "Proves the block decomposition law of multilinearEval itself; it does not prove sumcheck/WHIR soundness, stacked-opening correctness, or anything about the Rust prover/verifier implementation. The length hypothesis t.length = 2^(|p| + |q|) is essential (the pinned multilinearEval is total with truncation behaviour off-size, which is not characterised here). The two credited bricks are imported as declared dependencies rather than reproved. Local compile used a stub with identical multilinearEval/eqKernel/dot/foldPairs definition shapes but E := Rat and the brick clauses as hypotheses, because the pinned libraries are not installed locally; the proof uses only commutative-ring and list lemmas, which hold for pinned E = GF(2^128); no characteristic-two fact is used. The submitted artifact imports pinned Statement.Verifier.Multilinear and must pass hosted 6-checker verification before credit."
+}
