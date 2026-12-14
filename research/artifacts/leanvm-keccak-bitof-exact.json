@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Prover.KeccakLayer",
+    "Mathlib.Tactic"
+  ],
+  "theorem": "KeccakBitOfSpec.result",
+  "source": "open LeanVM.Semantics LeanVM.Prover.KeccakGkr\n\nnamespace KeccakBitOfSpec\n\n/-- `bitOf`, the bit reader the Keccak GKR layer packs χ's input\nthrough, is exact: bit `64 * l + z` of a state is bit `z` of lane\n`l` for every lane `l < 25` and offset `z < 64`, every index below\n`1600` reads its own lane and offset, and every index at or past\n`1600` reads `false` — no bit outside the 25 lanes leaks in. -/\ntheorem result :\n    ∀ a : KeccakState,\n      (∀ l z : ℕ, l < 25 → z < 64 →\n        bitOf a (64 * l + z) = (Keccak.lane a l).toBitVec.getLsbD z) ∧\n      (∀ j : ℕ, j < 1600 →\n        bitOf a j = (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)) ∧\n      (∀ j : ℕ, 1600 ≤ j → bitOf a j = false) := by\n  intro a\n  refine ⟨?_, ?_, ?_⟩\n  · intro l z _ hz\n    unfold bitOf\n    rw [show (64 * l + z) / 64 = l by omega,\n      show (64 * l + z) % 64 = z by omega]\n  · intro j _\n    rfl\n  · intro j hj\n    unfold bitOf Keccak.lane\n    have hlen : a.toArray.size = 25 := by\n      simp\n    rw [Array.getD_eq_getD_getElem?]\n    rw [Array.getElem?_eq_none (by omega : a.toArray.size ≤ j / 64)]\n    simp\n\nend KeccakBitOfSpec\n",
+  "dependencies": []
+}
