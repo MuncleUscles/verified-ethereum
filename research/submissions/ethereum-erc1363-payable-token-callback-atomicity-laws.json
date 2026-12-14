@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum ERC-1363 payable token: callback magic values and atomic revert laws",
+  "claim": "Self-contained Lean core formalisation (no imports) of ERC-1363 payable tokens, proved as one conjunction. Accounts are naturals (0 is the zero address), balances/allowances are functions, a hook is modelled by the bytes4 it returns, and none models a revert with no post-state. (1) Magic values: onTransferReceived magic 0x88a7ca5c, onApprovalReceived magic 0x7b04a2d0 and ERC-165 interface id 0xb0202a11 are pairwise distinct nonzero bytes4 values, so neither hook accepts the other's magic. (2) transferAndCall succeeds iff the recipient is a nonzero contract, the sender is funded and the hook returns the receiver magic; success moves exactly v, conserves the sender+recipient total, leaves third parties untouched, and a funded self-call changes no balance. (3) Atomicity: wrong magic (including the approval magic), an EOA recipient, the zero address, or insufficient balance each revert the whole transferAndCall. (4) transferFromAndCall additionally requires allowance; success spends exactly v of allow[from][operator], moves the tokens and touches no other allowance, while any failure reverts wholly so the allowance is not spent either. (5) The receiver hook sees (operator, from, value) in that order: a hook accepting only operator 1 spending from account 2 accepts that call and rejects the swapped operator/from. (6) approveAndCall succeeds iff the spender is a nonzero contract returning the approval magic, with no balance condition (approving more than the balance succeeds); it overwrites rather than adds to the allowance, moves no balance, touches no other allowance, and wrong magic/EOA/zero spender revert wholly. (7) Concrete example: balances 100/30, transferAndCall of 40 leaves 60/70, wrong-magic/EOA/101 revert; approveAndCall overwrites allowance 100 with 25 and approving 1000 against balance 100 succeeds.",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 1363, payable-token and transferAndCall keywords, so there is no merged or open competitor for the ERC-1363 family; it is also absent from the already-submitted topic list. It is distinct from the ERC-20 transfer/allowance conservation family already covered (no callbacks, no magic values, no atomic revert of a completed transfer), from ERC-777 operator hooks with granularity and from ERC-721-style receiver checks, since the paired transfer/approval hooks, their two distinct selector magics, EOA rejection and whole-call atomicity are unique to ERC-1363 payable tokens.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-1363",
+      "relationship": "ERC-1363 defines transferAndCall, transferFromAndCall and approveAndCall: the ERC-20 action runs, then onTransferReceived/onApprovalReceived is called on the recipient/spender contract in the same transaction and must return its selector magic value, otherwise the whole call reverts. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://ercs.ethereum.org/ERCS/erc-1363",
+      "relationship": "The ERC-1363 specification page states the same payable-token interface, the receiver magic 0x88a7ca5c and spender magic 0x7b04a2d0, and that calls to a non-contract recipient or spender revert. Read for the specification only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum tokens: ERC-1363 payable-token callback and atomicity laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-1363",
+        "title": "ERC-1363: Payable Token",
+        "authors": [
+          "Vittorio Minacori"
+        ],
+        "relationship": "ERC-1363 defines transferAndCall, transferFromAndCall and approveAndCall: the ERC-20 action runs, then onTransferReceived/onApprovalReceived is called on the recipient/spender contract in the same transaction and must return its selector magic value, otherwise the whole call reverts. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-1363 adds transferAndCall, transferFromAndCall and approveAndCall to ERC-20, calling onTransferReceived/onApprovalReceived on the recipient/spender in the same transaction."
+      },
+      {
+        "reference": "https://ercs.ethereum.org/ERCS/erc-1363",
+        "title": "ERC-1363: Payable Token",
+        "authors": [
+          "Vittorio Minacori"
+        ],
+        "relationship": "The ERC-1363 specification page states the same payable-token interface, the receiver magic 0x88a7ca5c and spender magic 0x7b04a2d0, and that calls to a non-contract recipient or spender revert. Read for the specification only; no code was reused.",
+        "priority_evidence": "ERC-1363 requires onTransferReceived to return 0x88a7ca5c and onApprovalReceived to return 0x7b04a2d0, and reverts when the recipient or spender is not a contract."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of all merged research submissions and open PR titles on 2026-12-14 (work1/dedup-titles.json); scans for 1363, payable-token and transferAndCall returned zero competing matches, and rechecked live before submission (research submissions/artifacts 404, fork branch absent, open-PR search 1363/erc1363/payable-token/transferAndCall all 0 hits), so the family is unoccupied."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-erc1363-payable-token-callback-atomicity-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-erc1363-payable-token-callback-atomicity-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the abstract balance/allowance/hook model of the three ERC-1363 entry points with none as atomic revert; the magic-value and interface-id distinctness; the exact success characterisations of transferAndCall, transferFromAndCall and approveAndCall; balance movement, pair conservation, third-party and other-allowance untouchedness, funded self-call identity and exact allowance spending/overwriting; whole-call atomicity for wrong magic, EOA, zero address, insufficient balance and insufficient allowance; the (operator, from, value) hook argument-order law; approval without a balance condition; and concrete numeric examples, all as one conjunction theorem."
+  },
+  "limitations": "Hooks are modelled only by the bytes4 value they return: hook side effects, reentrancy during the callback, gas, returndata length checks and the exact revert reason are not modelled, and a reverting hook is identified with a wrong-magic return since both roll back the whole call. Accounts are abstract naturals with 0 as the zero address and contract-ness is a boolean flag, so extcodesize/EIP-7702 delegation subtleties are out of scope. Balances and allowances are unbounded naturals rather than uint256, events are not modelled, and the optional bytes data argument is omitted as it does not affect the token-side laws. ERC-20 base behaviour is assumed only through the modelled transfer/approve effects."
+}
