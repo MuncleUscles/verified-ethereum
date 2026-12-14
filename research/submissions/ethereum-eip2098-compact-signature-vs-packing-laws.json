@@ -1,0 +1,69 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Ethereum EIP-2098 compact signatures: vs packing of yParity and low-s, round-trip, injectivity and malleability-twin exclusion",
+  "claim": "Self-contained Lean core formalisation (no imports) of EIP-2098 compact signatures, proved as one conjunction. Packing is vs = yParity * 2^255 + s (the arithmetic form of (yParity << 255) | s), decoding is s = vs % 2^255 and yParity = vs / 2^255, with the secp256k1 order n and EIP-2 low-s bound halfN = n/2 as concrete constants. (1) Round trip: decoding a packed s with zero top bit recovers s and yParity exactly. (2) Packing is injective on yParity <= 1, s < 2^255: distinct canonical pairs never collide in one vs word. (3) Range split: vs < 2^256 and vs >= 2^255 iff yParity = 1, so the top bit is exactly the parity. (4) Every 256-bit vs decodes to a one-bit parity and 255-bit s and re-encodes to itself. (5) halfN < 2^255 and n = 2*halfN + 1, so every EIP-2 canonical s fits in 255 bits, which is what frees the top bit. (6) Validity (0 < r < n, 0 < s <= halfN, yParity <= 1) transfers both ways between canonical and compact forms, and a valid vs is automatically a 256-bit word. (7) The malleability twin n - s of a canonical s exceeds halfN, so it is never a second canonical signature. (8) Legacy v = 27 + yParity takes exactly the values 27 and 28 and determines the parity back. (9) Low-s is strictly stronger than a zero top bit: halfN + 1 fits in 255 bits yet is not canonical, and the two parities at s = halfN pack to distinct words. (10) Concrete example s = 12345, yParity = 1 packs to 2^255 + 12345 and decodes back; compact form is 32 + 32 = 64 bytes against 65 canonical (96 word-aligned).",
+  "novelty": "Title/slug deduplication on 2026-12-14 against all 543 merged research submissions and 431 open PRs of MuncleUscles/verified-ethereum (work1/dedup-titles.json): zero hits in either set for 2098, compact signature, yParity and secp256k1, and it is absent from the submitted/queued list in PROGRESS.md and the work directories (including the recent EIP-778/2124, ERC-6059/5805 and ENS entries), so there is no merged or open competitor for the EIP-2098 family. It is distinct from the earlier EIP-2/EIP-155 entry (signature canonicality and chain-id replay binding of the 65-byte form) and from the ERC-1271/ERC-2612 entries (contract-signature validation and permit nonces): here the object is the compact vs word itself, its packing/decoding round trip, injectivity, top-bit range split and validity transfer between the two representations.",
+  "prior_art": [
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2098",
+      "relationship": "EIP-2098 defines the 64-byte compact form (r, yParityAndS) with yParity in the top bit of the s word: to_compact computes (yParity << 255) | s and to_canonical recovers s by masking with (1 << 255) - 1 and yParity by shifting right 255, relying on canonical low-s signatures having a zero top bit. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://eips.ethereum.org/EIPS/eip-2",
+      "relationship": "EIP-2 introduced canonical low-s signatures: s must lie in the lower half of the secp256k1 group order (s <= secp256k1n/2), which is exactly the constraint that frees the top bit of s for EIP-2098 packing and excludes the malleability twin n - s. Read for the specification only; no code was reused."
+    },
+    {
+      "reference": "https://docs.rs/alloy/latest/alloy/signers/struct.Signature.html",
+      "relationship": "The alloy Signature type documents decoding from and encoding to the ERC-2098 compact representation: the first 32 bytes are r and the next 32 bytes are s with yParity in the top bit, reducing the signature from 65 to 64 bytes. Read for background only; no code was reused."
+    }
+  ],
+  "research_direction": "Ethereum signatures: EIP-2098 compact vs packing laws.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2098",
+        "title": "ERC-2098: Compact Signature Representation",
+        "authors": [
+          "Richard Moore",
+          "Nick Johnson"
+        ],
+        "relationship": "EIP-2098 defines the 64-byte compact form (r, yParityAndS) with yParity in the top bit of the s word: to_compact computes (yParity << 255) | s and to_canonical recovers s by masking with (1 << 255) - 1 and yParity by shifting right 255, relying on canonical low-s signatures having a zero top bit. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-2098: [256-bit r][1-bit yParity][255-bit s]; vs = (yParity << 255) | s, s recovered by masking (1<<255)-1."
+      },
+      {
+        "reference": "https://eips.ethereum.org/EIPS/eip-2",
+        "title": "EIP-2: Homestead Hard-fork Changes",
+        "authors": [
+          "Vitalik Buterin"
+        ],
+        "relationship": "EIP-2 introduced canonical low-s signatures: s must lie in the lower half of the secp256k1 group order (s <= secp256k1n/2), which is exactly the constraint that frees the top bit of s for EIP-2098 packing and excludes the malleability twin n - s. Read for the specification only; no code was reused.",
+        "priority_evidence": "EIP-2 canonical signatures require s in the lower half of secp256k1n, so the top bit of s is always zero."
+      },
+      {
+        "reference": "https://docs.rs/alloy/latest/alloy/signers/struct.Signature.html",
+        "title": "alloy Signature (ERC-2098 compact representation)",
+        "authors": [
+          "alloy contributors"
+        ],
+        "relationship": "The alloy Signature type documents decoding from and encoding to the ERC-2098 compact representation: the first 32 bytes are r and the next 32 bytes are s with yParity in the top bit, reducing the signature from 65 to 64 bytes. Read for background only; no code was reused.",
+        "priority_evidence": "alloy as_erc2098/from ERC-2098: 32-byte r plus 32-byte s with yParity in the top bit, 64 bytes total."
+      }
+    ],
+    "discovery_basis": "Surveyed titles/slugs of merged research submissions and open PR titles on 2026-12-14 and a fresh pre-submission recheck found the slug unoccupied on research (submissions/artifacts 404, fork branch absent) with no competing open PR (eip2098/2098/yParity searches 0 hits; compact-signature only hit the unrelated trie hex-prefix PR #1459), so the EIP-2098 compact signature family was an uncovered family chosen for formalisation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ethereum-eip2098-compact-signature-vs-packing-laws.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ethereum-eip2098-compact-signature-vs-packing-laws.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "I performed the full Lean 4 formalisation from Lean core alone (no imports): the arithmetic packing vs = yParity * 2^255 + s with mask/shift decoding as mod/div, round-trip and injectivity, the top-bit range split, decode-re-encode identity for every 256-bit vs, the concrete secp256k1 order and low-s bound freeing the top bit, validity transfer between canonical and compact forms, malleability-twin exclusion, legacy v = 27 + yParity values, strictness of low-s over a zero top bit, and a concrete packing example, all as one conjunction theorem."
+  },
+  "limitations": "Packing is modelled arithmetically (yParity * 2^255 + s, decoding by mod/div) rather than with bitwise shift/or/mask operations; the two agree exactly on the stated domain s < 2^255, yParity <= 1, which is what the round-trip and range laws pin down. ECDSA recovery itself (ecrecover, curve arithmetic, whether r is a valid x-coordinate) is not modelled: r enters only through its canonical range 0 < r < n. Byte-level serialisation of the 64-byte form and RLP transaction encoding are represented only by the size arithmetic."
+}
