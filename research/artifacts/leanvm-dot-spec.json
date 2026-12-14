@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Multilinear",
+    "Mathlib.Tactic"
+  ],
+  "source": "import Statement.Verifier.Multilinear\nimport Mathlib.Tactic\n\nnamespace DotConformance\n\nopen LeanVM.Protocol.Verifier\n\n/-- Folding addition from any accumulator factors out on the left. -/\ntheorem foldl_add_factor (x : E) (values : List E) :\n    values.foldl (· + ·) x = x + values.foldl (· + ·) 0 := by\n  induction values generalizing x with\n  | nil => simp\n  | cons a values ih =>\n      simp only [List.foldl_cons]\n      rw [ih (x := x + a), ih (x := a)]\n      ring\n\n/-- Summing a concatenation splits into the two sums. -/\ntheorem foldl_add_append (left right : List E) :\n    (left ++ right).foldl (· + ·) 0\n      = left.foldl (· + ·) 0 + right.foldl (· + ·) 0 := by\n  rw [List.foldl_append]\n  exact foldl_add_factor _ _\n\n/-- `dot` is the pairwise dot product: empty inputs give `0`, a head\n    pair contributes its product, and equal-length concatenations split. -/\ntheorem result :\n    (∀ l : List E, dot l [] = 0) ∧\n    (∀ r : List E, dot [] r = 0) ∧\n    (∀ (a b : E) (l r : List E), dot (a :: l) (b :: r) = a * b + dot l r) ∧\n    (∀ (l₁ l₂ r₁ r₂ : List E), l₁.length = r₁.length →\n      dot (l₁ ++ l₂) (r₁ ++ r₂) = dot l₁ r₁ + dot l₂ r₂) := by\n  refine ⟨?_, ?_, ?_, ?_⟩\n  · intro l\n    unfold dot\n    simp\n  · intro r\n    unfold dot\n    simp\n  · intro a b l r\n    unfold dot\n    simp only [List.zipWith_cons_cons, List.foldl_cons]\n    rw [foldl_add_factor (a * b) _, foldl_add_factor (0 : E) _]\n    simp\n  · intro l₁ l₂ r₁ r₂ hlen\n    unfold dot\n    rw [List.zipWith_append hlen]\n    exact foldl_add_append _ _\n\nend DotConformance\n",
+  "theorem": "DotConformance.result",
+  "dependencies": []
+}
