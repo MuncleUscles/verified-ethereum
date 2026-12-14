@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Truncated polynomial inversion frontier: inverse mod X^n iff constant term unit, Newton doubles precision exactly (formal)",
+  "claim": "Exact truncated-polynomial (formal power series) inversion frontier over any nontrivial commutative ring R (theorem NewtonInv.result), the algebraic core of Newton-based polynomial division/inversion in leanPCS/WHIR provers over GF(2^128). Exact laws: (1) for every polynomial a and precision n >= 1, there exists an inverse representative b of degree < n with X^n dividing a*b - 1 iff the constant coefficient a.coeff 0 is a unit -- invertibility modulo X^n is decided exactly by the constant term, at every precision; (2) the inverse is unique modulo X^n: X^n | a*b - 1 and X^n | a*c - 1 imply X^n | b - c; (3) one Newton step b -> b*(2 - a*b) squares the error exactly: a*(b*(2 - a*b)) - 1 = -(a*b - 1)^2; (4) hence precision n doubles to 2*n in one step; (5) sharpness: for every n >= 1 some a, b have X^n | a*b - 1 but not X^(2*n+1) | a*(b*(2 - a*b)) - 1, so the doubling exponent 2*n cannot be improved in general. Verbatim Lean statement (variables {R : Type*} [CommRing R] [Nontrivial R], inside namespace NewtonInv, Polynomial.open). The statement uses transparent generic abbrev wrappers (DvdPow/InvMod/ExistsInv/NStep/NewtonId/SharpExists), each unfolding definitionally to the laws above (InvMod a b n := X^n | a*b - 1, NStep a b := b*(2 - a*b), etc.):\nnoncomputable abbrev DvdPow {S : Type*} [CommRing S] (n : Nat) (p : Polynomial S) : Prop := Polynomial.X ^ n ∣ p\nabbrev SubOneMul {S : Type*} [CommRing S] (a b : S) : S := a * b - 1\nabbrev NStep {S : Type*} [CommRing S] (a b : S) : S := b * (2 - a * b)\nabbrev InvMod (a b : Polynomial R) (n : Nat) : Prop := DvdPow n (SubOneMul a b)\nabbrev ExistsInv (a : Polynomial R) (n : Nat) : Prop :=\n  ∃ b, b.natDegree < n ∧ InvMod a b n\nabbrev IsUnitCoeff (a : Polynomial R) : Prop := IsUnit (a.coeff 0)\nabbrev NewtonId (a b : Polynomial R) : Prop :=\n  SubOneMul a (NStep a b) = -(SubOneMul a b) ^ 2\nabbrev SharpExists (R : Type*) [CommRing R] (n : Nat) : Prop :=\n  ∃ a b : Polynomial R, InvMod a b n ∧ ¬ InvMod a (NStep a b) (2 * n + 1)\ntheorem result :\n    (∀ (a : Polynomial R) (n : ℕ), 1 ≤ n → (ExistsInv a n ↔ IsUnitCoeff a)) ∧\n    (∀ (a b c : Polynomial R) (n : ℕ), InvMod a b n → InvMod a c n → DvdPow (S := R) n (b - c)) ∧\n    (∀ a b : Polynomial R, NewtonId a b) ∧\n    (∀ (a b : Polynomial R) (n : ℕ), InvMod a b n → InvMod a (NStep a b) (2 * n)) ∧\n    (∀ n : ℕ, 1 ≤ n → SharpExists R n) :=",
+  "novelty": "We classify exactly when a truncated polynomial inverse modulo X^n exists and how fast Newton iteration converges: existence at every precision n >= 1 (with a degree-<n representative) iff the constant coefficient is a unit, uniqueness modulo X^n, the exact error-squaring identity a*(b*(2-a*b))-1 = -(a*b-1)^2, precision doubling n -> 2*n, and sharpness of the doubled exponent. This is a new structural family for the track: searches for 'truncated polynomial inversion', 'formal power series inverse', 'series inversion', 'Newton doubling precision' and 'inverse modulo X' in MuncleUscles/verified-ethereum (open+closed) return 0 hits, and the slug is absent from the research-branch submission filenames. It is distinct from field-element inversion results -- the credited concrete extension-field inversion wire words #515, the GF(2^128) inversion DDT census #2270, and the Poseidon S-box inverse-exponent law #1669 -- which invert single field elements, not truncated series modulo X^n, and contain no constant-term-unit criterion, no modulo-X^n uniqueness, and no Newton error-squaring/doubling frontier. It is also distinct from integer modular inverse via extended Euclid #1772 (Bezout in Z, no precision parameter or doubling) and from the DEEP quotient opening #1429 (synthetic division by X-a and root counting, not series inversion). The constant-term criterion is the exact frontier any Newton-based polynomial inversion/division routine in a leanPCS/WHIR prover must respect: a vanishing constant term is an absolute obstruction at every precision, and one step buys exactly twice the precision, no more.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/515",
+      "relationship": "Merged concrete leanVM extension-field inversion returning the exact two wire words. Single field-element inversion in a concrete tower representation; no truncated-series inverse modulo X^n, constant-term-unit criterion, uniqueness modulo X^n, or Newton precision-doubling frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2270",
+      "relationship": "Open DDT census of the inversion map over GF(2^128) (differential uniformity counts). Differential behaviour of x -> x^-1 on field elements, not existence/uniqueness of polynomial inverses modulo X^n or Newton error squaring."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1669",
+      "relationship": "Closed Poseidon S-box power-map law: permutation iff gcd(d,q-1)=1 and inverse exponent iff de=1 mod q-1. Exponent arithmetic for field-element power maps; no series inversion, precision parameter, or doubling law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1772",
+      "relationship": "Open modular inverse via extended Euclid: Bezout existence and uniqueness by cancellation for integers. Integer inverses modulo a modulus, not polynomial inverses modulo X^n with a degree-<n representative and exact Newton precision doubling."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1429",
+      "relationship": "Open leanPCS/WHIR DEEP quotient opening: synthetic-division witness identity, factor theorem, multi-root factorisation and root-count bound. Division by linear factors for openings; no truncated-series inversion criterion or Newton iteration frontier."
+    }
+  ],
+  "research_direction": "leanPCS/WHIR prover polynomial arithmetic: exact Newton truncated-series inversion frontier over GF(2^128).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/515",
+        "title": "Concrete leanVM extension-field inversion returns the exact two wire words",
+        "authors": [
+          "kirilaa"
+        ],
+        "relationship": "Nearest credited inversion result in track; concrete field-element inversion, complementary to this truncated-series classification.",
+        "priority_evidence": "Merged pull request #515 in MuncleUscles/verified-ethereum (checked 2026-12-14)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1429",
+        "title": "leanPCS/WHIR DEEP quotient opening: synthetic-division witness identity, factor theorem, multi-root factorisation and root-count bound",
+        "authors": [
+          "lten033700473"
+        ],
+        "relationship": "Nearest polynomial-division result in track; quotient openings by linear factors, contrasted with series inversion modulo X^n here.",
+        "priority_evidence": "Open pull request #1429 in MuncleUscles/verified-ethereum (checked 2026-12-14)."
+      }
+    ],
+    "discovery_basis": "Re-checked 2026-12-14 via GitHub search (repo:MuncleUscles/verified-ethereum, open+closed): 'truncated polynomial inversion' 0, 'formal power series inverse' 0, 'series inversion' 0, 'Newton doubling precision' 0, 'inverse modulo X' 0, 'polynomial inversion modulo' 0, 'Newton iteration polynomial inverse' 0; slug truncated-polynomial-newton-inversion-frontier absent from research-branch submission filenames and from search. Nearest neighbours #515 (credited field-element inversion wire words), #2270 (inversion DDT census), #1669 (S-box inverse exponent), #1772 (integer modular inverse), #1429 (DEEP quotient opening) contain none of the constant-term-unit criterion, modulo-X^n uniqueness, or Newton error-squaring/doubling sharpness. Laws verified by exhaustive enumeration over GF(2) and GF(3) coefficient tuples (61,181 checks) before formalization."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/truncated-polynomial-newton-inversion-frontier.json",
+    "reproduce": "Run the pinned verifier on NewtonInv.result. Canonical rendered statement measured locally (checker-export renderer): 18,433 B total, under the 32,768 B limit. Local Lean 4.36.0 compile (lake env lean --trust=0) against pinned Mathlib exits 0 with no warnings; #print axioms NewtonInv.result lists only propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide. Independent exhaustive enumeration over GF(2) and GF(3) polynomials (coefficient tuples of length 5), 61,181 checks: inverse modulo X^n exists iff constant coefficient nonzero for n=1..4, uniqueness modulo X^n for all inverse pairs, Newton error identity and precision doubling for all pairs, sharpness example a=1, b=1-X^n attains exactly 2*n -- all agree."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xABE9cf52AC05a873d06f27D75519F7376339274a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement design, Lean proof and local compile check, with AI assistance."
+  },
+  "limitations": "Truncated inverses modulo X^n over a nontrivial commutative ring (in particular GF(2^128)); no claim about inverses modulo a general polynomial modulus (where the criterion is coprimality), about a specific leanPCS division routine or its operation count, or about convergence beyond the exact one-step error-squaring identity and its sharpness. Existence is proved by Newton doubling from precision 1; the representative is truncated to degree < n."
+}
