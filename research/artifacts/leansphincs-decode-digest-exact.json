@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.LeanSphincs",
+    "Mathlib.Tactic"
+  ],
+  "theorem": "SphincsDecodeDigestSpec.result",
+  "source": "open Sphincs HashSig\n\nnamespace SphincsDecodeDigestSpec\n\n/-- `TargetSum.decodeDigest`, the WOTS+C target-sum decoder, is exact:\nit returns `some` of the `base_2b` digits iff their digit sum is the\ntarget `128`, and `none` otherwise; digit `i` is the two bits\n`6 - 2 (i mod 4)` and `7 - 2 (i mod 4)` of byte `i / 4` of the digest\n(most significant bits first), and every digit is below `4`, so the\ndigit sum of any digest is at most `64 * 3 = 192`. -/\ntheorem result :\n    ∀ digest : Digest,\n      (TargetSum.decodeDigest digest =\n        if digitSum (TargetSum.base2bDigits digest) = 128\n        then some (TargetSum.base2bDigits digest) else none) ∧\n      (∀ i : ChainIndex, (TargetSum.base2bDigits digest i).val =\n        (digest.extractLsb' (8 * (i.val / 4) + 6 - 2 * (i.val % 4)) 2).toNat) ∧\n      (∀ i : ChainIndex, (TargetSum.base2bDigits digest i).val < 4) ∧\n      digitSum (TargetSum.base2bDigits digest) ≤ 192 := by\n  intro digest\n  refine ⟨?_, ?_, ?_, ?_⟩\n  · unfold TargetSum.decodeDigest TargetSum.Valid targetSum\n    rfl\n  · intro i\n    rfl\n  · intro i\n    exact (TargetSum.base2bDigits digest i).isLt\n  · unfold digitSum\n    calc ∑ i : ChainIndex, (TargetSum.base2bDigits digest i).val\n        ≤ ∑ _i : ChainIndex, 3 :=\n          Finset.sum_le_sum fun i _ =>\n            Nat.le_of_lt_succ (TargetSum.base2bDigits digest i).isLt\n      _ = 192 := by decide\n\nend SphincsDecodeDigestSpec",
+  "dependencies": []
+}
