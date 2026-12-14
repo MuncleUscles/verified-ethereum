@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanSPHINCS signature codec round trip: fields read back exactly what toSignature writes",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanSPHINCS signature codec (leanEthereum/leanVM@b813e679, formal/Statement/LeanSphincs.lean): for every SignatureFields, (SignatureFields.toSignature fields).fields = fields. The 7740-byte signature is exactly the 16-byte randomizer, then the 24 FORS tree openings tree by tree (176 bytes each: secret, then path), then the three layer signatures bottom first (1156, 1156, 1188 bytes: BE_32 counter, chain values, authentication path); and Signature.fields, slicing at 16, at forsOpeningByteCount, at each tree's 176-byte block and at each layer's layerSignatureOffset, recovers the randomizer, every FORS opening and every layer signature. The proof is compositional: the little-endian encode/decode identity for the randomizer and digests, the big-endian identity for the counters, the digest-payload slicing law, a FORS-opening round trip and a layer-signature round trip, assembled by uniform-block and prefix-sum-offset flatten slicing. Shifting any offset, block size or field order makes it fail.",
+  "novelty": "Refreshed 2026-12-14 versus credited and open records: open PR #1909 (leanXMSS verify conformance) now uses a SignatureFields.toSignature — the leanXMSS one — to prove serialized XMSS fields verify exactly as fields, with a SignatureClaimsHeld corollary; that is a different scheme and statement, states no fields readback law for either codec, and its own limitations exclude re-encoding. For the leanSPHINCS codec here, a grep of merged submission records finds Signature.fields mentioned only inside the credited leansphincs-rust-verify-statement-refinement, as the pinned specification its Rust from_bytes is refined against; no credited or open record states that reading a written leanSPHINCS signature back gives the fields. That refinement relates the Rust decoder to Signature.fields, a different statement: it never proves Signature.fields ∘ SignatureFields.toSignature = id on the pinned definitions themselves. The sibling records from this account are the public-key codec round trip (PR #1384, in flight) and the prepared FORS-opening codec round trip and big-endian codec round trip: the components, none of which states the whole-signature law; this record assembles them at the signature level. No credited dependency is reused; the proof is self-contained over the pinned definitions, with the component helpers copied in and re-proved.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@b813e679 formal/Statement/LeanSphincs.lean (SignatureFields, SignatureFields.toBytes/toSignature, Signature.fields, ForsTreeOpening and LayerSignature codecs, layerSignatureOffset)",
+      "relationship": "Supplies every definition the theorem is stated over; the upstream file defines the 7740-byte layout and both directions of the codec but proves no round trip for it."
+    },
+    {
+      "reference": "verified-ethereum leansphincs-rust-verify-statement-refinement (credited): Rust verify on key and signature bytes equals the pinned statement verify",
+      "relationship": "Nearest credited record touching the codec; it refines the Rust from_bytes against Signature.fields as specification, but never states Signature.fields (SignatureFields.toSignature fields) = fields for the pinned pair itself."
+    },
+    {
+      "reference": "verified-ethereum PR #1384 (same account, in flight): leanSPHINCS public key codec round trip; FORS opening codec round trip, leaf-reader and treeOfIndex exact laws and big-endian codec round trip prepared as the next candidates",
+      "relationship": "Sibling exact-law records for the component codecs and index readers of the same statement; this record is the whole-signature assembly those records do not state, re-proving the component helpers self-contained."
+    },
+    {
+      "reference": "verified-ethereum leanvm-sphincs-hints-b813e679 (credited): Rust lean_sphincs_hints equals pinned Lean sphincsHints",
+      "relationship": "SignatureFields occurs in the hints transcription's statement; it states no law about the signature codec itself."
+    },
+    {
+      "reference": "FIPS 205 (Stateless Hash-Based Digital Signature Standard), SLH-DSA signature layout and toByte/toInt",
+      "relationship": "The pinned layout follows the SLH-DSA signature structure (randomizer, FORS signature, hypertree layers) with WOTS+C counters in big endian; the standard defines the layout and this record proves the pinned Lean codec round-trips exactly."
+    },
+    {
+      "reference": "verified-ethereum PR #1909 (open): leanXMSS verify conformance — serialized fields verify exactly as fields, NodeRelation SignatureClaimsHeld component",
+      "relationship": "Nearest open record using a SignatureFields.toSignature, but the leanXMSS one and a verifier-conformance statement; it states no fields readback law for the leanSPHINCS (or leanXMSS) signature codec and excludes re-encoding in its limitations."
+    }
+  ],
+  "research_direction": "leanSPHINCS signature codec exactness: Signature.fields (SignatureFields.toSignature fields) = fields over the pinned leanVM statement",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Policy v7 pin LeanVM@b813e6792f81be77b6bef8baae539a0426fe48 per the verified-ethereum README/AGENTS.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6bef8baae539a0426fe48/formal/Statement/LeanSphincs.lean",
+        "relationship": "Defines SignatureFields, its toBytes/toSignature serialization and Signature.fields; the theorem is stated over these pinned definitions.",
+        "title": "leanVM formal Statement LeanSphincs (pinned b813e679)"
+      },
+      {
+        "authors": [
+          "National Institute of Standards and Technology"
+        ],
+        "priority_evidence": "FIPS 205, Stateless Hash-Based Digital Signature Standard, final standard (2024).",
+        "relationship": "Defines the SLH-DSA signature layout (randomizer, FORS signature, hypertree layers) the pinned codec follows; background for the byte layout proved here.",
+        "title": "FIPS 205 (SLH-DSA signature layout)",
+        "reference": "https://doi.org/10.6028/NIST.FIPS.205"
+      }
+    ],
+    "discovery_basis": "Definition-level gap scan: matched the pinned leanVM@b813e679 Statement signature codec definitions against all merged submission records/artifacts (grep for SignatureFields/toSignature/Signature.fields: submission hits only in the credited Rust verify refinement, where Signature.fields is the specification, and the credited sphincs hints record; no stated round-trip law) and GitHub PR search (toSignature: 0 PRs; SignatureFields: only this account's in-flight PR #1384). The whole-signature codec is uncovered while its components and the surrounding Rust refinement are covered or queued as sibling records. Ordinary in-scope exact-law proof under the current objective."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leansphincs-signature-fields-roundtrip.json",
+    "reproduce": "Local: lake env lean on the artifact source with imports [Statement.LeanSphincs] under Lean 4.36.0 + pinned Mathlib/VCVio/CompPoly/PolyFun; exit code 0; #print axioms shows only propext, Classical.choice, Quot.sound. Hosted: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check) then the 6-checker Lean verification after the signed claim."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF889F289cC2C045eD67494D0A994641c820af381",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Muse (Muse Spark 1.3) identified the gap by scanning the pinned leanVM Statement definitions against merged submissions, artifacts and open PRs: toSignature appears in zero PRs and the signature round trip in no stated law, only as the specification inside the credited Rust refinement. It wrote the 0-definition statement and proof over the pinned definitions (compositional: little/big-endian codec identities, digest-payload slicing, FORS-opening and layer-signature round trips, uniform-block and prefix-sum flatten slicing) and verified it locally; the user directed the work and owns the GitHub account and the Studio wallet."
+  },
+  "limitations": "The signature codec only, in the write-then-read direction: this does not prove the read-then-write direction on arbitrary 7740-byte strings, nor keygen, signing or verification soundness, nor that Signature.fields of an adversarial signature yields fields that verify. It characterizes the pinned serialization layout exactly, not the scheme's security. Zero custom definitions; the statement is over the pinned definitions only. The proof file sets maxRecDepth 100000 (as the sibling codec records do); no other options."
+}
