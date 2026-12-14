@@ -1,0 +1,75 @@
+name: Resume interrupted research
+on:
+  workflow_run:
+    workflows: ['Open research adjudication', 'Open research pre-verification']
+    branches: [main]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/recover-research.yml'
+      - '.github/workflows/research.yml'
+permissions: {}
+jobs:
+  wake:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        ((github.event.workflow_run.path == '.github/workflows/research.yml' &&
+          (github.event.workflow_run.event != 'workflow_dispatch' || github.event.workflow_run.display_title != 'Automatic research recovery') &&
+          (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')) ||
+         (github.event.workflow_run.path == '.github/workflows/preverify.yml' &&
+          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'issue_comment') &&
+          (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')))))
+    concurrency:
+      group: research-recovery-dispatch
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Wake the protected main-branch worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGINATING_RUN: ${{ github.event.workflow_run.id }}
+          RUN_PATH: ${{ github.event.workflow_run.path }}
+        run: |
+          # A wallet can finalize after the original comment jobs finish. Wake once per
+          # run with a new result. Never download an artifact or dispatch a PR input.
+          # The protected worker selects and validates claims again under its lock.
+          if [ "$RUN_PATH" = '.github/workflows/preverify.yml' ]; then
+            RESULTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINATING_RUN/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.expired == false and (.name | test("^open-preverify-pr-[1-9][0-9]*-[0-9a-f]{12}-[0-9a-f]{12}$")))] | length')
+            if [ "${RESULTS:-0}" -eq 0 ]; then
+              echo 'No new verification result to process.'
+              exit 0
+            fi
+            # Busy drains already scan the queue. Avoid a second worker for each proof.
+            ACTIVE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/research.yml/runs?branch=main&status=in_progress&per_page=1" --jq '.total_count')
+            if [ "$ACTIVE" -gt 0 ]; then
+              echo 'An active worker can process the result.'
+              exit 0
+            fi
+            ORIGINATING_RUN=''
+          fi
+          if [ -n "${ORIGINATING_RUN:-}" ]; then
+            RAN_STEPS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINATING_RUN/jobs" \
+              --jq '[.jobs[] | select(.runner_id != null and (.steps | length) > 0)] | length')
+            if [ "${RAN_STEPS:-0}" -eq 0 ]; then
+              echo "Skipping recovery for $ORIGINATING_RUN: job failed before runner allocation (concurrency queue cap), no worker state to recover."
+              exit 0
+            fi
+          fi
+          ALREADY_PENDING=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/research.yml/runs?status=pending&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "schedule" or (.event == "workflow_dispatch" and .display_title == "Automatic research recovery"))] | length')
+          ALREADY_QUEUED=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/research.yml/runs?status=queued&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "schedule" or (.event == "workflow_dispatch" and .display_title == "Automatic research recovery"))] | length')
+          if [ "$(( ${ALREADY_PENDING:-0} + ${ALREADY_QUEUED:-0} ))" -gt 0 ]; then
+            echo "Skipping duplicate recovery dispatch: an unpinned recovery or schedule sweep is already pending in research.yml."
+            exit 0
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/research.yml/dispatches" \
+            -f ref=main -f "inputs[recover_run]=${ORIGINATING_RUN:-deployment}"
