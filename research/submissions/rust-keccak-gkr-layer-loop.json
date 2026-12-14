@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Keccak GKR product polynomial (product.rs polynomial, block_sums) equals the imported gCoeffs: prove_layer's first message is layerProve's",
+  "claim": "One Lean theorem, `Kp.result`, for leanVM at b813e679, with no dependencies. It transcribes by hand, with line citations, the first step of the stable prover's Keccak GKR layer: product.rs `polynomial` (L33-65), which weights each task's `block_sums` (L67-89) by `Layer::task_weights` (layer.rs L116-125) on `eq_table(point[5..])`, sums them by `fold_reduce`, cuts the sums into 32 packs of 47 coefficients and sums the packs weighted by `eq_table(point[..5])`. It also transcribes `block_sums`' kernels: the RMFE embedding `Linear16::new(RMFE_EMBED)` and `apply` (lanes.rs L83-111), `ONES`, the chi product through `mul_wide` truncated to 64 bits (portable.rs L9-19), `field_map`'s byte sums of the weights, the witness word layout (pack q is bits 16(q%4).. of word 8p + q/4), and `eq_table` / `eq_table_serial` (multilinear.rs L75-97) with its EQ_PAR_VARS = 16 split. The theorem proves, for every column function, depth d, claim with P + 1 point coordinates (P ≥ 5), nb = 2^(P-5) blocks a segment, wr ≤ nb written blocks and Rust blocks st m g whose packs are the imported `layerMasks col P (11 - d)` (block g ≥ wr reading the padding block st m wr): the Rust coefficients `poly` equal the imported `gCoeffs P (layerMasks col P (11 - d)) claim.point claim.weights` (Statement/Prover/KeccakLayer.lean), and hence `layerProve col P d claim` starts by sending exactly the Rust list (prove_layer's `ps.add_scalars(&product)`, layer.rs L34). Key steps: the RMFE byte tables equal `embedMask` and `ONES` equals `kappaBits` (kernel decision over all bytes); the 64-bit truncated carry-less chi equals `chiProduct` on 24-bit operands; block_sums is `gPack (weightTabs w)` on one block's masks; the padding task weight is the summed eq weight of the blocks it stands for; and Rust's tensor eq_table splits as eqTable over (point[..5], point[5..]). Lean 4.36.0 in the ba418ed1 Policy v7 image, no sorry, axioms [propext, Classical.choice, Quot.sound].",
+  "novelty": "Credited #1288 (Rust Keccak GKR openings equal keccakProve) names this gap in its limitations: the layer loop (layer.rs, product.rs, skip.rs, table.rs) is not covered, and the imported layersProve stands in its place. This bundle gives the first Rust-to-Lean equality inside that loop: the product polynomial that opens every layer. The distinct object is product.rs `polynomial` with its block_sums kernel, against the imported `gCoeffs`. New arguments: the Rust's RMFE byte tables and ONES are the pinned embedMask and kappaBits; the 64-bit truncated carry-less product computes chiProduct exactly on embedded operands; block_sums over the bit-transposed witness words is gPack over one block's masks; Layer::task_weights' padding block carries the sum of the eq weights of the unwritten blocks, so the task-weighted fold equals the full eq-weighted sum over all 2^P packs; and eq_table's tensor split agrees with eqTable. Credited #622 proves step 4 of the same Rust layer (position_round equals posRound), #625 a Lean-side cached skip table, #604 the Rust witness against packMasks, and #185/#187 RowMaps and byte_sums kernels of the experimental prover; none relates the stable prover's product polynomial (step 1) to gCoeffs. Open Lean-side PRs on gCoeffs and packRound (#1845, #1763, #1505) stay inside the Lean model.",
+  "limitations": "(1) Only step 1 of prove_layer is covered: the skip rounds (skip.rs), the table rounds (table.rs), prove_positions and the final grind and beta are not transcribed, so this is not yet the whole layer loop equal to layersProve. (2) The witness link is a hypothesis: the packs of the Rust blocks st m g are the imported layerMasks (block g ≥ wr standing for the padding block). Discharging it needs the witness conformance of #604 plus the Rust block layout, not done here. (3) Hand transcription, not extraction: words are naturals; SIMD lanes, F128x8 and Acc8 unreduced sums are field sums; fold_reduce's parallel tasks are summed in task order; the byte-matrix transposes (transpose_words, transpose_bits) and the nibble-table ByteMap of field_map are modelled by their documented meaning, not their code; RMFE_EMBED is read as the pinned rmfeEmbed table. (4) Two segments (depth-12 layers) only. Panics and length assertions are not modelled. No soundness or acceptance statement.",
+  "research_direction": "Direct conformance of the stable Rust Keccak GKR layer loop against the imported layersProve, step by step.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/product.rs, layer.rs, kernels.rs and primitives/src/field/lanes.rs, portable.rs, multilinear.rs",
+      "relationship": "The Rust code transcribed by hand with line citations: polynomial and block_sums (product.rs L33-89), prove_layer's first message and task_weights (layer.rs L34, L104-125), Linear16 (lanes.rs L83-111), mul_wide (portable.rs L9-19), eq_table and eq_table_serial (multilinear.rs L75-97)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+      "relationship": "The pinned layerProve, gCoeffs, gPack, weightTabs, layerMasks, embedMask, kappaBits and chiProduct that the Rust is proved equal to (imported, nothing copied)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1288",
+      "relationship": "Credited. Rust Witness::prove and open_inputs equal keccakProve and inputProve with the imported layersProve in place of the Rust layer loop; its limitations name the loop (layer.rs, product.rs, skip.rs, table.rs) as uncovered. This bundle covers the loop's first step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/622 and /pull/625",
+      "relationship": "Credited. #622 transcribes step 4 of the same Rust prove_layer (prove_positions, position_round) and proves it equals posRound; #625 proves a cached ternary skip table preserves the packRound transcript, in Lean only. This bundle is step 1 (the product polynomial), which neither covers; neither is imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/185 and /pull/187",
+      "relationship": "Credited kernel facts for the experimental prover (table_maps RowMaps and nibble LUTs; basis.rs byte_sums). The stable prover's field_map and Linear16 here are related to the pinned weightTabs and embedMask directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/604",
+      "relationship": "Credited bitsliced Keccak witness conformance. The mask hypothesis here is the kind of fact it supplies; it is not imported."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1271",
+      "relationship": "Same template for the Rust table sumcheck prover; its eq-table tensor and sum lemmas are reused in this source."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/product.rs",
+        "title": "leanVM stable prover, Keccak GKR product polynomial (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "polynomial, block_sums, task_weights and the lane kernels transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+        "title": "leanVM Keccak GKR layer specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.KeccakLayer; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "#1288's own limitations. Searched open and credited PRs for layersProve, GKR layer, layer.rs, product.rs, skip.rs, gCoeffs and product polynomial at start and end: only Lean-side gCoeffs/packRound helpers (#1845, #1763), verifier-side verify_layer PRs (#176, #208) and credited #622 (Rust step 4) are near."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-keccak-gkr-layer-loop.json",
+    "reproduce": "pnp check research/submissions/rust-keccak-gkr-layer-loop.json --lean. Locally: scripts/verify_full_lean.py (pnp a99d0004) with the ba418ed1 image, policy 70093dfc and an empty dependency manifest: pass, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "filipm, with Claude Opus subagents: transcription and proof. Rust code and Lean specification: leanEthereum contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
