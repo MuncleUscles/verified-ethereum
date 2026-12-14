@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM count root is nonzero iff every executed cnt cell is nonzero; a zero count cancels a memory or bytecode bus pair for any read",
+  "claim": "One Lean theorem, `result`, for leanVM at b813e679, importing Statement.Prover.Bus unchanged, with no dependency and no definition of its own in the statement. verifyBusBalance (Statement/Verifier/Bus.lean) requires the count root to be nonzero; the honest prover busFast sends as that root the root of treeLayers D over the count side's stacked leaves, stackA (sideLogs [] layout.count) (countTabA cols layout) D. (1) For every array of 2^D leaves, the root of treeLayers D is the product of the leaves. (2) For every layout, column data and D with the count blocks fitting in 2^D leaves, the honest count root is nonzero iff every leaf of every count block (tableTabA cols 0 [1] b) is nonzero. (3) For every layout that buildLayout derives from a bytecode, memory size and row counts, under the same fit condition, the count root is nonzero iff for each of the six tables j, each cnt column l of tables[j] (Table.countColumns) and each executed row x < rows[j], the global column cell cols[globalColumnBases[j] + l][x] is nonzero. (4) For every Flushes f, address form, count column c, value forms and column valuation, the tuple Flushes.memory pushes and the tuple it pulls evaluate to the same tuple iff the count cell is 0. (5) The same holds for Flushes.bytecode. So a zero count makes a memory read (or a bytecode fetch) cancel on the bus whatever address and value it carries, and the count check is exactly what rules this out cell by cell. Lean 4.36.0 in the ba418ed1 Policy v7 image, no sorry, axioms [propext, Classical.choice, Quot.sound]. The official verifier passes (production_verified) with a 13,859 B rendered statement.",
+  "novelty": "The memory-bus soundness argument (upstream MemChannel, lookup_sound) needs every read count to be nonzero (CountsNonzero). On the pinned Statement definitions this result pins that requirement to the verifier's check end to end: the executable count tree's root, through stackA and blockOrder (a permutation of the blocks), through countTabA's leaves, to each table's own cnt columns at their global column numbers under buildLayout, with padding rows contributing ones. Part (4)-(5) is the converse obstacle as an exact criterion over the pinned Flushes.memory and Flushes.bytecode builders: their pair cancels iff the count cell is 0, for every address and value. Upstream tests show one such witness (zero_count_witness); the iff over the builders is not stated there. Credited #1021 counts exchange collisions in the memory leaves, #1253 covers the memoryIf selector counter, #783 the count block's commitment cutoff and #898 stackA's layout. None states the count root check or the zero-count cancellation. This is a different bus component, not a further case of any of them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Bus.lean, Prover/Gkr.lean and Verifier/Layout.lean, Verifier/Bus.lean",
+      "relationship": "The pinned definitions the theorem is stated over (busFast, countTabA, tableTabA, stackA, blockOrder, treeLayers, buildLayout, busBlocks, Flushes.memory, Flushes.bytecode, verifyBusBalance's countRoot check). They are imported, not copied."
+    },
+    {
+      "reference": "leanVM@b813e679 formal/lean_vm/LeanVM/Protocol/Bus.lean (countsNonzero_of_prod, prod_countLeaves_ne_zero) and LeanVM/Prover/Assemble.lean (toList_countLeaves, getD_treeLayers)",
+      "relationship": "Upstream proves the same equivalence for its abstract specification model's count leaves, and separately that the executable count leaves are that model's. This result states it directly over the pinned Statement prover and layout, down to the cnt column cells. The proof is written here: those modules are not in the pinned Policy v7 image (it ships Statement.* and LeanVM.Facts/Parameters/Semantics only)."
+    },
+    {
+      "reference": "leanVM@b813e679 formal/lean_vm/LeanVM/Arithmetization/Soundness/MemChannel.lean and tests/LeanVMTests/Arithmetization/StatementRejections.lean (zero_count_witness)",
+      "relationship": "The memory channel soundness theorem that assumes CountsNonzero, and one concrete witness where a zero read count balances. Parts (4)-(5) give the general iff for the Flushes builders."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited #1021 (guest-memory-exchange-fibers), #1253 (ve-keccak-selector-flag-exact), #783 (count-cutoff-replay), #898 (ve-bus-leaves-stack-pows-exact)",
+      "relationship": "Other memory-bus and count-block results: exchange collisions in memory leaves, the memoryIf selector counter, the count block's commitment cutoff and stackA's layout. None covers the count root or zero-count cancellation of the counted memory and bytecode pairs."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PRs #1448, #954 and #2041",
+      "relationship": "Exact descriptions of the leaf arrays (Lean side) and Rust leaf-builder conformance, including countTabA's leaves. They do not state the root's nonzero-ness or tie it to the cnt cells."
+    }
+  ],
+  "research_direction": "Pinned-verifier checks that discharge the hypotheses of the leanVM bus soundness argument",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read verifyBusBalance's require (countRoot ≠ 0) against the CountsNonzero hypothesis of upstream's memory channel soundness, then followed the count root through the executable prover's tree, stack and layout to the cnt columns."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-count-root-nonzero-exact.json",
+    "reproduce": "pnp check research/submissions/leanvm-count-root-nonzero-exact.json --lean. Locally: scripts/verify_full_lean.py at a99d0004 with the ba418ed1 image, the live policy (hash 70093dfc) and an empty dependency manifest gives production_verified true; result depends on axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "filipm, with a Claude Opus subagent: statement and proof. Lean specification: leanEthereum contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "(1) This is about the honest prover's count tree. A cheating prover's claimed root is bound to the leaves only through the GKR walk, whose soundness is outside this result. (2) The fit condition (the count blocks' total size at most 2^D, D the push depth busFast uses) is a hypothesis, not derived from the layout. (3) Parts (4)-(5) compare evaluated tuples, not fingerprints. Equal tuples give equal leaves for every weight and beta; unequal tuples can still collide under the fingerprint, which is the bus GKR's soundness error. (4) Finalize counts are outside the count side, as upstream documents. The memoryIf pairs of the KECCAK table are not counted pairs of this shape (see #1253)."
+}
