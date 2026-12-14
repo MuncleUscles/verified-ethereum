@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Multilinear",
+    "Mathlib.Tactic"
+  ],
+  "source": "import Statement.Verifier.Multilinear\nimport Mathlib.Tactic\n\nnamespace FoldPairsConformance\n\nopen LeanVM.Protocol.Verifier\n\n/-- `foldPairs` halves the table: one output per adjacent pair. -/\ntheorem foldPairs_length (r : E) : ∀ l : List E, (foldPairs r l).length = l.length / 2\n  | [] => rfl\n  | [_] => rfl\n  | a :: b :: rest => by\n      show ((a * (1 + r) + b * r) :: foldPairs r rest).length\n        = (a :: b :: rest).length / 2\n      simp only [List.length_cons]\n      rw [foldPairs_length r rest]\n      omega\n\n/-- On an even-length prefix, `foldPairs` distributes over append:\n    pairs never straddle the boundary. -/\ntheorem foldPairs_append (r : E) : ∀ (l : List E), l.length % 2 = 0 → ∀ l' : List E,\n    foldPairs r (l ++ l') = foldPairs r l ++ foldPairs r l'\n  | [], _, l' => rfl\n  | [_], h, _ => by simp at h\n  | a :: b :: rest, h, l' => by\n      have hrest : rest.length % 2 = 0 := by\n        have hlen : (a :: b :: rest).length % 2 = 0 := h\n        simp only [List.length_cons] at hlen\n        omega\n      show (a * (1 + r) + b * r) :: foldPairs r (rest ++ l')\n        = (a * (1 + r) + b * r) :: (foldPairs r rest ++ foldPairs r l')\n      rw [foldPairs_append r rest hrest l']\n\n/-- `foldPairs r` folds adjacent pairs `(a, b)` to `a * (1 + r) + b * r`:\n    it halves the length, drops a trailing unpaired entry, and splits\n    over appends at even boundaries. -/\ntheorem result :\n    ∀ r : E,\n      (∀ l : List E, (foldPairs r l).length = l.length / 2) ∧\n      (∀ (l : List E), l.length % 2 = 0 → ∀ l' : List E,\n        foldPairs r (l ++ l') = foldPairs r l ++ foldPairs r l') := by\n  intro r\n  exact ⟨foldPairs_length r, foldPairs_append r⟩\n\nend FoldPairsConformance\n",
+  "theorem": "FoldPairsConformance.result",
+  "dependencies": []
+}
