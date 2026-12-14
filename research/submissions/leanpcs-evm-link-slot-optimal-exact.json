@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "evm_link slot allocation exact-optimal: peak live slots all occupied, none wasted; shared claim words once; PCS frame gate iff (formal)",
+  "claim": "EL.result is an exact interface theorem for leanPCS's evm_link straight-line verifier-contract assembler (crates/evm_link/src/assemble.rs allocate L23-L61 and assemble_program L64-L205, lib.rs claim_outputs L110-L127 and pcs_frame_check L182-L198, op.rs L44-L47, at leanPCS 0539959; the crate assembles the membership verifier (4,866 bytes) and pi2's 14.5 KB verifier, lib.rs L5-L9), anchored in Mathlib Finset: the root statement uses List.toFinset, Finset.range and Finset.card substantively (mex over the live-slot finset, peak witness finset equality, live-slot and distinct-word cardinalities). events (true,id)/(false,id) transcribe Item::Store/Item::Load; sp transcribes allocate: reads are pre-counted over the whole program (cn, Rust's reads map), a Store takes the lowest free slot (mex of the live slots: Rust pops the minimum of its free heap, whose contents are exactly the slots below n_slots not live, and opens slot n_slots exactly when the heap is empty, i.e. when every slot below it is live), and a Load frees its slot exactly when the remaining-read count reaches zero. dd/ps transcribe claim_outputs' first-appearance deduplication of the claims' field words (ws, the flattened field list) and the index each field is rewritten to. The bundle proves, for every Store/Load trace with distinct stored ids (front.rs stores a shared node once) and every list of PCS claims' field words: (1) mx is the lowest free slot: mx l not in l and every m < mx l is in l; (2) slot allocation is exact-optimal: every assigned slot is < peak (the maximum number of simultaneously live values), so n_slots = peak slots always suffice and the outputs region scratch + 32*peak (assemble.rs L59) and memory_words (L201) are priced on the true peak; and the peak is attained with every slot occupied: the witness snapshot at the peak moment satisfies snapshot.toFinset = Finset.range peak, so no allocation with fewer slots can keep the peak-live values distinct and none of the peak slots is wasted; (3) live ids and live slots are always distinct and the live-slot finset has card equal to the live count (no two live values alias one memory slot, so a Load reads its own Store's word), and every pre-counted read is accounted (remaining counts end at 0); (4) claim_outputs writes each distinct field word exactly once: the output list is duplicate-free, contains exactly the claims' field words, each field's index ps reads back its own word, and its length equals ws.toFinset.card (the exact distinct count, so claims sharing a point or commitment pay one output word per shared word); (5) the PCS frame admission gate is exact: (mode xor 4) or (scheme xor 18) = 0 iff mode = 4 (DEP_VERIFY_FRAME_MODE) and scheme = 18 (0x12, PCS_SCHEME), so pcs_frame_check's FailIf passes exactly on a dependency-verification frame of PCS claims and reverts on every other frame, whose payloads declare nothing.",
+  "novelty": "No credited record and no open PR on this track treats evm_link, its slot allocator, claim_outputs, or the PCS frame gate: bricks queries 'evm_link' and 'creation_code' = 0 matches (541 indexed, 2026-12-14), and GitHub PR search on 2026-12-15 finds evm_link/claim_outputs/creation_code only in this reserve PR itself, slot-allocation hits being unrelated (aggregation depth-slot, WHIR grinding, WHIR query buffer). Research slugs (607 on the research branch, 2026-12-15) contain no evm-link/alloc/dedup/creation slug; the nearest credited record, leanpcs-claim-wire-packing, proves the DeclaredClaim overlapping-store packing hashes the native claim bytes and explicitly does not prove prior frame admission, slot allocation, or output sharing, which are exactly conjuncts (2), (4) and (5) here. Credited leanvm-assembler-relocation-layout (#920) is the leanVM guest assembler address layout, not the EVM verifier contract's memory-slot allocation. The new step is the optimality frontier: peak live count is both an upper bound on every assigned slot and attained with all peak slots simultaneously occupied (the peak witness finset equals Finset.range peak), pricing the deployed contracts' memory region exactly, together with the exact distinct-word output count and the frame-admission iff as one assembler interface bundle.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanPCS/blob/053995903ac65b735b85cfc891de23bec009efa4/crates/evm_link/src/assemble.rs#L23-L61",
+      "relationship": "allocate: pre-counted reads, lowest-free-slot reuse via a min-heap, slot freed at last read, region = scratch + 32*n_slots. The allocator transcribed and proved exact-optimal; MIT OR Apache-2.0, leanEthereum contributors."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanPCS/blob/053995903ac65b735b85cfc891de23bec009efa4/crates/evm_link/src/lib.rs#L110-L127",
+      "relationship": "claim_outputs: distinct claim field words in first-appearance order and each claim's fields as indices of them. Transcribed as dd/ps; conjunct (4) is its exact distinct count and readback."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanPCS/blob/053995903ac65b735b85cfc891de23bec009efa4/crates/evm_link/src/lib.rs#L180-L215",
+      "relationship": "pcs_frame_check and declared_claims: FailIf on (mode xor DEP_VERIFY_FRAME_MODE) or (scheme xor PCS_SCHEME). Conjunct (5) is the exact admission iff; the packing of each declared claim is the credited record below, not reproved."
+    },
+    {
+      "reference": "research/submissions/leanpcs-claim-wire-packing.json (credited, this track)",
+      "relationship": "DeclaredClaim overlapping stores hash exactly the native 82+24n claim bytes, output preservation, buffer reuse. Different step: it abstracts the frame reader and does not prove frame admission, slot allocation optimality, or claim_outputs sharing, which this bundle proves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/920",
+      "relationship": "Credited leanVM assembler address layout and halt-slot isolation (guest ISA assembler). Different assembler and object: no EVM memory-slot allocation, peak-live optimality, or PCS frame gate."
+    },
+    {
+      "reference": "research/submissions/leanvm-bytecode-slots-exact-truncation-binding.json (credited, this track)",
+      "relationship": "leanVM bytecode instruction slots and truncation binding. Instruction encoding slots, not evm_link memory slots for shared verifier values."
+    }
+  ],
+  "research_direction": "leanPCS evm_link verifier-contract assembly conformance: exact-optimal memory-slot allocation, shared claim-word outputs, PCS frame admission.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanPCS/blob/053995903ac65b735b85cfc891de23bec009efa4/crates/evm_link/src/assemble.rs",
+        "title": "leanPCS evm_link assembly: slot allocation and straight-line program layout",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "allocate (reads pre-count, lowest-free reuse, free at last read) and assemble_program memory pricing transcribed; adapted from leanVM PCS-openings-aggregation 651453c6, MIT OR Apache-2.0.",
+        "priority_evidence": "Published at leanPCS commit 053995903ac65b735b85cfc891de23bec009efa4 (2026-12-11)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanPCS/blob/053995903ac65b735b85cfc891de23bec009efa4/crates/evm_link/src/lib.rs",
+        "title": "leanPCS evm_link: claim_outputs, pcs_frame_check, declared_claims",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "First-appearance claim-word deduplication and the dependency-frame mode/scheme gate transcribed.",
+        "priority_evidence": "Published at leanPCS commit 053995903ac65b735b85cfc891de23bec009efa4 (2026-12-11)."
+      }
+    ],
+    "discovery_basis": "Three-way dedup refreshed 2026-12-15: research slugs on the verified-ethereum research branch (607 submissions; no evm-link/alloc/dedup/creation slug, nearest leanpcs-claim-wire-packing distinguished), bricks index queries evm_link=0, creation_code=0, slot allocation=1 unrelated of 541 indexed (2026-12-14), GitHub PR search evm_link/claim_outputs/creation_code = only this reserve PR, slot-allocation hits unrelated. Reserve candidates gf2_linear/linearized were rejected in dedup: open #939 and #2119 already treat linearized polynomials and bricks matches credited ring_weight #256 / Annex-A #486. Sources read at leanPCS 0539959 evm_link. The statement and proof are new; the routines are upstream's as cited."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanpcs-evm-link-slot-optimal-exact.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/leanpcs-evm-link-slot-optimal-exact.json, then the hosted six-checker run of EL.result. Locally verified with Lean 4.36.0 + Mathlib (imports Mathlib.Data.Finset.Card, Mathlib.Data.Finset.Range), lean --trust=0 -DwarningAsError=true exit 0, #print axioms EL.result = propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7D1A8F6d88F83E46AFd42fFfE9b44C6cDb04958a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Chose the target after three-way dedup (credited slugs, bricks index, GitHub open+merged PR titles), rejecting gf2_linear/linearized on open #939/#2119; transcribed evm_link allocate/claim_outputs/pcs_frame_check into a trace model anchored in Mathlib Finset (List.toFinset/Finset.range/Finset.card in the root statement) (mx lowest-free slot, pre-counted reads, peak witness snapshot, first-appearance dedup); designed the bundle statement (exact-optimal peak with all slots occupied, no live aliasing, exact distinct output count, frame-admission iff) and wrote the proof. An AI agent session (Muse) performed the survey, transcription and proof under the contributor's direction."
+  },
+  "limitations": "The Rust side is a hand transcription with line citations, not an extraction: non-Store/Load items (Code, Output, CopyConst, Calldata, FailIf, OtherIf, DeclaredClaim packing) are abstracted away, the DeclaredClaim byte packing itself being the credited leanpcs-claim-wire-packing record. Traces assume distinct stored ids, as front.rs generates (a shared node is stored once); a re-Store of one id and Loads of never-stored ids are outside the model (Rust asserts the latter). Slot optimality is for the allocator's own live-interval semantics (free at last pre-counted read; a stored value never loaded keeps its slot, as in Rust), not a claim that a different compilation of the verifier graph needs as many slots. EVM execution, gas, and the FRAMEPARAM/FRAMEDATALOAD semantics are abstracted to the mode/scheme words the gate compares; claim field words are abstract, so word equality is the code generator's PartialEq as in claim_outputs."
+}
