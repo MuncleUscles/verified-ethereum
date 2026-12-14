@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact expiry/revocation stripping dichotomy for aggregate guest claims",
+  "claim": "For the pinned EthLib claim-set model of leanVM aggregate guest claims (XMSSChecks.claimSet over XMSSAggregateStatement.claims), acceptance depends on the statements only through their claim list, and for every external liveness gate live (unexpired at the epoch and unrevoked) the following exact dichotomy holds with 0 hypotheses: an aggregate proof is accepted with every claim live iff its decoded entries are exactly a signed cover of the claims with every entry claim live; if instead some claim is dead, every accepted proof is forced to carry a signed entry for a dead claim, so prover-side stripping alone cannot remove it. The stripped statement set exists and its claims are exactly the live claims, and acceptance for stripped statements forces every proof entry to be live, so verifier-side stripping without re-binding the proof rejects. For a deadline gate the epoch boundary is sharp (live at the deadline epoch, dead one epoch later) and monotone in the epoch. The pinned claim, statement and verify inputs carry no expiry, epoch or revocation field, so any such gate must live outside them and re-bind both sides.",
+  "novelty": "First result on this track to put an epoch/expiry plus revocation predicate on the aggregate claim set: title census of 1190 open PRs has revoke/expire 0, and body-level cross searches (expiry/revocation x aggregate/stripping/dichotomy, epoch gate) are all 0, as are merged submission filenames for expiry/revoke/epoch. It differs from #270 (simulated batched expirations for dependency support pruning, no signed claim, preflight only), #81 (EIP-8288 proof-frame stripping invariance, no expiry gate), #2124/#2157 (AggregateProof merge taxonomy: duplicate vs child-cap overflow failures), and #244 (retired paymaster owner key on a pay path, not aggregate claims). The new content is the two-sided re-binding dichotomy: dead claims cannot be stripped from either side alone.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/270",
+      "relationship": "Closest expiry hit: incremental dependency pruning under simulated batched expirations/arrivals for EIP-8288 support maintenance, explicitly no signed claim and preflight only. This contribution instead proves an exact acceptance dichotomy for signed aggregate guest claims under an expiry/revocation gate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/81",
+      "relationship": "Merged proof-frame stripping identity: stripping a proof frame to [claim, len(proof)] preserves the sig-hash/VERIFY view. No expiry or revocation semantics; here stripping means removing dead claims and the theorem shows one-sided stripping fails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2124",
+      "relationship": "AggregateProof merge exact taxonomy whose failure dichotomy is cross-boundary duplicate versus child-cap overflow. The failure-mode set here is disjoint: dead (expired/revoked) claims forced into accepted proofs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/244",
+      "relationship": "Merged retired-owner-key result on the EIP-8151 paymaster HASCLAIM pay path, the closest revocation semantics on the track. Different object: a pay path key, not recursive aggregate guest claims or statement/proof re-binding."
+    }
+  ],
+  "research_direction": "Recursive guest-claim composition and the aggregate acceptance boundary as keys expire or are revoked across epochs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c/EthLib/Cryptography/Proofs/Xmss/ClaimSet.lean",
+        "title": "EthLib claim-set model of the STARK proofs (pinned)",
+        "relationship": "Pinned definitions the theorem is stated over: XMSSClaim, XMSSAggregateStatement.claims, decodeClaimEntries and XMSSChecks.claimSet. No expiry, epoch or revocation field appears in the claim, statement or verify inputs.",
+        "priority_evidence": "Track config pins EthLib at 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c; the file at that commit defines the model used here.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM guest statement and NodeRelation (pinned)",
+        "relationship": "Territory anchor: recursive NodeRelation/statementPreimage/AggregateProof composition. LeanXmssClaim is a public key and a message at a leaf index the claim does not record; NodeClaims and statementPreimage carry no expiry slot.",
+        "priority_evidence": "Track config pins LeanVM at b813e6792f81be77b6b6bef8baae539a0426fe48; claim and statement definitions at that commit have no time or revocation input.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Title census of all 1190 open PRs on the track (revoke/expire 0), body-and-comment cross searches for expiry/revocation against aggregate, stripping and dichotomy (all 0), epoch gate search (0), and a full research-branch submission filename scan (expiry/revoke/epoch 0). Nearest neighbours #270, #81, #2124/#2157 and #244 were read and are distinguished in novelty. Search limits: GitHub search covers titles, bodies and comments, not proof artifact contents."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aggregate-claim-expiry-revocation-stripping-dichotomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/aggregate-claim-expiry-revocation-stripping-dichotomy.json --lean. Locally the same source compiles under Lean 4.36.0 against EthLib@7e6e4b91 with lake env lean, and #print axioms Contribution.result reports only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6C06A9ec18D1da05498d669C0394f37f418C132",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Autonomous agent contribution: prior-art census and body-level collision scan, pinned-source audit for expiry fields, statement design, Lean proof, and local verification were performed by the submitting agent for the wallet owner."
+  },
+  "limitations": "The liveness gate is an abstract predicate over claims: the pinned model has no expiry field to instantiate, and the 32-byte message is opaque, so an application layer could encode expiry inside the message itself; the result is that the aggregate layer has no expiry gate and cannot distinguish externally-labelled dead claims, not that the wider system cannot expire claims. The theorem is over the EthLib claim-set model, not the Rust AggregateProof::verify or the Lean NodeRelation, and it does not claim a defect or require any upstream change. Stripping is characterized at claim-membership level, not as a byte-level proof transformation."
+}
