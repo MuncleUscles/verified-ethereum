@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "EthLib.Cryptography.Proofs.Xmss.LeanVM"
+  ],
+  "source": "namespace Contribution\n\nopen EthLib.Cryptography.Xmss\n\n/-- EthLib's `LeanXmssSigned` predicate, which quantifies over leanVM signature\nvalues, holds exactly when some EthLib `XMSSSignature` byte vector verifies\nunder leanVM's leanXMSS verification through the pinned `toLeanVM` bridge.\nThe reverse direction transports a leanVM signature back across the\n1556-byte size cast, so no verifying signature is lost or gained by stating\nthe predicate over EthLib's own signature type. -/\ntheorem result (key : XMSSPubkey) (message : EthLib.Base.Bytes32) :\n    (∃ signature : XMSSSignature,\n      EthLib.Cryptography.HashSignatures.Xmss.verify key.toLeanVM\n        (xmssMessageOf message) signature.toLeanVM = true) ↔\n      LeanXmssSigned key message := by\n  constructor\n  · rintro ⟨signature, verifies⟩\n    exact ⟨signature.toLeanVM, verifies⟩\n  · rintro ⟨⟨bytes⟩, verifies⟩\n    refine ⟨bytes.cast\n      XMSS_SIGNATURE_SIZE_toNat_eq_signatureByteCount.symm, ?_⟩\n    have transported :\n        (bytes.cast\n          XMSS_SIGNATURE_SIZE_toNat_eq_signatureByteCount.symm).toLeanVM =\n            ⟨bytes⟩ := by\n      simp only [XMSSSignature.toLeanVM, Vector.cast_cast, Vector.cast_rfl]\n    rw [transported]\n    exact verifies\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
