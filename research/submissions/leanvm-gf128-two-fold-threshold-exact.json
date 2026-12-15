@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact two-fold threshold for leanVM MULFIELD GF(2^128) reduction: one fold suffices iff input < 2^249, sharp 2^135 range (0 hypotheses, formal)",
+  "claim": "For BF128Ghash's reduction of a 256-bit carry-less product modulo x^128+x^7+x^2+x+1 (CompPoly's pinned GF(2^128) field arithmetic in the leanVM MULFIELD territory, BF128Ghash.fold_step / BF128Ghash.reduce_clMul at CompPoly afb9b136), the selected theorem bf128_two_fold_threshold_exact proves a sharp dichotomy with zero hypotheses, for every 256-bit input x: (1) one fold always lands below 2^135, and this range is sharp (some input reaches at least 2^134); upstream proves the 2^135 bound only as an internal step of reduce_clMul_correct and states no standalone bound, no sharpness, and no iff; (2) one fold lands back inside 128 bits exactly when the high half is below 2^121: (fold_step x).toNat < 2^128 iff (x.extractLsb 255 128).toNat < 2^121; (3) consequently truncating after a single fold already equals the full two-fold reduce exactly below the threshold: (fold_step x).extractLsb 127 0 = reduce_clMul x iff x.toNat < 2^249, so the second fold is necessary exactly on inputs at or above 2^249 and redundant below it. This pins the exact accumulator width a deferred-reduction MULFIELD implementation must carry: products of operands below 2^125 never need the second fold, and no wider symmetric operand bound has that property (2^125 x 2^124 already reaches 2^249).",
+  "novelty": "Upstream CompPoly proves only correctness: fold_step_mod_eq (a fold preserves the residue modulo ghashPoly) and reduce_clMul_correct (two folds compute the remainder), plus the 2^135 one-fold bound only as an internal step of the latter proof, never as a standalone statement. It never states when one fold already suffices, that the second fold is ever necessary, or the exact range of one fold. The iff thresholds (high half below 2^121, input below 2^249), the necessity direction, and the sharp 2^135 range with a 2^134 witness are new. This is the E-level (GF(2^128)) threshold: the merged GF(2^64) result #2111 characterizes only the K-level base field and explicitly does not bound E-level deferred accumulation; the constants here are derived from the GHASH tail X^7+X^2+X+1 (degree 7), not by rescaling the 64-bit constants (a pure width rescale would give 2^132/2^124/2^252). Searched 2026-12-15: all 631 research submissions of verified-ethereum contain no 128-bit fold result (only one two-fold file, the 64-bit #2111, and only one gf128 file, the credited tower wire algebra milestone, a different theorem), and no open PR title mentions a GF(2^128) fold threshold.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/Verified-zkEVM/CompPoly/blob/afb9b1363984a70f10e24bd597f6ff40ebc8afbb/CompPoly/Fields/Binary/BF128Ghash/Arithmetic.lean",
+      "relationship": "Defines fold_step, reduce_clMul, R_val and proves no width/threshold bound. Apache-2.0, CompPoly contributors."
+    },
+    {
+      "reference": "https://github.com/Verified-zkEVM/CompPoly/blob/afb9b1363984a70f10e24bd597f6ff40ebc8afbb/CompPoly/Fields/Binary/BF128Ghash/Impl.lean",
+      "relationship": "Proves fold_step_mod_eq and reduce_clMul_correct (correctness only) and uses the 2^135 one-fold bound only as an internal step; it never states a standalone bound, sharpness, or when one fold suffices."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2111",
+      "relationship": "Merged GF(2^64) two-fold threshold (bf64_two_fold_threshold_exact), the K-level analogue. Different layer: it characterizes the base field only and explicitly does not bound E-level (GF(2^128)) deferred accumulation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-mulfield-gf128-tower.json",
+      "relationship": "Credited GF(2^128) tower wire algebra milestone. Different theorem: it characterizes the tower basis, not the BF128Ghash fold threshold."
+    }
+  ],
+  "research_direction": "Exact width/threshold algebra for leanVM MULFIELD GF(2^128) reduction: which accumulator widths make deferred reduction sound.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/Verified-zkEVM/CompPoly/blob/afb9b1363984a70f10e24bd597f6ff40ebc8afbb/CompPoly/Fields/Binary/BF128Ghash/Arithmetic.lean",
+        "title": "CompPoly BF128Ghash Arithmetic: folding a 256-bit carry-less product modulo the GHASH polynomial",
+        "relationship": "Source of the fold_step/reduce_clMul definitions sharpened here; the exact thresholds and sharpness witness are this contribution's.",
+        "priority_evidence": "Pinned Policy v7 CompPoly commit afb9b136; fold_step_mod_eq and reduce_clMul_correct are the strongest upstream statements about fold width and neither is an iff.",
+        "authors": [
+          "Chung Thai Nguyen",
+          "Quang Dao",
+          "Dimitris Mitsios"
+        ]
+      }
+    ],
+    "discovery_basis": "Read CompPoly BF128Ghash Arithmetic/Impl/Prelude and BinaryField Common at the pinned commit afb9b136 and the merged GF(2^64) analogue #2111; grepped all 631 credited research submissions of verified-ethereum (2026-12-15) for two-fold, gf128, gf64, fold: only one two-fold file (the 64-bit #2111) and only one gf128 file (the tower wire algebra milestone, a different theorem). The thresholds were derived from the degree of toPoly (highHalf x) * ghashTail and proved directly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-gf128-two-fold-threshold-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-gf128-two-fold-threshold-exact.json --lean. Locally compiled with Lean 4.36.0 against CompPoly afb9b136 (lake env lean, imports CompPoly.Fields.Binary.BF128Ghash.Arithmetic, .Prelude, .Common and Mathlib.Tactic.Ring); #print axioms gives only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x022a062c47ad154a548e981efd2ca5afa3a51619",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Derived the exact one-fold threshold and sharp range, wrote the Lean proof (degree-of-toPoly argument over upstream BF128Ghash lemmas), verified it locally with axiom check, and ran the credited-submission collision search. AI-assisted (Muse Spark agent) under the wallet owner's direction."
+  },
+  "limitations": "Characterizes only the E-level (GF(2^128)) two-fold reduction of CompPoly's BF128Ghash at the pinned commit; it does not bound the ConcreteBinaryTower quadratic-extension representation of the same field (different reduction machinery), Karatsuba splitting, or the Rust verifier's spill reduction, and it says nothing about gas or circuit cost. The sharpness witness shows the 2^135 range cannot be lowered to 2^134, not that every value in [2^134, 2^135) is attained."
+}
