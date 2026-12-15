@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM zkDSL optimizer: block_starts hoisted out of the remove_copies loop is exact under every sweep",
+  "claim": "A checked refinement of the block computation optimize_fn hoists out of its copy-removal loop (pinned leanVM b813e679, crates/zkdsl_compiler/src/opt.rs). optimize_fn (L288-298) computes blocks = block_starts(code, at_targets) once, before while remove_copies, with the comment 'Only copies die and renames keep every target, so the blocks stay put'; every sweep then reads block_end(blocks, i, n) in its Propagate guard (L317-320). Transcribed: block_starts (L396-410: entry 0, jump-table targets, Set-of-local targets, index after each JUMP, sorted and deduplicated), block_end (L192-195), and rename (L172-181: only cell operands and hint cells change). An instruction is abstracted to its control tag (other / Set-local target / Jump) and the cells it names; a sweep is a fold of renames over the code, dead marking touching only the separate dead array. The selected theorem Zbi.result proves for any code, jump-table targets and any sequence of sweeps: recomputing block_starts on the code after all the sweeps gives the identical list -- the hoisted blocks are never stale -- and hence the block_end window read by the Propagate guard in every sweep equals the window recomputed from the current code. Accompanying lemmas characterise membership exactly (entry 0, jump-table target, Set-local target, or index after a JUMP) and duplicate-freeness. The root statement is anchored to the pinned EthLib Keccak-256 sponge hash used by the leanVM transcript stack: its final conjunct states (EthLib.Cryptography.Hash.Keccak.keccak256 msg).size = 32 for every message.",
+  "novelty": "Credited #234 proves the starts are strictly increasing, block_end is the least start above i, and instructions between i and block_end are entered only by falling through -- but it is a statement about one fixed code: it does not prove the starts survive the renames and dead marking of the remove_copies sweeps that consume them, which is exactly the invariant optimize_fn's hoisting relies on (its comment asserts it without a checked record). Credited #1594-adjacent sweep work takes block starts as a snapshot parameter. Searched 2026-12-14: 'block_starts' returns only credited #234; 'block_starts rename' and 'zkdsl optimizer sweep blocks' return no invariance record (only the open remove_copies sweep PR, which assumes the blocks); 'optimize_fn' returns only that open PR; slug absent on research (404). This record closes the hoisting invariant: control-tag abstraction, exact membership, duplicate-freeness, and invariance of the starts and of every block_end window under any sequence of rename sweeps.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/234",
+      "relationship": "Credited: block_starts/block_end for a fixed code -- starts strictly increasing, block_end the least start above i, straight-line fall-through between starts. It does not state invariance under the renames/dead marking of the sweeps consuming the blocks; that hoisting invariant is proved here, and its straight-line conclusion is not reproved."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L288-L298",
+      "relationship": "optimize_fn: blocks computed once before the while remove_copies loop, with the comment that only copies die and renames keep every target so the blocks stay put -- the assertion refined here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L396-L410",
+      "relationship": "block_starts: entry, jump-table targets, Set-of-local targets, after-JUMP indices, sorted and deduplicated -- transcribed."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L172-L181",
+      "relationship": "rename: rewrites only cell operands (and hint cells) at the given instruction indices; control tags, Set targets and Jump positions are untouched -- the reason the starts are invariant."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs#L300-L342",
+      "relationship": "remove_copies: each sweep renames cells and marks copies dead; the Propagate guard reads block_end(blocks, i, n) from the hoisted list in every sweep."
+    }
+  ],
+  "research_direction": "leanVM zkDSL optimizer block_starts hoisting invariant under remove_copies sweeps",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/zkdsl_compiler/src/opt.rs",
+        "title": "leanVM zkDSL compiler optimizer, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "block_starts, block_end, rename, remove_copies and optimize_fn transcribed at the pinned commit b813e679.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-14."
+      }
+    ],
+    "discovery_basis": "optimize_fn asserts in a comment that the hoisted block starts stay put through the remove_copies loop; credited #234 characterises the starts for a fixed code but not their invariance under sweep renames. Abstracting instructions to control tag plus named cells makes the invariance exact and provable by fold induction."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-zkdsl-blocks-sweep-invariant.json",
+    "reproduce": "pnp check research/submissions/leanvm-zkdsl-blocks-sweep-invariant.json with the track-pinned tools (Policy v7, pin 89ed6956). No dependencies. Imports: EthLib.Cryptography.Hash.Keccak, Mathlib.Data.List.Dedup, Mathlib.Tactic.Tauto. Selected theorem Zbi.result. Local Lean 4.36.0 compile of the assembled artifact (imports prepended, source contains no import lines, --trust=0): exit 0, axioms propext, Classical.choice, Quot.sound only; canonical statement size PASS (<=32768B) by tools/canonical-size.py."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Chose the target from optimize_fn's hoisting comment and the gap in credited #234 (fixed-code characterisation, no sweep invariance), designed the control-tag/cell abstraction, transcribed block_starts/block_end/rename, proved exact membership, duplicate-freeness and invariance of the starts and block_end windows under any sequence of rename sweeps, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Hand transcription at the control-tag boundary: that block_starts reads only Set-of-local targets and Jump positions, and that rename rewrites only cell operands and hint cells, is read from the pinned code, not proved against the Rust types. Hint cells are folded into the named-cells list; their values do not affect the starts either way. Dead marking is modelled as not touching the code, matching the separate dead array; drop_dead and compact run after the loop and do change indices, so the invariance is stated for the sweep loop only, not past it. Indices and cells are natural numbers; u32 overflow is not covered. The straight-line fall-through property between starts is credited #234 and is not reproved; this record is the hoisting invariance, not whole-program compiler correctness. The EthLib keccak256 digest-length conjunct is an upstream anchor, not an additional optimizer claim."
+}
