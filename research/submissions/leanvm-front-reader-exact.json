@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanVM front byte readers exact: takeBytes/takeWord/takeScalar/takeWords fail iff truncated, exact remainders, takeWords splits",
+  "claim": "Over leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, with no hypotheses, the front byte readers of Verifier/Transcript.lean are completely explicit. takeBytes n bytes is some (bytes.take n, bytes.drop n) when n <= bytes.length, and takeBytes n bytes = none iff bytes.length < n; a successful takeBytes returns a chunk of length n and a remainder of length bytes.length - n with chunk ++ rest = bytes, chunk = bytes.take n and rest = bytes.drop n. takeWord bytes is some (K.ofLane (littleEndianLane (bytes.take 8) 0), bytes.drop 8) when 8 <= bytes.length, equals none iff bytes.length < 8, and any successful takeWord leaves a remainder of length bytes.length - 8. takeScalar bytes is some (E.ofLimbs (K.ofLane (littleEndianLane (bytes.take 8) 0)) (K.ofLane (littleEndianLane ((bytes.drop 8).take 8) 0)), bytes.drop 16) when 16 <= bytes.length, equals none iff bytes.length < 16, and any successful takeScalar leaves a remainder of length bytes.length - 16. takeWords 0 bytes = some ([], bytes) even on empty input; takeWords n bytes = none iff bytes.length < 8 * n; a successful takeWords n returns exactly n words and a remainder of length bytes.length - 8 * n; and takeWords splits over addition, takeWords (m + n) bytes being takeWords m bytes followed by takeWords n on the remainder with the word lists appended. So the front reader never silently short-reads: it rejects exactly the truncated inputs and consumes exactly 8 bytes per word, 16 per scalar.",
+  "novelty": "Searched 2026-12-15 over the 696 submissions and 657 artifacts in contribution/research (word-boundary): takeBytes occurs in 3 submission files, takeWord and takeWords in 2 each and takeScalar in 5. Their claims cover the back reader's appended row/digest decoding and failure (takeRowBack/takeDigestBack), the wire codec round-trip of takeWord/takeScalar/takeWords on K.toBytes/E.toBytes encodings, lossless scalar decoding inside the verifier-wire record, and front/back chunk interleavings over takeBytes/takeBytesBack. No submission claim states the front readers' own failure characterisation (none iff length below n, 8, 16 resp. 8 * n), the explicit take/drop value and remainder forms, the exact remainder lengths, or the takeWords split over addition proved here; FrontReaderExact and takeWords_add occur in no submission or artifact.",
+  "prior_art": [
+    {
+      "reference": "leanVM pinned formal/Statement/Verifier/Transcript.lean takeBytes, takeWord, takeScalar and takeWords definitions",
+      "relationship": "Define the front readers: takeBytes checks the take length, takeWord maps takeBytes 8 through littleEndianLane and K.ofLane, takeScalar reads two words into E.ofLimbs, and takeWords recurses word by word. They do not state the failure-iff, remainder-length or split-over-addition laws proved here."
+    },
+    {
+      "reference": "leanvm-wire-codec-roundtrip and leanvm-back-reader-exactness submissions in contribution/research",
+      "relationship": "State that takeWord/takeScalar/takeWords decode K.toBytes/E.toBytes encodings exactly, and that the back readers decode appended rows/digests and fail iff truncated. Neither states the front readers' failure characterisation on arbitrary bytes or their exact remainder lengths."
+    }
+  ],
+  "research_direction": "Verifier/Transcript.lean: front readers takeBytes/takeWord/takeScalar/takeWords fail iff truncated, exact remainders and split",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Prior-art search on 2026-12-15 over the 696 research submissions and 657 artifacts in contribution/research for takeBytes (3 submission hits), takeWord (2), takeScalar (5) and takeWords (2), plus the pinned upstream definitions at leanVM@b813e679. The theorem was stated directly over those definitions and proved from them."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-front-reader-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-front-reader-exact.json --lean with the pinned Policy v7 verifier (Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3832bDFE36f6d87Aa03E2FeCe80F68a2B9F12d88",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected takeBytes, takeWord, takeScalar and takeWords from Verifier/Transcript.lean in the pinned leanVM source, stated their exact failure, remainder and split laws, and wrote the Lean proof and this record."
+  },
+  "limitations": "This pins only the front readers' success/failure boundary, the values and remainders they return, and the takeWords split. It does not prove that the decoded words or scalars are the committed ones, that run/runProof accept exactly the honest proofs, or the Rust implementation."
+}
