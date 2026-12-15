@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Keccak GKR table rounds (table.rs prove_rounds, fold_rows, Summand::pair) send the pinned packRound/packFold sumcheck after the skip",
+  "claim": "Tp.result, for leanVM at commit b813e679 (the commit the track pins), Statement.Prover.KeccakLayer imported unchanged, no dependency. In the stable prover's Keccak GKR layer, the pack sumcheck's rounds after the four skip rounds run on a table of field elements (keccak_gkr/src/table.rs). The theorem identifies them with the pinned honest layer prover: for every pack state st, weights w, kappa, claim point pt with pt[4..] = st.rest, and table t whose row z (1600 entries) is st.get z for every z < 2^|st.rest|, if the running claim v is the eq-weighted sum of the summand over the table (as it is for a true claim), then prove_rounds, started from the values fill returns on that table, writes exactly sumcheckBy (packRound kappa w) packFold over st.rest in equality mode, which is the part of layerProve's pack sumcheck after the skip when st is the state the skip leaves, and hands on the same challenges and the row pk.2.get 0 that posStart reads. A second clause shows posStart reads only those 1600 entries. Every remaining coordinate is covered, zero or not. These round polynomials (two coefficients per round on the wire) are what the verifier's Keccak layer check reads.\n\nRust, transcribed by hand (crates/stable_prover/keccak_gkr/src unless named): table.rs Summand::new L41-47, Summand::pair L51-64, fill's returned values L130-151, prove_rounds L156-184, fold_rows L189-219; layer.rs Sumcheck::round L139-151; crates/stable_prover/primitives/src/multilinear.rs eq_table, eq_table_serial L75-97, poly_eval L112-114; crates/fiat_shamir_prover/src/transcript.rs add_round_poly and grind L95-114.",
+  "novelty": "New here: conformance of the Rust table.rs rounds to the pinned packRound/packFold (no credited record covers table.rs; our #1288 lists it as not covered):\n1. Summand::pair's value at 0 is packRound's constant coefficient: the Rust moves each kappa*T[j] two columns along (B[j] = w[j](kappa + T[j+1]) + kappa*w[j+2]); proved through the bijection j -> along(j, 2) of the 1600 positions. Its value at infinity is the leading coefficient.\n2. Sumcheck::round's linear coefficient, (v + c0)/r + c2 at a nonzero coordinate and c0 + h(1) + c2 from the upper rows at a zero one, equals packRound's (characteristic 2).\n3. fold_rows (fold and next round in one pass) is packFold plus the next round's coefficients.\nReused or proved again: the equality-table lemmas of our #1288. #625 proves in Lean that a model of the stable prover's ternary-cache skip engine (skip.rs) gives the packRound/packFold script for any number of rounds; it does not model table.rs or its binary tables, the Rust code transcribed here. #1763's evaluation law of packRound is not used.\nFinding (observed): at a nonzero coordinate the Rust derives the linear coefficient from the running claim, while packRound computes it from the table, so the two agree under the true-claim hypothesis the theorem carries.",
+  "limitations": "Hand transcription. The table is a hypothesis: fill's PackFold::rows (byte transposes, map_sums, the witness blocks and padding blocks) is not covered, so nothing is proved about how the table is built from the witness. The incoming claim is a hypothesis (the true sum). Eight-lane vectors and unreduced accumulators are field sums and products, the parallel reductions run in order, the two buffers are modelled as fresh lists, and index panics are not modelled. The skip rounds (skip.rs) and the rest of the layer are not composed here. Prover-side conformance only; no soundness or completeness statement.",
+  "research_direction": "Rust stable prover's Keccak GKR layer against Statement.Prover.KeccakLayer: rounds after the skip. Whether fill builds the table from the witness is open.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/table.rs",
+      "relationship": "The implementation: table.rs L41-219, with layer.rs Sumcheck::round L139-151 and its call site prove_layer L49-55."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+      "relationship": "The specification, imported: packRound, packFold and posStart inside layerProve (L186-203), with sumcheckBy, wire and roundGrind (Prover/Script.lean)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/625",
+      "relationship": "Credited #625 (Lord-Bogdanoff): roves in Lean that a model of the stable prover's ternary-cache skip engine (skip.rs) gives the packRound/packFold script for any number of rounds; it does not model table.rs or its binary tables, the Rust code transcribed here. Not composed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1763",
+      "relationship": "Credited #1763 (linlin2026ALL): packRound's polynomial evaluates to the eq-weighted chi sum. Lean only; here the coefficients are proved directly and matched to the Rust."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1288",
+      "relationship": "Our credited #1288: the Rust Keccak GKR openings equal keccakProve, with the layer loop (table.rs among it) not covered. Its equality-table lemmas are repeated here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/622",
+      "relationship": "Credited #622 (busrolana1212): the Rust position rounds (step 4) equal posRound/posFold from posStart's row; this result hands that step its row."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2235",
+      "relationship": "filipmm's closed #2235 (the Rust product polynomial equals gCoeffs, step 1) and misaka-eth's open #2889 (the next claim's weights): other steps of the same layer; no overlap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2858",
+      "relationship": "busrolana1212's open #2858 (packStart folded by packFold gives the eq-weighted mask sum) and open #2422 (defining equations of packRound and packFold): Lean only, no Rust."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/KeccakLayer.lean",
+        "title": "The Keccak prover: a layer (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/table.rs",
+        "title": "leanVM stable prover: step 3's rounds after the skip (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Our #1288 lists table.rs as not covered; the track's PRs up to #2904 (2026-12-15) were searched for table.rs, packRound, packFold, prove_rounds and fold_rows: none treats the Rust table rounds."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Rust code and specification: leanEthereum contributors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-keccak-gkr-table-rounds-equal-packround-packfold.json",
+    "reproduce": "pnp check research/submissions/rust-keccak-gkr-table-rounds-equal-packround-packfold.json --lean"
+  }
+}
