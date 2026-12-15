@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM fill_eq_table parallel tensor path exact: dispatch computes seed * eqKernel at every size, work/passes frontier, strict overhead iff n >= 16 (formal)",
+  "claim": "Exact conformance and multiplication-work frontier for the parallel tensor path of leanVM fill_eq_table (multilinear.rs L46-L83 @b813e679), closing the limitation stated in merged #1313: \"Models the serial doubling path only, not the parallel tensor-product path of fill_eq_table for large tables\". FillEqPar.fill transcribes the dispatch at EQ_PAR_LEN = 2^16 entries: below it the serial table seed * eqKernel r (pinned Statement.Verifier.Multilinear eqKernel); at or above it low = eqKernel (r.take 10) (EQ_LOW_VARS = 10), high = fill (r.drop 10) seed recursively, out[h * 1024 + l] = high[h] * low[l]. FillEqPar.result proves jointly: (1) for every challenge list r and seed, fill r seed = (eqKernel r).map (seed * .), so the recursive parallel dispatch computes exactly the pinned equality table at every size, with no size threshold in the output; (2) the exact multiplication count work n (serial 2^n - 1, low table 1023, one product per tensor entry, high recursion) satisfies 1023 * work n + 2^(n - 10 * passes n) + 1023 = 1024 * 2^n + 1023^2 * passes n, where passes n is the exact number of parallel tensor passes; (3) work n = 2^n - 1 iff n < 16, so the parallel path always does strictly more multiplications than serial doubling (at n = 16: 66622 vs 65535, overhead 1087) and buys only parallelism, with the overhead frontier exact. Python verification 1,580,278 checks FAILS 0; Lean 4.36.0, axioms [propext, Classical.choice, Quot.sound], no dependencies.",
+  "novelty": "Live searches 2026-12-15 on verified-ethereum: \"fill_eq_table parallel tensor\", \"eq table parallel work\", \"EQ_PAR_LEN\" and \"eq_table work depth\" all return 0 PRs. Merged #1313 proves the serial doubling builder and states the parallel tensor path is not modelled; merged #253 proves the serial level invariant; merged #873 proves the abstract eqKernel concatenation tensor law but no Rust dispatch, recursion, seed, threshold or cost. Differentiator: algorithm-level conformance of the actual fill_eq_table dispatch/recursion to the pinned eqKernel plus the exact work/passes frontier and strict-overhead threshold, not another tensor identity.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/primitives/src/multilinear.rs#L46-L83",
+      "relationship": "Pinned fill_eq_table implementation transcribed: EQ_PAR_LEN = 2^16 dispatch, EQ_LOW_VARS = 10 low factor, recursive high factor, one parallel tensor pass out[h * 2^10 + l] = high[h] * low[l]."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1313",
+      "relationship": "Merged serial fill_eq_doubling exactness whose stated limitation excludes the parallel tensor-product path of fill_eq_table; this bundle proves that excluded path plus its exact work frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/873",
+      "relationship": "Merged abstract eqKernel/eqEval concatenation tensor factorization; differentiator here is the Rust dispatch threshold, seeded recursion and exact multiplication-work/passes accounting, not the tensor law itself."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Multilinear.lean#L49-L50",
+      "relationship": "Pinned eqKernel definition imported directly; the root theorem states the parallel dispatch equals seed * eqKernel r."
+    }
+  ],
+  "research_direction": "leanVM multilinear eq-table builder conformance and exact prover work accounting",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Stated-limitation harvest from merged #1313 (serial doubling only, parallel tensor path excluded) plus live novelty searches on 2026-12-15 for fill_eq_table parallel tensor, eq table parallel work, EQ_PAR_LEN and eq_table work depth (all zero hits), after rejecting the DA-grind probability candidate because merged/rejected #651 already judged grind exactness routine. Python verification of the table identity and work formula preceded the Lean proof.",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this submission; merged #1313 transcribes the serial path of the same file and states the parallel-path limitation.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/experimental_prover/primitives/src/multilinear.rs",
+        "relationship": "fill_eq_table dispatch, EQ_PAR_LEN/EQ_LOW_VARS constants and tensor pass transcribed; eqKernel imported from the pinned Statement.Verifier.Multilinear module.",
+        "title": "Pinned leanVM multilinear eq-table builder"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-fill-eq-table-parallel-work-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-fill-eq-table-parallel-work-exact.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Statement and Lean by Gap Hunter (Muse Spark agent) for Lana (busrolana1212); harvested the parallel-path limitation stated in merged #1313 and proved the fill_eq_table dispatch/recursion computes seed * eqKernel exactly at every size, the exact multiplication-work/passes closed form, and strict parallel overhead iff n >= 16. Verified in Python (1,580,278 checks, FAILS 0), Lean 4.36.0, axioms checked."
+  },
+  "limitations": "Models the F128 multiplication count of the transcribed dispatch, not wall-clock depth, thread chunking (recommended_chunk_size), SIMD mul4 packing, MaybeUninit writes, or allocation; the serial branch is modelled by the pinned eqKernel table rather than re-proving the doubling loop (that is #1313/#253). Work counts products only, not additions or stores."
+}
