@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust witness build: split_stack tiles on placements_of, and the committed vector q is the pinned honest stack cut at its data lanes; columns() = W.cols",
+  "claim": "One Lean theorem, `StackBuild.result`, for leanVM at b813e679 (the commit this track pins), `Statement.Prover.Prove` and `Statement.Prover.Columns` imported unchanged, three dependencies: credited #1128 (`ProverClaims.result`), #433 (`stackOffsets_aligned_partition`) and #518 (`HonestStack.result`).\n\nThe stable prover's build (lean_vm_core/src/cpu/layout.rs L278-351) allocates q = committed_len() zeros, cuts it with witness::split_stack (witness.rs L79-98: the committed columns sorted by offset, one split each under the assertion placements[i].offset == placed), cuts q_keccak's window again into 50 state slots and 14 spare chunks handed to the KECCAK columns 66 + spare_local(k) (L294-299), and lets each producer write its window. Witness::columns (L102-120) reads the columns back. The pinned stackArray (Statement/Prover/Columns.lean) has no windows: 2^stackLog zeros, then all 133 placed columns written in column order, the 39 slot columns over qkeccak.\n\nModel (in the statement): shapeR, committedLen, walk (split_stack's loop; none on a failed assertion or a split past the buffer), retarget (the cut of q_keccak's window), buildQ (cell j is the cell of the data of the window holding j, else 0), viewR (columns). Placements are #1128's placementsR (kappasR ..). The data written into a window is the pinned W.cols column of its owner; for q_keccak's own window its first 50 * steps cells.\n\nFor every program, input, execution t and W with witness? prog input t = some W, L = W.layout:\n\n(1) placements_of's StackShape is (L.stackLog, L.stackLanes), with 16 <= stackLog and 1 <= stackLanes <= 64.\n\n(2) For every order of the committed columns that is sorted by offset (so whatever sort_unstable_by_key returns), walk passes every assertion, no split runs past committed_len, and column c's window is (index, 2^variableCount) of L.placement c.\n\n(3) After the cut, every window is exactly as long as the data written there (the memory-column assertion of L313-317 is an instance) and starts at the pinned placement of its owner, a spare chunk at the placement of the column riding that slot.\n\n(4) No two windows share a cell.\n\n(5) q has stackLanes * 2^(stackLog - 6) words, W.stack has 2^stackLog cells, and W.stack.getD i 0 = q.getD i 0 for every i: q is the pinned stack cut after its data lanes, and the pinned stack is zero beyond.\n\n(6) For each of the 133 columns c that is not a KECCAK output lane, viewR .. q c = (W.cols.getD c #[]).toList: Witness::columns returns the pinned columns, a slot column read out of q_keccak's block.\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes, with the 6 accepted artifacts of the closure. No sorry.",
+  "novelty": "New on this track: a model of the stable prover's stack assembly (build's windows, split_stack on the real placements, the q_keccak cut, Witness::columns) and the proof that its vector is the pinned stackArray. No record or open PR transcribes cpu/layout.rs build or Witness::columns. It discharges assumptions that credited records name:\n- #605 (table fills): \"Valid slice sizes, no panics, disjoint windows and ordinary parallel map order are assumed\" and \"The theorem does not compute the separate q_keccak commitment\". Items (2)-(4) prove the sizes, that split_stack does not panic, and disjointness; item (5) gives the committed vector.\n- #1120 (experimental split_stack): \"The result assumes the caller's sorted tiling and allocation-size conditions\". Item (2) proves both for the stable prover's placements.\n- #563 and #1124 (commit, open) are stated on the vector they are given; item (5) says which vector that is: the pinned W.stack up to its zero tail.\n\nNot new, and not claimed:\n- Rust placements = layout placements on the committed columns: #1128 (ours). Dependency.\n- stackOffsets tiles the used prefix: #433. Dependency. placementsOf's partition is #573, used through #1128's lemmas.\n- The honest columns' sizes, and that stackArray opens every column claim: #518. Dependency, for the sizes. Its statement is about multilinear extensions; which column a cell holds and the zero tail are proved here on the fold itself.\n- What the producers write: #605 and #604, not reproved.\n\nSearch, 2026-12-13 16:36 UTC: records and artifacts on research at 0513a5a, the diffs of open PR heads #1050 to #1356 for split_stack, layout::build, Witness::columns, stackArray, keccak::place, witness.rs and cpu/layout.rs, and the evidence index. Four hits, all on other subjects (#1204 bus coordinate rebasing, #1209 experimental Keccak claim routing, #1288 Keccak openings, open #1338 pinned q_keccak slot constants, no Rust).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1128",
+      "relationship": "Credited (ours). Dependency. The Rust placements_of on col_kappas (placementsR, kappasR) equals the layout's placements on the committed columns, the slot and output columns virtual; proved there for the opening's claim list. Here it tells which columns split_stack walks and where their windows must start. It says nothing about the vector q."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/433",
+      "relationship": "Credited (dldw1314). Dependency. stackOffsets gives an aligned partition of the used prefix: every block inside it, every word with exactly one owner. This is the tiling behind items (2), (4) and (5); it is about the pinned stackOffsets only, with no Rust and no stack contents."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/518",
+      "relationship": "Credited (Asuka). Dependency. For the pinned honest witness: stackArray has 2^stackLog cells, every placed column has 2^variableCount cells, and the stack's multilinear extension at a placement's stackPoint is the column's. It has no Rust side. Used here for the column sizes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/605",
+      "relationship": "Credited (Lord-Bogdanoff). The stable prover's table.fill writes, into windows it is given, the pinned rowIn columns and the padding. It assumes valid slice sizes, no panics and disjoint windows, and does not compute the q_keccak commitment. This result supplies those windows and the vector; #605 supplies the data hypothesis for the table columns. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/604",
+      "relationship": "Credited (Lord-Bogdanoff). The stable prover's bitsliced Keccak witness gives exactly the words of the pinned qkeccakColumn slots 0-24 and 25-49. That is the data this result takes for q_keccak's states window. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1120",
+      "relationship": "Credited (Jsp). A list model of the experimental prover's split_stack: under an assumed sorted tiling, the windows are the source slices and the tail is zero. No placements_of, no pinned stackArray, no q_keccak cut. Item (2) proves the tiling it assumes, for the stable prover."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/layout.rs",
+      "relationship": "build L278-351 (q L283, split_stack L284, the q_keccak cut L294-299, the fills L301-343) and Witness::columns L102-120, the functions modelled. split_stack, placements_of and committed_len are in lean_vm_core/src/witness.rs L79-98, L52-74, L43-45; spare_local in crates/verifier/src/layout.rs L429-431."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Columns.lean",
+      "relationship": "The pinned stackArray, colsOf, columnAt, qkeccakColumn and witness?, imported unchanged: the pinned side of items (5) and (6)."
+    }
+  ],
+  "research_direction": "Rust-to-pinned-Lean conformance of the leanVM stable prover: the stacked witness vector that cpu::prove commits",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1128",
+        "title": "leanVM Rust prover's opening claim list (finish_claims, slot_claim, pi_point, placements_of) is honestScript's, claim for claim at the same stack offsets",
+        "authors": [
+          "brilliantnodes"
+        ],
+        "relationship": "Integrated: its transcription of placements_of and col_kappas is the placement list of the modelled functions, and its theorem identifies it with the pinned layout's placements.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-1128-761d8c6ccb68-3bd1e42f7ede before this work started."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/433",
+        "title": "leanVM stackOffsets produces an aligned partition of the used stack prefix",
+        "authors": [
+          "dldw1314"
+        ],
+        "relationship": "Integrated: its partition theorem, applied to the block columns' log-sizes, gives the owner of every placed word and the bound of every block.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-433-79a03c6700fb-164cf9152228 before this work started."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/518",
+        "title": "leanVM's honest stack opens every column claim: stackArray at Placement.stackPoint is the column's multilinear extension, q_keccak slots included",
+        "authors": [
+          "Asuka"
+        ],
+        "relationship": "Integrated: its second clause gives the size of every placed column of the pinned honest witness.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-518-f10ab0db0734-958bef09c5e1 before this work started."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-13 while proving a lemma on stack_open::commit: its hypothesis is that the pinned W.stack extends the Rust vector w.q by zeros. Reading cpu/layout.rs build against Columns.lean stackArray showed three differences that no record treats: the Rust vector stops after the data lanes, the 39 slot columns are virtual in Rust and written twice in Lean, and Rust writes through windows cut by split_stack under an assertion. A search of the merged records and artifacts, the evidence index and the open PR heads found no transcription of build or Witness::columns. The search is dated (16:36 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-witness-build-stack-is-pinned-honest-stack.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-witness-build-stack-is-pinned-honest-stack.json --lean on the pinned Policy v7 verifier (image ba418ed1). Dependencies pr-1128-761d8c6ccb68-3bd1e42f7ede, pr-433-79a03c6700fb-164cf9152228 and pr-518-f10ab0db0734-958bef09c5e1. Selected theorem StackBuild.result. A local run of scripts/verify_full_lean.py at pnp a99d0004 (the verifier files are identical at the track pin 4990e5ec), with the 6 accepted artifacts of the closure passed as --dependencies, passed all six checkers in 523 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists the three dependencies; rendered statement 31819 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-1128-761d8c6ccb68-3bd1e42f7ede",
+      "use": "Its selected theorem ProverClaims.result (second clause) is applied to W.layout: the Rust placements placementsR (kappasR ..) are the layout's placements on the committed columns and none on the slot and output columns. From it follow the columns split_stack walks and their offsets and sizes. Its definitions placementsR, kappasR and offR are the Rust placement list of the statement; its lemmas confL, kap_table5, kappasR_form, cntA and isOut_at give the pinned placement formula.",
+      "importance": "Without it placements_of and col_kappas would have to be transcribed and proved again, as a second copy of a credited transcription."
+    },
+    {
+      "id": "pr-433-79a03c6700fb-164cf9152228",
+      "use": "Its selected theorem stackOffsets_aligned_partition is applied to the block columns' log-sizes: every block ends inside the placed words, every placed word has exactly one owner, and the total's log is log2Ceil of the placed words.",
+      "importance": "It is the tiling. Item (2) (the assertion of split_stack), item (4) (disjoint windows) and item (5) (the owner of each cell on both sides) rest on it."
+    },
+    {
+      "id": "pr-518-f10ab0db0734-958bef09c5e1",
+      "use": "Its selected theorem HonestStack.result (second clause) is applied to W: every placed column of the pinned honest witness has 2^variableCount cells.",
+      "importance": "The sizes are what makes a column cover exactly its placement's interval in the pinned fold, and what makes the data fill its window in item (3) and the views of item (6) have the right length. Without it the sizes of colsOf (including the counter arrays of rowsOf) would be reproved here."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the target, the model of build, split_stack and Witness::columns, the cell-by-cell proofs on the pinned fold and on the windows, the prior-art search and the local six-checker run. The partition theorem (#433) is dldw1314's, the honest-stack theorem (#518) Asuka's; the pinned definitions and the Rust prover are by leanEthereum contributors."
+  },
+  "limitations": "The producers are not modelled. What is written into a window is taken to be the pinned column (W.cols) of its owner, and for q_keccak's states window the first 50 slots of the pinned qkeccak. For the six tables that is credited #605 (live rows rowIn, padding zero on committed columns), for the state slots #604. The fills of the memory limbs, the final counters and the bytecode counters (cpu/layout.rs L307-333) are in no record, and neither is that the Rust execution trace is the pinned run. So this is the container, not witness generation: given column-by-column conformance, the stacked vector and the column views conform.\nHand transcription; fidelity is by inspection of the cited lines. usize is a natural number. A buffer written through disjoint mutable windows is modelled cell by cell, as the cell of the data of the window that holds it; items (3) and (4) show the windows are exactly filled and disjoint. sort_unstable_by_key is not modelled: item (2) holds for every sorted order. split_at_mut is modelled by its length check. The output lanes' private buffers and the Keccak reduction returned beside q are outside. Functions of the verifier crate (stack_offsets, committed_lanes, qkeccak_slot) are read as their imported Lean counterparts, as in #1128; committed_lanes agrees with the imported committedLanes for stack_log >= 6 (#374, #857).\nThe statement is about the witness the pinned witness? returns. Composing item (5) with the commitment and opening results is by inspection, not in Lean, so this is not yet cpu::prove = honestScript. No soundness statement."
+}

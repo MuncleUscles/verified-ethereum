@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifier phases compose exactly: claims assembly, phase decompositions, bytecode-value iff",
+  "claim": "Formal package directly over the pinned Statement.Verifier.Lib verifier (leanEthereum/leanVM@b813e679), run in the identity monad. Eight clauses in one headline theorem: (1) tableColumnClaims exact: its length is the sum of the value-list lengths over globalColumnBases.zip evaluations; membership is exactly the pairs (base, point, values) in that zip with (value, column) in values.zipIdx giving the claim <base+column, point, value>; evaluations past the bases are truncated away (tableColumnClaims evaluations = tableColumnClaims (evaluations.take globalColumnBases.length)); (2) publicInputPhase decomposition: every successful run samples one challenge and returns exactly the two memory claims on memory0 and memory1 at the point challenge :: replicate ((layout.placement memory0).variableCount - 1) 0, each value the multilinearEval of the corresponding digest-halves limbs at [challenge]; (3) tablePhase decomposition: every successful run grinds for grindingBits (nConstraints + nTrees - 1), samples xi, and runs tableSumcheck with constraintPowers = (powers xi (nConstraints + nTrees)).take nConstraints (length nConstraints), formPowers = the drop (length nTrees), and target = dot formPowers bus.totals; (4) readAnnouncedSizes decomposition: every successful run reads 2 + tables.length announced scalars, all with limb 1 = 0, the rate is kToNat of the last scalar's limb 0 with 1 <= rate <= 4, buildLayout succeeds on the announced logMemory and tableRows, and layout.stackLog lies in [Whir.minLogStack, Whir.maxLogStack]; (5) keccakPhase reduction: keccakPhase layout evaluations is verifyKeccak at layout.tableLogHeights[opKeccak] on the KECCAK table's point and its 25 output lanes values[keccakOut + lane]; (6) verifyExecution decomposition: every successful run factors through the eight steps in order (announced sizes, stack commitment, OOD sample, bus balance, table phase, public-input phase, Keccak phase, ring switch), the claims are assembled as ((bus.claims ++ tableColumnClaims evaluations) ++ publicClaims) ++ outputs, the stacked opening receives ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (ColumnClaim.onStack layout) ++ [ood], and the final bytecodeValue check runs at layout.bytecode, bus.bytecodePoint, bus.bytecodeValue; (7) bytecode-value checks exact: computedBytecodeValue succeeds iff multilinearEval (words.map ofK) point = value (state unchanged), and claimedBytecodeValue succeeds iff point and value are exactly the deferred claim's; (8) deployment counts: tables.length = 6, globalColumnBases.length = 6, 8 announced scalars, nTrees = 3, memory0 = 0, memory1 = 1, opKeccak = 5, qkeccak = 4. Proof: run-equation decomposition of each do-block (bind law at m := Id), length laws, the require iff, the liftOption run law, powers arithmetic, flatMap/zipIdx laws, and zip truncation.",
+  "novelty": "Crowding check 2026-12-13 against the research tree and open PRs: no merged submission or open PR states the exact cross-phase composition of verifyExecution (phase order, claims assembly, stacked-opening claim list) together with the phase-level decompositions. The table-phase entries are soundness/completeness/simulation results (leanvm-table-phase-sound bounds false-total acceptance; leanvm-honest-table-phase-complete is honest-prover completeness; table-phase-simulates-run is a Rust simulation) and assume the phase structure; this bundle proves the structure itself: the grind/sample/xi-power decomposition, the tableColumnClaims length/membership/truncation laws, and how the evaluations become claims. leanvm-announced-layout-rate-fs-independence characterizes readAnnouncedSizes acceptance and its Fiat-Shamir independence; this bundle uses its decomposition as step 1 of the whole-verifier factorization and adds the remaining seven steps and the claims assembly. leanvm-public-input-two-challenge-binding proves digest recovery from two challenges; this bundle proves the phase returns exactly the two stated memory claims. verify-execution-accepts-iff-verifywith and walk-verify-execution-refinement are Rust-to-Lean refinements; leanvm-verifyexecution-interactive-budget counts an interactive budget through a factorization with an inserted 137-claim check. None states the Lean programs' internal decomposition: the exact claims list ((bus.claims ++ tableColumnClaims evaluations) ++ publicClaims) ++ outputs, the stacked opening's claim list with the ring-switched claim first and the OOD claim last, the keccakPhase reduction to verifyKeccak on values[keccakOut..+25], or the bytecode-value checks as iff statements. The new content is the composition package itself.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-table-phase-sound.json",
+      "relationship": "Credited soundness of step 4 (false bus totals survive with probability at most (4+3n)/2^128). Probabilistic; this bundle proves the table phase's exact run decomposition (grind bits, xi powers split, target) and the tableColumnClaims laws that turn its evaluations into claims."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-honest-table-phase-complete.json",
+      "relationship": "Credited honest-prover completeness of the table phase. Completeness for the honest prover; this bundle characterizes every successful verifier run's phase structure, with no prover model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/table-phase-simulates-run.json",
+      "relationship": "Credited Rust-to-Lean simulation of the table phase. A cross-implementation simulation; this bundle is internal to the Lean programs: decomposition, claims assembly, and counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-announced-layout-rate-fs-independence.json",
+      "relationship": "Credited acceptance characterization and Fiat-Shamir independence of readAnnouncedSizes. This bundle reuses the same step-1 decomposition as the first factor of the whole verifyExecution factorization and adds steps 2-8, the claims assembly, and the stacked-opening claim list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-public-input-two-challenge-binding.json",
+      "relationship": "Credited two-challenge digest binding for the public-input phase. Binding of digest lanes; this bundle proves the phase's run decomposition and the exact two memory claims it returns."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/verify-execution-accepts-iff-verifywith.json",
+      "relationship": "Credited Rust verify_execution iff verifyWith acceptance, via simulating sub-verifiers. A cross-implementation equivalence; this bundle decomposes the Lean verifyExecution itself into its eight steps with the exact claims assembly. The walk refinement (walk-verify-execution-refinement) is likewise a Rust-to-Lean refinement with runProof's consumed check; this bundle decomposes the Lean verifyExecution run itself into its eight steps and claims assembly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-verifyexecution-interactive-budget.json",
+      "relationship": "Credited interactive budget through verifyExecution with an inserted 137-claim check. A quantitative budget on a modified factorization; this bundle proves the unmodified program's decomposition and the exact stacked-opening claim list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-keccak-ring-switch-sound.json",
+      "relationship": "Credited soundness of steps 6-7 (verifyKeccak then ringSwitch). Error bounds for false output lanes; this bundle proves the keccakPhase reduction and where the ring-switched claim sits in the stacked opening's list."
+    }
+  ],
+  "research_direction": "leanVM verifier composition: exact cross-phase structure of verifyExecution from announced sizes to the bytecode-value check",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+        "title": "leanVM Statement.Verifier.Lib: verifyExecution and its eight steps",
+        "relationship": "Defines readAnnouncedSizes, tablePhase, tableColumnClaims, publicInputPhase, keccakPhase, ringSwitchClaim, verifyExecution, and the bytecode-value checks whose exact composition is proved here.",
+        "priority_evidence": "Pinned leanVM@b813e679, as in credited submissions over the same file (e.g. leanvm-table-phase-sound).",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Bus.lean",
+        "title": "leanVM Statement.Verifier.Bus: tableSumcheck, liftOption, BusResult",
+        "relationship": "Defines the table sumcheck the table phase runs, the option lift the announced-sizes step uses, and the bus result whose claims, point, and bytecode claim thread through the composition.",
+        "priority_evidence": "Pinned leanVM@b813e679, as in credited submissions over the same file.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Layout.lean",
+        "title": "leanVM Statement.Verifier.Layout: globalColumnBases, placements, ColumnClaim.onStack",
+        "relationship": "Defines the global column bases the table claims are offset by and the placements that decide which claims reach the stacked opening.",
+        "priority_evidence": "Pinned leanVM@b813e679, as in credited submissions over the same file (e.g. leanvm-buildlayout-layout-hypotheses).",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-13: credited verifier entries prove soundness, completeness, interactive budgets, or Rust refinements phase by phase, but none states how the eight steps of verifyExecution compose: which claims exist after each step, in what order, and exactly which list the stacked opening receives. Decomposing each do-block under run at m := Id gives the phase laws directly (announced-sizes acceptance conditions, the xi-power split with lengths nConstraints/nTrees, the two public memory claims, the keccakPhase reduction to verifyKeccak on the 25 output lanes), the tableColumnClaims flatMap laws (length, membership, truncation past the six bases), and the assembly ((bus.claims ++ tableColumnClaims evaluations) ++ publicClaims) ++ outputs feeding ringSwitchClaim :: claims.filterMap onStack ++ [ood], closing with the bytecode-value checks as iff statements. Checked against the pinned Lib/Bus/Layout definitions and a randomized simulation before formalizing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifyexecution-phase-composition.json",
+    "reproduce": "Hosted preflight on the PR (comment Open-Mathematics-Check), then the trusted worker re-checks the bundle against the pinned library. Locally: the artifact source compiles clean (lake env lean -DwarningAsError=true, 0 errors/warnings/sorry) against a stub with definition-identical Lib/Bus/Layout shapes (black-box phases keep pinned signatures); #print axioms gives exactly [propext, Classical.choice, Quot.sound]; an 800-trial Python simulation confirms the tableColumnClaims laws, public point shape, 25-lane slicing, and assembly order."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc42513E656C437e56fc3076B4E87C33A60162C19",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact cross-phase composition of the pinned leanVM verifier (tableColumnClaims laws, public-input and table phase decompositions, announced-sizes decomposition, keccakPhase reduction, verifyExecution factorization with claims assembly, bytecode-value iff statements, deployment counts)."
+  },
+  "limitations": "Proves the exact structure of successful runs of verifyExecution and its steps in the identity monad; it does not prove soundness or completeness of any phase (covered by the table-phase, bus, Keccak, and WHIR entries), the internal correctness of the black-box phases (commitStack, readOod, verifyBusBalance, ringSwitch, verifyStackedOpening, tableSumcheck are decomposed at their interfaces only), or anything about runProof's seed/consumed-proof check beyond the verifyExecution factorization."
+}

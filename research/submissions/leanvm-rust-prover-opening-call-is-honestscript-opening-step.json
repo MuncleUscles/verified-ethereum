@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover: cpu::prove's stack opening call passes open's input assertions and is honestScript's opening step, joining #1124 and #1128",
+  "claim": "One Lean theorem, `ProveOpen.result`, for leanVM at b813e679 (the commit this track pins), `Statement.Prover.Prove` and `Statement.Prover.Whir` imported unchanged, two dependencies: credited #1124 (`So2.result`, pyggie) and credited #1128 (`ProverClaims.result`, ours).\n\nThe Rust prover ends cpu::prove (crates/stable_prover/lean_vm_core/src/cpu/mod.rs L196-209) with `pcs::open(&mut ps, committed, w.q, &slots, &ring)`; stack_open::open (pcs/src/stack_open.rs L91-140) appends the commitment's out-of-domain claim at offset 0 (L106), asserts its input conditions (L107-120) and runs the opening. Two credited results meet at this call. #1124 proves open = ringFast then openingFast, but for point claims given as \"the layout's column claims at their placements' offsets\", and lists open's input assertions as not modelled. #1128 proves that the list cpu::prove builds is that list for honestScript's claims, and applies no opening theorem. This theorem joins them.\n\nFor every layout the imported buildLayout returns, with slots = finish_claims' list then the Keccak reduction's point claim (#1128's finishClaims, offR), claims = slots ++ [(0, z)] (L106), the ring claim at placements[QKECCAK].offset, and phase results of the shapes #1128 assumes (table value lists of the tables' widths, table points of their log heights, a long enough bus point, both Keccak points of tau + 6 coordinates, stackLog = b + 6, z of stackLog coordinates):\n\n(1) Every input assertion of open holds on the Rust prover's own inputs. The ring offset is a multiple of 2^|pt| (L107); the ring offset + 2^|pt| is at most 2^stackLog (L108); every claim (offset, point) of the list has offset + 2^|point| at most 2^stackLog (L113-118); 1 + the number of claims is at most the imported maxStackedClaims = MAX_STACKED_CLAIMS (L119). The remaining assertion (L109-112) concerns one ring point. So open's assertions do not fire here.\n\n(2) Under #1124's remaining conditions (Whir.ladder stackLog R = some config, at least one thread, a stack of a positive multiple of 2^b words, at most 2^stackLog), #1124's model of open on the Rust prover's claims equals\n  ((ringFast pt slices).bind fun ro => openingFast stackLog R stack (ro.claim layout :: cols.map (ClaimDesc.column layout) ++ [ClaimDesc.ood z v])).bind fun _ => ret (some ())\nwhere cols is #1128's leanClaims on the same phase results. By item (1) of #1128 (an rfl) this is, term for term, the last step of the pinned honestScript. So the Rust prover's opening call is the pinned prover's opening step on the pinned prover's own claims; the caller's list is no longer an assumption of #1124.\n\nNo Rust is transcribed here: every Rust-side term is a model of #1124 or #1128, used by name. The proof applies both theorems; the new arithmetic is the block bound blockOff m v i + 2^v <= 2^m for v <= m and the claim count.\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes, with the 13 accepted artifacts of the closure. No sorry.",
+  "novelty": "New on this track: the join of the Rust prover's claim list with the Rust stacked opening, as one Lean statement, and the proof that open's input assertions hold on that list. #1124's record names both as outside it (\"Point claims are the layout's column claims at their placements' offsets\"; \"nor are open's input assertions (L107-120: q_keccak aligned and inside the stack, every claim inside the stack, the claim count cap)\"). #1128's own record says its link to the opening is \"by inspection of its statement, not a Lean application\"; this is the Lean application.\n\nNot new, and not claimed:\n- open = ringFast then openingFast from given claims is #1124 (with #1019, #1036, #1094 below it). Used as a dependency, by name.\n- The claim list, its offsets and the premises on point lengths are #1128. Used as a dependency, by name.\n- The exact verifier-side claim count 137 and the 162 bound are #513. Item (1) needs only a bound under the cap and proves 162 for the Rust list; it does not restate #513's exact count.\n- The honest prover's completeness and any soundness statement are elsewhere (#518, #586 and the WHIR records).\n\nSearch, 2026-12-13 15:07 UTC: records and artifacts on research at 9a97400, the diffs of open PR heads #1129 to #1283 for basisTableA, openBasis, finishClaims, finish_claims, honestScript, stack_open, pr-1124, pr-1128 and pr-1019 (five hits, all on other subjects: #1148, #1155, #1179, #1182, #1218), and the evidence index.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1124",
+      "relationship": "Credited (pyggie, 382 paid). Dependency. The Rust stack_open::open equals ringFast then openingFast for claims given as the layout's column claims at their placements' offsets; it does not model open's input assertions and does not derive the claims from the caller. Item (2) instantiates it on the caller's list; item (1) proves the assertions it leaves out."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1128",
+      "relationship": "Credited (ours, 380 paid). Dependency. cpu::prove's claim list equals honestScript's column claims at the blockOff offsets, with the ring offset and the point-length premises. It does not apply any opening theorem; this result does."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1019",
+      "relationship": "Credited (pyggie). The starting weight of the Rust stacked opening is basisTableA; a dependency of #1124 and so in this closure. Its record first named the caller's construction of the claims as taken as stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1094",
+      "relationship": "Credited (pyggie; with #1036 and #976 the rest of #1124's closure): Terms::project, the levels after level 0 and the dense fold rounds. In the closure, not used directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/513",
+      "relationship": "Credited. On the verifier side the stacked opening has exactly 137 claims, 162 before the 25 unplaced Keccak outputs are discarded, under the 512 cap. Item (1) proves the cap for the Rust prover's list through the 162 bound and does not reprove the exact count."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Prove.lean",
+      "relationship": "The pinned honestScript, imported unchanged; its last step is the right-hand side of item (2). ringFast, openingFast, ClaimDesc and blockOff are in Prover/Whir.lean, maxStackedClaims in LeanVmVerifier.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/stack_open.rs",
+      "relationship": "open L91-140: the out-of-domain claim appended at L106 and the input assertions L107-120 that item (1) discharges. The model of open is #1124's."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/mod.rs",
+      "relationship": "prove L196-209: finish_claims, into_pcs_claims at placements[QKECCAK].offset, slots.extend(outputs), and the call pcs::open. The models of the list are #1128's."
+    }
+  ],
+  "research_direction": "Rust-to-pinned-Lean conformance of the leanVM stable prover: the opening call of cpu::prove",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1124",
+        "title": "leanVM Rust stack opening: open, with level 0 on LaneRounds, equals the imported ringFast followed by openingFast",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Integrated: its theorem is applied to the claim list the Rust caller builds, and the input assertions its record leaves unmodelled are proved for that list.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-1124-b984b1fa7d14-ea9cc18e0a4b before this work started."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1128",
+        "title": "leanVM Rust prover's opening claim list (finish_claims, slot_claim, pi_point, placements_of) is honestScript's, claim for claim at the same stack offsets",
+        "authors": [
+          "brilliantnodes"
+        ],
+        "relationship": "Integrated: its items (3), (4) and (5) rewrite the caller's list into the form #1124 takes and discharge #1124's premises; its item (1) identifies the right-hand side as honestScript's last step.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-1128-761d8c6ccb68-3bd1e42f7ede on 2026-12-13, before this work started."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-13, after #1128 was credited, by reading the limitations of credited #1124 next to #1128's statement: #1124 assumes the form of the point claims and skips open's assertions, #1128 supplies the form but applies no opening theorem. A search of the merged records and artifacts, the evidence index and the open PR heads found no result that joins them or proves the assertions. The search is dated (15:07 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-prover-opening-call-is-honestscript-opening-step.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-prover-opening-call-is-honestscript-opening-step.json --lean, or pnp preflight PR_NUMBER --wait, on the pinned Policy v7 verifier (image ba418ed1). Dependencies pr-1128-761d8c6ccb68-3bd1e42f7ede and pr-1124-b984b1fa7d14-ea9cc18e0a4b. Selected theorem ProveOpen.result. A local run of scripts/verify_full_lean.py at pnp a99d0004 (the verifier files are identical at the track pin 4990e5ec), with the 13 accepted artifacts of the closure passed as --dependencies, passed all six checkers in 1092 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists both dependencies; rendered statement 17010 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-1128-761d8c6ccb68-3bd1e42f7ede",
+      "use": "Its selected theorem ProverClaims.result is applied to the layout and the phases' results: item (3) rewrites the Rust list into cols.map (blockOff .., c.point), item (4) the ring offset, item (5) gives each claim's point length and the bound variableCount <= stackLog used for #1124's premises and for the block bounds of item (1). Its models finishClaims, offR, placementsR, kappasR, busL, pubL and leanClaims state the Rust list.",
+      "importance": "Without it the caller's list would be an assumption, as it is in #1124; both items are about that list."
+    },
+    {
+      "id": "pr-1124-b984b1fa7d14-ea9cc18e0a4b",
+      "use": "Its selected theorem So2.result is applied to the layout, to honestScript's column claims, to the ring point and to the out-of-domain point; its model So2.open of stack_open::open is the left-hand side of item (2). Its premises are discharged from #1128's item (5) and the hypotheses.",
+      "importance": "Without it the Rust opening would have to be transcribed and proved again from the batching challenges to the last WHIR level; item (2) is its conclusion on the caller's inputs."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the join, the statement of open's assertions, the proofs, the prior-art search and the local six-checker run. The opening theorem and its closure (#1124, #1019, #1036, #1094) are pyggie's; the claim-list theorem (#1128) is ours; the pinned definitions and the Rust prover are by leanEthereum contributors."
+  },
+  "limitations": "An integration of two credited results; the new mathematics is small (a block bound and a count). No Rust is transcribed here, so fidelity rests on the hand transcriptions of #1124 (open and below) and #1128 (the claim list), with their stated limits: usize as a natural number, index panics not modelled, verifier-crate constants read as their imported Lean counterparts, derive_config as Whir.ladder, block_len as 2^(b+R), one ring point.\nThat the call passes w.layout.shape.mu as log_n, the placement's offset as the ring offset and slots in this order is read from cpu/mod.rs L196-209 and stack_open.rs L98-106, as in #1128; the assertions of item (1) are stated as arithmetic on the models, not on a transcription of the assert! lines.\nThe phases' results are variables with the shapes #1128 assumes; the ring point's length (tau + 6) is a hypothesis, like the output point's. That the Rust phases (bus, table sumcheck, Keccak reduction) produce the Lean phases' results is not proved, so this is not yet cpu::prove = honestScript.\nThe count is a bound (at most 162 with the ring claim), enough for the cap; the exact 137 is #513's. The stack commitment and its out-of-domain sample (stack_open::commit) are not covered. No soundness statement."
+}
