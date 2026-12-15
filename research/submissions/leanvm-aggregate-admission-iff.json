@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM aggregate() admission guard: exact pre-proving rejection iff, precedence, published root and signers",
+  "claim": "For a transcription of the leanVM aggregate() request (rate, children claim lists with DA commitments, raw XMSS/SPHINCS claims, optional blob-matrix commitment root, and All/Only output declaration), the modeled admission function succeeds exactly when all pre-proving guards pass: log_inv_rate in [1,4], at most 16 children, DA root consistent (a blob root must equal the declared DA commitment, including rejecting a missing declaration; a requested DA root without blobs must be some child's), every child claim list and every declared claim list strictly sorted, every declared claim covered by raw-or-child inputs in both schemes, and not (both signer lists empty and no DA root). On failure it returns the first failing guard in Rust order: rate, too many children, blob-root mismatch, DA root not a child's, child unsorted, declaration unsorted, XMSS uncovered, SPHINCS uncovered, nothing to publish. On success the published DA root is the blob root if present, else the declared root for Only, else the first child's DA commitment for All; the published signer lists are exactly the sorted deduplicated union of raw and child claims, restricted to the declared claims for Only, and are strictly sorted. Concrete witnesses in the theorem show the key divergences are reachable: an empty node rejected as nothing-to-publish, 17 empty children rejected as too-many despite zero total child claims (sum bound included), and a duplicated declared claim [1,1] rejected as unsorted although it is a sub-permutation of the covered inputs. Claims and DA roots are modeled as Nat tokens; only equality and order of tokens matter to the guard.",
+  "novelty": "Checked 2026-12-15 against the local research submissions: no submission states the complete admission iff or first-failing-guard precedence of aggregate() in crates/aggregation/src/node.rs:57-107; the exact Rust error strings 'nothing to publish', 'more than MAX_RECURSIONS children', 'the requested DA root is not a child's' and 'a node with blobs publishes their root' do not occur in existing submissions or artifacts. Prior coverage results characterize the coverage planner or the pinned Lean coveragePlan, not the node.rs admission guard sequence. Two narrower divergences are known and distinguished: PR #1107 (empty-node envelope: NodeRelation and DeployedLimits hold while Rust rejects nothing-to-publish) covers only the empty case, and PR #908 covers only the daPick own-slot branch for a requested DA root no child carries. This result is the full guard characterization: all nine rejections with precedence, the success iff, and the exact published root and signer lists, which neither prior item states. It also pins where the Lean guest relation is weaker than the deployed guard: NodeRelation's SignatureClaimsHeld allows declared lists that are merely a sub-permutation of the inputs (duplicates allowed), and DeployedLimits bounds total child claims and signature counts but not the 16-child cap, sortedness, coverage of a declaration, or nothing-to-publish.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1107",
+      "relationship": "Closed PR: empty-node envelope defect, NodeRelation and DeployedLimits hold but Rust rejects 'nothing to publish'. Only the empty-node divergence; no admission iff, precedence, or published root/signers characterization."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/908",
+      "relationship": "Open PR: daPick assigns an own slot to a DA digest no child carries, while Rust errors 'the requested DA root is not a child's'. Only that DA branch and the daPick model; not the full guard sequence."
+    },
+    {
+      "reference": "research/submissions/coverage-table-rust-refinement.json",
+      "relationship": "Coverage planner refinement (slot bijection, scheme isolation). Does not characterize the node.rs admission guards, their order, or rejection causes."
+    },
+    {
+      "reference": "research/submissions/leanvm-coverage-plan-exact.json",
+      "relationship": "Exactness of the pinned Lean coveragePlan. Not the Rust aggregate() admission iff."
+    },
+    {
+      "reference": "research/submissions/aggregate-claims-decoding-consequences.json",
+      "relationship": "Consumer-side consequences of AggregateClaims sortedness. Not the producer-side admission guard characterization."
+    }
+  ],
+  "research_direction": "leanVM recursive aggregation conformance: exact aggregate() pre-proving admission guard versus NodeRelation/DeployedLimits.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/node.rs",
+        "title": "leanVM aggregate() admission guards",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Guard sequence transcribed: rate range, MAX_RECURSIONS children, DA root selection/mismatch, child and declaration sortedness, coverage planning, nothing-to-publish (lines 57-107).",
+        "priority_evidence": "Pinned leanVM commit b813e6792f81be77b6b6bef8baae539a0426fe48, crates/aggregation/src/node.rs lines 57-107."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/coverage.rs",
+        "title": "leanVM coverage planning",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Region::plan signer selection and uncovered-declaration rejection transcribed (lines 53-70).",
+        "priority_evidence": "Pinned commit b813e6792, crates/aggregation/src/coverage.rs lines 53-70."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/proof.rs",
+        "title": "leanVM AggregateClaims sortedness check",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "is_sorted windows(2) strict-adjacent definition transcribed (lines 39-42).",
+        "priority_evidence": "Pinned commit b813e6792, crates/aggregation/src/proof.rs lines 39-42."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuest.lean",
+        "title": "leanVM guest NodeRelation",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "NodeRelation, SignatureClaimsHeld sub-permutation condition and DaDigestHeld compared against the deployed guard; Policy v7 bars importing Statement, so the comparison is by transcription and concrete witnesses.",
+        "priority_evidence": "Pinned commit b813e6792, formal/Statement/LeanVmGuest.lean and LeanVmGuestCompleteness.lean DeployedLimits lines 28-35."
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-15: grep of local research submissions/artifacts for admission, nothing-to-publish, MAX_RECURSIONS, log_inv_rate, InvalidInput and the exact Rust error strings found no complete aggregate() admission characterization; nearest items are the coverage planner results and PRs #1107/#908, each covering a single divergence branch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-admission-iff.json",
+    "reproduce": "Run the hosted Open-Mathematics-Check preflight on the PR (pnp preflight PR_NUMBER --wait), or compile the artifact source with Lean 4.36.0 (core-only; Mathlib.Tactic import only) and audit Contribution.aggregate_admission_iff; local format check: pnp check research/submissions/leanvm-aggregate-admission-iff.json."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5D9e8c61F6E481CBF96De78E10483454416Afe98",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Meta AI agent) selected the candidate after a duplication sweep, transcribed the Rust guard, formalized and packaged this result; no upstream proof text was copied."
+  },
+  "limitations": "This characterizes the transcribed pre-proving admission guard only: claims and DA roots are Nat tokens (only equality/order matter to the guard), blob presence is abstracted to its commitment root, child proofs and raw signature validity are not modeled, and it is not a proof about the Rust compiler, the proving/witness replay after admission, or soundness of leanVM. Policy v7 bars importing Statement.*, so the NodeRelation/DeployedLimits comparison is by cited transcription plus concrete witnesses (empty node, 17 empty children, duplicated declaration), not a direct import of the guest relation."
+}
