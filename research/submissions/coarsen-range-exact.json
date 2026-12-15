@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's GKR range coarsening is exact: whole-block coverage and ceiling-division fibres",
+  "claim": "At leanVM b813e679, `coarsen` (crates/stable_prover/lean_vm_core/src/gkr.rs L113-L118) maps each half-open row range `[s,e)` to `[ceil(s/by), floor(e/by))` and drops empty results. `Coarsen.result` fixes an arbitrary table index `t` below the length of the pinned `LeanVM.Protocol.Verifier.globalColumnBases` list and proves the three laws for the concrete width `base(t)+1`, where `base(t) = globalColumnBases.getD t 0`: (1) `ceilDiv a w ≤ k ↔ a ≤ k*w`; (2) a coarse row `k` is emitted from `[s,e)` exactly when `s ≤ k*w` and `(k+1)*w ≤ e`, i.e. the entire coarse block `[k*w,(k+1)*w)` lies inside `[s,e)`; and (3) for any range list, the coarse row `k` is covered by `coarsen w` exactly when some single input range contains that whole block. The second clause is sharp in both directions, including the empty-range filter: a block only partially inside a range is never emitted. Because the map is range-wise, adjacent input ranges are not merged, so a block covered by their union but by no individual range is also not emitted; (3) records that exact behaviour rather than an idealised interval-union semantics. The bundle imports the pinned layout module and states the result at the actual table-base call site, while the general positive-width lemmas are kept as helpers.",
+  "novelty": "No merged or open verified-ethereum record states the fibre of `coarsen`. The closest credited work verifies the separate coverage planner (`coverage.rs`) and the guest prover's cap-depth and Merkle hints; those consume ranges but do not characterise this level-coarsening map. The checked result gives the exact coarse-block containment law, exposes the range-wise (non-merging) semantics that the `all of whose rows are in ones` comment presupposes, and proves the ceiling-division identity over `Nat` rather than an idealised real quotient. It is a specification of the pinned implementation, not a re-derivation of a known interval lemma.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/gkr.rs#L113-L125",
+      "relationship": "Defines `coarsen` as the range-wise ceiling/floor map and `known` as the whole-window test that consumes it. The theorem formalises exactly this map and its emitted block set."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/coverage-table-rust-refinement.json",
+      "relationship": "Credited work verifies the aggregation `coverage.rs` slot planner. That planner is a different function over claim keys and does not contain the level coarsening map proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-guest-merkle-cap.json",
+      "relationship": "Credited work specifies cap-depth windows and Merkle paths. It consumes coarse row counts but does not state the block-containment fibre of `coarsen`."
+    }
+  ],
+  "research_direction": "Exact range-map semantics for leanVM GKR level coarsening",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/gkr.rs#L113-L118",
+        "title": "leanVM GKR coarsen",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust function transcribed here: range-wise `div_ceil(start,by)..end/by` with empty ranges filtered.",
+        "priority_evidence": "The pinned commit b813e679 is the protocol's stated leanVM revision; the function and its comment are present there before this contribution."
+      }
+    ],
+    "discovery_basis": "Searched the merged submission records and open PR titles for coarsen, range coarsening, block coverage, div_ceil, and GKR level maps; no record names this function. Read the pinned gkr.rs and the range-consuming `known` helper to fix the intended whole-window meaning."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/coarsen-range-exact.json",
+    "reproduce": "Compile the bundle with `import Statement.Verifier.Layout` supplied by the pinned imports array. Run Lean 4.36.0 at the b813e679-derived pinned environment with --trust=0 -DwarningAsError=true -DmaxHeartbeats=2000000. The bundle defines no module header in `source`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe3ec0db260b72355b05dc9a05f2743ffeb87135f",
+    "contributions": "The contributor transcribed the pinned Rust range map, designed the exact coarse-block fibre statement, and proved the ceiling-division and list-level coverage laws in Lean 4.36.0. The cited leanVM source supplies the function and its intended whole-window reading.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "codex"
+    }
+  },
+  "limitations": "The model covers the pure map from a range list to coarse ranges. It does not model the caller's sorted/disjoint invariant, the `known` partition-point query, or the surrounding GKR recurrence; `covers` is existential over the list and `blockCovers` deliberately requires a single range, matching the range-wise implementation. The root is stated at width `globalColumnBases.getD t 0 + 1` for a table index below the pinned table count, as at the layout call site; the empty-input and empty-range cases are included. The width is positive by construction, as `usize::div_ceil` requires."
+}
