@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM prover replay runSteps succeeds exactly on the specification's accepting runs, and every read its rows charge resolves to a memory cell",
+  "claim": "One Lean theorem, RunStepsReplayComplete.result, for leanVM at b813e679, importing Statement.Prover.Witness and Statement.LeanVm unchanged, with no dependency and no definition of its own in the statement. For every program prog, execution t and address indices memIdx, codeIdx that read and fetch as the specification does ((forall a, readIn memIdx t.memory a = t.memory.read a) and (forall a, (gLogIn codeIdx prog.logSize a).map prog.instructions = prog.fetch a), the hypotheses of credited #1177, discharged for the canonical powIndex tables by credited #752): (1) for every public input, ValidExecution prog input t implies runSteps memIdx codeIdx prog t returns some steps; (2) runSteps returns some steps iff run prog t.memory t.stepCount Registers.initial = some (Registers.final prog), the run clause of ValidExecution; (3) whenever runSteps returns steps, steps.size = t.stepCount, and every recorded step fetches its instruction as LeanIsaProgram.fetch does at its pc, and every cell its row's reads are charged to (addrsIn, the list countReads counts: DEREF's indirect cell, KECCAK's 13 input cells and its written output prefix included) resolves: readIn memIdx t.memory a is not none. Lean 4.36.0 in the ba418ed1 Policy v7 image, no sorry, axioms [propext, Classical.choice, Quot.sound]. The official verifier at protocol 9bca3a63 passes (production_verified) with a 4,461 B rendered statement; intake probe 0/3 parts closed.",
+  "novelty": "A two-way simulation between the prover's replay stepsFrom and the specification's run, plus a per-opcode read-resolution lemma for executeWith (readFirstCells folds for KECCAK, the limb-0 indirection for DEREF). It closes the completeness direction that two credited records name as open: #1177 (step counts) is conditional on a successful replay and says it 'does not prove that runSteps succeeds for a valid execution (the completeness direction)', and #1600 (row assembly) says reads resolving to no cell contribute no counter increment, with 'no claim such reads are absent in a valid run'. Here a valid execution's replay succeeds, the replay succeeds only on runs reaching the final state, and no read of a successful replay falls outside the memory, so #1600's unresolved-read case never occurs and #1177's success hypothesis is discharged. Not an installment of either: #1177 assumes success and counts opcodes; #1600 counts rows; neither relates success to ValidExecution or proves read resolution. Stated for arbitrary index tables, not only powIndex.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1177",
+      "relationship": "Credited: under the same two index hypotheses, a successful replay's opCount is the specification's opcodeCount and committedSizeOf is Execution.committedSize. Its limitations leave open that runSteps succeeds for a valid execution; part (1)-(2) here prove that. Not used as a dependency: its theorem assumes success and states counts, which this proof does not need."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1600",
+      "relationship": "Credited: six tables hold opCount rows each and the final counters are g^reads and g^fetches. Its limitation (2) leaves open whether reads resolving to no cell occur in a valid run; part (3) shows every addrsIn cell of every step of a successful replay resolves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/752",
+      "relationship": "Credited: gLogIn through powIndex k is addressIndex? k for k <= 63, which discharges both index hypotheses for the canonical tables (logMemorySize <= maxLogMem = 30, logSize <= 30). Cited, not used in the proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1158 and open #2427",
+      "relationship": "stepsFrom success characterised for arbitrary indices by its own register chain (#1158, closed uncredited) and stepsFrom/runSteps by their defining clauses (#2427, open). Neither relates replay success to the specification run or ValidExecution, nor states read resolution."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Prover/Witness.lean (stepsFrom_eq, runSteps_eq, stepOk_traceSteps, addrsIn_powIndex)",
+      "relationship": "Upstream proves, for the canonical powIndex tables at memory log-size below 64, that runSteps is the specification run's steps (some exactly when run reaches the final state) and that each step of a valid run fetches and executes. That module is not in the pinned Policy v7 image (it ships Statement.* only), so this proof is written here; it is stated for any index pair satisfying the specification-read hypotheses and adds read resolution of addrsIn."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Witness.lean and https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+      "relationship": "The pinned definitions the theorem is stated over (runSteps, stepsFrom, readIn, gLogIn, addrsIn; run, step, fetch, executeWith, readFirstCells, ValidExecution). Imported, not copied."
+    }
+  ],
+  "research_direction": "Prover-side completeness of the leanVM witness: the honest replay on valid executions",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the open completeness direction named in the limitations of credited #1177 and #1600 against witness?'s first stage (runSteps), then proved the two-way simulation with the specification run and per-opcode read resolution."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-runsteps-replay-complete.json",
+    "reproduce": "pnp check research/submissions/leanvm-runsteps-replay-complete.json --lean. Locally: scripts/verify_full_lean.py at protocol 9bca3a63 with the ba418ed1 image, the live policy (hash 70093dfc), an empty dependency manifest and OPEN_RUN_INTAKE_PROBE=1 gives production_verified true, intake probe 0/3; result depends on axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "filipm, with a Claude Opus subagent: statement and proof. Lean specification: leanEthereum contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "(1) Conditional on the two index-correctness hypotheses; for the canonical powIndex tables they are credited #752's theorem, which is cited, not composed here. (2) Only the replay stage of witness?: boundaryOK, the 2^30 committed-size check, rowsOf/colsOf and buildLayout are not covered, so this does not show witness? returns some data for every in-scope valid execution. (3) Read resolution says each charged cell has an index; it does not restate the counter values countReads assigns (#1600) or the bus balance they feed. (4) Upstream lean_vm proves the canonical-index case of (1)-(2) and step soundness at the same commit (see prior art); this is the pinned-image proof for general indices plus read resolution. (5) Nothing about the Rust executor or prover."
+}
