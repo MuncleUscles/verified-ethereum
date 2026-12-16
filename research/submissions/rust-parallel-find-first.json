@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's stable prover thread pool is schedule-independent: find_first returns Sequential's least hit, map_reduce the sequential product",
+  "claim": "One Lean theorem, `result`, for leanVM at b813e679, with no dependency and only Mathlib imported. It is about the stable prover's thread pool (crates/stable_prover/parallel/src/lib.rs), transcribed by hand with line citations: drain's guided self-scheduling claim loop (L168-190), for_each_chunk (L219-274), find_first (L433-448), fold_reduce (L465-485) and map_reduce (L491-513).\n\n(1) find_first. The model is a small-step semantics. Any number k >= 1 of workers interleave atomic steps in any order: a claim (fetch_add of any batch >= 1, which covers every stale `observed`), a stop once the counter is past n, a range end, and a visit of index i. A visit loads `best` and may read any value best has held (Relaxed loads), then returns, or runs fetch_min(i) on a hit, or goes on. For n <= usize::MAX, every reachable state in which all k workers have left the loop returns `(index != usize::MAX).then_some(index)` = (List.range n).find? pred. This is exactly Sequential::find_first's (0..n).find(f) (fiat_shamir_prover/src/lib.rs L49-55).\n\n(2) map_reduce. For any commutative monoid (map_reduce's stated contract on reduce and identity), k workers, and any claim list in the counter's modification order whose workers are below k and whose batches carry the counter to n, the per-worker Option slots (get_or_insert_with, merge, filter_map, fold with combine, unwrap_or_else) return the product of map(i) over i < n.\n\nThe deployed grind runs on this pool: primitives/src/transcript.rs L15-22 makes ProverState<F128, Pool> use parallel::find_first in grind_from (fiat_shamir_prover L191).",
+  "novelty": "New argument: a schedule-independence proof for the stable prover's concurrent pool, with an invariant over every reachable state of the interleaved semantics. Every index below the counter that is a hit is either already bounded by best or lies inside a live claim at or after that claim's cursor. Every value best has held is usize::MAX or a hit below n. So stale loads cannot skip the least hit and fetch_min cannot overshoot it. For map_reduce, private per-worker slots regroup the claimed segments, which tile 0..n.\n\nThis closes a gap that credited records name. #558 (Rust prover transcript equals runScript's proof bytes) states \"Search is Sequential\", but the deployed ProverState uses Pool. #342 (first_nonce least hit) leaves \"the caller's thread-pool find_first\" outside its proof. #1036 and #976 (Rust WHIR prover) and #850 (SplitEq/eq_sums) model the pool's map_reduce, map_collect or scheduling \"by their sequential meaning\" or with \"tasks run in order\". This is a distinct Rust component, the parallel crate. It is not a further phase after #1271/#1996 (table sumcheck), and no credited or open PR transcribes this crate.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/parallel/src/lib.rs",
+      "relationship": "The implementation, transcribed by hand at the lines in the claim: drain, for_each_chunk, find_first, fold_reduce, map_reduce. Its doc comments state the determinism and the associative/commutative contract that this record proves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/558",
+      "relationship": "Credited: the Rust prover's FiatShamirState and ProverState write runScript's proof bytes, with Search taken to be Sequential. Part (1) shows the deployed Pool search returns the same nonce window as Sequential under every schedule. The two are not composed in Lean here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/342",
+      "relationship": "Credited: the batched keccak256 first_nonce returns the least hit of its range. Its limitations leave the caller's thread-pool find_first outside the proof. That is the part covered here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1036",
+      "relationship": "Credited: the Rust WHIR prover's open equals levelsA, with the thread pool's scheduling not modelled (tasks run in order). The same sequential reading appears in #976 and #850. Part (2) justifies it for map_reduce under any claim distribution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/334",
+      "relationship": "Open, by acastellana, at d3228718: grind_from is the least nonce given first_nonce and find_first specs. Here the find_first spec is proved for the pool, not assumed."
+    }
+  ],
+  "research_direction": "Remove the sequential-pool assumption from the stable-prover conformance records: the thread pool's results are schedule-independent.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/parallel/src/lib.rs",
+        "title": "leanVM stable prover thread pool (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand with line citations, together with fiat_shamir_prover/src/lib.rs L43-55 (Search, Sequential) and stable_prover/primitives/src/transcript.rs L15-22 (Pool); MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "Mapped every stable_prover file at b813e679 against the credited records and open PRs. The parallel crate is cited only as an assumption: Search is Sequential (#558), find_first left out (#342), and sequential meaning or tasks in order (#1036, #976, #850). Searched open and closed PRs for find_first, thread pool, parallel crate, map_reduce and scheduling."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-parallel-find-first.json",
+    "reproduce": "pnp check research/submissions/rust-parallel-find-first.json --lean. Locally: scripts/verify_full_lean.py at protocol 9bca3a63 with the ba418ed1 image, the live main policy (hash 70093dfc), an empty dependency manifest and OPEN_RUN_INTAKE_PROBE=1 gives production_verified true, intake probe 0/2 parts fallen; result depends on axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "filipm, with a Claude Opus subagent: transcription, execution model, statement and proof. Rust code: leanEthereum contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "(1) Hand transcription, not extraction; the memory model is an assumption. A Relaxed load of best may return any value best has held, which is weaker than C++20 coherence, so the result covers it. A fetch_add or fetch_min is one atomic step. The final load after the join reads the last value. The load and fetch_min of one visit are merged into one step; a read value stays in the history, so this loses no behaviour. (2) Part (1) is about runs that end. Termination, deadlock freedom, panics and the dispatch lock are not modelled. The single-thread path f(0, n) is the one-claim run. (3) Part (2) abstracts the interleaving to the claim list in counter order. This is sound because slots are per-worker, but the abstraction is argued here and not proved in Lean. Indices are naturals (usize overflow is not modelled). (4) The pool is not composed in Lean with #558's or #1036's theorems, and map_collect, fill and map_reduce_chunks_mut are not covered. Nothing about soundness."
+}
