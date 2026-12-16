@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Which Merkle path answer schedules can one reordering of the leanVM extractor log realize?",
+  "claim": "For a list of byte paths paired with four-lane digests and an initial leanVM SortedMap, a single permutation of the list realizes a prescribed lookup function under first-answer insertion (insert a key only when it is absent) iff it preserves every answer already cached in the initial map, returns an observed digest for each uncached path that occurs in the list, and returns none for every path absent from both. A stable partition that places the requested entries first realizes all chosen answers simultaneously, including duplicate paths whose digests conflict and paths that are absent from the list.",
+  "novelty": "Upstream already gives the forward direction for a fixed order: `insertIfNew` and `firstAnswers` (`Fast/Lookup.lean` L37-43), the per-step equation `get?_insertIfNew` (`Guest/Located/ReplayFast.lean` L325-326), and the folded read `foldl_insertIfNew` (`Fast/Lookup.lean` L45-64). The lemmas `headRead`, `keep`, `origin` and `uniform` here specialize that forward equation to byte paths and four-lane digests and are not claimed as new. What is new is the converse: given an arbitrary initial cache and any lookup function satisfying the three stated conditions, one constructs a single permutation `q = a ++ b`, a stable partition of the observed entries, whose fold realizes the whole function at once, conflicting duplicates included. The result characterizes exactly which replay outcomes a reordering of the extractor log can introduce. Open PRs #2458 (permutation-edge lookups) and #1022 (Merkle sibling pairs) describe first matches for other structures, and #1383 tracks a first-match insertion lemma internally; none gives this simultaneous construction. Searches on 15 December 2026 found no `SortedMap`, `insertIfNew`, `firstAnswers` or `lookupEvaluation` match among 1,417 open PRs or the 554-record credited corpus.",
+  "limitations": "Direction and anchoring. The forward half of the equivalence specializes upstream `get?_insertIfNew` and `foldl_insertIfNew`; `step` is a local copy of `insertIfNew` instantiated at `Key = List UInt8` and `Digest = Vector UInt64 4`. The proof does not import `firstAnswers`, `firstAnswers_get?` or the guest replay module, and does not prove equality with any compiled implementation. Scope. The theorem quantifies over permutations of an existing list of path-digest entries; it does not show that every order is a valid sponge transcript, that conflicting evaluations arise honestly, or that the verifier accepts a replayed execution. Statement closure. Because the map is instantiated at concrete types, the statement mentions the local definitions `Key`, `Digest`, `Entry`, `Index` and `step`; these are definitions, not extra axioms, and they mean the record is not eligible for a zero-self-definition statement milestone. Track relevance of this extractor result remains subject to review.",
+  "research_direction": "Order sensitivity of the first-answer index used for leanVM Merkle inversion",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Fast/SortedMap.lean",
+      "relationship": "Defines the upstream SortedMap, get?, contains and insert used in the statement closure, and get?_insert used in the proof. The candidate instantiates this real map rather than a private model."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Fast/Lookup.lean#L37-L43",
+      "relationship": "Defines insertIfNew and firstAnswers. The local step is insertIfNew specialized to byte paths and four-lane digests, so this is the source of the insertion rule."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Located/ReplayFast.lean#L325-L326",
+      "relationship": "get?_insertIfNew is the upstream per-step forward equation. The local headRead lemma is its specialization at List UInt8 and Vector UInt64 4; the forward half of the equivalence builds on that equation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Fast/Lookup.lean#L45-L64",
+      "relationship": "foldl_insertIfNew is the upstream folded forward read against lookupEvaluation. Local keep, origin and uniform are elementary consequences for step = insertIfNew; the new content is the converse."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Extractor.lean#L287-L288",
+      "relationship": "lookupEvaluation specifies the first-match scan used to construct the extractor answer pairs that the realization question quantifies over."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Fast/SortedMap.lean",
+        "title": "Indexed replay map",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the upstream SortedMap, get?, contains and insert used in the statement closure, and get?_insert used in the proof. The candidate instantiates this real map rather than a private model.",
+        "priority_evidence": "Present in the pinned upstream revision b813e679 before this draft."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Fast/Lookup.lean#L37-L64",
+        "title": "First answers and the folded first-answer read",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines insertIfNew and firstAnswers (L37-43) and proves the folded forward read foldl_insertIfNew (L45-64). The candidate specializes insertIfNew locally and proves the converse realization theorem; it does not import these lemmas.",
+        "priority_evidence": "Present in the pinned upstream revision b813e679 before this draft."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Located/ReplayFast.lean#L325-L326",
+        "title": "Per-step read after first-answer insertion",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "get?_insertIfNew states the upstream per-step forward equation. The local headRead is a type specialization of it, and the forward direction of the candidate equivalence is its iterated form.",
+        "priority_evidence": "Present in the pinned upstream revision b813e679 before this draft."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Protocol/Extraction/Extractor.lean#L287-L288",
+        "title": "Evaluation by first matching byte path",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Lines 287-288 define lookupEvaluation, the first-match scan that determines extractor answers.",
+        "priority_evidence": "Present in the pinned upstream revision b813e679 before this draft."
+      }
+    ],
+    "discovery_basis": "Searched 608 submission records, 569 artifacts and the titles and bodies of 1417 open PRs on 15 December 2026; the independent reviewer re-ran grep over the 554-record credited corpus and the same 1417 PRs. Compared upstream get?_insertIfNew (Guest/Located/ReplayFast.lean L325-326), foldl_insertIfNew and firstAnswers_get? (Fast/Lookup.lean L37-64), and open PRs #2458, #1022 and #1383. Zero SortedMap, insertIfNew, firstAnswers or lookupEvaluation matches in the open-PR scan and the credited corpus. Keyword coverage cannot rule out differently named proofs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-path-answer-schedule-realizability.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-path-answer-schedule-realizability.json --lean with the pinned verifier (protocol commit 4990e5ece1aba32062c71b1264b27c75ac70ccbf). The static bundle check is also reproducible without Docker. The proof was built locally with Lean 4.36.0 (--trust=0), its axioms are exactly propext, Classical.choice and Quot.sound, and it contains no sorry, admit, axiom, unsafe or native_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x15bcE565A32ACa9cB768016F211b58ca04f7b54c",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Builder xingchiapi developed the Lean proof and ran the local checks. An independent reviewer (Muse, read-only) re-ran the local Lean 4.36.0 kernel and axiom checks, reproduced the target and triviality probes on both this bundle and the session-1 bundle, checked novelty, and wrote REVIEW.md. Muse orchestrates submission and verification. No other model or human proof assistance."
+  }
+}
