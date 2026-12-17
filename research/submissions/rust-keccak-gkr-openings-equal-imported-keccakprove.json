@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Keccak GKR openings: Witness::prove with the imported layers equals keccakProve, and open_inputs equals inputProve",
+  "claim": "Ko.result, for leanVM at commit b813e679 (the commit this track pins), Statement.Prover.Keccak imported unchanged, no dependency. The Rust stable prover's Keccak GKR reduction ends in two openings of the committed block; this theorem identifies the Rust prelude and openings with the imported honest prover keccakProve (Prover/Keccak.lean L89-104) and its input opening inputProve (L70-83). For every committed block cm and output point inst: (1) Witness::prove, with its layer loop taken as the imported layersProve, writes exactly keccakProve's script on the column n -> cm[n], for every output claim, and returns no openings exactly when one of its two assert_eq! fails (|inst| = P+4, |cm| = 2^(P+10); no other panic is modelled); (2) open_inputs writes exactly inputProve's script for every claim (missing entries read as zero; the Rust's index panics on a claim with |point| < P+1 or fewer than 1600 weights are not modelled). So keccakProve's moves outside the twelve layers (the grind and the two samples, the committed output value, the output opening's six rounds and its word, the four instance rounds, the six slot rounds and the 64 slices) are the Rust prover's, at depth 12 (two segments), as keccakProve.\n\nRust, transcribed by hand (crates/stable_prover unless named): keccak_gkr/src/open.rs slot_weights L46-56, slices L66-90, word_weights L94-99, output_words L105-112, open_outputs L116-126, open_inputs L129-155; keccak_gkr/src/lib.rs Witness::prove L64-96 (layer loop L84-90); protocol.rs Claim L14-21, first_claim L25-32; witness.rs transpose64 L101-123; primitives/src/multilinear.rs interp, fold, product_sumcheck L13-51, eq_table, eq_table_serial L75-97, mle_eval and its dot L130-163; primitives/src/field/mod.rs dot L73-83; primitives/src/bit_fold.rs fold_row L50-59; crates/fiat_shamir_prover/src/transcript.rs sample_vec L52-54, add_scalars L69-73, add_round_poly and grind L95-114.",
+  "novelty": "New here:\n1. The per-instance sums: a BitFold of 64-pack chunks after transpose64, against the slot weights, equals phiTable's laneTabs/wordDot sums, the spare slots 50-63 weighted zero; transpose64 (six masked swap levels) is proved to be the bit transpose.\n2. product_sumcheck at any width and scale equals sumcheckBy openRound openFold on its columns, which covers the width-64 call with scale mu[0] that #434 leaves out of scope.\n3. at_instance (the slices folded over a pack's instances) equals sliceTable at low ++ pack; output_words (mle_eval) equals slotWords.\n4. The prelude and both openings composed into keccakProve.\nProved again, not imported: wordDot/laneTabs as subset sums (#897), addBits entries (#829), and the equality-table, dot and width-1 sumcheck lemmas of our #1036.\nFindings (proved): the Rust Claim has no value field and prove never reads the output lanes, while keccakFirstClaim puts them in the value; the layers ignore the value, so the scripts agree for every output claim. Of the modelled failures, only the two assert_eq! can occur; the other assertions and index panics are not modelled (see limitations).",
+  "limitations": "The Rust is transcribed by hand. The layer loop (layer.rs, product.rs, skip.rs, table.rs) is not covered: (1) puts the imported layersProve in its place, with no hypothesis about the Rust layers. fold_row is modelled by its defining sum, not BitFold's byte tables; parallel maps run in order; unreduced products are field products; u64 words are naturals. Index panics and the assertions of mle_eval, dot, BitFold::new, add_round_poly and first_claim's try_into are not modelled; in call (1) they hold (observed). Depth 12 only. The returned opening points are not compared (inputProve returns nothing). No soundness or acceptance statement.",
+  "research_direction": "Rust stable prover's Keccak GKR reduction against Statement.Prover.Keccak: the openings and prelude; the layers remain.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/open.rs",
+      "relationship": "The implementation: open.rs L46-155, with lib.rs Witness::prove L64-96, protocol.rs L14-32 and witness.rs transpose64 L101-123 (transpose64 is not part of #604's witness model)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Keccak.lean",
+      "relationship": "The specification, imported: keccakProve L89-104 and inputProve L70-83, with phiTable, sliceTable, slotWeightOf, slotWords, openRound and openFold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/434",
+      "relationship": "Credited #434 (instasamer): the Rust product_sumcheck at width 1 is complete against the sumcheck verifier; it names width 64 with a non-unit scale (open.rs L152) out of scope. That case is proved here as a transcript equality, not as completeness. #246 (zuoji-dev) proves one round's identity at an older commit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/532",
+      "relationship": "Credited #532 (misaka-eth): Lean completeness of keccakProve's openings beside verifyKeccak, for a true layer claim. It is about the Lean prover; this result identifies the Rust openings with keccakProve's. Not composed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/629",
+      "relationship": "Credited #629 (Lord-Bogdanoff): inputProve equals a Lean script built from one transposed pack cache. A Lean-to-Lean refinement; this result proves the Rust open_inputs itself. Nothing is reused."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/897",
+      "relationship": "Credited #897 (busrolana1212): wordDot of laneTabs is the 64-bit subset sum; #829 (lsinatra) characterizes addBits; #946 the Rust byte-table generation. The first two facts are proved again here, as no dependency is declared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1036",
+      "relationship": "Our credited #1036 (the Rust WHIR open equals levelsA): its equality-table, dot and width-1 product_sumcheck lemmas are repeated and generalized here. Our credited #430 relates the Rust verify_keccak to verifyKeccak, the verifier that reads these moves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1128",
+      "relationship": "brilliantnodes' #1128 (merged 2026-12-13): the Rust prover's opening claim list (finish_claims) equals honestScript's claims; a different routine, which takes the Keccak openings' claims as given."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Keccak.lean",
+        "title": "The Keccak prover, honest prover of verifyKeccak (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The specification, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/keccak_gkr/src/open.rs",
+        "title": "leanVM stable prover: the Keccak GKR openings (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The implementation, transcribed by hand with line citations.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The width-64 case #434 names as out of scope, and the track's PRs up to #1256, 2026-12-13: none credited covers the stable prover's open.rs (closed #202 treated the experimental prover's)."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Rust code and specification: leanEthereum contributors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-keccak-gkr-openings-equal-imported-keccakprove.json",
+    "reproduce": "pnp check research/submissions/rust-keccak-gkr-openings-equal-imported-keccakprove.json --lean"
+  }
+}
