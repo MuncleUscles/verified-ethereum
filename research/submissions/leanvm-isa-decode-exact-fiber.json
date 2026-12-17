@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM ISA decode is an exact fiber: a decoded Op names one instruction, KECCAK image is consecutive offsets, first failure is program-order",
+  "claim": "Over pinned leanVM@b813e679 Statement.Prover.Execute/LeanIsa/Field definitions, with 0 hypotheses: (1) offset frontier: offOf o = some n iff o = g^n with n < 2^28, so the executor's bounded discrete logarithm (baby-step giant-step over the 2^17 baby table) accepts exactly the frame-relative g-power offsets below 2^28; the bound is sharp, offOf (g^(2^28)) = none while offOf (g^(2^28 - 1)) = some (2^28 - 1), and the proof establishes orderOf g = 2^64 - 1 rather than assuming it. (2) decode fiber: decode i = some op and decode j = some op imply i = j, so a decoded Op names exactly one ISA instruction: the instruction the bytecode bus binds is the instruction whose Op the executor runs, with no aliasing between distinct instructions. (3) decode image census: an Op is a decoding iff every offset it carries is below 2^28, and a KECCAK Op is a decoding iff its input array has 13 entries below 2^28 whose tail block (entries 5,6,7) and cap block (entries 10,11,12) are consecutive offsets, its output offset is below 2^28, and its output-cell count is 1, 2 or 13. (4) first-failure precedence: decode i = none iff the first operand in program order whose offset is not a bounded g-power fails, with KECCAK checking its thirteen input cells in order before its output offset.",
+  "novelty": "The executor entry classification records prove when tabulation succeeds (every instruction decodes) and name the first bad instruction, but they treat decode as a black box: they do not say which Ops decodings can produce, whether two instructions can decode to the same Op, or which operand is responsible when decoding fails. The dlog table records state the definitional equations of boundedDlog/bsgs/fill and Rust conformance invariants, and open PR #3002 proves exact returned exponents only for in-range g^k inputs, explicitly claiming nothing outside the covered range; neither states the semantic frontier offOf o = some n iff o = g^n below 2^28 with its sharp boundary. This theorem proves that semantic frontier from the BSGS table itself (baby-table lookup exactness from orderOf g = 2^64 - 1, giant-step soundness and completeness), and lifts it to the decode level: injectivity of decode on decodable instructions, the exact image census per opcode including the KECCAK consecutive-offset characterization, and first-failure precedence in operand program order. Combined with the credited bus result that sixteen bus slots determine the instruction, the fiber clause closes the loop from bus-bound bytecode to executed Op: no two distinct instructions execute as the same Op, and no Op outside the census can be executed at all.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L62-L341",
+      "relationship": "Defines the BSGS discrete logarithm (fill, baby, giant, bsgs, boundedDlog), offOf, Op and decode whose exact fiber is proved; g and K.lane are at Statement/Field.lean and LeanIsaInstruction/keccakInputCellOffset at Statement/LeanIsa.lean of the same pin."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2252",
+      "relationship": "Open PR classifying the executor entry: Ctx.of succeeds iff every instruction decodes, failure is exactly the first undecodable instruction, plus the minimal memory-image bound. It does not characterize decode itself: no injectivity of decode, no image census of Ops, no per-operand first-failure precedence, and no semantic characterization of offOf."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2101",
+      "relationship": "Open PR stating definitional equations for executor bounds and the dlog table (boundedDlog is bsgs with 2^(nbits-17) giant steps, fill recursion, Dlog note/grow/log unfoldings). It does not prove the semantic frontier offOf o = some n iff o = g^n below 2^28, nor any decode-level fiber or image statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1265",
+      "relationship": "Closed PR pinning the expOf/offOf interface definitionally (offOf o = bsgs 2048 0 o, inK gate and fault order). It states no iff characterization of when offOf succeeds and no decode fiber."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1469",
+      "relationship": "Open PR proving the stable prover's Rust discrete logs agree with the pinned Dlog.log under table invariants (index maps a lane only to exponents of that lane). It is a conformance result about Dlog tables, not the decode fiber, image census or first-failure precedence of ISA instructions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/724",
+      "relationship": "Credited bus result: sixteen bus slots determine the instruction (busEntry injectivity on the wire). The present theorem is the complementary executor-side link: the determined instruction determines the executed Op, so bus-bound bytecode and executed Op are in exact correspondence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3002",
+      "relationship": "Open PR proving the BSGS searches return exact exponents inside their covered ranges (bsgs/boundedDlog/resolve/Dlog.log on g^k inputs). It states the completeness direction for in-range powers only and explicitly claims nothing outside the covered range: it does not state the offOf iff (soundness for arbitrary o), the sharp 2^28 boundary (offOf (g^(2^28)) = none), decode injectivity, the per-opcode image census, or first-operand failure precedence proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1310",
+      "relationship": "Open PR giving a mechanical first-hit characterization of the bsgs search (bsgs n a y = some k iff a first step i < n hits the baby table, with fuel monotonicity). It characterizes the search procedure, not its semantic frontier: it does not state offOf o = some n iff o = g^n below 2^28, the sharp boundary offOf (g^(2^28)) = none, decode injectivity, the per-opcode image census, or first-operand failure precedence proved here."
+    }
+  ],
+  "research_direction": "Pin the exact executor acceptance boundary of leanVM bytecode: which instructions decode, what Ops they can become, and which operand fails first.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L62-L341",
+        "title": "Pinned leanVM executor BSGS table and ISA decode",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines fill, baby, giant, bsgs, boundedDlog, offOf, Op and decode, the functions whose exact fiber is proved.",
+        "priority_evidence": "The pinned executor definitions predate this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean#L101-L210",
+        "title": "Pinned leanISA instructions and KECCAK input offsets",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines LeanIsaInstruction, KeccakOutputCells.cellCount and keccakInputCellOffset, the instruction forms and KECCAK cell offsets the census is stated through.",
+        "priority_evidence": "The pinned ISA definitions predate this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Field.lean#L45-L115",
+        "title": "Pinned GF(2^64) generator and lane encoding",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines g = x in K = GF(2^64) and K.lane, the generator whose order 2^64 - 1 and lane injectivity ground the BSGS frontier.",
+        "priority_evidence": "The pinned field definitions predate this proof."
+      }
+    ],
+    "discovery_basis": "Collision scan over the credited ledger (661 slugs), all 2958 GitHub PR titles (678 open) and the nearest open claims (#2252 Ctx.of entry classification, #2101 dlog table equations, #1265 expOf/offOf interface, #1469 Rust Dlog conformance) showed Whir/back-reader/multilinear families saturated but no semantic decode fiber: prior records state when decoding succeeds or unfold bsgs definitionally, none proves offOf o = some n iff o = g^n below 2^28, decode injectivity, the KECCAK consecutive-offset image, or per-operand first-failure precedence. The target was selected as the fresh exact-fiber family closing the bus-to-executor link left open by credited busEntry injectivity (#724)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-isa-decode-exact-fiber.json",
+    "reproduce": "Run Policy v7 verification for research/submissions/leanvm-isa-decode-exact-fiber.json. The selected theorem is IsaDecodeFiber.result over Statement.Prover.Execute."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3D662d74Ffe9A4179C86431CD369C30740d88c22",
+    "contributions": "Proved the semantic BSGS frontier (orderOf g = 2^64 - 1 by prime-factor kernel checks, baby-table lookup exactness, giant-step soundness and completeness), the decode fiber, the per-opcode image census with the KECCAK consecutive-offset characterization, and first-failure precedence, as one zero-hypothesis theorem over the pinned executor definitions.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Executor-model contract for the pinned Lean definitions: it characterizes decode, offOf and the BSGS table of Statement.Prover.Execute exactly, including the sharp 2^28 offset bound. It does not prove Rust conformance of the deployed executor (whose DEREF o2 handling above 2^28 is documented to differ), executor soundness or completeness of full runs, or any property of hint execution after decoding; the KECCAK census constrains decoded offsets only, not the Keccak permutation relation itself. The statement factors the repeated bound and three-operand failure pattern through the local definitions B28, Max3 and Fail3 (Max3 x y z is max x (max y z) < 2^28; Fail3 a b c is the first-failure disjunction over a, b, c); no clause was removed or weakened."
+}
