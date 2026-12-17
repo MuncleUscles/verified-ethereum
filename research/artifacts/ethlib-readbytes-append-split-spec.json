@@ -1,0 +1,10 @@
+{
+  "dependencies": [],
+  "imports": [
+    "EthLib.Base.Bytes",
+    "Mathlib.Tactic"
+  ],
+  "source": "/-! # `readBytes` append-split law\n\nUpstream: `leanEthereum/EthLib@7e6e4b9152463e04e21d1597bcfcd17cd3ca823c`,\n`EthLib/Base/Bytes.lean` (`readBytes`, lines 88-91).\nReading a window that spans the boundary of two concatenated buffers splits\ninto the tail of the first buffer and the head of the second: the bytes read\nfrom `a ++ b` at an offset are the bytes read from `a` at that offset (up to\nthe end of `a`) followed by the bytes read from `b` from where the window\npasses into it. -/\n\nopen EthLib.Base\n\nnamespace ReadBytesAppendSplit\n\n/-- The readBytes append-split specification: a read spanning the boundary\nof two concatenated buffers is the tail read from the first followed by\nthe head read from the second. -/\ntheorem result (a b : ByteArray) (off n : Nat)\n    (h : off + n ≤ (a ++ b).size) :\n    readBytes (a ++ b) off n h =\n      Vector.cast (by omega)\n        ((readBytes a (min off a.size) (min n (a.size - off))\n          (by rw [ByteArray.size_append] at h; omega)) ++\n         (readBytes b (off - a.size) (n - (a.size - off))\n          (by rw [ByteArray.size_append] at h; omega))) := by\n  apply Vector.ext\n  intro i hi\n  rw [Vector.getElem_cast, Vector.getElem_append]\n  simp only [readBytes, Vector.getElem_ofFn]\n  by_cases hc : i < min n (a.size - off)\n  · rw [dite_eq_left hc]\n    have hlt : off + i < a.size := by omega\n    rw [ByteArray.getElem_append_left hlt]\n    congr 1\n    omega\n  · rw [dite_eq_right hc]\n    have hle : a.size ≤ off + i := by omega\n    rw [ByteArray.getElem_append_right hle]\n    congr 1\n    omega\n\nend ReadBytesAppendSplit\n",
+  "theorem": "ReadBytesAppendSplit.result",
+  "version": 2
+}
