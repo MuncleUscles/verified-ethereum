@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM mul_by_g and div_by_g are exact mutual inverses on the 64-bit base field",
+  "claim": "MulDivG.result models the pinned leanVM stable-prover helpers mul_by_g and div_by_g (crates/stable_prover/primitives/src/field/mod.rs L21-36 at b813e679, R64 = 0x1B from gf2_64.rs L17-18) as operations on Nat words below 2^64 and proves, in six parts: multiplication by g is a bijection of that 64-bit word type (Function.Bijective on the subtype); divByG is its exact two-sided inverse (divByG (mulByG a) = a and mulByG (divByG a) = a for every a < 2^64); the word operation is multiplication by g in the upstream field K (Statement.Field): K.ofLane (mulByG a) = g * K.ofLane a, and dually g * K.ofLane (divByG a) = K.ofLane a, so div_by_g is division by g = x in K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1); and the fold is exact: mulByG a is odd iff bit 63 of a was set (the bit div_by_g branches on), and divByG sets bit 63 iff its input is odd. The same shift-and-fold is the verifier's times_x (crates/verifier/src/field.rs L119-121).",
+  "novelty": "Credited field results cover the tower product, Frobenius conjugate, norm fibers and Itoh-Tsujii inversion, but none states the word-level inverse pair for the shift-by-g helpers that table builders and hint code actually call. Full-text search of local submission records and title/head/body search of open research PRs on 2026-12-14, rechecked 2026-12-15: div_by_g, 'divide by g' and the slug have zero open-PR hits; mul_by_g has one open-PR body mention (PR #2041, bus leaf builder, where it is a building block, not an inverse theorem).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/primitives/src/field/mod.rs#L17-L36",
+      "relationship": "mul_by_g shifts left and folds bit 63 through R64; div_by_g branches on bit 0, unfolds R64 and sets bit 63. The doc comment asserts they are inverses; this result proves it on the whole 64-bit range."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/verifier/src/field.rs#L119-L128",
+      "relationship": "The verifier's times_x is the same shift-and-fold with mask 0x1B, and GEN = (2,0) is g = x, so the inverse pair also applies to the verifier's multiplication by g in K."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-mulfield-norm-fibers.json",
+      "relationship": "Credited norm fibers in the same tower; the base-field shift-by-g inverse pair is not stated there."
+    }
+  ],
+  "research_direction": "leanVM base field K word arithmetic: exact inverse pair for multiplication and division by the generator g = x",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read mul_by_g/div_by_g at the pin and noticed the inverse relationship is only a doc comment. Searched 545 local submission records full-text and 1193 open research PR titles, head branches and bodies on 2026-12-14 for mul_by_g, div_by_g and 'divide by g': no inverse theorem; the single mul_by_g body hit is PR #2041 using it inside the bus leaf builder."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-mul-div-by-g-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-mul-div-by-g-exact.json --lean; the proof body compiles under Lean 4.36.0 with imports Statement.Field and Mathlib.Tactic, root stated over Function.Bijective and the upstream field K/g."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5186534381B2917cd621C922952D9a06eA9E9a78",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Agent read the pinned field helpers, wrote the Nat-word model and proof (MulDivG.result), checked novelty against credited submissions and open PRs including bodies (rechecked 2026-12-15), and after research on credited bundles post-2026-12-14 anchored the root to the upstream field: imports Statement.Field, K.ofLane (mulByG a) = g * K.ofLane a proved via the times_x word identity, root restructured to six universally quantified parts with no automation-closable part, verified with pnp check --lean before re-claim."
+  },
+  "limitations": "The model is the 64-bit word operation and its identification with multiplication/division by g in K: it does not re-prove that K with this reduction is a field, that g generates K^*, or any caller (g_powers tables, hints) correct. The Rust OR with 1<<63 in div_by_g is modelled as addition, justified in the proof by (a ^^^ 0x1B)/2 < 2^63 on the stated range; outside a < 2^64 nothing is claimed."
+}
