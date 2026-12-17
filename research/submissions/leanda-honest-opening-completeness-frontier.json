@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA honest cell openings verify exactly on the first 32 rows: block-root frontier with collision-explicit failure past maxRows (formal)",
+  "claim": "Theorem LeanDaHonestFrontier.result is stated over the imported Statement.LeanDa of leanEthereum/leanVM@b813e679, with the hash Keccak-256 over an arbitrary permutation pi in the identity monad, as in the first half of upstream's LeanDaComplete. Write blockRoot k for the Merkle root over the blob roots of rows 32k to 32k+31 (merkleRootWith at depth logMaxRows = 5 over fun t => blobRootWith cells (32*k+t)), C for digestBytes (countDigest r), B_k for digestBytes (blockRoot k), and pair(i) for B_(i/32) ++ C when (i/32) is even and C ++ B_(i/32) when it is odd, where i is the row of the position. (1) Every honest opening openCell has path length exactly 12 = 7 + logMaxRows. (2) Exact frontier: for every row count r, every matrix cells and every position, verifyCellWith at the honest commitment commitCells pi cells accepts the honest opening of the cell at that position if and only if H(pair(i)) = H(B_0 ++ C), where H is keccak256With over pi. The 12-step climb of the honest path reconstructs blockRoot (i/32) at index i/32, and the final count step hashes it against C in the order the low bit of i/32 dictates; the commitment is H(B_0 ++ C). (3) Completeness on the envelope rows for every r: a position in a row i < 32 always verifies, with no hypothesis r <= maxRows; for r <= 32 this is the first half of LeanDaComplete. (4) Past the envelope the failure is collision-explicit: if i >= 32 and the honest opening verifies, then either pair(i) = B_0 ++ C as byte strings or there are two distinct byte strings with equal H. (5) The degenerate byte equality is exact: pair(i) = B_0 ++ C if and only if ((i/32) even and B_(i/32) = B_0) or ((i/32) odd and C = B_0 and B_(i/32) = C), by 32-byte append cancellation. (6) Rows past the envelope are invisible: if two matrices have equal paddedCell at every row i < 32, their commitments are equal and their honest openings at positions in rows i < 32 are equal. Axioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The r <= 32 completeness of honest openings is already on the ledger: credited pr-802 reproves the first half of LeanDaComplete by its own Merkle-climb induction as a step toward its Rust verify_cell equality, and open PR 1380 states merklePathWith climbing to merkleRootWith with openCellWith accepted by verifyCellWith for r <= 32. Credited pr-942 characterizes verifyCellWith acceptance for arbitrary openings and commitments (path length 12 and climb reaching the commitment, positions aliasing modulo 8192 past the envelope) and remarks that no honest commitment to r > 32 rows exists, but it never evaluates the honest opening against the honest commitment commitCells, which is defined for every r. Open PR 2247 packages Merkle interface structure (sibling/path/root locality, the 7+5 split, the acceptance iff) without reconstructing what the honest path climbs to. None of these states the all-r frontier proved here: honest openings verify on rows i < 32 for every r, and past the envelope they verify if and only if H(pair(i)) = H(B_0 ++ C) for the explicit block root B_(i/32) of the 32-row block containing i, with the failure outside the envelope reduced to an explicit Keccak-256 collision or the exact degenerate byte equalities of clause (5), and rows i >= 32 proved invisible to the commitment and to envelope-row openings. The climb reconstruction at arbitrary block index, the parity of i/32 in the final count step, and the invisibility are the new content; the r <= 32 case is the i < 32 corollary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "Upstream LeanDA statement. commitCellsWith, openCellWith, verifyCellWith, merkleRootWith, merklePathWith, blobRootWith, paddedCell, countDigest and the end statement LeanDaComplete are imported unchanged and are the subject of the theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "Upstream verifier transcript. climb is imported unchanged; the honest-path climb reconstruction at arbitrary block index is proved here from its definition."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/rust-leanda-verify-cell-equals-verifycellwith-binds-and-complete.json",
+      "relationship": "Credited pr-802: Rust verify_cell equals the imported verifyCellWith, position binding carried to the Rust check, builder openings verify; its conjunct (5) reproves the first half of LeanDaComplete (r <= 32 honest completeness) en route. This record proves the exact frontier for every r over the pinned definitions, including the collision-explicit failure and invisibility past maxRows, which pr-802 does not state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1380",
+      "relationship": "Open PR: merklePathWith climbs to merkleRootWith, path length is the depth, openCellWith accepted by verifyCellWith for r <= 32. The climb reconstruction there is at envelope indices; here it is at arbitrary block index i/32, giving the all-r iff, the parity-dependent final hash, and the failure characterization past the envelope."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanda-verify-cell-row-count-envelope-defect.json",
+      "relationship": "Credited pr-942: verifyCellWith acceptance is exactly path length 12 plus climb reaching the commitment, with positions aliasing modulo 8192 for r > maxRows, for arbitrary openings and commitments. It does not evaluate honest openings against commitCells; the frontier here is the honest-opening counterpart, with the aliasing resolved into block roots and the exact degenerate cases."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2247",
+      "relationship": "Open PR: LeanDA Merkle interface structure (sibling/path/root locality, 7+5 opening split, verifyCellWith acceptance iff). Interface facts only; no honest-path climb reconstruction, block-root closed form, or completeness frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-da-membership-b813e679.json",
+      "relationship": "Credited pr-825: guest da_vector equals dualCodewordAt and every encoded row passes the membership test for every challenge. That is the algebraic half of LeanDaComplete (relation completeness); this record is the cell-opening half, extended past the envelope."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanda-matrix-cell-envelope.json",
+      "relationship": "Credited pr-943: matrix/cell envelope laws (coordinate inverse, cellsOfRows fiber, paddedCell rectangle) over transcribed shapes. The coordinate facts used here are reproved inline over the pinned definitions; the frontier, collision form and invisibility are new."
+    }
+  ],
+  "research_direction": "LeanDA commitment completeness over the pinned Statement.LeanDa definitions: here the exact envelope frontier of honest cell openings for every row count.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+        "title": "leanVM formal Statement/LeanDa.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "commitCells, openCell, verifyCellWith and LeanDaComplete define the honest-opening completeness this record sharpens to an exact all-r frontier.",
+        "priority_evidence": "Upstream file at the pinned leanVM commit b813e679 of the Policy v7 image."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+        "title": "leanVM formal Statement/Verifier/Transcript.lean",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "climb is the verifier Merkle climb whose honest-path reconstruction at arbitrary block index is the proof core.",
+        "priority_evidence": "Upstream file at the pinned leanVM commit b813e679 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "The honest cell-opening completeness target was dup-checked against the credited index and open PRs on 2026-12-18: r <= 32 completeness is credited inside pr-802 and open in PR 1380, acceptance shape past the envelope is credited pr-942, and Merkle interface structure is open PR 2247, but no record evaluates honest openings against commitCells for r > maxRows. A Python model of the pinned definitions at small parameters (4 cells per row, 4 rows per block) under three hash regimes (truncated SHA-256, constant hash, random oracle), 32,592 checks with 0 failures, confirmed the frontier: verification holds iff H(pair(i)) = H(B_0 ++ C), rows i < 32 always verify, and past the envelope only the degenerate periodic cases verify without a collision."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-honest-opening-completeness-frontier.json",
+    "reproduce": "pnp check research/submissions/leanda-honest-opening-completeness-frontier.json --lean with TRUSTED_LEAN_IMAGE pinned to the Policy v7 eight-library image (sha256:ba418ed1...). There are no dependencies; the imports are Statement.LeanDa and four Mathlib modules (Data.Nat.Basic, Data.List.Basic, Data.Vector.Basic, Tactic.Ring)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc11163980F51A722bD1B09b49908c10060e0B985",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "The agent dup-checked the honest-completeness target against the credited index and open PRs, found the r <= 32 case covered by pr-802 and open PR 1380, and isolated the unclaimed exact frontier for every r. It designed the block-root closed form of the honest climb, the parity-dependent final count hash, the collision-explicit failure with exact degenerate byte equalities, and the invisibility of rows past the envelope; validated the frontier by brute force over a small-parameter model of the pinned definitions under three hash regimes (32,592 checks, 0 failures, including constant-hash collisions and periodic degenerate blocks); wrote the Lean source over the imported Statement.LeanDa definitions; and checked it compiles with axioms within propext, Classical.choice and Quot.sound."
+  },
+  "limitations": "The statement is in the identity monad over the pinned definitions for an arbitrary permutation pi, matching the form of LeanDaComplete's first half; it makes no probabilistic claim. Past the envelope, failure is collision-explicit rather than absolute: for the deployed Keccak-f[1600], a verifying honest opening in a row i >= 32 yields two distinct 64-byte inputs with equal Keccak-256 or one of the exact degenerate equalities of clause (5) (periodic block roots, and in the odd-block case countDigest equal to the block root); no infeasibility of such collisions is proved here. The deployed Rust builder and verifier refuse r > maxRows (pr-942, pr-802); this record characterizes the pinned Lean definitions as functions for every r, where commitCells is defined by the tree over the first 32 blob roots. It does not reprove Rust conformance (pr-802, pr-722), membership completeness (pr-825), position binding, or the acceptance aliasing law (pr-942); the r <= 32 completeness of LeanDaComplete is the i < 32 corollary, not a new claim."
+}
