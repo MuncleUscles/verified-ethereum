@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.AArch64.Semantics",
+    "Mathlib.Tactic"
+  ],
+  "source": "/- Exact bit-level frontier of the pinned Kraken AArch64 `evalUBFM`\n(Kraken@6930e39c, Kraken/AArch64/Semantics.lean), the semantics\n`Operation.interp` runs for the UBFM instruction that leanVM's\n`Bridge.Elf.Binary.DecodeArm` bitfield decoder emits under valid\nencoding parameters `immr, imms < w.bits`. For every bit position the\nresult is exactly the extract form when `imms >= immr` (field\n`[imms:immr]` at the low end) and exactly the insert-to-top form when\n`imms < immr` (low `imms + 1` bits at `[w.bits - immr, ...)`), and\nzero outside the field in both forms. -/\n\nnamespace KrakenUbfmExact\n\ntheorem result {w : RegWidth} (src : w.type) {immr imms i : Nat}\n    (hr : immr < w.bits) (hs : imms < w.bits) (hi : i < w.bits) :\n    (evalUBFM src immr imms).getLsbD i =\n      if imms ≥ immr then\n        if i ≤ imms - immr then src.getLsbD (i + immr) else false\n      else\n        if w.bits - immr ≤ i ∧ i < w.bits - immr + imms + 1\n        then src.getLsbD (i - (w.bits - immr)) else false := by\n  have hrm : immr % w.bits = immr := Nat.mod_eq_of_lt hr\n  have hsm : imms % w.bits = imms := Nat.mod_eq_of_lt hs\n  simp only [evalUBFM, BitVec.take, BitVec.zeroExtend]\n  rw [hrm, hsm]\n  split_ifs with h h1 h2 h2\n  · simp [hi, h, h1, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',\n      BitVec.getLsbD_ushiftRight, Nat.add_comm i immr]\n  · simp [hi, h, h1, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',\n      BitVec.getLsbD_ushiftRight]\n  · have e1 : ¬ i < w.bits - immr := by omega\n    have e2 : i ≤ imms + (w.bits - immr) := by omega\n    simp [hi, h, h2.1, h2.2, e1, e2, BitVec.getLsbD_setWidth,\n      BitVec.getLsbD_extractLsb', BitVec.getLsbD_shiftLeft]\n  · simp [hi, h, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',\n      BitVec.getLsbD_shiftLeft]\n    omega\n\nend KrakenUbfmExact\n",
+  "theorem": "KrakenUbfmExact.result",
+  "dependencies": []
+}
