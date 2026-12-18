@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_INIT, DT_FINI and DT_PREINIT_ARRAY: loader-called entry points pass all structural checks (formal)",
+  "claim": "At the pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse never inspects DT_INIT (tag 12), DT_FINI (tag 13) or DT_PREINIT_ARRAY/DT_PREINIT_ARRAYSZ (tags 32/33), although the dynamic loader calls the DT_PREINIT_ARRAY functions of the main executable before any other initialization, then the DT_INIT function, and calls DT_FINI at termination (ELF gABI, Dynamic Section). Concrete witness: a 416-byte ET_EXEC x86-64 image with PT_INTERP naming /lib64/ld-linux-x86-64.so.2, one read-execute PT_LOAD covering the file at 0x400000, PT_DYNAMIC holding exactly DT_INIT = 0x400198, DT_FINI = 0x400199, DT_PREINIT_ARRAY = 0x400190, DT_PREINIT_ARRAYSZ = 8, DT_NULL, the one-entry preinit array holding 0x40019a, plus a non-executable PT_GNU_STACK. Kernel-checked: parse accepts, dynEntries = [(12,0x400198),(13,0x400199),(32,0x400190),(33,8)], the preinit entry reads back as 0x40019a inside the executable segment, loadSegmentsDisjoint, hasNonExecStack and isExecNonWritable over the whole image hold, and relas/dynsym are empty, so the linked-ELF verifier surface (parse plus those structural checks, hidden-symbol and relocation checks vacuous here) cannot see the three loader-called entry points. Contrast: the same-size image with tag 12 replaced by DT_TEXTREL (22) is rejected with \"DT_TEXTREL is forbidden\": the parser polices some loader-behaviour tags while leaving the init/fini/preinit tags unexamined.",
+  "novelty": "The unexamined tags are the legacy single-function DT_INIT/DT_FINI entry points and the DT_PREINIT_ARRAY table, which the loader runs for the main executable before DT_INIT_ARRAY and before the entry point; parseDynamic's tag loop has no case for tags 12, 13, 32 or 33, and no other structural check (loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, hidden-symbol, relocation) looks at them. Neighbouring open defects cover the DT_INIT_ARRAY initializer table (#3238), the DT_FINI_ARRAY destructor table (#3396), the DT_NEEDED library load (#3365) and PT_INTERP interpreter selection (#3300); none covers DT_INIT, DT_FINI or DT_PREINIT_ARRAY, whose fix (reject or allowlist tags 12/13/32/33) is distinct: a parser fixed only for the array tags 25-28 still passes this witness, and preinit functions run earlier than every initializer the neighbouring results discuss.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3238 Elf64.parse ignores DT_INIT_ARRAY: loader-called initializer at 0x400118 passes all structural checks",
+      "relationship": "Closest neighbour: the unexamined DT_INIT_ARRAY/DT_INIT_ARRAYSZ initializer table (tags 25/27). This result is the distinct DT_INIT single function (tag 12), DT_FINI single function (tag 13) and DT_PREINIT_ARRAY table (tags 32/33), which run before the init array; fixing tags 25/27 does not fix this witness."
+    },
+    {
+      "reference": "Open PR #3396 Elf64.parse ignores DT_FINI_ARRAY: loader-called destructor at 0x400120 passes all structural checks",
+      "relationship": "The DT_FINI_ARRAY destructor table (tags 26/28) called on unload/exit. Here the unchecked surface is DT_FINI (tag 13) plus the pre-entry DT_INIT/DT_PREINIT_ARRAY entry points, named by different tags and needing a different fix."
+    },
+    {
+      "reference": "Open PR #3365 Elf64.parse ignores DT_NEEDED: loader-loaded evil.so passes all structural checks",
+      "relationship": "A second named library object mapped and initialized by the loader; here no library is loaded and the unchecked surface is in-object loader-called entry points of the main executable."
+    },
+    {
+      "reference": "ELF gABI, Dynamic Section: DT_INIT, DT_FINI, DT_PREINIT_ARRAY, DT_PREINIT_ARRAYSZ; DT_TEXTREL",
+      "relationship": "Normative loader semantics: DT_PREINIT_ARRAY holds pre-initialization function pointers for the executable, DT_INIT/DT_FINI hold single initialization/termination function addresses; the parser already rejects DT_TEXTREL, the contrast tag in the witness."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 parser: unexamined DT_INIT/DT_FINI/DT_PREINIT_ARRAY loader entry points at the linked-ELF verifier surface (Bridge.Elf.Binary.Elf64)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge Elf64 parser at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module whose Elf64.parse and structural checks the anchored statement references; parseDynamic's tag loop is the defect site.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in the verified-ethereum open-policy.json."
+      }
+    ],
+    "discovery_basis": "Duplicate search 2026-12-19: GitHub issue/PR search on MuncleUscles/verified-ethereum returned 0 for DT_PREINIT_ARRAY, DT_PREINIT, preinit, DT_INIT and DT_FINI; code search DT_PREINIT 0. Research ledger (origin/research, 690 submissions) has no init/fini/preinit slug. Seed exemplars #1013/#1185/#1194/#1203/#1187 are disjoint. Neighbouring open Elf64 defects #3238 (DT_INIT_ARRAY), #3396 (DT_FINI_ARRAY), #3365 (DT_NEEDED), #3300 (PT_INTERP) distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-init-fini-preinit-ignored.json",
+    "reproduce": "Run pnp format on both JSON files, then pnp check research/submissions/elf64-dt-init-fini-preinit-ignored.json; hosted preflight runs the pinned 6-checker."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dcC5BA6fe86b1afC843ecdD6546Bf74b507F777",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the unexamined DT_INIT/DT_FINI/DT_PREINIT_ARRAY tags in the Wave 2 Elf64 parser; built the 416-byte ET_EXEC witness and proved the anchored statement against the locally built Bridge.Elf.Binary.Elf64 module from leanVM 1dc254984ed1 (Lean 4.36.0, axioms propext/Classical.choice/Quot.sound). Duplicate search 2026-12-19 (see discovery_basis)."
+  },
+  "limitations": "The witness is at the Elf64.parse plus structural-check surface that verifyX64ElfBytes/verifyArmElf apply before code/rodata/GOT matching; it does not exhibit a full spec/layout pair, and the loader behaviour (preinit/init/fini functions are called by the dynamic loader) is the ELF gABI dynamic-section semantics, cited not formalized. The entry points in the witness are well-formed and backed by the PT_LOAD; the defect is that neither the tags nor the preinit table size is examined at all."
+}
