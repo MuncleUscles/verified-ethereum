@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM keccakInput val-mode second value slot tail defect: bytes 80-81 never reach permutation input",
+  "claim": "Concrete defect witness at leanVM@1dc254984ed1: for valid KeccakFlags {val:=true,state:=true} and 17 cells zero except cell 16 limb0=65536 (second 20-byte value has byte 18 = 1), LeanVM.Semantics.keccakInput returns some s whose input bytes 62..81 (pinned digestBytes on lanes 7..10, drop 6, take 20) differ from the slot value bytes (pinned placedBytes 0 [cells 15, cells 16]): byte 18 is lost. The first slot is exact: bytes 42..61 equal placedBytes 0 [cells 13, cells 14]. Root cause: last lane insertion .set 10 (lane 10 ||| w 3 0 <<< 16) should shift right; bytes 80,81 stay zero and value bytes 16..19 pollute input bytes 82..85. This contradicts the documented layout in Spec/LeanIsa.lean and the Rust executor, which copies all 20 bytes at VALUE_AT=[42,62].",
+  "novelty": "First claim on keccakInput itself: dedup index (10,549 entries) and GitHub search on verified-ethereum return 0 hits for keccakInput, KeccakFlags and placedBytes; leanVM upstream issues/PRs also 0. Nearest prior art is the cellLanes layout family (which lanes the 13 state cells hold), which does not cover val-mode value-slot insertion into lanes 5..10. Concrete existential witness at the supported KECCAK instruction input construction with valid flags, per policy v7 priority 1; not a helper precondition strip, fake-spec lambda, or lossy-projection pair: both sides are pinned functions expressing the documented byte layout.",
+  "prior_art": [
+    {
+      "reference": "Closed #2632 cell-lanes partition / #1753 thirteen-cell layout / open #3086 cell-layout exact fiber",
+      "relationship": "Cover cellLanes state-cell lane layout; do not cover val value-slot insertion or keccakInput."
+    },
+    {
+      "reference": "Closed #460 Keccak GKR openings",
+      "relationship": "Output/placed-write side; not the keccakInput val insertion defect."
+    }
+  ],
+  "research_direction": "leanVM Spec-vs-Rust conformance: KECCAK value-slot input construction at 160-bit pin.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scanned 2026-12-18 new pin leanVM@1dc25498 Spec/LeanIsa.lean keccakInput against its doc contract and Rust crates/isa/src/keccak.rs VALUE_AT copy; dedup index 10,549 entries 0 hits for keccakInput/KeccakFlags/placedBytes; GitHub search supplement 0; upstream leanVM search 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccakinput-val-second-value-tail-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0, imports=[Spec.LeanIsa, Spec.Field, Spec.Keccak]; exit 0, zero output, axioms propext/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5865a35F12D555d6C9857d8dA097FECE2384bE6E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected unclaimed defect target on new pinned code, stated concrete witness against pinned digestBytes/placedBytes, proved by decide in assembled form.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Defect is in the Lean Spec semantics versus its documented layout and the Rust executor; no claim that the deployed verifier accepts wrong proofs (separate Keccak table path). Single witness localizes second-slot tail; full byte-exact characterization of keccakInput not formalized."
+}

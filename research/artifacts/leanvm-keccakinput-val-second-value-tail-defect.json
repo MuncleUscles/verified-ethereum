@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.LeanIsa",
+    "Spec.Field",
+    "Spec.Keccak"
+  ],
+  "theorem": "Contribution.result",
+  "dependencies": [],
+  "source": "set_option linter.unusedSimpArgs false\nset_option linter.unusedVariables false\n\n/-- Defect at leanVM@1dc25498: under a valid `val` KECCAK flag combination, the\nsecond value slot's last two bytes (input bytes 80 and 81) never reach the\npermutation input, although the first slot's twenty bytes (42 to 61) do.\nThe state bytes 62 to 81 are read back through the pinned `digestBytes` on\nlanes 7 to 10; a slot's twenty value bytes are the pinned `placedBytes 0`\nof its two cells. -/\nnamespace Contribution\n\ntheorem result :\n    ∃ (f : LeanVM.Semantics.KeccakFlags) (cells : Fin 17 → LeanVM.Parameters.E)\n        (s : LeanVM.Semantics.KeccakState),\n      f.val = true ∧ f.odd = false ∧ f.state = true ∧\n      LeanVM.Semantics.keccakInput f cells = some s ∧\n      ((LeanVM.Protocol.KeccakHash.digestBytes\n          #v[LeanVM.Semantics.Keccak.lane s 5, LeanVM.Semantics.Keccak.lane s 6,\n            LeanVM.Semantics.Keccak.lane s 7, LeanVM.Semantics.Keccak.lane s 8]).drop 2).take 20 =\n        LeanVM.Semantics.placedBytes 0 [cells 13, cells 14] ∧\n      ((LeanVM.Protocol.KeccakHash.digestBytes\n          #v[LeanVM.Semantics.Keccak.lane s 7, LeanVM.Semantics.Keccak.lane s 8,\n            LeanVM.Semantics.Keccak.lane s 9, LeanVM.Semantics.Keccak.lane s 10]).drop 6).take 20 ≠\n        LeanVM.Semantics.placedBytes 0 [cells 15, cells 16] := by\n  refine ⟨{ val := true, state := true },\n    fun c => if c = 16 then\n      LeanVM.Parameters.E.ofLimbs (LeanVM.Parameters.K.ofLane 65536) 0 0 else 0,\n    Vector.ofFn fun i => if i = 10 then 4294967296 else 0,\n    ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide\n\nend Contribution\n"
+}
