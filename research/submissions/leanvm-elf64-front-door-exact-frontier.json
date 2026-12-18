@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 front door exact frontier: header acceptance iff ident, first-failure order, PT_LOAD mapping iff (formal)",
+  "claim": "Contribution.leanvm_elf64_front_door_exact_frontier (Lean 4.36.0, imports [Bridge.Elf.Binary.Elf64] at leanVM@1dc25498, the Wave 2 pinned Bridge library). Bridge.Elf.Binary.Elf64 is the pure ELF64 parser the linked-binary verifier runs on raw bytes before any structural check; upstream states no theorem about its readers, header parser or segment mapping. With no extra hypotheses, in one conjunction: (1) the little-endian readers readU16LE and readU64LE succeed iff the requested range lies inside the byte array (off+2/off+8 at most the size); (2) parseEhdr accepts iff the file has at least 64 bytes and the ident is exactly the ELF magic 7f 45 4c 46, ELFCLASS64, little-endian ELFDATA2LSB and ident version 1; (3) an accepted header's program-header table location fields ePhoff and ePhnum are exactly the little-endian reads at the ELF64 offsets 32 and 56; (4) rejection reports the first failing check in order: shorter than 64 bytes, invalid ELF magic, not ELFCLASS64, not little-endian, invalid ELF header version, each with its exact error; (5) vaddrToFileOff, the PT_LOAD mapping every dynamic-table lookup goes through, succeeds iff some PT_LOAD program header covers the whole requested range in both the virtual image (vaddr and vaddr+size inside pVaddr..pVaddr+pFilesz) and the file image (the mapped range inside the byte array); (6) a successful mapping is that header's file offset pOffset + (vaddr - pVaddr) and the mapped range lies inside the file. This is the exact malformed-input frontier of the ELF64 front door the machine-code verification of the leanSPHINCS/leanXMSS binaries rests on.",
+  "novelty": "Wave 2 (2026-12-18) newly pins leanVM@1dc25498 with Bridge.* as a target library; GitHub search over verified-ethereum (open, closed and merged, 2026-12-19) returns total 0 for parseEhdr, readU16LE, readU64LE and this slug, and no merged submission mentions Elf64. Upstream Bridge.Elf.Binary.Elf64 defines the readers, parseEhdr and vaddrToFileOff but proves nothing about them: the acceptance iff, the field-offset equations, the first-failure error precedence and the PT_LOAD mapping iff are all unstated. Nearest prior work is defect witnesses against later parser stages (unvalidated e_phentsize stride #3240, DT_STRSZ string truncation #3265, DT_RELA in a writable segment #3317), none of which classifies the front-door acceptance or the segment mapping exactly.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3240",
+      "relationship": "Open Elf64.parse e_phentsize-stride defect witness: a concrete image whose program-header table is read at an unvalidated stride; a later-stage defect, not the parseEhdr acceptance iff, field equations or first-failure precedence proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3265",
+      "relationship": "Open Elf64.readCStrBytes DT_STRSZ truncation defect: symbol-name reads bounded by DT_STRSZ bypass hidden-symbol checks; concerns string-table reads in parseDynamic, not the header front door or vaddrToFileOff mapping classified here (readCStrBytes is deliberately not in this statement)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3317",
+      "relationship": "Open Elf64 DT_RELA-in-writable-segment defect: uses vaddrToFileOff to locate the relocation table in a concrete witness; does not state when vaddrToFileOff succeeds or what offset it returns, which is the exact iff and value classification here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3296",
+      "relationship": "Open Elf64.parseSysvHashCount DT_HASH nchain defect: dynamic-table symbol counting; downstream of the front door, no header acceptance or reader/mapping frontier."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc25498/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Upstream pinned Bridge.Elf.Binary.Elf64 source: definitions of the readers, parseEhdr and vaddrToFileOff only, zero theorems; all acceptance, precedence and mapping statements and proofs here are new."
+    }
+  ],
+  "research_direction": "Wave 2 leanVM Bridge: exact malformed-input frontier of the Elf64 parser front door and PT_LOAD mapping",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc25498/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge.Elf.Binary.Elf64: readU16LE/readU64LE, parseEhdr, vaddrToFileOff (pinned)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned definitions imported unchanged; exact acceptance/precedence/mapping classification is new.",
+        "priority_evidence": "Pinned leanVM commit 1dc25498 in live Wave 2 policy predates this submission; upstream states no theorem about these definitions."
+      }
+    ],
+    "discovery_basis": "Read pinned leanVM@1dc25498 formal/Bridge/Elf/Binary/Elf64.lean against the Wave 2 objective (repo-wide structural, decoder and malformed-payload work over Bridge.*). The module is the ELF64 front door of the linked-binary verifier and contains no theorems: when parseEhdr accepts, which bytes its fields read, which error a malformed ident reports first, and when vaddrToFileOff maps a virtual range into the file are all unstated, while every later structural check and dynamic lookup depends on exactly those facts. Dedupe by declaration name and semantic synonyms (ELF magic, ELFCLASS64, ELF header acceptance, PT_LOAD vaddr mapping) over open/closed/merged PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-front-door-exact-frontier.json",
+    "reproduce": "Assemble imports [Bridge.Elf.Binary.Elf64] around the artifact source and run Lean 4.36.0 lean --trust=0; #print axioms Contribution.leanvm_elf64_front_door_exact_frontier shows only propext, Classical.choice, Quot.sound. Local gate evidence in the reserve directory (gate.md)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x424f1e9f681E35E3CaC06595013C16edCe6CD360",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact front-door frontier classification and kernel-checked proof of the pinned Elf64 readers, header acceptance iff with field-offset equations and first-failure error precedence, and the PT_LOAD vaddrToFileOff mapping iff with its exact offset value.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Classifies the pinned Elf64 front door only: header acceptance, reader success, first-failure ident errors and the PT_LOAD mapping. It does not classify later parser stages (program/section header tables, PT_DYNAMIC, relocations, GOT resolution), does not claim the accepted ident conditions are sufficient for a loader to run the file, and the mapping iff is existential over PT_LOAD headers rather than a statement about which of several covering headers is chosen first."
+}
