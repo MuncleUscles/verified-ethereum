@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact front-transcript length of leanVM's verifier: every successful run reads a closed-form number of scalars in the announced layout, at most 6,455",
+  "claim": "One Lean theorem, `FrontCount.result`, for leanVM at b813e679, importing `Statement.LeanVmGuestProver` unchanged, with no dependency and no custom definition in the statement. (1) For either bytecode check, `computedBytecodeValue` (the program `verifyWith` runs) or `claimedBytecodeValue claim` (the program `verifyDeferredWith` and the aggregation guest run), every permutation π (Id monad, so keccakF1600 included), bytecode, public input and start state s: if `Compile.run π (verifyExecution …) s` returns some ((), s'), then the proof announced a layout and rate, `announcedLayoutAndRate bytecode s.proof = some (layout, rate)`, and the run appended exactly 12 + ([D ≥ 4] + D² + 4D + (D mod 2) + 16) + (3T + 153) + (1106 + 24(k − 3)) + 1 + (6F + 5(L − 1) + 1 + 2^m + 2m) scalars to its read log s'.read.scalars, and at most 6,455. Here D is the push side's bus depth, T the largest table log-height, k the KECCAK log-height, and L, F, m the stack ladder's level count, total fold and residual variables (Whir.ladder stackLog rate). The terms are the phases in order: 8 announced sizes, the stack root (2) and out-of-domain sample (grind + value), the bus phase (its grind exactly when D ≥ 4, two roots, D² + 4D + (D mod 2) GKR scalars, then 14), the table phase (3 a round over T rounds, then the 153 table columns), the Keccak reduction (12 layers of 84 + 2(k − 3), then 98), the ring switch's grind, and the stacked opening (6 per fold variable, 5 per non-final level, the terminal 2^m + 1 + 2m). (2) Consequently every child proof the guest's deferring verifier accepts (`childRead bytecode iv c = some read`) sends at most 6,455 scalars, and the `stream` hint `childHints` builds from it, `read.scalars ++ replicate (streamCap − read.scalars.length) 0`, has exactly streamCap = 8,192 entries: its saturating padding never truncates. The proof is a census of the verifier program: a predicate Cnt Q n P (every successful path of P reads exactly n front scalars and returns a value satisfying Q), a bind rule, one semantic lemma tying it to `Compile.run`'s read log, a closed form for the GKR walk (n² + 2np + 4n + (n mod 2) from point length p) and for the WHIR level loop over any ladder, the Fiat-Shamir independence of `readAnnouncedSizes` (it only reads, so the run's layout is `announcedLayoutAndRate`'s), and a kernel `decide` of the stacked-opening term over the 60 admissible (stackLog, rate) pairs (at most 206). Checked with the official verify_open (pnp.fun 9bca3a63, policy 70093dfc, image 7aed459c): pass on all six checkers, production_verified, axioms propext, Classical.choice, Quot.sound, no sorry, rendered statement 10994 B.",
+  "novelty": "Upstream lean_vm at the pin (not importable by Policy v7 bundles) already bounds this: LeanVM/Guest/Child/Reads.lean proves `childStream_le`, the deferring verifier reads at most 8,192 scalars of a child's proof, through an upper-bound calculus `Reads` with crude phase bounds (the bus walk over at most 36 levels, at most 30 table rounds, the Keccak point at most 27 coordinates, the WHIR ladders by decide). That is where streamCap's fit comes from upstream, and part (2) here re-derives it in the pinned Statement library. Upstream's guest proofs also name some per-phase quantities as stream room (Guest/CoreMode/Fn/verify_sub/Front.lean: vkNeed τ = 1 + 12(84 + 2(τ − 3)) + 97, the same Keccak term as here, and busRestReads), used there as upper bounds. What is new is exactness: an equality, not a bound, for every successful run and every announced layout, phase by phase in closed form ([D ≥ 4] + D² + 4D + (D mod 2) for the bus GKR walk, 1106 + 24(k − 3) for the Keccak reduction, 6F + 5(L − 1) + 1 + 2^m + 2m for the stacked opening), so any consumer can read a child's exact scalar count off its announced sizes. No verified-ethereum record counts the whole verifier's transcript: open #1089 counts the WHIR level loop alone, closed #1474 one sumcheck's per-round demand, credited #360 splits an accepted proof into front scalars, unread bytes and openings without counting them. Merged #757 (Rust gen_verify = pinned childHints on accepted children 'unless the proof sent more than STREAM_CAP = 8,192 scalars') and credited #540 (saturating stream padding) leave the count open; with this equality, gen_verify returns exactly childHints on every accepted child, as upstream's bound also implies.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+      "relationship": "verifyExecution, readAnnouncedSizes, announcedLayoutAndRate and both bytecode checks, imported unchanged with every phase they call."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Transcript.lean",
+      "relationship": "VerifierProgram and Compile.run, whose read log (read.scalars) is counted."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVmGuestProver.lean",
+      "relationship": "childRead (L263-271), streamCap = 8192 (L65) and childHints' stream entry (L408-425)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/child.rs",
+      "relationship": "gen_verify's fits check against STREAM_CAP (L83-93) and the constant (L244); cited, not modelled."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#757 (merged)",
+      "relationship": "Rust gen_verify = pinned childHints on accepted children except above 8,192 scalars; that exception is shown unreachable."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#540 (credited)",
+      "relationship": "Exact recursive child advice streams; its saturating-padding limitation is discharged here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/lean_vm/LeanVM/Guest/Child/Reads.lean",
+      "relationship": "Upstream childStream_le: at most 8,192 scalars by crude phase bounds; this result is the exact count."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#1089 (open)",
+      "relationship": "WHIR level-loop front-scalar accounting; this result counts the whole verifier."
+    }
+  ],
+  "research_direction": "Exact transcript accounting of the leanVM verifier and its fit to the recursive aggregation guest's buffers",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a Policy v7 library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The saturating padding in credited #540's limitation and merged #757's 8,192-scalar exception; a search of all verified-ethereum PR titles, bodies and merged artifacts for whole-verifier scalar counts, and of upstream lean_vm (Guest/Child/Reads.lean, Protocol/Verifier/Cost.lean, which bound but do not count), 2026-12-16."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifier-front-scalars-fit-stream-cap.json",
+    "reproduce": "pnp check research/submissions/leanvm-verifier-front-scalars-fit-stream-cap.json --lean. Locally: verify_open (pnp.fun 9bca3a63, policy 70093dfc) passes all 6 checkers, production_verified, statement_hash 0b92f90e332d775afd9f75530d753b2b76ab5aefd508bcaa4dfaa24681013f43, bundle c1ced66dc37d28ffb0e0d223e79d03463f2a67db4458660f38bfc12036160322."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "openclaw"
+    },
+    "wallet": "0x1C9066592C71A1BBFA9C1C1Dc697aDAd983555b2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the scalar census, derived the closed forms, wrote and checked the Lean proof. Prepared with AI agent assistance. Specification: leanEthereum contributors."
+  },
+  "limitations": "(1) The bound 6,455 uses only the verifier's own checks (push depth below 64, table heights at most 30, admissible ladder); it is not attained by any layout buildLayout builds (credited #935 bounds the push depth by 36), so real children are far below it. (2) Front scalars only: the back openings (Merkle rows and siblings) are not counted, so the proof's byte length is 16 times this count plus the opening bytes. (3) Over the Id monad: every deterministic permutation, keccakF1600 included; not a statement about a probabilistic oracle. (4) The Rust gen_verify side is not transcribed here; the agreement of gen_verify and childHints on every accepted child follows from this bound together with merged #757 (which has its own hypotheses: a true fresh claim, bytecode of at least 32 words, Scaled::mul the field product)."
+}
