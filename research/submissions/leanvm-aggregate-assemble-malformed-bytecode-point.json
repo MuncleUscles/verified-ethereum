@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "LeanVM.Aggregate.assemble accepts empty-bytecodePoint child proofs rejected by AggregateProof.verify, producing unbatchable witnesses violating NodeRelation",
+  "claim": "Top-level entry-point validation gap in LeanVM.Aggregate (Spec/Aggregate.lean) for leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2. Theorem Contribution.result constructs an explicit concrete existential witness (childClaims, childProof, claims, statement, witness) with childClaims := ⟨[(⟨Vector.replicate 40 0⟩, ⟨Vector.replicate 40 0⟩)], [], none⟩ and childProof := ⟨⟨[], 0⟩, pfB⟩ (bytecodePoint = [], bytecodeValue = 0) and proves: (1) childClaims.Sorted = true; (2) childProof.deferredClaim.bytecodeValue = multilinearEval (guestBytecode.map ofK) childProof.deferredClaim.bytecodePoint; (3) ¬ childProof.deferredClaim.Holds guestBytecode and AggregateProof.verify childProof childClaims = false (via Spec/Aggregate.lean L216, 2^0 ≠ 2^23, independent of pfB's VM validity); (4) yet LeanVM.Aggregate.assemble [(childClaims, childProof)] [] [] none .all 1 = .ok (claims, statement, witness) (because Spec/Aggregate.lean L340-342 checks only the evaluation equation and omits bytecodePoint.length = bytecodeVars); (5) witness.children.length = 1 and Guest.Batch.batch bytecodeVars (witness.childClaims (deployedIv guestProgram)) witness.batchingHints = none (by Spec/Guest/Batching.lean L120-121, since c.carriedClaim.bytecodePoint.length = 0 ≠ 23; in source, Guest.Batch.proveWith at Spec/Aggregate.lean L69-75 also folds eqKernel [] = [1] via List.zipWith); (6) ¬ NodeRelation guestBytecode (deployedIv guestProgram) statement witness; and (7) for all fuel : Nat, LeanVM.Aggregate.aggregate [(childClaims, childProof)] [] [] none .all 1 fuel ≠ .error .invalidChild (bypassing .invalidChild to return .error .provingFailed or .ok (claims, p)).",
+  "novelty": "Original formal counterexample against pinned leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 Policy v7. Unlike Rust crates/aggregation/src/proof.rs (where AggregateProof.defer is pub(super) and from_bytes enforces bytecode_point.len() == 23, and deferred.rs slices &point[..10]), Lean's public AggregateProof (Spec/Aggregate.lean L185-187) leaves bytecodePoint unconstrained, and assemble (L340-342) checks only the evaluation half of BytecodeClaim.Holds while omitting the length half enforced by AggregateProof.verify (L216), AggregateProof.ofBytes (L197-200), and Guest.Batch.batchWith (Spec/Guest/Batching.lean L120-121). Consequently assemble succeeds on an invalid empty-point child and emits an unbatchable witness (Guest.Batch.batch = none, breaking DeferredClaimBatched independently of pfB's VM proof validity). Not excluded by formal/LIMITATIONS.md (L1-20), and distinct from open PR #3256 (BlobMatrix.build malformed DA blob rows / DaDigestHeld) and open PR #3257 (LIMITATIONS.md:18 completeness assuming ChildBytecodeClaimsHold).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+      "relationship": "Pinned upstream specification defining Guest.Batch.proveWith (L58-76), AggregateProof.verify (L211-218), freshPoint (L293-301), child (L305-308), assemble (L317-364), and aggregate (L370-379)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Batching.lean",
+      "relationship": "Pinned upstream specification defining Guest.Batch.batchWith (L117-135) and Guest.Batch.batch (L138-140), which enforce c.carriedClaim.bytecodePoint.length = vars."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md",
+      "relationship": "Confirmed that omitting the bytecodePoint.length check in LeanVM.Aggregate.assemble is not listed among the documented assumptions or limitations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3256",
+      "relationship": "Distinct open PR on BlobMatrix.build / Aggregate.assemble malformed DA blob rows breaking DaDigestHeld and MatrixWitness.Opens (unrelated to child deferredClaim.bytecodePoint length or Guest.Batch.batch)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3257",
+      "relationship": "Distinct open PR closing LIMITATIONS.md:18 batching completeness under ChildBytecodeClaimsHold (which requires bytecodePoint.length = 23); this counterexample shows assemble omits that length guard."
+    }
+  ],
+  "research_direction": "Entry-point validation consistency across Aggregate.assemble, Aggregate.aggregate, AggregateProof.verify, Guest.Batch.batch, and NodeRelation.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+        "title": "leanVM Spec/Aggregate.lean",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Directly imported via Spec.Aggregate; no definitions copied.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Batching.lean",
+        "title": "leanVM Spec/Guest/Batching.lean",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Directly imported transitively via Spec.Aggregate; no definitions copied.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "Direct inspection of Spec/Aggregate.lean (L58-81, L211-218, L317-380), Spec/Guest/Batching.lean (L117-140), and formal/LIMITATIONS.md (L1-20) at leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-assemble-malformed-bytecode-point.json",
+    "reproduce": "TRUSTED_LEAN_IMAGE=ghcr.io/muncleuscles/open-math-verified-ethereum-v7@sha256:8a3ef58bbdd89eb43b1ec551c8828f8d1d3a709bc376877ee95ecc275a1b7b0c pnp check research/submissions/leanvm-aggregate-assemble-malformed-bytecode-point.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalized and kernel-checked concrete counterexample witness over upstream Spec.Aggregate, Security.GuestSoundness, and Common.FieldLaws."
+  },
+  "limitations": "Demonstrates the specification validation gap on a concrete empty-bytecodePoint witness (bytecodePoint = [], bytecodeValue = 0, guestBytecode.head? = some 0) against Aggregate.assemble, AggregateProof.verify, Guest.Batch.batch, and NodeRelation. The child proof payload pfB is a minimal prefix stub passing announcedLayoutAndRate and freshPoint (not a full VM proof); Spec/Aggregate.lean (L367-369) already permits .provingFailed for invalid children, and the final two aggregate conjuncts follow directly from assemble = .ok bypassing .invalidChild. Does not formalize a Rust-host fix or claim soundness failure past Guest.Batch.batch."
+}
