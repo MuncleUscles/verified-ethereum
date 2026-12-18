@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyExecution keeps #1962's opening guards for its announced layout, and the table phase hands Keccak a full KECCAK entry (#926 unreachable)",
+  "claim": "ShapeReach.result, over leanVM at commit b813e679 (the commit this track pins), Statement.Verifier.Lib imported unchanged, no custom definitions in the statement, one dependency (our credited #1962). It is an invariant over the whole verifier verifyExecution (Lib.lean L90-113), and it shows that the inputs of credited defect #926 never occur.\n\n(1) For every permutation pi in Id, bytecode, public input and bytecodeValue equal to computedBytecodeValue or some claimedBytecodeValue c (the checks of verifyWith and verifyDeferredWith): if Compile.run pi of verifyExecution succeeds from a state s with no roots and no openings (as runProof starts), then the run's first step readAnnouncedSizes (L27-36), run from s, returns (layout, R) with layout built by buildLayout (Layout.lean L573-588), stackLanes <= 2^6 and R in [1, 4], and the final roots table and openings meet #1962's opening guards for logN = layout.stackLog and that R: one root and one opening list per level of Whir.ladder logN R; fold sums at most logN (#979); each height is its level's query depth; row <= width (#929); every opening has leafIndex < 2^height (#647) and a leaf of exactly width words with 2^l_i lanes (#777).\n(2) In the same run, named by the run equations of its steps from that state on (commitStack, readOod, verifyBusBalance, tablePhase, publicInputPhase, keccakPhase), the table phase (Lib.lean L40-49, Bus.lean L239-264) returns evaluations with one entry per table, entry t with a point of length tableLogHeights[t] and exactly tableWidths[t] values, tableWidths = [13, 13, 7, 14, 14, 92], and keccakPhase (L74-78) runs on these evaluations. So the KECCAK entry it reads exists, with point length tableLogHeights[5] >= keccakMinStepsLog = 9 and at least keccakOut + 25 = 65 values: none of its getD defaults applies (#926).",
+  "novelty": "New here:\n1. A frame proof that the steps between commitStack and verifyStackedOpening (readOod, the bus phase, the table phase, the public input, the Keccak phase; ring switching's is #1962's) and both bytecode checks neither commit nor query. With the lane bound for the run's own announced layout, this carries #1962's invariant to the whole verifyExecution, a composition #1962's limitations leave unstated.\n2. The table-to-Keccak hand-off inside the run: the table sumcheck's result has one entry per table, with a point of exactly length tableLogHeights[t] (the sumcheck point is at least as long as every height) and the table's width of values, and keccakPhase runs on it; so the point keccakPhase reads has exactly length tableLogHeights[5] and #926's inputs never occur.\nReused or proved again: by dependency, #1962's triple over roots and openings, frame lemmas, levels_inv, ladder_facts and tr_commit (its stack_inv proof repeated split at the commitment, about 30 lines). The lane bound, the six heights and the KECCAK floor of 9 for buildLayout are our credited #492's, proved again here; the per-row shape of tableTerms is #1115's, proved again here; that verifyBusBalance returns six form rows is open #2879's result, proved again here.",
+  "limitations": "Runs are Compile.run in Id for an arbitrary permutation; acceptance is a successful run, without runProof's check that the proof is consumed. #950 and #963 are not stated: each holds by construction at its call sites (the JUMP constraints are applied to full-width rows in tableTerms and Table.nConstraints; keccakLinearTranspose gets a map over range 1600). Bus-side regimes are not covered. No soundness statement.",
+  "research_direction": "leanVM verifier: credited out-of-envelope defects closed over accepting runs of the whole verifyExecution.",
+  "dependencies": [
+    {
+      "id": "pr-1962-f278d7d400ad-acec19fe2e56",
+      "use": "Its triple Tr over the roots table and openings, the frame specification Fr with its lemmas, levels_inv, ladder_facts and tr_commit give the opening invariant once the run reaches verifyStackedOpening.",
+      "importance": "Essential for clause (1): this bundle supplies its lane hypothesis and the frame of the steps in between."
+    }
+  ],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+      "relationship": "The verifier, imported unchanged: verifyExecution L90-113, readAnnouncedSizes L27-36, tablePhase L40-49, publicInputPhase L59-68, keccakPhase L74-78; with Bus.lean verifyBusBalance L188-218, tableTerms L239-250, tableSumcheck L254-264, Layout.lean committedLanes L544-545, placementsOf L551-565, buildLayout L573-588, Whir.lean commitStack L247-252, readOod L258-262, verifyStackedOpening L267-272, Keccak.lean verifyKeccak L182-203."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1962",
+      "relationship": "Our credited #1962: the opening guards for commitStack followed directly by verifyStackedOpening, with lanes <= 64 assumed. Used as the dependency; this bundle discharges that hypothesis for the run's announced layout and carries the invariant to the whole verifier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/926",
+      "relationship": "Credited #926 (inescz-cyber): keccakPhase fills a short evaluations list, short values or short tableLogHeights with defaults. Its limitations say deployed runs never pass such inputs; clause (2) proves it inside every accepting run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/492",
+      "relationship": "Our credited #492: for every layout buildLayout returns, six table heights, the KECCAK height at least 9 and at most 64 committed lanes (with the Rust build_layout equal to it). These facts are proved again here and used inside the run. Credited #374 (cozicoo) proves the 64-lane bound for a Mathlib copy of the Rust committed_lanes; open #2174 and #1221 state it for buildLayout."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1115",
+      "relationship": "Credited #1115 (Rizaltri13): each successful tableTerms run returns row i as point.take height_i with width_i scalars. Here the same row shape is proved again with the lengths around it: six rows, a point at least as long as every height. Open #2879 (misaka-eth) also proves that verifyBusBalance returns one form row per table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1166",
+      "relationship": "Credited #1166 (Rizaltri13): verifyExecution factors into its eight steps and keccakPhase reduces to verifyKeccak on the KECCAK entry. It states no shapes of the table-phase result and no frame of the roots and openings. Credited #1098 (gqzy1) gives exact multilinearEval sizes over verifyExecution; its private specifications are the pattern of the frame lemmas here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/950",
+      "relationship": "Credited #950 (inescz-cyber): jumpConstraints fills the columns a short row lacks with 0 (v_cond, w and b all on rows of length 5 or less), where the Rust panics on rows of length 13 or less. Not stated here: tableTerms reads 14 values for JUMP by construction, as #950's limitations say."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Lib.lean",
+        "title": "The leanVM verifier (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The verifier, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The limitations of our credited #1962 (lanes assumed, composition with verifyExecution not stated) and of credited defect record #926; the track's PRs up to #2914, 2026-12-15: none proves these over runs."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Verifier specification: leanEthereum contributors. Opening invariant from #1962 by dependency."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifyexecution-keeps-opening-and-table-shapes.json",
+    "reproduce": "pnp check research/submissions/leanvm-verifyexecution-keeps-opening-and-table-shapes.json --lean"
+  }
+}
