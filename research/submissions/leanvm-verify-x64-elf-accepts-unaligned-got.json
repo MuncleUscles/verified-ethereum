@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "x86-64 ELF verifier verifyX64Elf and checkLinkedElfX64 accept unaligned GOT slot at 0x20169",
+  "claim": "Formal counterexample at leanEthereum/leanVM@1dc254984ed1 proving that the top-level x86-64 ELF validators checkLinkedElfX64, verifyX64Elf, and File.resolveGotSlot accept an ET_DYN EM_X86_64 ELF64 binary whose Global Offset Table (GOT) slot for symbol f is located at unaligned virtual address slotVa = 0x20169 (slotVa % 8 = 1). Under the System V Application Binary Interface AMD64 Architecture Processor Supplement (Section 3.5.2 \"Global Offset Table\" and Section 4.3 \"Relocation Types\"), all GOT entries are 8-byte pointer words that must be naturally aligned on an 8-byte boundary (slotVa % 8 == 0), and R_X86_64_RELATIVE relocations require an 8-byte aligned target offset. Accessing an unaligned GOT entry triggers hardware alignment faults when alignment check is enabled (EFLAGS.AC = 1) or severe split-lock performance degradation across cache lines on real hardware, and violates pointer alignment invariants in the host runtime and OS dynamic linkers. Contribution.result exhibits concrete (spec, elfBytes, xf, lay, slotVa, targetVa, hst) such that: (1) spec.codeFns = [(\"f\", prog)] and spec.gotSyms = [\"f\"]; (2) Elf64.parse elfBytes = .ok xf with xf.ehdr.eType = ET_DYN, xf.ehdr.eMachine = EM_X86_64, and xf.runsWithoutLoader PAGE_SIZE = false; (3) checkLinkedElfX64 spec elfBytes [] = .ok lay and verifyX64Elf spec elfBytes lay = .ok (); (4) lay.gotAddrs ≠ [] and lay.gotAddrs = [(\"f\", slotVa)]; (5) xf.resolveGotSlot slotVa = .ok targetVa with targetVa = 0x10160; and (6) slotVa % 8 = 1 and slotVa % 8 ≠ 0.",
+  "novelty": "First formal demonstration that leanVM x86-64 binary bridge verification (verifyX64Elf, checkLinkedElfX64, and resolveGotSlot) omits the natural 8-byte alignment constraint (slotVa % 8 == 0) on Global Offset Table entries. Previous bridge audit PR #3261 identified unaligned code addresses (va % 4 == 2) in the AArch64 verifier verifyArmElf, and PR #3254 identified a Nat overflow in File.inRelro. However, neither audited nor resolved the missing alignment verification on GOT slots in the x86-64 verifier. System V AMD64 psABI strictly requires all GOT table entries and relative dynamic relocations to be naturally 8-byte aligned. This contribution constructs a minimal, fully valid 456-byte ET_DYN shared library containing a RIP-relative call through GOT slot 0x20169, proving end-to-end acceptance by both the automatic layout discovery engine and the static ELF validator.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L867-L907",
+      "relationship": "Defines File.resolveGotSlot checking vaddrFlags, PT_DYNAMIC disjointness, inRelro, lazyBindWords, and validateRelativeRela, but completely omitting any slotVaddr % 8 == 0 alignment requirement."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L125-L190",
+      "relationship": "Defines X64ElfLayout.structuralOk and verifyX64ElfBytes enforcing functionAlign on code addresses and checking GOT symbol resolution, but omitting 8-byte alignment checks for lay.gotAddrs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L250-L330",
+      "relationship": "Defines scanX64Func and discoverX64ElfLayout discovering GOT slots from RIP-relative memory operands without validating that the computed slotVa is an 8-byte aligned address."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3261",
+      "relationship": "PR #3261 demonstrated unaligned code addresses at 0x10182 in verifyArmElf, but did not investigate GOT entry alignment in x86-64 or AArch64 ELF verification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3254",
+      "relationship": "PR #3254 demonstrated Nat overflow in PT_GNU_RELRO bounds in File.inRelro, but did not evaluate GOT slot alignment constraints."
+    }
+  ],
+  "research_direction": "Soundness of the x86-64 ELF64 binary verifier and Global Offset Table validation in Bridge.Elf.X64.BinaryBridge and Bridge.Elf.Binary.Elf64.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 binary parser and GOT resolver",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Target validator under test: defines File.resolveGotSlot (L867-907), File.inRelro (L753-764), and File.validateRelativeRela (L806-814).",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM Bridge.Elf.X64.BinaryBridge validator",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Target validator under test: defines X64ElfLayout.structuralOk (L125-135), verifyX64ElfBytes (L150-190), verifyX64Elf (L193-198), and checkLinkedElfX64 (L442-447).",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md",
+        "title": "Pinned leanVM formal LIMITATIONS.md",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Confirms unaligned GOT slots are not documented as an intended limitation or exclusion.",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "Audited formal/Bridge/Elf/Binary/Elf64.lean, formal/Bridge/Elf/X64/BinaryBridge.lean, formal/Bridge/Elf/Binary/DecodeX64.lean, and formal/LIMITATIONS.md at leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, and checked the current research/submissions/ directory and open PRs to confirm novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-x64-elf-accepts-unaligned-got.json",
+    "reproduce": "Run pnp format and pnp check research/submissions/leanvm-verify-x64-elf-accepts-unaligned-got.json --lean against the pinned Wave-2 Policy v7 Docker image (Lean 4.36.0, leanVM@1dc254984ed1) and verify Contribution.result passes all six proof checkers with zero self-definitions in the statement."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0C16DfddD415353E6e2545Abdc624df035f80da6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the missing 8-byte GOT slot alignment check in Bridge.Elf.Binary.Elf64.File.resolveGotSlot and Bridge.Elf.X64.BinaryBridge, constructed the minimal 456-byte ET_DYN EM_X86_64 ELF64 counterexample with unaligned GOT slot at 0x20169, and proved Contribution.result in Lean 4.36.0."
+  },
+  "limitations": "Demonstrates formal acceptance of an unaligned x86-64 GOT slot at 0x20169 by checkLinkedElfX64, verifyX64Elf, and File.resolveGotSlot in the Lean model. Hardware alignment check faults (EFLAGS.AC = 1 / SIGBUS) and split-lock bus penalties are cited from the System V AMD64 psABI rather than modeled in Lean. Does not assert that lld or GNU ld normally emit unaligned GOT entries, only that the formal ELF verifier fails to enforce natural 8-byte pointer alignment."
+}
