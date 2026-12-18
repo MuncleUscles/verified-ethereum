@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Mathlib.Algebra.Ring.Defs",
+    "Mathlib.Tactic.Ring"
+  ],
+  "source": "namespace Contribution\n\nvariable {E : Type} [CommRing E]\n\n/-- Transcription of `LeanVM.Guest.Batch.roundMessage`\n(leanEthereum/leanVM@1dc2549, formal/Spec/Aggregate.lean L34-L38):\nthe batching sumcheck round message `(g(1), g(∞))` on tables `u`, `w`,\nwith the accumulator loop made explicit as `go`. -/\ndef go : List E → List E → E × E → E × E\n  | u0 :: u1 :: us, w0 :: w1 :: ws, acc =>\n      go us ws (acc.1 + u1 * w1, acc.2 + (u0 + u1) * (w0 + w1))\n  | _, _, acc => acc\ntermination_by u _ _ => u.length\n\n/-- Sum of `u1 * w1` over consecutive pairs: the `g(1)` component. -/\ndef oddProd : List E → List E → E\n  | _ :: u1 :: us, _ :: w1 :: ws => u1 * w1 + oddProd us ws\n  | _, _ => 0\ntermination_by u _ => u.length\n\n/-- Sum of `(u0 + u1) * (w0 + w1)` over consecutive pairs: `g(∞)`. -/\ndef pairProd : List E → List E → E\n  | u0 :: u1 :: us, w0 :: w1 :: ws => (u0 + u1) * (w0 + w1) + pairProd us ws\n  | _, _ => 0\ntermination_by u _ => u.length\n\ndef roundMessage (u w : List E) : E × E := go u w (0, 0)\n\ntheorem go_spec (u w : List E) (acc : E × E) :\n    go u w acc = (acc.1 + oddProd u w, acc.2 + pairProd u w) := by\n  induction u, w, acc using go.induct with\n  | case1 u0 u1 us w0 w1 ws acc ih =>\n      rw [go, ih]\n      simp only [oddProd, pairProd]\n      rw [Prod.mk.injEq]\n      exact ⟨add_assoc _ _ _, add_assoc _ _ _⟩\n  | case2 u w acc h => simp [go, oddProd, pairProd]\n\n/-- Exact closed form of the round message: first component is the\nodd-index product sum, second is the pair-sum product sum. Both sums\ntruncate at the shorter table, pair by pair. -/\ntheorem roundMessage_spec (u w : List E) :\n    roundMessage u w = (oddProd u w, pairProd u w) := by\n  simp [roundMessage, go_spec]\n\nend Contribution\n",
+  "theorem": "Contribution.roundMessage_spec",
+  "dependencies": []
+}
