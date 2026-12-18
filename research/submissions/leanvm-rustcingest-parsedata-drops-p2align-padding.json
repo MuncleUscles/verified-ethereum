@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData drops .p2align padding inside a data item body (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.parseData in Bridge.RustcIngest.Core gives the contents a data item's directives give, and ingestScheme calls it on the body that dataItems collects for every referenced data label, using the result as that label's rodata contents. parseData matches a .p2align directive inside the body and does nothing with it, wherever it appears. The theorem gives a concrete body, .byte 1 then .p2align 3, 0x0 then .quad sym, with the x86-64 data sizes .byte to 1 and .quad to 8. It ingests as Except.ok #[Datum.bytes #[1], Datum.word 8 \"sym\"], so the word for sym sits at offset 1 in the generated rodata. The assembler layout of the same body pads after the first byte up to the next 8-byte boundary before the quad. The contrast body spells that padding out as .zero 7 in place of the .p2align line and ingests as eight bytes, #[1, 0, 0, 0, 0, 0, 0, 0], before the same word, and the theorem proves the two ingest results differ. Alignment before a data label is handled separately by dataAlignment, which scans the lines before the label; alignment inside the body, after contents have started, is neither padded nor rejected, so the generated Kraken rodata silently has the following word at the wrong offset and the item at the wrong size. A fix would emit the padding, or reject a .p2align that appears after contents have started.",
+  "novelty": "Novelty recheck on 2026-12-22 against fresh upstream/research c6a8b39: no submission or artifact file for this slug, and grep of research/submissions and research/artifacts for parseData or p2align returns only leanvm-rustcingest-splitaddend-exact-frontier (instruction addends, mentioning parseData data words as distinct) and rustc-ingest-block-starts-exact-frontier. Open verified-ethereum PR search for p2align returns only #3461 parseZeroAligns duplicate symbol overwrite in the function zero-align table; search for parseData returns #3834 unescaped quote in .ascii/.asciz and #4123 duplicate data label overwrite in dataItems. None covers parseData dropping alignment padding inside a data item body, which is the defect proved here with a concrete three line body and a .zero contrast body.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the data directive parser imported by the artifact. Its match arm for .p2align, .type, .section and the empty directive returns pure () regardless of position, so padding after contents have started is dropped."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+      "relationship": "Pinned ingestScheme, the supported top-level entry point: it collects data items with dataItems and calls parseData arch.dataSize on the body of every referenced data label, using the result as the rodata contents and closing over data word labels."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L195",
+      "relationship": "Pinned dataItems and dataAlignment: dataItems collects the directives after a data label up to its .size as the body parseData consumes, and dataAlignment reads only the .p2align directives before the label, so in-body alignment is parseData's responsibility alone."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 RustcIngest bug-hunting: data directive parsing and rodata layout fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose .p2align arm drops in-body alignment padding; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level scheme ingestion entry point that feeds data item bodies to parseData and uses the results as rodata.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.RustcIngest.Core source at leanVM@ce9d18fe2679, including dataItems, dataAlignment, parseData, cleanLines and ingestScheme. cleanLines handles .p2align only inside function bodies, so data bodies reach parseData uncleaned. Noted that parseData ignores .p2align at any position while dataAlignment only scans before the label. Rechecked novelty on 2026-12-22 against fresh research and open PRs as recorded in the novelty field. The Core.lean file is byte identical at the prior pin 1dc254984ed1 and at ce9d18fe2679; compiled the artifact locally with Lean 4.36.0 against that pinned Bridge.RustcIngest.Core, with axioms propext, Classical.choice and Quot.sound only, no sorry and no native_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-drops-p2align-padding.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-drops-p2align-padding.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The witness and contrast bodies are visible in the theorem statement; evaluating Ingest.parseData on them with .byte mapped to 1 and .quad mapped to 8 gives the two Datum arrays stated."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the in-body .p2align omission in the pinned Ingest.parseData and its ingestScheme call site, constructed the three line witness body and the .zero contrast body, rechecked novelty against fresh research and open PRs on 2026-12-22, rewrote the proof to a kernel checked step rewrite with no native_decide, and compiled it locally against the pinned Bridge.RustcIngest.Core with Lean 4.36.0 before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete body and its .zero contrast; it does not characterize every directive parseData accepts or drops, and it does not model the GNU assembler in Lean, so the padding behaviour of .p2align 3, 0x0 after one byte is the documented assembler semantics stated in the claim, with the exact pad count of seven stated for an 8-byte aligned item label. Current committed rustc assembly places .p2align before data labels and spells in-item padding as .zero, so no committed scheme is shown to be mis-ingested today; the defect is that a body shape dataItems collects and parseData explicitly matches is silently mis-laid-out instead of padded or rejected."
+}
