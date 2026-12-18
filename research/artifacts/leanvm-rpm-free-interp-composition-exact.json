@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Security.Probability"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n/-!\n# The random-permutation model's interpreter is compositional\n\nOver pinned `leanEthereum/leanVM@1dc25498`, `Security.Probability`\ndefines the computations of the random-permutation model as the free\nmonad `Rpm.Free` over its queries, and `Rpm.Free.interp` runs such a\ncomputation in any monad that answers each query.  The theorem below\nis the exact composition law of that interpreter: interpreting a\nsequenced computation is sequencing the interpretations, with no\nquery reordered, dropped or duplicated.  Every game composition in\nthe RPM soundness argument presupposes exactly this.\n-/\n\nnamespace Contribution\n\ntheorem result : ∀ {Q : Type} {A : Q → Type} {α β : Type}\n    {m : Type → Type} [Monad m] [LawfulMonad m]\n    (answer : (q : Q) → m (A q)) (c : Rpm.Free Q A α)\n    (f : α → Rpm.Free Q A β),\n    Rpm.Free.interp answer (c >>= f) =\n      Rpm.Free.interp answer c >>= fun a ↦ Rpm.Free.interp answer (f a) := by\n  intro Q A α β m _ _ answer c f\n  induction c with\n  | pure a =>\n    show Rpm.Free.interp answer (f a) =\n      (Pure.pure a >>= fun a ↦ Rpm.Free.interp answer (f a))\n    rw [pure_bind]\n  | query q k ih =>\n    show (answer q >>= fun r ↦ Rpm.Free.interp answer ((k r) >>= f)) =\n      ((answer q >>= fun r ↦ Rpm.Free.interp answer (k r)) >>=\n        fun a ↦ Rpm.Free.interp answer (f a))\n    rw [bind_assoc]\n    congr 1\n    funext r\n    exact ih r\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
