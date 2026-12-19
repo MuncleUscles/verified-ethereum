@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 W32 extend defect: getExtendType accepts uxtx/sxtx with a W register (formal)",
+  "claim": "Concrete defect witness at the pinned Kraken@6930e39c AArch64 parser entry: Kraken.AArch64.Parser.getExtendType, the validator evalExtend/elabExtendedReg runs for every extended-register source operand of add/sub/cmp, accepts the UXTX and SXTX extensions with a 32-bit W register on a 32-bit instruction. Kernel-checked: for every spelling s with s.toLower = \"uxtx\" (resp. \"sxtx\"), getExtendType s .W32 .W32 = .ok .UXTX (resp. .SXTX), while the same validator rejects uxtx with a W register at .W64. For ADD/SUB (extended register) the ARM ARM ties UXTX/SXTX to an X register at both instruction widths: `add w0, w1, x2, uxtx` encodes, `add w0, w1, w2, uxtx` has no encoding and assemblers reject it. Kraken therefore accepts an operand spelling that cannot be assembled, and its semantics read the full 64-bit base and truncate, silently giving UXTW-like behaviour. The validated program is not a program the architecture admits at the supported top-level parser entry.",
+  "novelty": "Anchored to pinned Kraken@6930e39c declaration Kraken.AArch64.Parser.getExtendType (Kraken/AArch64/Parser/Elab.lean), reached from elabExtendedReg/evalExtend for extended-register add/sub/cmp sources. Searched 2026-12-19: open verified-ethereum PRs for getExtendType, uxtx and Kraken extend all return no hits; nearest open #3574 is the same file's logical-immediate W32 masking validator, a different function and root defect (immediate aliasing, not extend/register-width pairing), and open #3417 classifies leanVM Bridge Elf Arm DecodeBitMasks. No credited slug states the extend-validator width pairing. The witness is exact: the W64 contrast clause shows the validator knows the X-register rule and only the W32 case falls through to .ok.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3574 Kraken AArch64 W32 logical immediate defect: validator masks to 32 bits",
+      "relationship": "Same parser file, different validator (checkLogicalImmediate) and root defect (immediate masking/aliasing); does not state getExtendType extend/register-width acceptance."
+    },
+    {
+      "reference": "Kraken upstream Kraken/AArch64/Parser/Elab.lean: getExtendType, evalExtend, elabExtendedReg",
+      "relationship": "Pinned definitions the witness is stated over; the width-pairing match arms are the defect site and upstream states no acceptance characterization."
+    },
+    {
+      "reference": "ARM Architecture Reference Manual, ADD (extended register) / SUB (extended register)",
+      "relationship": "Normative encoding: UXTX/SXTX extend options require an X register (width specifier x11) at both 32-bit and 64-bit instruction widths; a W register with uxtx/sxtx has no encoding."
+    }
+  ],
+  "research_direction": "Wave 2 bug-hunting: Kraken AArch64 parser entry, extend/register-width validation defect with concrete witness",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "kevaundray"
+        ],
+        "priority_evidence": "Wave2 Policy v7 pin Kraken@6930e39c predates this contribution.",
+        "reference": "https://github.com/kevaundray/kraken",
+        "relationship": "Pinned Kraken declarations the theorem is stated over.",
+        "title": "Kraken at 6930e39c"
+      }
+    ],
+    "discovery_basis": "Anchored to pinned Kraken@6930e39c getExtendType width-pairing match: .W32 with an X register errors and .W64 UXTX/SXTX with a W register errors, but (.W32, UXTX/SXTX, .W32) falls through to .ok. Searched 2026-12-19 open verified-ethereum PRs (getExtendType/uxtx/Kraken extend: no hits) and nearest open #3574/#3417 read for root-defect separation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-w32-uxtx-wreg-acceptance-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-w32-uxtx-wreg-acceptance-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6dAC2c42183a51D6423F79e0c755CDa211247752",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and kernel-checked the W32 uxtx/sxtx W-register acceptance witness at the Kraken AArch64 parser entry, with the W64 rejection contrast. Agent-assisted formalization."
+  },
+  "limitations": "Parser-validation acceptance defect only: the witness is the validator verdict on the extend spelling and register widths the parser passes for `add w0, w1, w2, uxtx`; the numeric result happens to match UXTW truncation, so no claim of miscomputation for encodable instructions. The statement quantifies over spellings by their lowercase form, exactly how getExtendType dispatches."
+}
