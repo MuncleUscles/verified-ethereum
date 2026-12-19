@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm logical-immediate defect: Rn=31 SP/WSP source decodes as XZR/WZR and matchArmProgram certifies the XZR program",
+  "claim": "Concrete decoder soundness defect in the pinned AArch64 ELF bridge (leanVM@1dc25498, Bridge.Elf.Binary.DecodeArm). In the AArch64 logical-immediate encodings AND/ORR/EOR/ANDS (immediate), source register field Rn=31 denotes SP (WSP at 32 bits), not XZR/WZR; only the ANDS destination field Rd=31 is XZR. The pinned decoder instead builds the source with decodeRegOrZr, and Kraken's AND_i/ORR_i/EOR_i/ANDS_i source type is RegOrZr, so Rn=31 is decoded as the zero register. Kernel-checked witnesses: decodeArmWord 0 0x924003E0 (AND X0, SP, #1) returns AND_i X0 XZR #1; 0xB24003E0 (ORR X0, SP, #1), 0xD24003E0 (EOR X0, SP, #1), and 0xF24003E0 (ANDS X0, SP, #1) likewise return ORR_i/EOR_i/ANDS_i with XZR source; 0x120003E0 (AND W0, WSP, #1) returns the W32 AND_i with WZR source. Consequently the top-level matcher used by verifyArmElfBytes accepts the SP-source bytes [0xE0,0x03,0x40,0x92] against a proved one-instruction program AND_i X0 XZR #1: matchArmProgram returns Except.ok (). A proved program that reads zero can therefore be certified against linked bytes that read the stack pointer.",
+  "novelty": "This is a new root defect, not a helper classification or acceptance taxonomy: the AArch64 logical-immediate source field Rn=31 means SP/WSP, but DecodeArm maps it through decodeRegOrZr to XZR/WZR because Kraken's logical-immediate operation source type is RegOrZr. The witness reaches the supported top-level matcher matchArmProgram used by verifyArmElfBytes, so a proved XZR-source program is certified against SP-source linked bytes. GitHub search API open+closed found no logical-immediate SP/XZR decoder claim (DecodeArm 9 total, decodeArmWord 6, matchArmProgram 6, exact witness word 0); the closest DecodeArm work is rejection/completeness for ADC/SBC, widening multiplies, sign-extending loads and load-literal, a ConstExpr frontier, the closed DecodeBitMasks acceptance frontier #3417, the closed :lo12: matcher asymmetry #3421, and the closed PC-relative absolute-target defect #3370. Credited ledger has only the two DecodeArm slugs for lo12 and PC-relative defects; bricks queries for logical-immediate SP and AArch64 SP/XZR matched 0. Root statement is anchored on pinned Bridge decodeArmWord/matchArmProgram and Kraken AND_i/ORR_i/EOR_i/ANDS_i constructors, with no self-made definitions.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3417 (closed): AArch64 logical immediate exact frontier, DecodeBitMasks acceptance census",
+      "relationship": "Characterizes which logical-immediate bitmask encodings decode and the mask value; it does not state the Rn=31 source-register role or the SP-versus-XZR mismatch."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3370 (closed): DecodeArm PC-relative defect, absolute .int64 targets re-added to pc by Kraken semantics",
+      "relationship": "Different root defect in branch/ADR target representation; no logical-immediate register decoding."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3421 (closed): DecodeArm :lo12: matcher asymmetry for SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH",
+      "relationship": "Matcher completeness asymmetry for symbolic immediates; not a soundness mismatch in decoded register identity."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3719 (open), #3723 (open), #3663 (open), #3733 (open): DecodeArm rejects ADC/ADCS/SBC/SBCS, widening/high multiplies, sign-extending loads, and load-literal encodings",
+      "relationship": "Completeness/rejection defects for other instruction families. This claim is the opposite direction: an accepted encoding is decoded to a different source register and certified by matchArmProgram."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3763 (open): AArch64 ConstExpr evaluation exact frontier",
+      "relationship": "Constant-expression evaluation and page decomposition; no decoder register-role content."
+    },
+    {
+      "reference": "Bridge/Elf/Binary/DecodeArm.lean and Kraken AArch64 Syntax at the pinned commits",
+      "relationship": "DecodeArm builds logical-immediate sources with decodeRegOrZr and Kraken AND_i/ORR_i/EOR_i/ANDS_i take RegOrZr sources, while destinations for AND/ORR/EOR already use RegOrSp; neither states the Rn=31 defect."
+    }
+  ],
+  "research_direction": "leanVM Bridge AArch64 ELF decoder soundness: logical-immediate register-31 role mismatch at decodeArmWord/matchArmProgram",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Triple dedup 2026-12-20: GitHub search API open+closed in MuncleUscles/verified-ethereum: DecodeArm total 9, decodeArmWord total 6, matchArmProgram total 6, 'logical immediate SP' 0, 'AArch64 SP XZR decoder' 0, '0x924003E0' 0, 'AND X0 SP immediate' 0; closest are open #3719/#3723/#3663/#3733 decoder rejection/completeness defects, open #3763 ConstExpr frontier, closed #3417 logical-immediate DecodeBitMasks frontier, closed #3421 :lo12: matcher asymmetry, closed #3370 PC-relative target defect. Credited ledger research tree: 773 submission slugs, decodearm 2 (lo12 matcher asymmetry; pc-relative absolute-target defect), logical 0, xzr 0, sp-source 0. Bricks live index 726: symbol decodeArmWord matched 3, matchArmProgram matched 2, AND_i matched 2 unrelated substring hits, query 'logical immediate SP' 0, query 'AArch64 SP XZR' 0, symbol 924003 0. Local verification: built Bridge.Elf.Binary.DecodeArm from pinned leanVM formal clone with Kraken@6930e39c dependency, compiled artifact source with only the spec import header added in a temporary copy, Lean 4.36.0 exit 0, #print axioms Contribution.result = propext, Classical.choice, Quot.sound; artifact source has no import lines and no sorry/decide/native_decide/bv_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-logical-imm-sp-source-as-xzr-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodearm-logical-imm-sp-source-as-xzr-defect.json --lean. Locally verified with Lean 4.36.0; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAF070ddA24c646Ba2C56317490Ab49BcBE52bd7E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Found the Rn=31 register-role mismatch by auditing DecodeArm against the AArch64 logical-immediate encoding, selected concrete AND/ORR/EOR/ANDS and 32-bit witnesses, proved decoder and matchArmProgram acceptance by kernel reduction, ran triple dedup, and prepared the submission record. Assistance: Muse Spark agent (Muse harness)."
+  },
+  "limitations": "The theorem gives concrete kernel-checked witnesses for the Rn=31 logical-immediate family and the resulting matchArmProgram acceptance; it does not formalize the ARM architecture manual or Kraken's operational semantics, and it does not propose or verify a decoder fix. The normative point is the standard AArch64 encoding rule stated in the claim: for AND/ORR/EOR/ANDS immediate, Rn=31 is SP/WSP. Other register-31 roles and other decoder families are not characterized."
+}
