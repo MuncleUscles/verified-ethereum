@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_AUDIT/DT_DEPAUDIT/DT_AUXILIARY/DT_FILTER: loader-loaded libraries pass all structural checks",
+  "claim": "At the pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse never inspects the four dynamic tags that make the dynamic loader load further shared objects named in the string table - DT_AUDIT (0x6ffffefc, audit library), DT_DEPAUDIT (0x6ffffefb, dependency audit library), DT_AUXILIARY (0x7ffffffd, auxiliary library loaded before self) and DT_FILTER (0x7fffffff, filter library) - and without DT_SYMTAB it never validates DT_STRTAB/DT_STRSZ either, although the loader loads each named library and runs its initializers before the verified code. Concrete witness: a 377-byte ET_DYN x86-64 image, one read-execute PT_LOAD covering the file at 0x400000, PT_DYNAMIC holding exactly DT_AUDIT = 0, DT_DEPAUDIT = 9, DT_AUXILIARY = 16, DT_FILTER = 23, DT_STRTAB = 0x400158, DT_STRSZ = 33, DT_NULL, the string table holding audit.so/dep.so/aux.so/filter.so, plus a non-executable PT_GNU_STACK. Kernel-checked: parse accepts, dynEntries reads back exactly those six entries, the audit and filter names read back from the string table, loadSegmentsDisjoint, hasNonExecStack and isExecNonWritable over the whole image hold, and relas/dynsym are empty, so the linked-ELF verifier surface (parse plus those structural checks, hidden-symbol and relocation checks vacuous here) cannot see any of the four library loads. Contrast: the same-size image with the first tag rewritten to DT_TEXTREL (22) is rejected with \"DT_TEXTREL is forbidden\": the parser polices some loader-behaviour tags while leaving every library-load tag other than DT_NEEDED unexamined.",
+  "novelty": "Checked 2026-12-20 against all 774 credited submission slugs on research and 599 open PR titles: no slug or title mentions DT_AUDIT, DT_DEPAUDIT, DT_AUXILIARY, DT_FILTER or audit/auxiliary/filter library tags (the only audit hits are unrelated QROM/recursive audits). The credited elf64-dt-needed-ignored-loader-library covers DT_NEEDED (tag 1) only; open Elf64 tag work covers DT_INIT_ARRAY (#3238), DT_INIT/DT_FINI/DT_PREINIT_ARRAY (#3402), DT_RUNPATH/DT_RPATH (#3599), DF_1_INTERPOSE (#3715), DT_SONAME (#3726), DF_SYMBOLIC (#3707) and PT_INTERP (#3568) - none states the four remaining library-load tags, which load shared objects through distinct loader mechanisms (audit interface, dependency auditing, auxiliary and filter libraries) rather than the DT_NEEDED dependency mechanism. The author's credited PR #3305 (guest claim cells) and merit-rejected PR #3546 (layout byteWindows/wordOf) are disjoint modules and statements.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parse/parseDynamic definitions the theorem is stated over; parseDynamic rejects DT_TEXTREL/DT_REL/DT_RELR but has no case for DT_AUDIT, DT_DEPAUDIT, DT_AUXILIARY or DT_FILTER."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/elf64-dt-needed-ignored-loader-library.json",
+      "relationship": "Credited DT_NEEDED ignored-loader-library defect; closest prior art, covers tag 1 only, not the audit/auxiliary/filter library-load tags proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3238",
+      "relationship": "Open Elf64.parse ignores DT_INIT_ARRAY; loader-called initializers in the image itself, not further libraries the loader loads by name."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3599",
+      "relationship": "Open Elf64.parse ignores DT_RUNPATH/DT_RPATH; search-path redirection for DT_NEEDED resolution, not the audit/auxiliary/filter load tags."
+    }
+  ],
+  "research_direction": "Wave 2 leanVM linked-ELF verifier surface: dynamic-section library-load tags the parser must police.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read pinned Elf64.parseDynamic: its tag loop rejects DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR, non-RELA DT_PLTREL and wrong DT_RELAENT/DT_SYMENT, records symtab/strtab/rela/jmprel/hash tags, and silently drops every other tag. Enumerated the remaining gABI dynamic tags that cause the loader to load a named shared object (DT_AUDIT, DT_DEPAUDIT, DT_AUXILIARY, DT_FILTER; DT_NEEDED already credited) and built a minimal 377-byte ET_DYN witness carrying all four plus a well-formed string table, verified with readelf -d that the entries decode as AUDIT/DEPAUDIT/AUXILIARY/FILTER naming audit.so/dep.so/aux.so/filter.so, then kernel-checked parse acceptance, dynEntries readback, name readback, the structural checks verifyX64ElfBytes applies, empty relas/dynsym, and the DT_TEXTREL contrast rejection. Prior-art search: 774 credited slugs + 599 open PR titles on 2026-12-20 for audit/auxiliary/filter/depaudit/library-tag terms.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser: parse, parseDynamic, File.dynEntries, structural checks",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned definitions the theorem is stated over.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2, the Wave 2 Policy v7 leanVM pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-audit-auxiliary-filter-tags-ignored-loader-libraries.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-audit-auxiliary-filter-tags-ignored-loader-libraries.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Author (Patlot2b, with AI assistance from Muse) identified the unexamined library-load tags in parseDynamic, constructed the 377-byte witness image, proved parse acceptance with the structural checks and the DT_TEXTREL contrast, and prepared the submission record."
+  },
+  "limitations": "The witness is at the Elf64.parse plus structural-check surface that verifyX64ElfBytes/verifyArmElf apply before code/rodata/GOT matching; it does not exhibit a full spec/layout pair, and the loader behaviour (DT_AUDIT/DT_DEPAUDIT load an audit library, DT_AUXILIARY/DT_FILTER load the named auxiliary/filter library, initializers run before the verified code) is the ELF gABI dynamic-section semantics, cited not formalized. DT_NEEDED is deliberately excluded as already credited; the string table in the witness is well-formed and backed by the PT_LOAD, so the defect is that neither the four tags nor, absent DT_SYMTAB, the table is examined at all."
+}
