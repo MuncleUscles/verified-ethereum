@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM binary poly_divmod terminates and divides by x exactly as shift and low bit",
+  "claim": "At leanVM@b813e679, `placeholders.rs::poly_divmod` (crates/aggregation/src/placeholders.rs L163-L174) performs binary polynomial long division over u64 words. `BinaryPoly.result` proves three exact laws of the pinned loop: (1) each iteration strictly decreases the dividend (`cancel a m < a` whenever a and m are nonzero and deg m ≤ deg a), so the loop terminates; (2) the cancellation step clears exactly the leading bit, `a XOR 2^deg a = a - 2^deg a` for a ≠ 0; and (3) specialized to the linear polynomial x, the entire loop is exactly one-bit extraction: `poly_divmod a 2 = (a >>> 1, a &&& 1)` for every a. The bundle imports the pinned `Statement.Field` module and states the x-divisor law at the divisor encoded by the field word: for every `w : LeanVM.Parameters.K` whose `K.lane` is 2, `polyDivmod a (K.lane w).toNat = (a >>> 1, a &&& 1)`. The loop is defined by structural recursion on an explicit `Nat` fuel equal to the initial dividend, not by well-founded recursion, so no private well-founded auxiliary is emitted; a stability lemma proves that this fuel is sufficient because every step strictly decreases the dividend. Thus the quotient is the shift and the remainder is the low bit, with no hidden normalization or correction step. The proof is over Nat bit vectors, uses `Nat.testBit` extensionality and the core shift/and lemmas, and follows the pinned Rust control flow.",
+  "novelty": "No merged verified-ethereum record states `poly_divmod`. The current open RMFE factor-product bundle evaluates `poly_factors` on the sixteen RMFE_EMBED constants but does not state a general division law. A prior-art grep over research submissions and artifacts at canonical head b650341 finds `poly_divmod` only in that open bundle and in no merged claim. This result covers all u64 dividends for the divisor x, proves the loop's decreasing measure, and identifies the quotient/remainder with `>>> 1` and `&&& 1`.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L163-L174",
+      "relationship": "Defines the pinned `poly_divmod` loop and its `ilog2`/XOR/OR operations, transcribed here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L506-L510",
+      "relationship": "The RMFE caller that uses `poly_divmod` through `poly_factors`; it supplies the u64 domain and nonzero divisors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2456",
+      "relationship": "Open bundle proving the RMFE_EMBED factor products for the sixteen pinned constants; it does not state the general x-divisor law proved here."
+    }
+  ],
+  "research_direction": "Exact binary polynomial arithmetic in the leanVM aggregation placeholder builder",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/placeholders.rs#L163-L174",
+        "title": "leanVM aggregation placeholders: binary polynomial division",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Rust source of the transcribed loop.",
+        "priority_evidence": "The pinned b813e679 revision contains the function before this contribution."
+      }
+    ],
+    "discovery_basis": "Searched research submissions and artifacts at canonical head b650341 for poly_divmod, poly_factors, and binary division; no merged record states the function. Read placeholders.rs L163-L174 and the RMFE caller at L506-L510."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/poly-divmod-x.json",
+    "reproduce": "Compile the bundle with `import Statement.Field` supplied by the pinned imports array. Run Lean 4.36.0 at the b813e679-derived pinned environment with --trust=0 -DwarningAsError=true -DmaxHeartbeats=2000000. The bundle defines no module header in `source`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe3ec0db260b72355b05dc9a05f2743ffeb87135f",
+    "contributions": "The contributor transcribed the pinned division loop, proved its decreasing measure and leading-bit cancellation, and proved the exact x-divisor quotient/remainder law in Lean 4.36.0.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "codex"
+    }
+  },
+  "limitations": "The model is over Nat bit vectors and the divisor x (m = 2), stated through the pinned field word whose lane is 2. It proves termination and the exact x-divisor law, but not the general reconstruction `a = q*m XOR r` for arbitrary nonzero m, which would require a carryless-product model. The Rust caller uses m ≥ 2, matching the nonzero-divisor domain. The fuel is the initial dividend, an explicit termination bound; the stability lemma shows it is never exhausted before the loop stops."
+}
