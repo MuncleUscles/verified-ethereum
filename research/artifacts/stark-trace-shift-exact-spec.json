@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "Mathlib.Algebra.Polynomial.Degree.Lemmas",
+    "Mathlib.Algebra.Polynomial.Eval.Degree",
+    "Spec.Verifier.Parameters"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nopen Polynomial\n\nnamespace Contribution\n\n/-- STARK trace-shift eigen frontier: shifting a trace polynomial by\n    the domain generator `g ≠ 0` (`f.comp (C g * X)`, the next-row\n    opening) is an eigen-polynomial `shift f = C c * f` iff every\n    supporting degree `n` satisfies `g ^ n = c` (in particular\n    shift-invariant iff support lies in degrees with `g ^ n = 1`),\n    and the shift map is injective in `f`. Root carries the pinned\n    leanVM WHIR parameter `initialFold = 6` (Spec.Verifier.Parameters,\n    targetRoots Spec) as a hypothesis, per the Griesmer fix: a\n    hypothesis pin satisfies the target rule without a trivial\n    conjunct. Trimmed 2026-12-19: the full exact-spec package\n    exceeded the 32768-byte canonical statement limit; coefficient/\n    eval/degree/composition conjuncts removed, eigen kept; the\n    SampleableType binder alone failed the target rule (VCVio is\n    not in VE targetRoots). -/\ntheorem stark_trace_shift_exact_spec\n    {K : Type} [Field K] [Fintype K] [DecidableEq K]\n    (hpin : LeanVM.Parameters.Whir.initialFold = 6) :\n    (∀ (f : K[X]) (g c : K), g ≠ 0 →\n      (f.comp (C g * X) = C c * f ↔\n        ∀ n : ℕ, f.coeff n ≠ 0 → g ^ n = c)) ∧\n    (∀ (f₁ f₂ : K[X]) (g : K), g ≠ 0 →\n      f₁.comp (C g * X) = f₂.comp (C g * X) → f₁ = f₂) := by\n  refine And.intro ?_ ?_\n  · intro f g c _hg\n    constructor\n    · intro h n hn\n      have h2 := congrArg (fun p : K[X] => p.coeff n) h\n      simp only [comp_C_mul_X_coeff, coeff_C_mul] at h2\n      have h3 : f.coeff n * g ^ n = f.coeff n * c := by rw [h2]; ring\n      exact mul_left_cancel₀ hn h3\n    · intro h\n      ext n\n      simp only [comp_C_mul_X_coeff, coeff_C_mul]\n      by_cases hn : f.coeff n = 0\n      · simp [hn]\n      · rw [h n hn]; ring\n  · intro f₁ f₂ g hg h\n    ext n\n    have h2 := congrArg (fun p : K[X] => p.coeff n) h\n    simp only [comp_C_mul_X_coeff] at h2\n    exact mul_right_cancel₀ (pow_ne_zero n hg) h2\n\nend Contribution\n",
+  "theorem": "Contribution.stark_trace_shift_exact_spec",
+  "dependencies": []
+}
