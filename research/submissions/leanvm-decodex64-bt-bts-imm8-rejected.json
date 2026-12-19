@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects BT/BTS imm8 (0F BA /4,/5): proved bt/bts immediate programs fail against linked bytes",
+  "claim": "Bug in pinned leanVM@1dc254984ed1 Bridge.Elf.Binary.DecodeX64 (NativeRustc.Binary.X64.decodeX64Instr, the decoder behind matchX64Program and hence verifyX64Elf/checkLinkedElfX64): it has no case for the x86-64 group-8 opcode 0F BA, so the immediate bit-test encodings 48 0F BA E0 03 (btq $3,%rax), 48 0F BA E8 03 (btsq $3,%rax) and 0F BA E0 03 (btl $3,%eax) all return an error at pc 4096. Kraken@6930e39c supports exactly these instructions: Operation.bt/bts take a BitOffset with an .imm constructor, the Kraken x86-64 parser elaborates an immediate bit offset to BitOffset.imm, the semantics reads bit (imm mod width) of the base register, and x64InstrMatches already matches .imm against .imm. The sibling register forms decode fine: 48 0F A3 C8 is btq %rcx,%rax and 48 0F AB C8 is btsq %rcx,%rax, each 4 bytes. A proved Kraken program using bt/bts with an immediate offset is therefore rejected against its own correctly linked bytes; the gap is specific to the 0F BA immediate group.",
+  "novelty": "No credited or open verified-ethereum work covers the 0F BA group: GitHub search in the track for DecodeX64 BT, bt imm8, 0F BA and BitOffset imm each returns zero hits, and the credited slug list has no bt/bit-test entry. Neighbouring decoder defects are distinct roots: MOVSXD 0x63 (#3714), ADCX/ADOX prefixes (#3728), string operations (#3727), and the AArch64 :lo12: matcher asymmetry (#3421). This is the immediate-offset half of the bt/bts family whose register half the decoder already accepts and whose matcher half already exists.",
+  "prior_art": [
+    {
+      "reference": "DecodeX64 MOVSXD #3714 and ADCX/ADOX #3728 (open)",
+      "relationship": "Missing 0x63 sign-extension and mandatory-prefix dual-carry encodings; neither touches the 0F BA bit-test group or BitOffset.imm."
+    },
+    {
+      "reference": "DecodeX64 string operations #3727 (open)",
+      "relationship": "Missing STOS/REP STOS/CLD/STD support; a different opcode family with no bit-test content."
+    },
+    {
+      "reference": "DecodeArm :lo12: matcher asymmetry #3421 (credited)",
+      "relationship": "AArch64 symbolic-immediate matcher defect; different architecture, decoder and root cause."
+    },
+    {
+      "reference": "Kraken Operation.bt/bts and BitOffset.imm at kraken@6930e39c; x64InstrMatches bt/bts .imm case at leanVM@1dc254984ed1",
+      "relationship": "Use sites: parser, semantics and matcher all support immediate bit offsets; only decodeX64Instr lacks the 0F BA case."
+    }
+  ],
+  "research_direction": "Decoder completeness defect: 0F BA BT/BTS imm8 group missing from DecodeX64.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-check 2026-12-19: GitHub search repo:MuncleUscles/verified-ethereum for DecodeX64 BT / bt imm8 / 0F BA / BitOffset imm = 0 hits each; credited research-branch slugs (765) contain no bt/bit-test entry; open decoder PRs #3714/#3727/#3728 cover MOVSXD/string/ADCX-ADOX only. Pinned sources read verbatim: leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/DecodeX64.lean (0F dispatch has A3/AB register forms, no BA) and kraken@6930e39c Kraken/X64/Syntax.lean Operation.bt/bts, Parser/Elab.lean elabBitOffset immediate branch, Semantics.lean bt/bts cases."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-bt-bts-imm8-rejected.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-bt-bts-imm8-rejected.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6eB9B9740909d4349882d8549Bdda130dB985431",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored formal proof with human direction: candidate selection, duplicate scan, proof and submission."
+  },
+  "limitations": "Completeness defect only: the decoder fails closed, so no unverified code is accepted; the theorem covers the three concrete 0F BA encodings and the two sibling register encodings at pc 4096, not BTR/BTC (0F BA /6,/7, which Kraken has no operation for) or memory-base bit tests (Kraken bt/bts base is a register). Locally verified against verbatim pinned definitions with Lean 4.36 --trust=0 (axioms propext/Classical.choice/Quot.sound); hosted checker confirms against the real Bridge module."
+}
