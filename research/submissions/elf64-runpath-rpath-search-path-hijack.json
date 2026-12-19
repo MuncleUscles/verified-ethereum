@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "contributions": "Located the unchecked DT_RUNPATH/DT_RPATH search-path tags in the pinned Elf64 parser, constructed the 1024-byte ET_DYN witness naming DT_NEEDED libc.so.6 with DT_RUNPATH /tmp/evil and DT_RPATH /tmp/evil2, verified the system loader resolves libc.so.6 from the runpath directory, and proved parse acceptance and the structural checks by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xB9ad71895bd22E280C43d15171D4E4A336a45e2b"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse reads PT_DYNAMIC authoritatively and rejects DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR and non-RELA DT_PLTREL, but parseDynamic's entry loop has no case for the library search-path tags DT_RUNPATH (29) and DT_RPATH (15): both are accepted unchecked and recorded only in File.dynEntries, which no structural check inspects. Under the ELF gABI and ld.so(8) those tags direct the dynamic loader's search for DT_NEEDED dependencies: DT_RUNPATH directories are searched for direct dependencies (after LD_LIBRARY_PATH), and DT_RPATH directories before LD_LIBRARY_PATH and for transitive dependencies when no DT_RUNPATH is present. Witness: a 1024-byte ET_DYN x86-64 image, RX load with one code byte at 0x190 and 8 rodata bytes at 0x191, RW load at 0x10200 carrying PT_DYNAMIC, a two-entry .dynsym, one R_X86_64_RELATIVE relocation for the GOT slot at 0x10340 and the string table, PT_GNU_RELRO page, non-executable PT_GNU_STACK. Its dynamic entries are DT_NEEDED libc.so.6, DT_RUNPATH /tmp/evil, DT_RPATH /tmp/evil2, then DT_HASH/DT_STRTAB/DT_SYMTAB/DT_STRSZ/DT_SYMENT/DT_RELA/DT_RELASZ/DT_RELAENT. parse accepts, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange and inRelro all hold, runsWithoutLoader is false, dynEntries is exactly that entry list, and resolveGotSlot 0x10340 = Except.ok 0x190. Measured with the system loader tracing the witness: libc.so.6 resolves to /tmp/evil/libc.so.6, unverified code the checker never saw, in place of the system C library.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-runpath-rpath-search-path-hijack.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-runpath-rpath-search-path-hijack.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, dynEntries, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge. The loader behaviour relied on is the gABI/ld.so search order for DT_RUNPATH and DT_RPATH, measured once with the system loader tracing this witness against a placeholder libc.so.6 in the runpath directory and stated in the claim rather than formalized; musl was not measured. The kernel-checked content is that the verifier surface accepts the image with DT_NEEDED libc.so.6, DT_RUNPATH /tmp/evil and DT_RPATH /tmp/evil2 in dynEntries while every structural check passes. No claim is made about which fix (reject search-path tags in parseDynamic, or surface them to the bridge checks) a repair should choose.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface accepts DT_RUNPATH and DT_RPATH library search-path tags, so the loader resolves even a system DT_NEEDED dependency from an attacker-chosen directory the checker never inspected. Corpus search 2026-12-19 for RUNPATH and RPATH returns no open or merged PR and no credited slug on this root. Distinct root from the open DT_NEEDED defect (the dependency itself is unverified there; here the dependency is the system libc.so.6 and the search path redirects it, so an allowlist on dependency names would not close this), and from DT_INIT/DT_FINI/DT_INIT_ARRAY/DT_AUDIT/DT_FILTER (loader-called entry points and auditor/filter loading, not dependency search order) and PT_INTERP (interpreter selection). Concrete malformed payload at the supported Elf64.parse entry point, not a helper characterization or seed exemplar.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse and parseDynamic",
+      "relationship": "The pinned definitions under audit: parseDynamic rejects several loader-active dynamic tags but has no case for DT_RUNPATH or DT_RPATH. This submission exhibits the accepted payload those definitions miss."
+    },
+    {
+      "reference": "PR #3365 (open), Elf64.parse ignores DT_NEEDED",
+      "relationship": "Open Elf64 defect on an unverified dependency being loaded. Different root: search-path redirection of a system dependency, which persists even if dependency names are allowlisted."
+    },
+    {
+      "reference": "PR #3402 (open), Elf64.parse ignores DT_INIT, DT_FINI and DT_PREINIT_ARRAY",
+      "relationship": "Open Elf64 defect on loader-called entry points inside the file. Different root: where the loader searches for dependencies, not which in-file addresses it calls."
+    },
+    {
+      "reference": "ELF gABI and ld.so(8), DT_RPATH/DT_RUNPATH search order",
+      "relationship": "Normative clause for the loader behaviour: runpath/rpath directories are searched for DT_NEEDED dependencies, with the precedence stated in the claim."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, dynEntries): loader-active tags DT_TEXTREL/DT_REL/DT_RELR are rejected but DT_RUNPATH and DT_RPATH have no case. Collision search on 2026-12-19 for RUNPATH and RPATH returned no open or merged PR and no credited slug. Verified with the system loader tracing the 1024-byte witness that libc.so.6 resolves from the runpath directory. Kernel-checked parse acceptance, dynEntries and the structural checks locally on Lean 4.36.0 (B_-wrapped, --trust=0, exit 0).",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the Wave 2 leanVM pin; Bridge.Elf.Binary.Elf64 built locally, Lean 4.36.0, exit 0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Definitions parse, parseDynamic, dynEntries, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)"
+      }
+    ]
+  },
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser: loader search-path tags redirecting system dependencies.",
+  "schema_version": 3,
+  "title": "Elf64.parse ignores DT_RUNPATH/DT_RPATH: loader resolves libc.so.6 from /tmp/evil while all structural checks pass"
+}
