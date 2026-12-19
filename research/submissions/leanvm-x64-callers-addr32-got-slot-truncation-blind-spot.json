@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "x64CallersOf misses an addr32-prefixed FF 15 GOT call whose slot address truncates to 32 bits",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcX64.BinaryBridge.x64CallersOf documents that it returns the x86-64 call edges into a target from call/jmp through a RIP-relative slot (FF 15 / FF 25) whose loader-resolved value is the target, byte-scanning every executable PT_LOAD. Its implementation matches the FF byte and computes the slot as va + 6 + rel32 in unbounded Nat arithmetic, never accounting for the 0x67 address-size override prefix, under which the processor truncates the RIP-relative effective address to 32 bits. Contribution.result gives a concrete 256-byte static ET_EXEC x86-64 ELF64 witness with two page-disjoint executable PT_LOADs mapping the same file image at 0x140000000 and 0x400000: Elf64.parse succeeds, loadSegmentsDisjoint, hasNonExecStack and entryExecutable hold, verifyX64Elf accepts the binary for the empty spec, and at the entry 0x1400000E8 sit the bytes 67 FF 15 01 00 40 C0, an addr32 call through the slot (0x1400000EF - 1069547519) mod 2^32 = 0x4000F0. resolveGotSlot certifies that slot holds the entry target 0x1400000E8, yet x64CallersOf elf target [] = [] because the scanner computes the untruncated slot 0x1000000F0, which no segment maps. The caller gate therefore reports no caller for a binary containing a direct GOT call edge to the target.",
+  "novelty": "The new step is the address-size-override truncation blind spot of x64CallersOf: a valid 67 FF 15 encoding at a >4GiB executable address whose 32-bit-truncated RIP-relative slot resolves to the target while the scanner's unbounded slot computation names an unmapped address. This is distinct from #3634's x64CallersOf defect, where a negative untruncated slot is clamped by Int.toNat to slot 0 and falsely attributed (false positive, no prefix, no truncation), and from the armCallersOf segment-alignment (#3462) and AArch64 GOT (#3637) defects on the other architecture. No credited record, bricks entry, or open/merged verified-ethereum PR mentions addr32 caller edges (searched addr32, x64CallersOf, redundant REX on 2026-12-19).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "Closest neighbour: three x64 BinaryBridge defects including x64CallersOf Int.toNat clamping of a negative RIP-relative slot to 0 (false attribution). Here the slot computation is positive but untruncated under an addr32 prefix, causing a missed edge (false absence); different mechanism and direction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3462",
+      "relationship": "armCallersOf skips an executable PT_LOAD whose segment start is not 4-byte aligned (AArch64, credited). Different architecture, function and root cause; no prefix or truncation involved."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "x64CallersOf docstring and byte-scan implementation under test: FF 15/FF 25 slot computed as ((va : Int) + 6 + rel).toNat with no address-size-override handling."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 caller gate (x64CallersOf) soundness against addr32-prefixed GOT call encodings",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Bridge/Elf/X64/BinaryBridge.lean at leanVM@1dc25498",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2, Wave 2 verified-ethereum baseline with Kraken@6930e39c."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Bridge/Elf/Binary/Elf64.lean at leanVM@1dc25498",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2, Wave 2 verified-ethereum baseline with Kraken@6930e39c."
+      }
+    ],
+    "discovery_basis": "Read Bridge/Elf/X64/BinaryBridge.lean at the Wave 2 pin; checked which valid x86-64 call encodings the byte scan's slot arithmetic models (single REX/legacy prefixes cancel because the scanner anchors at the FF byte, but 0x67 truncates the effective address). Searched credited verified-ethereum submissions (543 slugs), the Wave 2 bricks index, and GitHub open/merged PRs in MuncleUscles/verified-ethereum for addr32, x64CallersOf and redundant REX on 2026-12-19; only #3634 touches x64CallersOf, for the opposite toNat-clamping defect."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Witness construction, dedup searches and Lean proof produced by the owner's Muse agent; the defect is in the pinned upstream baseline, not in contributed code.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Single concrete witness at the pinned baseline: one static ET_EXEC, one addr32 FF 15 call at a >4GiB address, one GOT slot in a low executable segment. It proves the documented caller-edge contract is violated for this encoding family; it does not characterize addr32 direct branches, FF 25, or conditional jumps, and x64CallersOf is documented as an accident gate, not a proof, so the impact is a false absence report from that gate, not a soundness break of verifyX64Elf itself. The pinned decoder decodeX64Instr rejects 0x67, so the encoding's processor semantics are cited from the x86-64 address-size-override rule rather than the baseline decoder.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-callers-addr32-got-slot-truncation-blind-spot.json",
+    "reproduce": "With Lean 4.36.0 and the Wave 2 baseline (leanVM@1dc25498 Bridge + Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result closes on the concrete witness and depends only on propext, Classical.choice, Quot.sound."
+  }
+}
