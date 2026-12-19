@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM assemble child gate defect: empty deferred point passes the value check, claim does not hold, bytes do not decode",
+  "claim": "Theorem Contribution.assemble_child_deferred_point_length_gate (Lean 4.36.0, import Spec.Aggregate from pinned leanVM 1dc254984ed1). There is an AggregateProof whose deferred claim has empty bytecodePoint and bytecodeValue exactly multilinearEval (guestBytecode.map ofK) at that point, so it passes the only deferred-value check assemble performs on a child (Spec/Aggregate.lean:340-342, otherwise invalidChild); yet the point length 0 differs from bytecodeVars = 23, the claim does not satisfy BytecodeClaim.Holds guestBytecode, and AggregateProof.ofBytes of its toBytes is none. Holds and AggregateProof.verify both require 2 ^ bytecodePoint.length = guestBytecode.length, ofBytes reads exactly bytecodeVars point words, guest batchWith requires the carried point length to equal vars, and Spec/Verifier/Multilinear.lean states the deployed verifier rejects other lengths and that lengths agree at every verifier call site; assemble is the call site that never checks the length, so a malformed child escapes its invalidChild classification at that gate (multilinearEval at the empty point returns the table head).",
+  "novelty": "New Wave2 bug-hunt defect at the assemble aggregation entry, generalizing no seed exemplar: the length precondition every other deferred-claim consumer enforces (verify, ofBytes, batchWith) is missing exactly where untrusted children are gated. Three-gate check 2026-12-18: research-branch submissions (686) contain no assemble/invalidChild/bytecodePoint slug (nearest deferred slugs are old-pin batching/verify results, distinguished in prior_art); bricks query 'assemble deferred bytecodePoint length' matchedCount 0 of 647; GitHub search in MuncleUscles/verified-ethereum returns 0 for 'assemble deferred' and 'AggregateProof ofBytes', and leanEthereum/leanVM open PRs (50) contain no assemble deferred-length fix.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+      "relationship": "Pinned assemble: the child deferred check at lines 340-342 compares only bytecodeValue against multilinearEval at the carried point, with no length check, while AggregateProof.verify in the same file checks 2 ^ point.length = guestBytecode.length and ofBytes reads bytecodeVars words."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Multilinear.lean",
+      "relationship": "Normative precondition note: multilinearEval expects a table of 2^|point| entries, the deployed verifier rejects other lengths, and lengths agree at every verifier call site. The witness is a call site where they do not."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research submission leanvm-deferred-node-bytecode-length",
+      "relationship": "Credited old-pin result that fixed-IV deferred verification depends only on bytecode length. It does not state the assemble child gate or the malformed-point witness."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research submission leanvm-batching-zero-children-arbitrary-deferred-value",
+      "relationship": "Credited old-pin batching dichotomy for zero children. Different entry (batchWith) and different defect surface; batchWith in fact enforces the length assemble omits."
+    }
+  ],
+  "research_direction": "leanVM Wave2 aggregation bug-hunt: deferred-claim length validation at the assemble child gate.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+        "title": "leanVM Spec.Aggregate, pinned 1dc254984ed1",
+        "relationship": "Pinned assemble/AggregateProof/bytecodeVars definitions that substantively determine the statement and the missing length check.",
+        "priority_evidence": "File read at pinned leanVM 1dc254984ed1; assemble/AggregateProof/BytecodeClaim.Holds/ofBytes/bytecodeVars definitions used in the theorem statement.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Multilinear.lean",
+        "title": "leanVM Spec.Verifier.Multilinear, pinned 1dc254984ed1",
+        "relationship": "Normative precondition note: multilinearEval expects 2^|point| table entries, deployed verifier rejects other lengths, lengths agree at every verifier call site.",
+        "priority_evidence": "File read at pinned leanVM 1dc254984ed1; multilinearEval definition and length note.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Three-gate check 2026-12-18, refreshed 2026-12-19: research submissions contain no assemble/invalidChild/bytecodePoint slug and slug path 404 on research; bricks query 'assemble deferred bytecodePoint length' matchedCount 0; GitHub PR search assemble_child_deferred total 0, 'assemble deferred' and 'AggregateProof ofBytes' 0; leanVM open PRs contain no assemble deferred-length fix. Own earlier verified #2991 proof-invalid (old Statement module removed in Wave2 stack) and #2242 merit-rejected are not reused."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assemble-child-deferred-point-length-gate.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-assemble-child-deferred-point-length-gate.json --lean; locally the same source with import Spec.Aggregate compiles under Lean 4.36.0 (--trust=0 -DwarningAsError=true) with axioms propext, Quot.sound; nanoda rc=0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6C06A9ec18D1da05498d669C0394f37f418C132",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scanned pinned Spec/Security/Bridge entries against LIMITATIONS and upstream open PRs, isolated the assemble deferred-length omission against verify/ofBytes/batchWith, ran the three-gate duplicate check, proved the existential witness with lean --trust=0 and nanoda, and assembled the local candidate with AI agent assistance."
+  },
+  "limitations": "The witness isolates the assemble gate: it does not claim a false root proof is accepted, since guest batchWith later enforces the carried point length and aggregate then fails as provingFailed rather than invalidChild. The defect is the missing invalidChild classification and malformed hints at assemble, plus toBytes/ofBytes non-roundtrip for the same malformed claim; no soundness break of AggregateProof.verify is claimed."
+}
