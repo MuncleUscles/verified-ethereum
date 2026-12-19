@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse empties a dynsym name at st_name=DT_STRSZ: hidden sphincs_verify export passes notExportedInDynsym (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse bounds every dynamic-symbol name read by DT_STRSZ (readCStrBytes returns [] when st_name >= DT_STRSZ) and never rejects a defined .dynsym entry whose st_name lies at or past the declared string-table size, although the ELF gABI defines st_name as an index into that table and a loader resolving the symbol reads the NUL-terminated string at DT_STRTAB + st_name in the mapped image, past the declared table. Witness: a 384-byte ET_DYN x86-64 image with one read-execute PT_LOAD, one PT_DYNAMIC (DT_SYMTAB, DT_STRTAB at offset 368, DT_STRSZ = 1, DT_HASH with nchain = 2, DT_NULL) and a non-executable PT_GNU_STACK. The second .dynsym entry is a defined global function (st_info = 0x12, st_shndx = 1, st_value = 256, st_size = 16) with st_name = 1, exactly one past the one-byte string table, where the bytes sphincs_verify and a NUL sit in the load segment. parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, relas is empty, both recorded dynsym names are empty, and notExportedInDynsym \"sphincs_verify\" -- the check verifyX64ElfBytes runs for every spec.hiddenSyms entry -- is true, while reading DT_STRTAB + st_name without the DT_STRSZ bound yields \"sphincs_verify\". The contrast image differs only in DT_STRSZ = 16, covering the name: the same symbol is recorded as sphincs_verify and notExportedInDynsym is false, so the declared table size is exactly what hides the export from the linked-binary verifier.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser empties a defined dynamic symbol's name when st_name reaches DT_STRSZ instead of rejecting the malformed entry: authenticated all-states search of verified-ethereum on 2026-12-18 returns st_name 0, notExportedInDynsym 0, DT_STRSZ 0, strtab 0 and hiddenSyms 0; Elf64.parse returns only the three disjoint open defects (extended e_shnum section-table hiding #3228, DT_INIT_ARRAY omission #3238, e_phentsize stride #3240), and patch-grep of all three finds no st_name/strtab/readCStr/notExported content. The research tree (1,382 paths) has no elf/dynsym/strtab slug and bricks.json has no dynsym/strtab/elf64 slug. Not a seed exemplar or helper characterization: a concrete malformed payload at the supported Elf64.parse / notExportedInDynsym entry points, with the DT_STRSZ = 16 contrast isolating the missing st_name < DT_STRSZ rejection.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parseDynamic, parseSymsAux, readCStrBytes, File.notExportedInDynsym: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parseDynamic takes DT_STRTAB/DT_STRSZ from PT_DYNAMIC and parseSymsAux records readCStrBytes bs strOff strSz st_name, which is [] whenever st_name >= strSz; no st_name < DT_STRSZ validation exists, and notExportedInDynsym then compares the empty recorded nameBytes against each hidden name."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes; formal/Bridge/SphincsAsm/Statement/BinaryX64.lean, hiddenSyms: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point and consumer: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym for every spec.hiddenSyms entry (sphincs_verify and its __leanvm_proved_ alias in the sphincs spec); on the witness all of these pass while the defined global symbol at st_name = DT_STRSZ carries the hidden name in the mapped image."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3228 (extended e_shnum section-table hiding, open), PR #3238 (DT_INIT_ARRAY omission, open) and PR #3240 (e_phentsize stride hidden load, open)",
+      "relationship": "Nearest prior Elf64.parse defects, disclosed: extended section numbering, the DT_INIT_ARRAY tag omission and the unvalidated e_phentsize stride. None mentions st_name, DT_STRSZ, the dynamic string table or notExportedInDynsym (patch grep 0); the present defect is the missing st_name < DT_STRSZ rejection in parseDynamic/parseSymsAux."
+    },
+    {
+      "reference": "ELF gABI, Symbol Table: https://gabi.xinuos.com/elf/06-symtab.html",
+      "relationship": "Normative clause: st_name holds an index into the file's symbol string table, which gives the character representations of the symbol names, and DT_STRSZ is that table's size in bytes; st_name = DT_STRSZ is outside the table, so the entry is malformed for a conforming reader while the pinned parser accepts it with an empty name and a loader reading DT_STRTAB + st_name sees the hidden export."
+    }
+  ],
+  "research_direction": "Elf64.parse .dynsym st_name bounds against DT_STRSZ at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 parser and layout validator",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: parseDynamic/parseSymsAux bound dynsym name reads by DT_STRSZ and record [] past the table, with no st_name validation.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM linked-ELF layout bridge for x86-64",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supported entry point verifyX64ElfBytes runs parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym over spec.hiddenSyms.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://gabi.xinuos.com/elf/06-symtab.html",
+        "title": "ELF gABI Symbol Table",
+        "authors": [
+          "ELF gABI"
+        ],
+        "relationship": "Normative st_name string-table index definition; DT_STRSZ bounds the table the index must lie inside.",
+        "priority_evidence": "ELF gABI symbol table specification."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog spotlight (leanVM@1dc25498 repo-wide bug-hunt, decoder/malformed-payload at supported top-level entry points) applied to the Wave2 Bridge root: read pinned Elf64.lean parseDynamic/parseSymsAux/readCStrBytes/notExportedInDynsym and its caller verifyX64ElfBytes; name reads are bounded by DT_STRSZ with an empty-name fallback and no st_name range check, while the hidden-symbol check trusts the recorded nameBytes. Dedup 2026-12-18: authenticated search st_name/notExportedInDynsym/DT_STRSZ/strtab/hiddenSyms all 0, Elf64.parse only #3228/#3238/#3240 with patch grep 0 for st_name/strtab/readCStr/notExported, research tree 1,382 paths no elf/dynsym/strtab slug, bricks.json no dynsym/strtab/elf64 slug; occupied angles dropped (e_phentsize stride #3240, extended e_shnum #3228, DT_INIT_ARRAY #3238, WHIR scatter #2469, cellsOfRows #1096, openWith #647, hint-dispatch/signlayer families). Built the 384-byte ET_DYN witness and DT_STRSZ = 16 contrast byte-for-byte."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dynsym-stname-past-strsz-hidden-export.json",
+    "reproduce": "Run pnp check research/submissions/elf64-dynsym-stname-past-strsz-hidden-export.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing st_name < DT_STRSZ rejection in the pinned Elf64 dynamic-symbol parser, constructed the 384-byte ET_DYN witness whose defined global sphincs_verify symbol hides one byte past the declared string table plus the DT_STRSZ = 16 contrast, and proved parse acceptance, the empty recorded names and the notExportedInDynsym pass by kernel reduction."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair. st_name = DT_STRSZ is malformed under the ELF gABI, so the impact is a verifier/loader mismatch on malformed input: the verifier records an empty name and clears the hidden-symbol check, while a loader resolving the symbol reads the NUL-terminated string at DT_STRTAB + st_name in the mapped image and exports it under the hidden name; no claim is made about a conforming linker's output. The analogous st_name bound for the optional .symtab discovery hints (collectSymtab) is not separately witnessed here."
+}
