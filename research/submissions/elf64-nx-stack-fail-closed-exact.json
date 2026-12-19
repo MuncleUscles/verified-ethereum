@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 NX-stack guard is exact and fail-closed: hasNonExecStack iff a unique PT_GNU_STACK clears PF_X",
+  "claim": "For a parsed Elf64 file f, f.hasNonExecStack = true iff the PT_GNU_STACK program headers of f form a singleton [p] whose PF_X bit is clear ((p.pFlags &&& PF_X) = 0). A pass therefore makes every PT_GNU_STACK header in f equal to that unique header and non-executable. The guard fails closed on every other shape: any PT_GNU_STACK count other than one (absent, which defaults to an executable stack, or duplicated, which is ambiguous across loaders), or a single PT_GNU_STACK header with PF_X set, gives f.hasNonExecStack = false. No extra hypotheses.",
+  "novelty": "Open and merged Elf64 work is defect-hunting in parse fidelity and loader-write guards (e_phentsize stride fabricating a PT_GNU_STACK header, DT_INIT_ARRAY/DT_DEBUG/DT_AUDIT, inRelro overflow, relaWidth IRELATIVE whitelist, and the relocation-range classification). None classifies the hasNonExecStack guard itself; it appears there only as one of the structural checks a defective image passes. This is the exact two-way frontier of that guard: uniqueness plus a cleared PF_X bit is necessary and sufficient, absence (executable-stack default on Linux x86-64) and duplication (ambiguous across loaders) are both rejected, and a pass pins down every PT_GNU_STACK header as the same non-executable one. That is the property a verifier relies on when it certifies the verified image does not run with an executable stack.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3582 Elf64 relocation-range gate exact frontier (noRelasInRange)",
+      "relationship": "Exact classification of the relocation write-exclusion guard; ours classifies the distinct PT_GNU_STACK non-executable-stack guard, with no relocation content."
+    },
+    {
+      "reference": "Merged PR #3240 Elf64.parse strides program headers by unvalidated e_phentsize, PT_GNU_STACK fabricated",
+      "relationship": "Parser-fidelity defect: a fabricated header can reach the guard. Ours is relative to the parsed phdrs and classifies hasNonExecStack on them; it does not judge parse fidelity."
+    },
+    {
+      "reference": "Open Elf64 defect PRs #3238/#3402/#3453/#3568 (DT_INIT_ARRAY, DT_INIT/DT_FINI, DT_AUDIT, PT_INTERP)",
+      "relationship": "Loader entry-point defects in images passing all structural checks, hasNonExecStack among them; none states or proves the guard's exact acceptance frontier."
+    }
+  ],
+  "research_direction": "Exact Elf64 PT_GNU_STACK non-executable-stack frontier for verified leanVM images",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64 parser and layout validator at the pinned leanVM commit",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned upstream definitions formalized here (File.hasNonExecStack, PT_GNU_STACK, PF_X).",
+        "priority_evidence": "Public pinned source predating this submission."
+      }
+    ],
+    "discovery_basis": "Local novelty index queries for hasNonExecStack and PT_GNU_STACK (0 hits each) and GitHub search in MuncleUscles/verified-ethereum (hasNonExecStack in:title 0, slug 0; body mentions are Elf64 defect PRs distinguished in prior_art; the rela-range topic was avoided as occupied by open #3582). Proof written from scratch and compiled against the real pinned Bridge.Elf.Binary.Elf64 olean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-nx-stack-fail-closed-exact.json",
+    "reproduce": "Run pnp check research/submissions/elf64-nx-stack-fail-closed-exact.json; imports Bridge.Elf.Binary.Elf64 (leanVM pin 1dc254984ed1, core-only single-module closure). Locally verified in verifier assembled form against the real pinned module olean with Lean 4.36.0 --trust=0, axioms exactly propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x41562fea8d28f4Ae94410079733594E3FE1a44D6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5"
+    },
+    "contributions": "Selected the uncovered upstream NX-stack guard, stated and proved its exact fail-closed specification in Lean against the real pinned source, and prepared this submission."
+  },
+  "limitations": "The classification is relative to the parsed program headers f.phdrs: it does not judge parser fidelity (a fabricated PT_GNU_STACK header is the separate e_phentsize defect), other stack or segment protections such as RELRO or W^X load segments, or kernel personalities that imply an executable stack regardless of PT_GNU_STACK."
+}
