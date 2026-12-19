@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm load-literal rejection: ldr w0/x0 and ldrsw literal encodings error as unsupported while sibling unsigned-offset ldr decodes (formal)",
+  "claim": "For leanVM@1dc254984ed1 Bridge.Elf.Binary.DecodeArm.decodeArmWord (the word decoder behind the top-level matchArmProgram linked-ELF matcher), the AArch64 load-literal encodings ldr w0, .+8 (0x18000040), ldr x0, .+8 (0x58000040) and ldrsw x0, .+8 (0x98000040) all return Except.error (toOption = none) at pc 0x1000, while the sibling unsigned-offset ldr x0, [x1, #8] (0xF9400420) decodes successfully. Kraken's AArch64 LDR and LDRSW take an AddrOrLit source, so literal loads are modelled proved-program instructions, but the decoder has no load-literal dispatch and only ever produces the address form: the three witnesses enter the load/store gate (bits[28:25]=1100) and fall through both the load/store-pair branch (bits[29:25]=10100) and the single-register branch (bits[29:27]=111) to the final unsupported load/store error. A proved Kraken program using a literal load cannot be matched against its own correctly linked bytes: a decoder completeness defect at a supported top-level entry point under valid parameters.",
+  "novelty": "Searched 2026-12-19: credited/research slug ledger (756) has no ldr-literal/literal-load result (literal only leanvm-zkdsl-literal-gpow, a different object); fresh open PR list (594, max #3728) has no DecodeArm literal-load result (nearest #3718 is a Kraken parser literal-pool immediate defect, #3663 sign-extending loads, #3719 ADC carry family, #3723 widening multiply - all different root defects, disclosed); bricks index has no 58000040/ldr literal/literal load hit; GitHub PR search in MuncleUscles/verified-ethereum for decodeArmWord literal, matchArmProgram literal, AddrOrLit, literal loads arm and 58000000 returned 0 each. The new point is the whole load-literal class missing from the load/store dispatch while Kraken models it via AddrOrLit.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3718",
+      "relationship": "Open Kraken parser literal-pool immediate defect; different entry point and root defect, disclosed and distinguished."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Open DecodeArm sign-extending-load rejection in the same entry point; different root defect (single-register opc dispatch), disclosed and distinguished."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "Pinned upstream DecodeArm decoder; load/store dispatch has pair and single-register branches but no load-literal branch, the defect proved here."
+    }
+  ],
+  "research_direction": "Decoder completeness defect: load-literal class (LDR W/X, LDRSW) missing from leanVM Bridge DecodeArm load/store dispatch.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeArm AArch64 word decoder",
+        "relationship": "Pinned upstream decodeArmWord/matchArmProgram; load-literal dispatch absence is this contribution.",
+        "priority_evidence": "Pinned Wave 2 leanVM commit 1dc254984ed1; DecodeArm load/store branches enumerated in source, none matches bits[29:27]=011 load-literal form.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read pinned DecodeArm load/store dispatch and Kraken AArch64 Operation (LDR/LDRSW take AddrOrLit); enumerated the three literal encodings at imm19=2, checked each enters the load/store gate and misses pair and single-register branch predicates, and ran the three-gate duplicate search recorded in novelty, including a fresh open-PR refresh that caught same-day competitor defect PRs in neighbouring classes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-ldr-literal-rejection.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodearm-ldr-literal-rejection.json --lean. The proof is a single decide over concrete decodeArmWord evaluations (imports [\"Bridge.Elf.Binary.DecodeArm\"]), the same shape as open #3663."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E80A00d477c835aCD918B49B170F5e9De055b56",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the load-literal dispatch gap in pinned DecodeArm, enumerated LDR W/X and LDRSW literal witnesses with a sibling unsigned-offset positive control, and wrote the decide proof."
+  },
+  "limitations": "Proves rejection of the three concrete load-literal encodings at pc 0x1000 and acceptance of the sibling unsigned-offset control; it does not patch the decoder, does not treat PRFM literal prefetch (not modelled by Kraken), and does not classify other unimplemented encodings."
+}
