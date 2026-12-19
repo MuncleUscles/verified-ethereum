@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies is blind to a GOT tail-call (jmp *g@GOTPCREL) entry point: two verified copies, gate returns [] (formal)",
+  "claim": "Over leanVM@1dc254984ed1 (Bridge.Elf.X64.BinaryBridge), a concrete 768-byte ET_DYN x86-64 ELF holds two strict copies of the entry program f = push %rbp; jmp *g@GOTPCREL(%rip) at 0x1160 and 0x1170 and the callee g = ret at 0x1180, with the GOT slot for g at 0x2200 in a RELRO-covered writable PT_LOAD resolving through one R_X86_64_RELATIVE relocation to 0x1180. Elf64.parse accepts the file, verifyX64Elf accepts it with f at either copy, and matchX64Program certifies both slices against f when the GOT lookup is supplied. Yet scanX64Func at a copy returns sizes [1,6] with no calls, no GOT slots and no rodata references, x64FuncCopies reports no copies, and x64DuplicateCopies returns []. Root cause: scanX64Func records GOT references only for call *mem and mov/selected ALU/movzx/movsx operands, so a jmp *mem tail call hits its catch-all case and no GOT slot is recorded; x64FuncCopies then cannot match the copy because a .gotSlot displacement is not external. This contradicts the documented x64DuplicateCopies contract (strict copies counted, GOT slots included; only linker-relaxed lea/addr32-call GOT forms uncounted), so a second copy of a GOT tail-call entry point is code verifyX64Elf checks against nothing that a caller could reach in place of the checked one.",
+  "novelty": "GitHub pull-request searches in MuncleUscles/verified-ethereum on 2026-12-19: scanX64Func 0 results, GOTPCREL 0 results, 'jmp GOT' 0 results; x64DuplicateCopies returned only open PR #3420, whose root cause is different (the literal x64QuickPrefix byte filter missing an FF /6 encoding of push %rbp, not GOT-reference extraction), and 'tail call' returned open PR #3409, an AArch64 DecodeArm/Arm.BinaryBridge defect in a different architecture and function. This is the first witness that the x86-64 scan drops the GOT reference of a jmp *mem tail call, making both strict copies invisible to x64FuncCopies/x64DuplicateCopies. The dated searches are evidence of track novelty, not a claim that all related literature or unpublished work has been exhausted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream definitions of scanX64Func, x64FuncCopies, x64DuplicateCopies and verifyX64Elf, including the documented duplicate-copy contract (strict copies, GOT slots included, only relaxed GOT forms uncounted) that this witness shows is violated for jmp *mem tail calls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3420",
+      "relationship": "Closest prior art: x64DuplicateCopies misses an FF /6-encoded second copy because x64QuickPrefix filters by literal prefix bytes. Different root cause and different fix; here the prefix matches and both copies decode, but scanX64Func records no GOT slot for jmp *mem so the matcher fails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "AArch64 tail-call duplicate-copy defects in DecodeArm/Arm.BinaryBridge. Different architecture, decoder and scan function; this witness is the x86-64 scanX64Func GOT-extraction gap."
+    }
+  ],
+  "research_direction": "Pinned leanVM linked-ELF duplicate-copy gate soundness: GOT tail-call entry points.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission and supplies scanX64Func, x64FuncCopies, x64DuplicateCopies and verifyX64Elf in formal/Bridge/Elf/X64/BinaryBridge.lean, with the duplicate-copy contract this theorem shows is violated.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The artifact imports Bridge.Elf.X64.BinaryBridge directly and evaluates the pinned parser, verifier, scanner and duplicate-copy gate on the concrete witness ELF; no upstream definition is transcribed or altered.",
+        "title": "Pinned leanVM x86-64 linked-ELF bridge (BinaryBridge)"
+      }
+    ],
+    "discovery_basis": "Prior-art searches on 2026-12-19 in MuncleUscles/verified-ethereum: scanX64Func, GOTPCREL and 'jmp GOT' returned no pull requests; x64DuplicateCopies returned only #3420 (prefix-filter root cause) and 'tail call' returned #3409 (AArch64). Upstream leanVM is pinned at 1dc254984ed1ec6e8256bced8fe210871df777e2 by the track Policy v7. The defect was found by auditing scanX64Func's reference-extraction match against the documented x64DuplicateCopies contract and confirmed by a concrete kernel-checked witness; the dated searches do not establish exhaustive novelty outside the track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-got-jmp-tail-call.json",
+    "reproduce": "Run pnp check research/submissions/x64-duplicate-copies-got-jmp-tail-call.json for the static bundle check, and the hosted Lean verification after the signed claim; locally the proof was kernel-checked with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at the pinned leanVM commit, depending only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect hunt, witness construction, statement and proof drafted by Muse Spark (Meta AI) as the contributor's agent; novelty search, local Lean verification, assembly and submission by the same agent."
+  },
+  "limitations": "One concrete witness for one unextracted GOT-operand form (jmp *mem). It does not by itself prove the same blindness for every other unextracted form (for example test/push/lea with a gotSlot operand), nor that a deployed pinned wrapper currently tail-calls through the GOT; the committed wrappers use the call form, which scanX64Func does extract. The fix direction is a .jmp (.mem ...) recordGot case in scanX64Func plus a GOT-aware quickOk prefilter in x64FuncCopies, which this submission identifies but does not implement upstream."
+}
