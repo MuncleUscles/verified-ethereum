@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 AVX alignment fault exact: gp_unaligned iff checkAlign and width does not divide address, else exact access span",
+  "claim": "Over pinned kevaundray/kraken@6930e39c Kraken.X64.Semantics (isAligned, MachineData.loadAvx/storeAvx, require_access, Effects.gp_unaligned, Mem.loadInt/storeInt), for every state, address, AVX width w (16/32/64 bytes) and checkAlign flag: (1) isAligned bytes addr = true iff bytes divides addr.toNat, for every bytes; (2) loadAvx raises gp_unaligned addr w.bytes iff checkAlign = true and w.bytes does not divide addr.toNat; (3) storeAvx raises gp_unaligned addr w.bytes under exactly the same condition; (4) when no alignment fault fires, addr + w.bytes does not wrap past 2^64, and Mem.loadInt finds the bytes, loadAvx is exactly a require_read_access over the span [addr, addr + w.bytes) continuing with the loaded value; (5) under the same conditions storeAvx is exactly a require_write_access over that span continuing with the stored memory. So the legacy SSE/AVX aligned forms' #GP fault precedence is exact, with no other hypotheses.",
+  "novelty": "No avx/alignment-fault slug in the 587-slug verified-ethereum ledger (align hits are leanVM stack/partition and witness alignment, disjoint), 0 loadAvx/storeAvx/isAligned/gp_unaligned/AvxWidth hits in the live bricks index (3373 bricks, generated 2026-12-19T07:22Z), and no open or merged PR on loadAvx/storeAvx/isAligned/gp_unaligned/movaps/movdqa (GitHub search 2026-12-19). Neighbouring Kraken PRs are disjoint families: #3452 lane/ofLanes value lanes, #3490 packedBinOp, #3232 merged Mem load/store wrap bound, #3275 merged Layout address entry, #3468 open label sentinel, #3473 open Eventually. Upstream states no theorem about loadAvx/storeAvx/isAligned at all: the fault iff, the divisibility form of isAligned, and the exact non-fault access span are new.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3452 open: Kraken lane/ofLanes exact frontier (GitHub search 2026-12-19)",
+      "relationship": "Only open AVX-adjacent Kraken PR; value-lane readback/shuffle/blend family. This candidate is memory-operand alignment fault and access span, disjoint declarations (loadAvx/storeAvx/isAligned vs lane/ofLanes), no slot collision, but re-dedupe before enabling."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3232 merged: Kraken memory load/store exact frontier, fit bound 2^w sharp; PR #3275 merged: Kraken executable address entry exact (this account)",
+      "relationship": "Merged Kraken neighbours: Mem.loadBytes/storeBytes wrap bound and Layout directivesAt/FromAddress entry. This candidate is the X64 Semantics AVX alignment gate in front of Mem.loadInt, a different declaration family; the no-wrap hypothesis keeps it disjoint from the #3232 wrap frontier."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c Kraken/X64/Semantics.lean: isAligned, MachineData.loadAvx/storeAvx, require_access, AvxOperand.interp, MachineData.setAvx/setAvxLegacy, Instr.interp aligned forms (movaps/movdqa/vmovdqa32 pass checkAlign := true, unaligned forms false)",
+      "relationship": "Upstream defines the alignment gate and its call sites but proves no theorem about them. This candidate proves the exact fault iff in divisibility form and the exact non-fault read/write access span with loaded/stored continuation, which upstream does not state."
+    }
+  ],
+  "research_direction": "Kraken x86-64 AVX/SSE memory operand semantics: alignment #GP fault precedence of MachineData.loadAvx/storeAvx behind aligned instruction forms",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "slug ledger 587 no avx-alignment slug; bricks.json 3373 loadAvx/storeAvx/isAligned/gp_unaligned 0; GitHub Kraken open 23/merged 6 enumerated with AVX alignment symbols 0 open/merged; label (#3468) and Eventually (#3473) families found occupied during scan and avoided Enabled 2026-12-19 after own ve#3275 credited 150 pts (tracker 7862840642); config synced byte-identical to upstream main .open-math, protocol 6789310b, policy 760769f1."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-avx-alignment-fault-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-avx-alignment-fault-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xaF4302ef09eE9C7458A584b584Cd8E4bBD2720bd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected the target after ledger/bricks/GitHub collision checks, wrote the Lean proof against the pinned upstream definitions, verified a core analogue with lean --trust=0, and prepared this submission."
+  },
+  "limitations": "Local machine has no Kraken library and the source carries no import lines (imports are in this JSON), so lean --trust=0 on proofs/ve-reserve4.lean fails locally (unknown AvxWidth/MachineData): the hosted file is NOT locally compiled. The identical proof script passed lean --trust=0 -DwarningAsError=true (Lean 4.36.0, axioms propext/Classical.choice/Quot.sound) on a core-Lean analogue carrying AvxWidth/isAligned/require_access/loadAvx/storeAvx copied in substance from the pinned source (MachineData reduced to dmem, Effects to the four constructors used, Mem.loadInt/storeInt stub-shaped). Hosted Wave 2 Policy v7 check is still required before any claim, in particular unfold of loadAvx/storeAvx/require_access and the Std.Rco span fields. The non-fault span conjuncts assume no address wrap (addr + w.bytes <= 2^64); the wrapping two-span require_access split is not classified here. This is an exact fault-precedence classification, not a defect witness; merit risk is disclosed in merit_risk."
+}
