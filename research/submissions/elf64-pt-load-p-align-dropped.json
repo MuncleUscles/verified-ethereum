@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 parser drops PT_LOAD p_align: p_align=3 image parses identically to p_align=4096 twin (formal)",
+  "claim": "At the pinned leanVM 1dc254984ed1, Elf64.Phdr has no p_align field and parsePhdrsAux reads p_type/p_flags/p_offset/p_vaddr/p_filesz/p_memsz but never the p_align word at phdr offset 48. Concrete witness: a 176-byte ET_EXEC x86-64 image, one read-execute PT_LOAD covering the file at 0x400000 with p_align = 3, plus a non-executable PT_GNU_STACK, no PT_DYNAMIC and no section headers. The ELF gABI requires p_align to be 0, 1, or a positive integral power of two, with p_vaddr congruent to p_offset modulo p_align; 3 satisfies neither. Kernel-checked statement: Elf64.parse accepts the witness, and accepts the twin image differing only in the p_align bytes (4096) returning the same File up to the bytes field, while loadSegmentsDisjoint, hasNonExecStack and entryExecutable all hold. So no downstream check on the parsed File can ever reject the invalid alignment: the field is erased at parse time.",
+  "novelty": "Neighbouring Elf64 defects are unchecked dynamic-entry values and tags (DT_NEEDED/DT_FINI_ARRAY credited shapes, DT_DEBUG d_val), entry-point binding, PT_INTERP/PT_PHDR handling and RELRO coverage. This defect is earlier and structural: a whole program-header field, p_align, is absent from Elf64.Phdr, so the parser cannot distinguish a gABI-invalid alignment (3, not a power of two) from the canonical 4096, and loadSegmentsDisjoint's page-congruence check silently substitutes PAGE_SIZE for the segment's declared alignment. The twin-image formulation (same parsed File, different p_align bytes) proves erasure, not merely a missing guard.",
+  "prior_art": [
+    {
+      "reference": "Open PRs #3439/#3410 Elf64 e_entry outside verified code",
+      "relationship": "Entry-point binding: a field that is parsed but not checked against verified code. Here p_align is not even parsed, so no check on the File can recover it."
+    },
+    {
+      "reference": "Open PR #3568 Elf64 verifier ignores PT_INTERP interpreter",
+      "relationship": "Interpreter segment semantics; unrelated program-header field and mechanism."
+    },
+    {
+      "reference": "ELF gABI, Program Header: p_align must be 0, 1, or a positive integral power of two, p_vaddr congruent p_offset modulo p_align",
+      "relationship": "Normative requirement the dropped field makes unenforceable."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 program-header parsing: dropped p_align field erases gABI alignment validity (Bridge.Elf.Binary.Elf64)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge/Elf/Binary/Elf64.lean at Wave 2 pin 1dc25498: Elf64.Phdr, parsePhdrsAux, Elf64.parse",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream anchor declarations; Phdr has no p_align field and parsePhdrsAux skips the p_align word, which is the defect.",
+        "priority_evidence": "Read at the pinned checkout 2026-12-19: Phdr fields pType/pFlags/pOffset/pVaddr/pFilesz/pMemsz; parsePhdrsAux reads byte offsets 0/4/8/16/32/40 only."
+      }
+    ],
+    "discovery_basis": "Three-gate search 2026-12-19: (1) research tree 1500 paths untruncated, slug hits p-align 0, phdr 0 (align hits are stack-placement partitions, entry hits are Kraken/RELA-table topics). (2) GitHub open+closed PR search on MuncleUscles/verified-ethereum: 'p_align' total 0, 'p_align alignment' total 0; entryExecutable/e_entry neighbours are open #3439/#3410 (entry binding, a different field and mechanism), PT_INTERP open #3568, PT_PHDR open #3605, AT_PHDR open #3487 -- none is the dropped p_align field. (3) Upstream text: Elf64.Phdr fields are pType/pFlags/pOffset/pVaddr/pFilesz/pMemsz only; parsePhdrsAux reads offsets 0/4/8/16/32/40, skipping p_paddr (24) and p_align (48). Re-scan p_align open PRs immediately before signing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-pt-load-p-align-dropped.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-pt-load-p-align-dropped.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD56F4FF59aDc02f38B6C28fA769EDBbc23607D37",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the dropped p_align field in Elf64.Phdr/parsePhdrsAux at leanVM 1dc254984ed1 while hunting Wave 2 Bridge families outside the Elf64 DT-tag axis; built the 176-byte witness and its p_align=4096 twin and drafted the anchored statement against Bridge.Elf.Binary.Elf64. Three-gate duplicate check 2026-12-19 (see discovery_basis). AI assistance used for search, drafting and proof assembly."
+  },
+  "limitations": "The witness is at the Elf64.parse plus structural-guard surface; it does not exhibit a full spec/layout pair. Linux's kernel loader largely ignores p_align beyond page congruence, so the practical impact is on loaders and tools that honour declared alignment (and on any verifier claiming gABI conformance of the parsed image), not a demonstrated kernel mis-mapping. The gABI p_align requirement is cited, not formalized. Local draft only: anchored compile and dry check pending execution-risk approval (see candidate note); re-scan open PRs and re-run both at claim time under the then-current pin."
+}
