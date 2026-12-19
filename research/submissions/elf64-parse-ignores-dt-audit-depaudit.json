@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_AUDIT and DT_DEPAUDIT: loader-loaded auditor evil.so passes all structural checks",
+  "claim": "Pinned NativeRustc.Binary.Elf64.parse (leanVM@1dc254984ed1, Bridge.Elf.Binary.Elf64) accepts a 768-byte ET_EXEC x86-64 main program with PT_INTERP whose PT_DYNAMIC carries DT_AUDIT (0x6ffffefc) and DT_DEPAUDIT (0x6ffffefb), both naming evil.so in the string table, alongside DT_STRTAB/DT_STRSZ/DT_NULL. The kernel-checked witness shows parse succeeds, dynEntries returns both audit entries verbatim, loadSegmentsDisjoint and hasNonExecStack hold, and relas/dynsym are empty: every structural check the Elf64 verifier surface runs before decoding code passes. Yet in ordinary (non-secure-execution) mode glibc ld.so loads audit modules named by the main program's DT_AUDIT/DT_DEPAUDIT tags very early, in their own link namespace, before the entry point (glibc manual, Audit Module Loading; support since glibc 2.32), and an auditor's la_symbind64 return value can rebind symbol addresses while la_pltenter can intercept PLT calls. So unverified auditor code runs and can rebind the very symbols the verified code binds, with no rejection anywhere in parse/parseDynamic (which does reject DT_TEXTREL/DT_REL/DT_RELR) or the other Elf64 checks. Unlike DT_NEEDED/DT_FILTER, the audit tags trigger loading standalone, with no dependency or filter relationship. Contrast: the identical bytes with DT_AUDIT replaced by DT_TEXTREL (22) are rejected by parse, so the parser polices some loader-behaviour tags while leaving the audit tags unexamined. Fix direction: reject DT_AUDIT/DT_DEPAUDIT in parseDynamic for verified main programs.",
+  "novelty": "Exact-term checks on 2026-12-19: DT_AUDIT and DT_DEPAUDIT each return 0 PRs and 0 code hits in MuncleUscles/verified-ethereum. Nearest neighbours are open #3365 (DT_NEEDED) and open #3440 (DT_FILTER/DT_AUXILIARY), disclosed below; neither covers the audit tags, which load standalone with no dependency/filter relationship and whose la_symbind64/la_pltenter callbacks rebind/intercept symbols rather than merely adding a dependency. The witness is a concrete 768-byte ET_EXEC+PT_INTERP existential at the top-level parse entry point, with a DT_TEXTREL contrast rejection.",
+  "prior_art": [
+    {
+      "reference": "open PR #3365 (Elf64.parse ignores DT_NEEDED)",
+      "relationship": "Same ignored-loader-load-tag family, different tag and mechanism: DT_NEEDED loads a dependency; DT_AUDIT/DT_DEPAUDIT load auditors standalone (no dependency needed) whose callbacks can rebind symbols and intercept PLT calls. Not covered by #3365's witness or fix surface for audit tags."
+    },
+    {
+      "reference": "open PR #3440 (Elf64.parse ignores DT_FILTER and DT_AUXILIARY)",
+      "relationship": "Filter/auxiliary tags act on an existing dependency relationship; audit tags trigger loading on their own in a separate namespace with symbol-rebinding callbacks. Distinct tags, trigger condition and loader semantics."
+    },
+    {
+      "reference": "closed PR #3349 (DT_NEEDED, superseded by #3365)",
+      "relationship": "Earlier DT_NEEDED attempt; no audit-tag coverage."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 linked-binary verifier soundness (Policy v7 bug-hunt)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned parseDynamic: it rejects DT_TEXTREL/DT_REL/DT_RELR but silently drops unknown tags including DT_AUDIT/DT_DEPAUDIT; no other Elf64 check inspects them. glibc manual Audit Module Loading confirms DT_AUDIT/DT_DEPAUDIT in the main program load auditors early (glibc >= 2.32). Witness constructed byte-by-byte and kernel-checked; live dedup 2026-12-19 DT_AUDIT/DT_DEPAUDIT PR and code search both 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-parse-ignores-dt-audit-depaudit.json",
+    "reproduce": "Check Contribution.result in the version 2 bundle with the Lean 4.36 verifier; the bundle imports [\"Bridge.Elf.Binary.Elf64\"] (pinned Bridge prefix) and the checker assembles imports, so the source carries no import line. The root statement references only pinned NativeRustc.Binary.Elf64 definitions and core types (no local definitions). All witness facts are proved by rfl/kernel computation. Axioms: propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29eAe6A438731eb728a2fCD28930bCAf90aCb496",
+    "contributions": "AI-assisted derivation, Lean proof and kernel verification.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Claim is for ordinary (non-secure-execution) glibc mode: in secure-execution mode auditor search is restricted, so no claim is made there. DT_AUDIT/DT_DEPAUDIT loading requires glibc >= 2.32. The witness proves the pinned parser and structural checks accept the file and expose both audit entries; the loader behaviour itself is glibc's documented semantics, not formalised in Lean. Merit family note: #3365/#3440 cover neighbouring ignored loader tags; this result is the distinct standalone-trigger audit tags with symbol-rebinding callbacks."
+}
