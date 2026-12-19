@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "namespace Contribution\n\nopen NativeRustc.Binary.X64\n\n/-- The x86-64 linked-ELF decoder at leanVM@1dc254984ed1\n(`Bridge.Elf.Binary.DecodeX64.decodeX64Instr`, the instruction decoder behind\nthe top-level `matchX64Program`) has no `8F /0` pop dispatch: Kraken's `pop`\ntakes a `Dst` (reg-or-mem), and `x64InstrMatches` in the same file matches a\npop against a memory destination via `rmMatches`, but the decoder only ever\nproduces the `0x58..0x5F` register form. The canonical encodings\n`pop qword [rax]` (`8F 00`), `pop qword [rbp]` (`8F 45 00`) and the\nregister spelling `pop rax` (`8F C0`) fall through every dispatch branch to\nthe final unsupported-opcode error, while the sibling `pop rax` (`58`)\ndecodes. A proved Kraken program popping to memory therefore cannot be\nmatched against its own correctly linked bytes. -/\ntheorem leanvm_decodex64_pop_rm_rejection :\n    (decodeX64Instr (ByteArray.mk #[0x58]) 0 0x1000).toOption.isSome = true ∧\n    (decodeX64Instr (ByteArray.mk #[0x8F, 0x00]) 0 0x1000).toOption.isNone = true ∧\n    (decodeX64Instr (ByteArray.mk #[0x8F, 0x45, 0x00]) 0 0x1000).toOption.isNone = true ∧\n    (decodeX64Instr (ByteArray.mk #[0x8F, 0xC0]) 0 0x1000).toOption.isNone = true := by\n  decide\n\nend Contribution\n",
+  "theorem": "Contribution.leanvm_decodex64_pop_rm_rejection",
+  "dependencies": []
+}
