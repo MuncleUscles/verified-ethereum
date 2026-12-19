@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData: unescaped quote in .ascii/.asciz accepted, rodata bytes diverge from GNU as",
+  "claim": "Theorem Contribution.result over pinned leanVM@1dc254984ed1 Ingest.parseData (formal/Bridge/RustcIngest/Core.lean), baseline-only statement. For every line whose tab-replaced space split is [.ascii, \"a\"b\"] it proves parseData yields bytes [97,34,98], and for every line whose split is [.asciz, \"] it yields [0]; those splits hold for the concrete lines .ascii \"a\"b\" and .asciz \" by evaluation. GNU as rejects both: an unescaped quote terminates the string and trailing b\" is junk; a lone quote is unterminated. parseData is applied by ingestScheme to rodata labels the core references, so accepted malformed strings silently become proved-program rodata bytes differing from the assembler, with no diagnostic.",
+  "novelty": "Searched 19 Dec 2026: git grep parseData over research/submissions and research/artifacts on origin/research = 0 hits; no open PR title mentions parseData. Closest neighbour PR #3499 covers unescape octal truncation and rejected GNU escapes, root cause in the escape table inside unescape. This root is distinct: the quote-boundary check in parseData itself (startsWith/endsWith only), accepting interior unescaped quotes before unescape ever runs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+      "relationship": "Pinned definition of parseData and unescape, imported unchanged; object of the theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3499",
+      "relationship": "Open: unescape octal truncation and rejected escapes. Differentiated: escape-table root inside unescape, not the parseData quote-boundary check proved here."
+    }
+  ],
+  "research_direction": "RustcIngest assembly parser correctness: malformed rodata directives must be rejected, not silently ingested.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+        "title": "RustcIngest core parser",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines parseData applied by ingestScheme to rodata.",
+        "priority_evidence": "Pinned Wave 2 leanVM commit in Policy v7 image."
+      }
+    ],
+    "discovery_basis": "Read parseData quote check, verified witness values by native evaluation on a verbatim replica with Lean 4.36.0, novelty grep 0 hits merged and open-PR title scan 19 Dec 2026, differentiated from PR #3499 by reading its body and artifact. First submission failed checker-limit (unsolved-goal stderr over bound); proof rewritten and re-verified on the verbatim replica. Second submission failed checker-limit in the independent kernel (nanoda stack overflow); proof rewritten again 20 Dec 2026: unescape via generic Loop yield/done step lemmas with rfl steps, string helpers from String/Slice list lemmas, no decide +kernel on slice operations, parseData closed by simp only with the helpers then rfl; re-verified clean on the verbatim replica (axioms propext, Classical.choice, Quot.sound only). Third submission failed checker-limit again (nanoda stack overflow, thread_0) despite no decide +kernel on slice operations. Diagnosis 20 Dec 2026: rewriting/simp over the whole unfolded parseData/unescape goal duplicated the goal term in every rewrite motive, giving proof terms of ~149k-209k nodes per theorem (~570k total, measured on the verbatim replica). Fourth version restructures the proof to keep proof terms small: generic loop step lemmas and a generic merge/chunk tail lemma over abstract step functions, cast (▸) rewrites on the small directive-branch goal only, no dsimp/simp over the unfolded parseData goal; measured ~84k proof nodes total, largest theorem ~20k, re-verified clean on the verbatim replica with Lean 4.36.0 (axioms propext, Classical.choice, Quot.sound only). Theorem statement and witnesses unchanged."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-unescaped-quote.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-unescaped-quote.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb4521C184921c298b3b96AAD7331E69A02309cE9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Candidate search, novelty gates, witness verification and Lean proof prepared by the contributor agent (Nina, Muse Spark in Muse) 19 Dec 2026, following the loop-unfold proof pattern of PR #3499."
+  },
+  "limitations": "Parser acceptance only, two concrete witnesses reached through the exact split premise parseData computes (String.replace/splitOn evaluation is not kernel-reducible in Lean 4.36, so the premise is stated, not proved, for the concrete lines). Does not prove downstream verifier unsoundness, that rustc ever emits such lines, or other directive parsing. GNU as behaviour stated from its documented string syntax."
+}
