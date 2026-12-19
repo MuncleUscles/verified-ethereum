@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 File.findSym/findSymAt exact frontier: first defined nonzero-size match wins, bind/type/visibility invisible, duplicates shadowed (formal)",
+  "claim": "At leanVM@1dc25498, the pinned Elf64 .symtab lookups File.findSym and File.findSymAt (Bridge.Elf.Binary.Elf64, the lookups discoverX64ElfLayout uses to locate proved functions by name) are exact first-match scans with a three-field gate and nothing else. Contribution.result proves both directions with no hypotheses: findSym f name = some s iff f.symtab splits as pre ++ s :: post where s is the first entry whose raw nameBytes equal the UTF-8 bytes of name, whose shndx is not SHN_UNDEF, and whose size is positive, and every entry in pre fails at least one of those three tests; findSymAt f vaddr = some s iff the same split holds with s.value = vaddr in place of the name test. So bind and type in info, visibility in other, the decoded name string, and (for findSym) the value are never consulted: an earlier defined nonzero-size entry of any bind or type -- a local, FILE, SECTION or OBJECT symbol carrying the queried name -- shadows every later duplicate, including the real function symbol, and undefined or zero-size entries are skipped rather than terminating the scan.",
+  "novelty": "No credited, open or closed verified-ethereum record states the acceptance law of File.findSym or File.findSymAt: issue/PR searches for findSym and findSymAt return 0, the credited ledger (753 submission slugs on the research branch) has no findsym slug, and bricks has 0 hits for either name. The nearest records are about other symbol surfaces: #3610 (verifyX64Elf codeFns name unbound in .dynsym), #3476 (dynsym name emptied at st_name=DT_STRSZ passing notExportedInDynsym), #3325 (GLOB_DAT symIdx past .dynsym) and the duplicate-copy gates; none characterizes the .symtab first-match scan, its undefined/zero-size skipping, or the invisibility of info/other/value to it. The proof is a symbolic list induction over the symbol table, not a concrete-byte witness, so kernel checking is a small induction term rather than evaluation of Elf64.parse on a byte string.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum open PR #3610 verifyX64Elf codeFns name unbound: .dynsym exports f at 0x310, verified ret at 0x300",
+      "relationship": "The .dynsym export surface and layout name binding. It does not state the .symtab findSym/findSymAt first-match law proved here."
+    },
+    {
+      "reference": "verified-ethereum open PR #3476 Elf64.parse empties a dynsym name at st_name=DT_STRSZ: hidden export passes notExportedInDynsym",
+      "relationship": "Dynamic-symbol name decoding in parseDynamic. This result is about the section-header .symtab lookups findSym/findSymAt and which fields they consult."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean File.findSym, File.findSymAt, Sym",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Bridge.Elf.Binary.Elf64 (policy prefix Bridge). The result characterizes them exactly; it does not modify or re-transcribe them."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean discoverX64ElfLayout",
+      "relationship": "The supported caller: discovery locates each proved function via findSym (\"__leanvm_proved_\" ++ name) <|> findSym name, so the first-match shadowing and bind/type invisibility proved here are exactly what that entry inherits."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 symbol-table lookup completeness: exact first-match frontier of File.findSym/File.findSymAt",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Four-gate dedup fresh 2026-12-19: credited ledger (research-branch tree, 753 submission slugs) has no findsym/findSymAt slug; bricks-audit.json has 0 hits for findSym/findSymAt; GitHub issue/PR search on MuncleUscles/verified-ethereum: findSym 0, findSymAt 0 (nearest symbol records #3610 codeFns name unbound, #3476 dynsym name truncation, #3325 GLOB_DAT symIdx, distinguished in prior_art); code search findSym/findSymAt 0 in verified-ethereum. Anchor module Bridge.Elf.Binary.Elf64 verified present at policy pin leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 (formal/Bridge/Elf/Binary/Elf64.lean, no imports of its own) and in the policy libraries prefix Bridge; the local stub is that pin file verbatim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-findsym-first-match-exact-frontier.json",
+    "reproduce": "Run pnp check on the submission (import Bridge.Elf.Binary.Elf64 is in the artifact imports array; the source has zero import lines). Locally verified in verifier assembly form (import Init + import Bridge.Elf.Binary.Elf64 + namespace B_test + source) with Lean 4.36.0 --trust=0, exit 0 in about 3 s against the pin Elf64.lean compiled verbatim; #print axioms Contribution.result is exactly [propext, Classical.choice, Quot.sound]; no sorry/native_decide/bv_decide, no decide on concrete bytes, and no rw/unfold/simp on upstream definitions (the two lookup equations are bundle-local rfl lemmas, then a symbolic induction on the symbol list). Triviality self-test: the root conjunction is not closed by simp, decide, omega, rfl, simp_all or simp [File.findSym, File.findSymAt] (all exit 1), triviality 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x36A13A134494ed64476BD5AbCe91298a098914E8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Elf64 symbol surfaces after the VE #3440 kernel-timeout invalidation: chose a symbolic exact-frontier target whose proof is a list induction instead of concrete-byte evaluation. Found File.findSym/File.findSymAt uncharacterized in every credited/open/closed record, restated their predicates as bundle-local definitions with rfl equation lemmas, and proved the two-sided first-match characterization (split form, three-field gate, earlier-entry failure) for both lookups."
+  },
+  "limitations": "The theorem characterizes the pinned Lean lookups over an abstract File.symtab exactly; it does not prove that a parsed file's symtab is well-formed, that discoverX64ElfLayout's subsequent verifyX64Elf byte checks pass or fail for a shadowed name, or anything about .dynsym export checks (notExportedInDynsym), which consult a different table. Bind/type/visibility invisibility is stated for the lookup itself; whether a given linker emits such shadowing entries is outside the formal statement."
+}
