@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_INIT_ARRAY: loader-called initializer at 0x400118 passes all structural checks (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse never inspects the ELF gABI dynamic tags DT_INIT_ARRAY (25) or DT_INIT_ARRAYSZ (27), although the dynamic loader calls every function pointer in the DT_INIT_ARRAY table after relocation and before the entry point. Witness: a 288-byte ET_DYN x86-64 image with one read-execute PT_LOAD, a PT_DYNAMIC holding exactly DT_INIT_ARRAY = 0x400118 (backed by the PT_LOAD, holding pointer 0x400040), DT_INIT_ARRAYSZ = 8 and DT_NULL, and a non-executable PT_GNU_STACK. parse accepts it, dynEntries returns [(25, 0x400118), (27, 8)], loadSegmentsDisjoint and hasNonExecStack both hold, and the parsed file has no relocations or dynamic symbols: every structural check the linked-binary verifier runs before decoding code passes, yet the loader will call the unverified initializer pointer at 0x400118 before any verified code runs. The contrast witness replaces tag 25 by DT_TEXTREL (22) with all other bytes identical and parse rejects it, so the parser polices some loader-behaviour tags while leaving the initializer array unexamined.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser drops DT_INIT_ARRAY/DT_INIT_ARRAYSZ: anonymous all-states search of verified-ethereum returns zero for DT_INIT_ARRAY, DT_INIT, init_array, DT_NEEDED, verifyX64ElfBytes and initializer array ELF, and the only Elf64.parse PR is the disjoint extended e_shnum numbering defect. Not a seed exemplar, binding-gap or helper characterization: a concrete malformed-for-verification input at the supported Elf64.parse entry point, with the DT_TEXTREL contrast isolating the missing check.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parseDynamic and File.dynEntries: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parseDynamic rejects DT_TEXTREL, DT_REL and DT_RELR but has no case for DT_INIT_ARRAY (25) or DT_INIT_ARRAYSZ (27), so initializer entries fall through the tag loop unexamined and dynEntries returns them verbatim."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint and hasNonExecStack before decoding code sections; none of these checks, nor resolveGotSlot or noRelasInRange, inspects DT_INIT_ARRAY, so the witness passes the structural stage carrying a loader-executed initializer."
+    },
+    {
+      "reference": "ELF gABI, Dynamic Section: https://gabi.xinuos.com/elf/05-dynamic.html",
+      "relationship": "Normative clause: DT_INIT_ARRAY holds the address of the array of initialization function pointers and DT_INIT_ARRAYSZ its size in bytes; the dynamic loader calls these functions after relocation, before the entry point."
+    }
+  ],
+  "research_direction": "Elf64.parse DT_INIT_ARRAY initializer-array omission at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "https://gabi.xinuos.com/elf/05-dynamic.html"
+    ],
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic tag loop, dynEntries, loadSegmentsDisjoint, hasNonExecStack) and its caller verifyX64ElfBytes; grep shows no DT_INIT/DT_INIT_ARRAY/DT_NEEDED handling in either file. Anonymous collision search over open+closed+merged verified-ethereum PRs for DT_INIT_ARRAY/DT_INIT/init_array/DT_NEEDED/verifyX64ElfBytes returned zero, Elf64.parse only the disjoint extended-numbering PR. Built the 288-byte ET_DYN witness and the DT_TEXTREL contrast byte-for-byte, kernel-checked parse acceptance, dynEntries, disjointness and stack checks locally on Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-parse-ignores-dt-init-array.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-parse-ignores-dt-init-array.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2161258CDde4065182C83A6e792b6e5841cCB7B5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the DT_INIT_ARRAY omission in the pinned Elf64 parser, constructed the 280-byte ET_DYN witness and DT_TEXTREL contrast, and proved acceptance by kernel reduction with Muse assistance."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, dynEntries, loadSegmentsDisjoint, hasNonExecStack) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair for verifyX64ElfBytes. The initializer array at 0x400118 is backed by the read-execute PT_LOAD and holds the pointer 0x400040, inside the same segment, so the loader call target is file-backed; whether that target is verified code is exactly what no pinned check establishes. DT_INIT (12) and DT_FINI_ARRAY are likewise uninspected by the same tag loop but are not separately witnessed here."
+}
