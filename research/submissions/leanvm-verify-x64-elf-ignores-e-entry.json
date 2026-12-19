@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf ignores e_entry: ET_EXEC entry at 0x400110 exits 42 outside verified code (formal)",
+  "claim": "At leanVM@1dc254984ed1, verifyX64Elf is documented as the complete pure validator for a linked x86-64 ELF binary against a spec and layout, and checkLinkedElfX64 discovers a layout and then certifies it with verifyX64Elf. Neither inspects the ELF entry point e_entry. The theorem gives a 288-byte static ET_EXEC x86-64 image with one read-execute PT_LOAD at 0x400000, a non-executable PT_GNU_STACK, no section headers, no PT_DYNAMIC, no relocations and no dynamic symbols. Its only verified function f is a single ret byte at 0x400100, with layout codeAddrs [0x400100] and instrSizes [[1]]. The entry point e_entry is 0x400110, outside the verified range [0x400100, 0x400101), inside the executable segment so entryExecutable holds, and the bytes there are mov edi, 42; mov eax, 60; syscall. parse accepts the image, loadSegmentsDisjoint and hasNonExecStack hold, verifyX64Elf accepts, and checkLinkedElfX64 with f located by an address hint accepts with the same layout. A contrast image identical except that e_entry points at 0x400100 is also accepted by verifyX64Elf, so acceptance is invariant under the entry point. For ET_EXEC the kernel transfers control to e_entry, so the first instruction that runs is unverified code that no clause of the validator ties to the verified functions.",
+  "novelty": "Novelty search on 2026-12-19: 0 hits for e_entry and entryExecutable in open MuncleUscles/verified-ethereum PR titles (600 open PRs listed), 0 files in the research branch submissions and artifacts mentioning ehdr.eEntry or entryExecutable, and 0 open leanEthereum/leanVM PRs or issues for e_entry or entryExecutable. Nearby open work covers other loader surfaces: DT_INIT_ARRAY, DT_NEEDED, PT_INTERP, unaligned GOT slots and writable relocation tables. None covers the kernel entry point of a static ET_EXEC image or the invariance of verifyX64Elf under changing only the e_entry field, which is the defect proved here with a concrete 288-byte witness and a one-field contrast image.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L190",
+      "relationship": "Pinned verifyX64ElfBytes and verifyX64Elf: the complete validator whose checks cover machine, disjoint PT_LOAD segments, stack, hidden symbols, code and rodata ranges and GOT slots, with no e_entry clause. The artifact imports this module and proves acceptance of the witness."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L461-L467",
+      "relationship": "Pinned checkLinkedElfX64: discovers a layout from the binary and certifies it with verifyX64Elf. The theorem also proves this entry point accepts the witness with f located by an address hint."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L268-L295",
+      "relationship": "Pinned parseEhdr reads e_entry at offset 24 into Ehdr.eEntry. The witness sets that field to 0x400110 and the contrast image sets it to 0x400100, with all other bytes identical."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L818-L824",
+      "relationship": "Pinned File.entryExecutable tests whether e_entry lies on an executable PT_LOAD page. It holds for the witness entry point, yet verifyX64Elf never calls it to tie e_entry to verified code."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 Bridge bug-hunting: linked ELF validator entry-point reachability",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L190",
+        "title": "verifyX64ElfBytes and verifyX64Elf",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned complete linked-ELF validator imported by the artifact; its check list has no e_entry clause.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L268-L295",
+        "title": "parseEhdr and Ehdr.eEntry",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned ELF header parser reading e_entry at offset 24; the witness and contrast differ only in that field.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.Elf.X64.BinaryBridge and Bridge.Elf.Binary.Elf64 sources at leanVM@1dc254984ed1, including verifyX64ElfBytes, verifyX64Elf, checkLinkedElfX64, parse, parseDynamic, loadSegmentsDisjoint, hasNonExecStack and entryExecutable. Searched open verified-ethereum PR titles, research branch submissions and artifacts, and open leanVM PRs and issues for e_entry and entryExecutable with zero hits. Built the 288-byte ET_EXEC witness byte by byte, confirmed with readelf that the entry point is 0x400110 with one R E PT_LOAD and a RW GNU_STACK, and ran the image on Linux x86-64 where it exited with status 42 from the unverified entry sequence. The contrast image changes only the e_entry field."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-x64-elf-ignores-e-entry.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-verify-x64-elf-ignores-e-entry.json --lean against leanVM@1dc254984ed1 (import Bridge.Elf.X64.BinaryBridge). The witness bytes are visible in the artifact source; writing them to a file and running it on Linux x86-64 exits 42."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the e_entry omission in the pinned verifyX64Elf and checkLinkedElfX64, constructed the 288-byte ET_EXEC witness and the one-field contrast image, checked novelty against open PRs, merged submissions and leanVM issues, and drafted the existential kernel-reduction proof with Muse Spark (Meta AI) assistance in the Muse harness."
+  },
+  "limitations": "The theorem proves acceptance of one concrete witness and invariance under the e_entry field for that witness; it does not prove a general characterization of all entry points verifyX64Elf accepts, and it does not model the Linux kernel loader in Lean. The exit(42) behaviour was confirmed by running the witness bytes on Linux x86-64 outside Lean. The claim is about a static ET_EXEC image, where the kernel starts at e_entry; for a shared library the entry point is not called by the loader, so the same omission is not by itself a defect there. A fix would tie e_entry to a verified code range for executable images, or document that callers must check it."
+}
