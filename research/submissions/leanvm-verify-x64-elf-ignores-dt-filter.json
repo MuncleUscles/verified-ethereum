@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf ignores DT_FILTER: hidden f resolved from filtee accepted (formal)",
+  "claim": "At leanVM@1dc254984ed1 the complete linked-ELF validator verifyX64Elf and the discovering entry point checkLinkedElfX64 never inspect the DT_FILTER dynamic entry: Elf64 defines no DT_FILTER constant and parseDynamic neither records nor rejects tag 0x7FFFFFFF. The artifact proves acceptance of a 1024-byte ET_DYN x86-64 shared object whose only verified function f is a ret at 0x200, whose e_entry is 0x200, and whose hiddenSyms clause requires f to stay unexported. Its dynamic symbol table holds only the null symbol, so notExportedInDynsym holds, yet PT_DYNAMIC contains DT_FILTER naming ./filtee.so. parse accepts the image, loadSegmentsDisjoint and hasNonExecStack hold, there are no relocations, and both verifyX64Elf and checkLinkedElfX64 with an f address hint accept. The contrast image differs only in that one tag, DT_USED instead of DT_FILTER, and is also accepted, so acceptance is invariant under the filter tag. The ELF gABI defines DT_FILTER as a filter library: the dynamic loader loads the named filtee object and resolves symbols for the filter object from the filtee. On glibc, dlopen of the witness followed by dlsym for f returns the filtee definition of f, unverified code, while the DT_USED contrast leaves f undefined.",
+  "novelty": "Novelty rechecked on 2026-12-20: verified-ethereum code search for DT_FILTER returned 0 hits on the research branch and no merged research submission carries a filter slug; leanVM issue and PR search for DT_FILTER returned 0 hits. Two later records touch the same tag at a weaker surface and are distinguished here. Closed PR #3440 (Elf64.parse ignores DT_FILTER and DT_AUXILIARY) stopped at the isolated Lean and bundle check before merit review, so it credited nothing. Open PR #3799 proves only that Elf64.parse accepts a 377-byte image naming DT_AUDIT, DT_DEPAUDIT, DT_AUXILIARY and DT_FILTER libraries, with structural predicates true; it does not run the complete linked-ELF validator. This submission instead proves acceptance by verifyX64Elf and by the discovering entry point checkLinkedElfX64 for a spec whose hiddenSyms clause requires f to stay unexported, with a DT_USED contrast image showing acceptance is invariant under the filter tag, and demonstrates that glibc symbol resolution for the hidden f is redirected to the filtee definition. Closest other work concerns DT_NEEDED, DT_INIT and DT_INIT_ARRAY loading or calling other code at load time, and e_entry and PT_PHDR header fields; none checks DT_FILTER symbol resolution against the hiddenSyms clause of the complete validator.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L196",
+      "relationship": "Pinned complete linked-ELF validator imported by the artifact. Its check list covers machine, disjoint PT_LOAD segments, non-executable stack, hidden symbols, code, rodata and GOT slots, but contains no DT_FILTER clause, which is the omission proved here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L69-L91",
+      "relationship": "Pinned parser dynamic tag constants. DT_TEXTREL, DT_REL, DT_RELR, DT_FLAGS and DT_FLAGS_1 are defined, but there is no DT_FILTER constant anywhere in Elf64, so no later check can reference the filter entry by name."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L465-L560",
+      "relationship": "Pinned parseDynamic. It rejects DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR and non-RELA DT_PLTREL, and records symbol, string, hash and relocation tables, but a DT_FILTER entry falls through unrecorded and unrejected."
+    },
+    {
+      "reference": "https://gabi.xinuos.com/elf/09-dynamic.html#dynamic-section",
+      "relationship": "Normative gABI dynamic section table. DT_FILTER holds the string table offset of a shared object name; the dynamic linker processes the filter object symbol table as if the symbols were in the filtee, so name resolution for the verified object is redirected outside the verified bytes."
+    },
+    {
+      "reference": "https://man7.org/linux/man-pages/man8/ld.so.8.html",
+      "relationship": "glibc ld.so behavior for filter objects. A DT_FILTER entry makes the loader load the filtee and use it for symbol lookup for the filter object, which is the runtime divergence demonstrated with dlopen and dlsym on the witness."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 Bridge bug-hunting: linked ELF validator dynamic entry and symbol resolution conformance",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L196",
+        "title": "verifyX64ElfBytes and verifyX64Elf",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned complete linked-ELF validator imported by the artifact; its check list has no DT_FILTER clause.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L69-L91",
+        "title": "Elf64 dynamic tag constants",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned parser defines the dynamic tags it acts on, but no DT_FILTER constant.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L465-L560",
+        "title": "Elf64.parseDynamic",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned dynamic parser rejects several dangerous tags but lets DT_FILTER fall through unrecorded.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.Elf.X64.BinaryBridge and Bridge.Elf.Binary.Elf64 sources at leanVM@1dc254984ed1, including verifyX64ElfBytes, verifyX64Elf, checkLinkedElfX64, parse and parseDynamic, and confirmed no DT_FILTER constant or tag check exists. Searched verified-ethereum code, open PRs and research submissions, and leanVM issues and PRs read-only for DT_FILTER with zero hits. Built the 1024-byte ET_DYN witness byte by byte, confirmed with readelf that DT_FILTER names ./filtee.so, loaded it with dlopen on glibc, and observed dlsym for f return and call the filtee definition returning 42; the DT_USED contrast leaves f undefined. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge and Kraken source chain."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-x64-elf-ignores-dt-filter.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-verify-x64-elf-ignores-dt-filter.json --lean against leanVM@1dc254984ed1 (import Bridge.Elf.X64.BinaryBridge). The witness bytes are visible in the artifact source; writing them to a .so file next to a filtee.so exporting f, dlopen it and calling dlsym for f returns the filtee definition, while the DT_USED contrast image leaves f undefined."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Located the DT_FILTER omission in the pinned verifyX64Elf, checkLinkedElfX64 and parseDynamic, constructed the 1024-byte ET_DYN witness and the DT_USED contrast image, verified the loader divergence with readelf, dlopen and dlsym against a filtee exporting f, checked novelty against open PRs, merged submissions and leanVM issues, and drafted the existential kernel-reduction proof with Muse Spark (Meta AI) assistance in the Muse harness."
+  },
+  "limitations": "The theorem proves validator acceptance and DT_FILTER invariance for one concrete ET_DYN witness; the loader divergence is demonstrated on glibc and stated from the gABI filter semantics, not proved inside Lean. DT_AUXILIARY redirects symbol lookup in a similar way and is the same root omission of uninterpreted symbol-resolution tags; it is not separately claimed. The pinned Docker Lean check was not run locally because Docker is unavailable in this environment; the artifact was compiled locally with Lean 4.36.0 against the pinned Bridge and Kraken source chain and pnp check was run in static mode."
+}
