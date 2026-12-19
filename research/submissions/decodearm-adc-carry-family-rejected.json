@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeArm rejects whole AArch64 ADC/ADCS/SBC/SBCS carry family: matchArmProgram cannot certify carry-chain programs",
+  "claim": "At pinned leanVM 1dc254984ed1 / Kraken 6930e39c, the AArch64 decoder NativeRustc.Binary.Arm.decodeArmWord rejects every carry-arithmetic encoding: adc x0,x1,x2 (0x9A020020), adcs x0,x1,x2 (0xBA020020), sbc x0,x1,x2 (0xDA020020) and sbcs x0,x1,x2 (0xFA020020) all return Except.error, and the top-level matcher matchArmProgram rejects the correctly linked little-endian ADC byte slice [0x20,0x00,0x02,0x9A] at 0x400000 against the proved Kraken program containing exactly that ADC instruction. This contradicts the decoder header coverage claim (every scalar integer instruction used across sphincs_verify, keccak_f, memcpy and friends) and the Kraken stack itself: Operation.ADC/ADCS/SBC/SBCS exist in Kraken.AArch64.Syntax with full semantics, so a proved program using a carry chain (the standard u128/multiword add-subtract lowering) can never be matched to its linked bytes. Root cause: the Data-Processing-register dispatch has no arm for bits[28:21]=11010000 (bit28=1, bits[24:21]=0000), so the whole family falls through to unsupported-instruction error. Arm ARM DDI0487 C6.2.2 defines ADC encoding sf|op|S|11010000|Rm|000000|Rn|Rd, with op/S selecting ADC/ADCS/SBC/SBCS.",
+  "novelty": "New root defect: decoder completeness hole for the entire carry-arithmetic family, not a matcher asymmetry or encoding alias. Dedup 2026-12-19: GitHub search in verified-ethereum for ADC+DecodeArm, SBCS, DecodeArm+carry and adcs all return 0 hits. Neighbours are distinct roots: #3421 :lo12: matcher asymmetry (closed), #3614 SETcc register field, #3663 sign-extending loads, #3261 AArch64 unaligned. No prior entry covers bits[28:21]=11010000 falling through the DP-register dispatch.",
+  "prior_art": [
+    {
+      "reference": "Arm ARM DDI0487 C6.2.2 ADC (encoding sf|op|S|11010000|Rm|000000|Rn|Rd)",
+      "relationship": "normative encoding for the rejected family"
+    },
+    {
+      "reference": "Kraken.AArch64.Syntax Operation.ADC/ADCS/SBC/SBCS at Kraken 6930e39c",
+      "relationship": "AST and semantics implement the family the decoder rejects"
+    },
+    {
+      "reference": "PR #3421 DecodeArm :lo12: matcher asymmetry (closed)",
+      "relationship": "different root: symbolic-immediate matching, not carry-family decode"
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM/Kraken bug-hunting: decoder completeness at top-level matchArmProgram entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM DecodeArm AArch64 decoder at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module; decodeArmWord and matchArmProgram are the anchored top-level declarations, the missing DP-register dispatch arm for bits[28:21]=11010000 is the defect site.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in verified-ethereum open-policy.json."
+      },
+      {
+        "reference": "https://support.arm.com/documentation/ddi0487/md/-Part-C-The-AArch64-Instruction-Set/-Chapter-C6-A64-Base-Instruction-Descriptions/-C6-2-Alphabetical-list-of-A64-base-instructions/-C6-2-2-ADC",
+        "title": "Arm ARM DDI0487 C6.2.2 ADC",
+        "authors": [
+          "Arm"
+        ],
+        "relationship": "Normative encoding sf|op|S|11010000|Rm|000000|Rn|Rd for ADC/ADCS/SBC/SBCS.",
+        "priority_evidence": "Official Arm architecture reference manual."
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19 (ADC+DecodeArm/SBCS/DecodeArm+carry/adcs search in verified-ethereum: 0 hits). Read pinned DecodeArm dispatch against Kraken AArch64 Syntax Operation.ADC/ADCS/SBC/SBCS. Local assembly compile: pinned Syntax+Elf64+DecodeArm true files plus source, Lean 4.36.0 --trust=0 exit 0."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/decodearm-adc-carry-family-rejected.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON with --lean; locally source appended to pinned Kraken AArch64 Syntax + Elf64 + DecodeArm true files compiles lean --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the DecodeArm carry-family dispatch hole, built the four-encoding plus matchArmProgram witness, kernel-checked against pinned true files Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the four decodeArmWord errors and the matchArmProgram rejection of the linked ADC slice. That compilers emit ADC/SBC for carry chains and that Arm ARM defines these encodings is documented external fact stated in the claim, not formalized."
+}
