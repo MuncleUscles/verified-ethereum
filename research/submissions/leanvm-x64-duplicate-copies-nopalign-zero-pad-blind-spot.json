@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "x64DuplicateCopies misses a second copy whose nopalign loop alignment pads zero bytes at its placement",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcX64.BinaryBridge.x64DuplicateCopies documents that it returns the functions of which the ELF holds more than one copy, counting strict copies at every byte offset of every executable segment: bytes that decode to the instructions of the function. For a proved program containing a loop-alignment directive (.nopalign 16, as rustc ingestion retains for .p2align inside a function), scanX64Func throws whenever the alignment pads zero bytes at the copy's placement (padLen == 0), so x64FuncCopies silently drops such a copy. Contribution.result gives a concrete 256-byte static ET_EXEC x86-64 ELF64 witness: Elf64.parse succeeds, loadSegmentsDisjoint, hasNonExecStack and entryExecutable hold, verifyX64Elf accepts the binary for the empty spec, and the program push rbp; nopalign 16; ret sits canonically at the 16-aligned entry 0x4000B0 as 55, fifteen NOPs, C3 (x64ProgramAt certifies it), with a second copy at 0x4000CF where push rbp lands the program counter exactly on the alignment boundary, so the copy is just 55 C3. scanX64Func at the second copy fails, x64FuncCopies returns only [0x4000B0], and x64DuplicateCopies returns [] although the binary holds two copies of the entry point, the second checked against nothing.",
+  "novelty": "The new step is the zero-pad alignment blind spot: a duplicate copy whose placement phase makes a retained .p2align/nopalign directive pad zero bytes is dropped by scanX64Func's padLen == 0 rejection, even though the same program at a different phase is found and certified. This is distinct from #3500 (copy in the loader-mapped page prefix before p_vaddr, outside the scanned segment range), #3420 (alternative FF /6 encoding filtered by the literal x64QuickPrefix bytes), and #3634 (GOT-reference prologue blinded by the quickOk lookupGot := none prefilter); here the copy is inside the segment, canonically encoded, and rejected by the alignment scan itself. No credited record, bricks entry, or open/merged verified-ethereum PR mentions nopalign duplicate copies (searched nopalign, x64DuplicateCopies align on 2026-12-19).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3500",
+      "relationship": "x64DuplicateCopies misses a second copy in the loader-mapped page prefix before p_vaddr. There the copy lies outside the segment's file range; here both copies lie inside the executable segment and the second is dropped by scanX64Func's zero-pad nopalign rejection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3420",
+      "relationship": "FF /6-encoded second copy of push rbp; push r15; ret filtered by the literal-byte x64QuickPrefix. Here the encoding is canonical and passes the prefix filter; the alignment directive's zero pad is the root cause."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "x64FuncCopies quickOk prefilter passes lookupGot := none, blinding it to GOT-reference prologues. Different prefilter mechanism; this program has no GOT reference and reaches scanX64Func, which throws on padLen == 0."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 duplicate-copy gate (x64DuplicateCopies) against zero-pad loop-alignment placements",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Bridge/Elf/X64/BinaryBridge.lean at leanVM@1dc25498",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2, Wave 2 verified-ethereum baseline with Kraken@6930e39c."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Bridge/Elf/Binary/DecodeX64.lean at leanVM@1dc25498",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2, Wave 2 verified-ethereum baseline with Kraken@6930e39c."
+      }
+    ],
+    "discovery_basis": "Read Bridge/Elf/X64/BinaryBridge.lean and DecodeX64.lean at the Wave 2 pin; traced how scanX64Func and matchX64Program treat .nopalign (padLen == 0 throws) versus x64FuncCopies' documented every-byte-offset copy counting, and noted rustc ingestion retains in-function .p2align loop alignment as nopalign when it pads. Searched credited verified-ethereum submissions (543 slugs), the Wave 2 bricks index, and GitHub open/merged PRs for nopalign and x64DuplicateCopies alignment on 2026-12-19; nearest neighbours are #3500, #3420 and #3634, all different mechanisms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Witness construction, dedup searches and Lean proof produced by the owner's Muse agent; the defect is in the pinned upstream baseline, not in contributed code.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Single concrete witness at the pinned baseline: one static ET_EXEC, one three-directive program (push rbp; nopalign 16; ret), two placements differing only in alignment phase. It proves the duplicate-copy gate misses the zero-pad placement; it does not characterize other alignments, nopalign at a program's first directive, or matchX64Program's identical padLen == 0 rejection during verification of a primary copy. The impact is a false absence from the duplicate-copy accident gate, not a soundness break of verifyX64Elf on the checked copy.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-duplicate-copies-nopalign-zero-pad-blind-spot.json",
+    "reproduce": "With Lean 4.36.0 and the Wave 2 baseline (leanVM@1dc25498 Bridge + Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result closes on the concrete witness and depends only on propext, Classical.choice, Quot.sound."
+  }
+}
