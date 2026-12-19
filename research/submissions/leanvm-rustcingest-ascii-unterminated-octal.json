@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest unescape: octal escapes truncate mod 256, GNU \\x and \\a rejected",
+  "claim": "Over pinned leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 (formal/Bridge/RustcIngest/Core.lean), Contribution.result proves baseline-only over Ingest.unescape, documented as the bytes of a GNU assembler string literal and applied by Ingest.parseData to every .ascii/.asciz rodata directive (parseData is applied by ingestScheme to every rodata label the core references, so these bytes are the proved program's rodata): unescape \"\\400\" = .ok #[0] and unescape \"\\401\" = unescape \"\\001\", i.e. up to three octal digits accumulate with no range check and truncate mod 256 via toUInt8, so distinct assembler strings collide silently; and the GNU-as escapes \\x41 and \\a are rejected as unknown. No self definitions, match or if-let in the statement; while loops unfolded via Lean.Loop.forIn_eq_of_monadTail.",
+  "novelty": "Checked 2026-12-19: GitHub PR search on MuncleUscles/verified-ethereum for parseData and unescape returned [] in any state, and code search for both returned 0 hits; the only RustcIngest PR is #3461 (parseZeroAligns duplicate overwrite, a different function and root defect). Grep of the 696 research submission slugs for rustcingest/unescape/parsedata/ascii found none before this slug. Upstream Core.lean documents unescape as the bytes of a GNU assembler string literal but states no acceptance frontier: nothing upstream or credited records that octal escapes above 255 truncate silently with a non-injective fiber (\\401 = \\001), or that \\x/\\a are rejected. This record closes exactly that frontier with concrete witnesses on the ingestScheme rodata path.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+      "relationship": "Pinned source defining Ingest.unescape, Ingest.parseData, Ingest.Datum and ingestScheme, which applies parseData to every referenced rodata label; used unchanged, classified here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3461",
+      "relationship": "Nearest neighbour: parseZeroAligns duplicate-symbol overwrite in the same module. Different function, different root defect (HashMap insert vs string-literal acceptance); disclosed to show non-duplication."
+    }
+  ],
+  "research_direction": "Wave 2 leanVM bug-hunt: RustcIngest assembly-ingest parser correctness (Bridge.RustcIngest.Core)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+        "title": "RustcIngest Core.lean at pinned leanVM 1dc254984ed1",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned upstream definitions of unescape/parseData/Datum/ingestScheme whose acceptance frontier is proved here.",
+        "priority_evidence": "Pinned at leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in the Wave 2 verified-ethereum policy; read directly from that blob on 2026-12-19."
+      }
+    ],
+    "discovery_basis": "Prior-art search 2026-12-19: gh search prs --repo MuncleUscles/verified-ethereum parseData = [], unescape = [], RustcIngest = [#3461 parseZeroAligns, #2322 unrelated]; gh search code parseData/unescape in that repo = 0 hits; slug grep over research/submissions (696 files) for rustcingest/unescape/parsedata/ascii = none. Witnesses read directly from the pinned Core.lean source (unescape octal loop pushes v.toUInt8 with no v<256 check; parseData .ascii branch checks startsWith/endsWith quote then strips one char each end; merge/chunk drops empty bytes). Theorem and proof authored for this submission; no credited dependency used."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-ascii-unterminated-octal.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-ascii-unterminated-octal.json --lean with the pinned verified-ethereum Policy v7 image; imports are Bridge.RustcIngest.Core and Mathlib.Tactic."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2C1cb2251D4c235E69BB250380532D45D352A3cD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Bug identification in Ingest.parseData/unescape acceptance frontier, concrete witness design, novelty search, Lean proof and submission record. Agent attribution: muse-spark-1.3 via muse harness."
+  },
+  "limitations": "Concrete-witness frontier of Ingest.unescape, not a full characterization on all inputs, and not a proved statement about Ingest.parseData's quote check (its String.replace tab normalization has no usable equation lemmas in the pinned stack, so the .ascii wrapper is cited as reachability context only). GNU as itself truncates octal escapes above 255 with a warning, so the octal part shows ingest silently matching that truncation with no diagnostic and a colliding fiber; the \\x/\\a part is a completeness gap against GNU as. rustc emits only a subset of escapes, so no miscompilation of valid rustc output is claimed; the fix direction (range-check octal, support \\x/\\a) is identified but not implemented here."
+}
