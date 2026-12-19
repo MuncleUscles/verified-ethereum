@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "namespace Contribution\n\nopen NativeRustc.Binary.X64\n\n/-- The x86-64 linked-ELF decoder at leanVM@1dc254984ed1\n(`Bridge.Elf.Binary.DecodeX64.decodeX64Instr`, the instruction decoder behind\nthe top-level `matchX64Program`) has no moffs dispatch: Kraken's `mov`\nbetween the accumulator and an absolute-address memory operand is the same\nmodelled `mov` with a base-less `AddrExpr` that the SIB disp32 form already\nproduces, but the dedicated moffs encodings `mov rax, [0x2000]`\n(`48 A1 00 20 00 00 00 00 00 00`), `mov [0x2000], rax`\n(`48 A3 00 20 00 00 00 00 00 00`) and `mov al, [0x2000]`\n(`A0 00 20 00 00 00 00 00 00`) fall through every dispatch branch to the\nfinal unsupported-opcode error, while the sibling SIB absolute form\n`mov rax, [0x2000]` (`48 8B 04 25 00 20 00 00`) decodes. A proved Kraken\nprogram whose linked bytes use the moffs spelling therefore cannot be\nmatched against its own correctly linked bytes. -/\ntheorem leanvm_decodex64_mov_moffs_rejection :\n    (decodeX64Instr (ByteArray.mk #[0x48, 0x8B, 0x04, 0x25, 0x00, 0x20, 0x00, 0x00]) 0 0x1000).toOption.isSome = true ∧\n    (decodeX64Instr (ByteArray.mk #[0x48, 0xA1, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) 0 0x1000).toOption.isNone = true ∧\n    (decodeX64Instr (ByteArray.mk #[0x48, 0xA3, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) 0 0x1000).toOption.isNone = true ∧\n    (decodeX64Instr (ByteArray.mk #[0xA0, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) 0 0x1000).toOption.isNone = true := by\n  decide\n\nend Contribution\n",
+  "theorem": "Contribution.leanvm_decodex64_mov_moffs_rejection",
+  "dependencies": []
+}
