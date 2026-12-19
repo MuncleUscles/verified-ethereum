@@ -1,0 +1,40 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: limitation/bug hunt over pinned leanVM Bridge/Elf (1dc25498), anti-duplication search across MuncleUscles/verified-ethereum (open and closed), reading of Elf64.lean parseDynamic/File.resolveGotSlot/File.bindsNow, concrete ELF witness construction (validated with readelf), Lean formalization compiled with --trust=0 on GitHub Actions (run 50494739682, axioms [propext, Classical.choice, Quot.sound]), and this record. Self-contained: no dependency imported, no other contributor code copied.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Bug witness: pinned Elf64 parser/resolver (Bridge.Elf.Binary.Elf64, leanVM 1dc25498) accepts an ET_DYN x86-64 ELF whose only dynamic relocation is an R_X86_64_RELATIVE (offset GOT slot 0x1000, symIdx 0, addend 0x1c0) carried solely in the DT_JMPREL/DT_PLTRELSZ=24/DT_PLTREL=DT_RELA lazy PLT table, with no DT_RELA table and no DT_BIND_NOW/DF_BIND_NOW/DF_1_NOW (bindsNow = false). parseDynamic merges relaDyn ++ relaPlt and drops table provenance, so File.resolveGotSlot certifies the GOT slot value 0x1c0 from that addend (the value verifyX64Elf's gotSyms check consumes for a verified label at 0x1c0), while the slot's file content is 0x1d0, pointing at unverified executable bytes. Under default lazy binding a dynamic loader does not apply RELATIVE records from .rela.plt eagerly: glibc's lazy PLT relocation handling accepts only JUMP_SLOT/IRELATIVE/TLSDESC there and raises a bad-type error for RELATIVE, so the certified GOT value load_bias+0x1c0 is never written.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-elf64-jmprel-relative-lazy-got.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check the submission and compile the artifact source with imports Bridge.Elf.Binary.Elf64 prepended against leanVM 1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge (Lean 4.36.0, --trust=0); GitHub Actions inescz-cyber/ethpq-compile-check run 50494739682 exit 0, axioms [propext, Classical.choice, Quot.sound]. Witness ELF structure cross-checked with readelf -l -d -r --use-dynamic (PLT relocation section at 0x300: R_X86_64_RELATIVE offset 0x1000 addend 0x1c0)."
+  },
+  "kind": "lemma",
+  "limitations": "x86-64 ET_DYN witness with one RELATIVE relocation in DT_JMPREL: it proves parse + File.resolveGotSlot certify the GOT slot from a lazy-table RELATIVE addend with bindsNow=false and no DT_RELA table (loadSegmentsDisjoint also holds, GOT slot in RW PT_LOAD covered by PT_GNU_RELRO); loader lazy bad-type semantics are the documented glibc .rela.plt contract, not formalized here. With LD_BIND_NOW/DT_BIND_NOW the PLT table is applied eagerly, which is exactly why the witness carries no bind-now flags. The same relaDyn ++ relaPlt provenance loss exists on the AArch64 path by source inspection (R_AARCH64_RELATIVE), not by a second witness.",
+  "novelty": "Search-first 2026-12-19 MuncleUscles/verified-ethereum live: slug total 0, 'PLTRELSZ' total 0, 'DT_JMPREL' total 1 (#3317, writable DT_RELA table rewriting a later addend; different table, mechanism and fix). 'JMPREL RELATIVE' total 1 (#3317 again). Here the DT_RELA table is absent entirely and the defect is lost relocation-table provenance: a RELATIVE that only exists in the lazy DT_JMPREL table is treated as an eager GOT certification. Fix differs: reject non-JUMP_SLOT/TLSDESC/IRELATIVE types in DT_JMPREL when not bindsNow, or retain per-relocation table provenance through parseDynamic into resolveGotSlot.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3317",
+      "relationship": "Writable DT_RELA table whose first RELATIVE entry rewrites the second entry's addend so resolveGotSlot certifies a stale snapshot. Different defect: here no DT_RELA table exists, nothing is rewritten, and the sole RELATIVE sits in the lazy DT_JMPREL table that a lazy loader never applies eagerly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3405",
+      "relationship": "RELATIVE rela rewrites DT_PLTGOT inside PT_DYNAMIC so lazy binding overwrites the certified GOT slot. Related lazy-binding family but different mechanism: there an eager RELATIVE mutates loader state; here the certifying RELATIVE itself is in the lazy table and is never applied under default lazy binding."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Bug hunt 2026-12-19 over pinned leanVM Bridge/Elf: Elf64.parseDynamic reads DT_JMPREL/DT_PLTRELSZ, parses the PLT table, then returns relaDyn ++ relaPlt with no provenance in File.relas; File.resolveGotSlot treats every touching relocation alike and validates a single RELATIVE addend as the GOT value; File.bindsNow is computed from dynamic flags but never consulted for relocation provenance.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "leanVM ELF bridge bug: RELATIVE relocation only in lazy DT_JMPREL table certifies GOT slot via resolveGotSlot, loader lazy binding never writes it",
+  "schema_version": 3,
+  "title": "leanVM ELF JMPREL bug: RELATIVE only in lazy DT_JMPREL table certifies GOT slot via resolveGotSlot, bindsNow=false, slot file content unverified (formal)"
+}
