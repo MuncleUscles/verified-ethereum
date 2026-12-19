@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 COPY width snapshot: writable .dynsym lets a RELATIVE entry enlarge st_size before the loader copies over the certified GOT slot",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64 snapshots .dynsym at parse time: parseDynamic locates DT_SYMTAB only by vaddrToFileOff inside some PT_LOAD, and relaWidth takes an R_X86_64_COPY relocation's write width from that snapshot, dynsym[r.symIdx].size. File.relaTouches, File.noRelasInRange and the touching filter in File.resolveGotSlot all use the parse-time width; nothing requires DT_SYMTAB/DT_STRTAB to be non-writable or forbids a relocation writing into .dynsym. Witness: a 696-byte ET_EXEC x86-64 image with PT_INTERP, one read-write PT_LOAD at 0x400000, DT_SYMTAB=0x400188 in the writable segment, DT_BIND_NOW, PT_GNU_RELRO over the first page, non-executable PT_GNU_STACK. Symbol 1 is an undefined global object with snapshot st_size=8, its st_size field at 0x4001b0. Three DT_RELA entries: (1) R_X86_64_RELATIVE to the GOT slot 0x4002b0, addend 0x400100; (2) R_X86_64_RELATIVE to 0x4001b0, addend 4096; (3) R_X86_64_COPY for symbol 1 at 0x4002a8, eight bytes below the slot. parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, bindsNow holds, .dynsym flags are read-write (6), the slot is in RELRO, the snapshot COPY width is 8 so exactly one relocation touches the slot and none touches 0x400100, and resolveGotSlot 0x4002b0 = Except.ok 0x400100. A loader reads st_size from mapped memory when the COPY is processed (musl do_relocs walks DT_RELA sequentially; glibc copies MIN(refsym,defsym) st_size in its COPY pass after the other relocations): entry (2) has already written 4096 over st_size, so the COPY copies up to 4096 bytes from 0x4002a8 and overwrites the certified GOT slot. Fix direction: require DT_SYMTAB/DT_STRTAB in a non-writable PT_LOAD, or forbid relocations whose write range intersects .dynsym.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface accepts a writable .dynsym whose COPY symbol st_size is enlarged by an earlier relocation, so relaWidth/relaTouches certify an 8-byte COPY footprint while the loader copies up to 4096 bytes over the GOT slot resolveGotSlot certified. Explicit differentiation from the credited PR #3317 (writable DT_RELA table): same snapshot-versus-loader family, but a different table, gate and fix - there the relocation table itself is writable and an early entry rewrites a later entry's r_addend before the loader reads it, and the stale value is a relocation entry field; here the relocation table is never rewritten, the writable table is .dynsym, the rewritten field is a symbol's st_size, and the stale snapshot value is the COPY write width consumed by relaWidth. A fix for #3317 (non-writable DT_RELA) does not close this, and a fix here (non-writable DT_SYMTAB/DT_STRTAB or no relocations into .dynsym) does not close #3317. Also distinct from open PR #3582, which characterizes the noRelasInRange/relaWidth gate exactly (iff frontier and width table) without exhibiting a writable-dynsym payload or a stale-width acceptance, and from the merged IRELATIVE-whitelist (#3251) and GLOB_DAT symbol-index defects, which concern relocation types and symbol indices, not the COPY width snapshot. Corpus search 2026-12-20: R_X86_64_COPY 0 hits, dynsym writable 2 hits (phentsize stride, e_phoff coverage; different roots), relaWidth hits are #3582/#3251/#3325 only.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parseDynamic, relaWidth, File.relaTouches, File.resolveGotSlot",
+      "relationship": "The pinned definitions under audit: parseDynamic reads DT_SYMTAB via vaddrToFileOff with no segment-permission condition, relaWidth reads the COPY width from the parse-time dynsym snapshot, and resolveGotSlot filters touching relocations with that width. This submission exhibits the accepted malformed payload those definitions miss."
+    },
+    {
+      "reference": "PR #3317 (merged/credited), Elf64 DT_RELA table in writable segment",
+      "relationship": "Closest credited relative: writable relocation table, early entry rewrites a later entry's addend, resolveGotSlot certifies the stale snapshot. Different table (.dynsym vs DT_RELA), different rewritten field (st_size vs r_addend), different stale value (COPY width vs addend), different fix; neither fix closes the other defect."
+    },
+    {
+      "reference": "PR #3582 (open), Elf64 relocation-range gate exact frontier",
+      "relationship": "Characterizes noRelasInRange iff known width and disjoint interval, including the COPY width table entry. It states the gate's acceptance condition but exhibits no writable-dynsym witness and no stale-width acceptance; this is the concrete malformed payload at parse/resolveGotSlot."
+    },
+    {
+      "reference": "PR #3251 (merged), relaWidth IRELATIVE whitelist",
+      "relationship": "Same relaWidth function, different root: accepted relocation types executing unverified resolvers, not the COPY width read from a writable dynsym snapshot."
+    }
+  ],
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser and GOT-slot resolver: loader-visible state the file-byte snapshot cannot see.",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, relaWidth, relaTouches, resolveGotSlot): relaWidth takes the COPY width from the parse-time dynsym snapshot and no check requires DT_SYMTAB/DT_STRTAB non-writable or forbids relocations into .dynsym. Collision search on 2026-12-20 over open and closed verified-ethereum PRs for R_X86_64_COPY, relaWidth and dynsym writable returned only #3582 (gate frontier), #3251 (IRELATIVE whitelist), #3325 (GLOB_DAT index) and unrelated phdr defects; credited #3317 is the writable-DT_RELA-table relative, differentiated in novelty. Built the 696-byte ET_EXEC witness byte-for-byte and kernel-checked parse acceptance, structural checks, snapshot COPY width and the certified resolveGotSlot value locally on Lean 4.36.0 against the pinned Elf64 module.",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)",
+        "relationship": "Definitions parse, parseDynamic, relaWidth, loadSegmentsDisjoint, hasNonExecStack, bindsNow, runsWithoutLoader, vaddrFlags, inRelro, noRelasInRange, relaTouches and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the Wave 2 leanVM pin; Bridge.Elf.Binary.Elf64 compiled locally on Lean 4.36.0, exit 0."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-copy-width-writable-dynsym.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-copy-width-writable-dynsym.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd9E0ADEDe84C9028AfedC9db561D288235f549f9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the writable-.dynsym COPY-width snapshot omission in the pinned Elf64 parser, constructed the 696-byte ET_EXEC witness, and proved acceptance, the 8-byte snapshot COPY width and the certified resolveGotSlot value by kernel reduction with Muse assistance."
+  },
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, bindsNow, runsWithoutLoader, vaddrFlags, inRelro, relaWidth, noRelasInRange, relaTouches filter, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge, and the single read-write PT_LOAD carries no executable code range, so isExecNonWritable is not among the checks shown. The loader behaviour relied on is stated, not formalized: musl do_relocs reads st_size when the COPY entry is processed in DT_RELA order, and glibc copies MIN(refsym,defsym) st_size in its COPY pass after the other relocations, so the enlarged 4096 needs a defining symbol of at least 4096 bytes in a loaded library; the kernel-checked content is that the verifier surface accepts the image, computes an 8-byte COPY width from the snapshot, and certifies 0x400100 while entry two targets the COPY symbol's st_size field inside a writable segment. No claim is made about which fix (non-writable DT_SYMTAB/DT_STRTAB, or forbidding relocations into .dynsym) a repair should choose."
+}
