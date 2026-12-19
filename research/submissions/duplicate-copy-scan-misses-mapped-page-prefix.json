@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies scan misses the loader-mapped page prefix before p_vaddr: second executable ret at 0x40010F, gate returns []",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcX64.BinaryBridge.x64FuncCopies scans only [p_vaddr, p_vaddr+p_filesz) of each executable PT_LOAD, so x64DuplicateCopies never sees code in the page prefix [alignDown(p_vaddr,4096), p_vaddr) that the kernel/glibc map executable with file bytes from alignDown(p_offset,4096) under the segment protections. Kernel-checked existential witness: a 288-byte ET_EXEC x86-64 ELF with one R+X PT_LOAD (p_vaddr=0x400110, p_offset=0x110, p_filesz=p_memsz=0x10, congruent mod 4096) and a non-executable PT_GNU_STACK passes verifyX64Elf for spec codeFns=[(f, ret)] at layout address 0x400110, Elf64.parse yields exactly that one executable segment, x64FuncCopies finds only [0x400110], and x64DuplicateCopies returns [], while a second ret byte sits at file offset 0x10F (va 0x40010F) inside the loader-mapped executable prefix. Loader side confirmed on these bytes: a variant with e_entry in the prefix executing an exit syscall sequence placed entirely before p_vaddr runs and exits 0. This defeats the gate's stated purpose: a second copy of an entry point is code verifyX64Elf checks against nothing, reachable in place of the checked one.",
+  "novelty": "Wave 2 Policy v7 priority #1 repo-wide bug-hunt (Bridge linked-ELF duplicate-copy gate, concrete existential witness). The mechanism is the mismatch between the scan range and the loader's page-granular mapping, not an encoding or alignment skip inside the segment: nearest open claims are disjoint root causes (#3420 FF /6 encoding vs quick-prefix filter inside the segment, #3496 GOT tail-call entry point, #3462 unaligned Arm segment skipped in armCallersOf, #3409 Arm TBZ/ADRP-relax). Anti-duplicate 2026-12-19: all-state GitHub search in MuncleUscles/verified-ethereum for page prefix, alignDown and mapped prefix returns nothing; x64DuplicateCopies returns only #3420/#3496 above. Our credited #3228 (Elf64 extended numbering) and open #3356 (decoder branch target) / #3387 (codeFns dynsym name) are disjoint root causes. The same scan bound in x64CallersOf and Arm armFuncCopies/armCallersOf is the same root and is not claimed separately (anti-splitting).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned gate: x64FuncCopies scans offsets in [p_vaddr, p_vaddr+p_filesz) of executable PT_LOADs; x64DuplicateCopies docstring states a second copy is unchecked code a caller could reach instead of the checked one; verifyX64Elf is the top-level validator the witness passes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned parser and segment model: loadSegmentsDisjoint already reasons page-granularly (pageAlignDown p_vaddr, congruence p_vaddr = p_offset mod page), confirming the mapping unit is the page, while the copy scan is segment-range only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3420",
+      "relationship": "Open competitor duplicate-copy claim: FF /6 encoding missed by the quick-prefix filter inside the segment; disjoint mechanism from the mapped page prefix before p_vaddr."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3462",
+      "relationship": "Open competitor caller-scan claim: unaligned Arm PT_LOAD skipped in armCallersOf; disjoint mechanism (alignment skip vs page-prefix range)."
+    }
+  ],
+  "research_direction": "Linked-ELF validator bug-hunt at the x64DuplicateCopies/verifyX64Elf top-level entry points of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned BinaryBridge.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "x64FuncCopies scan bound [p_vaddr, p_vaddr+p_filesz); x64DuplicateCopies stated purpose; verifyX64Elf acceptance path.",
+        "priority_evidence": "Pinned commit 1dc254984ed1; collision sweep 2026-12-19 found no page-prefix/alignDown entry in verified-ethereum."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned Elf64.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Page-granular loadSegmentsDisjoint (pageAlignDown, vaddr/offset congruence) vs segment-range copy scan.",
+        "priority_evidence": "Pinned commit 1dc254984ed1."
+      }
+    ],
+    "discovery_basis": "Read x64FuncCopies scan range against ELF loader mapping semantics: PT_LOAD is mapped page-granularly from alignDown(p_vaddr) with file bytes from alignDown(p_offset), so the executable prefix before p_vaddr is never scanned; built a 288-byte ET_EXEC witness with a second ret in the prefix and confirmed loader execution from the prefix (exit syscall variant, exit 0)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/duplicate-copy-scan-misses-mapped-page-prefix.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend import Bridge.Elf.X64.BinaryBridge, check Contribution.result; verifyX64Elf acceptance, the execSegments projection, x64FuncCopies=[0x400110] and x64DuplicateCopies=[] are closed by decide on the embedded 288-byte witness."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the page-prefix blind spot in the x64 duplicate-copy/caller scans, built the minimal ET_EXEC witness with a second ret before p_vaddr, and confirmed loader execution from the mapped prefix."
+  },
+  "limitations": "The gate is documented as an accident gate, not a proof, and strict copies only; the claim is that its stated purpose (no second unchecked copy of a binding-called entry point) is defeated for any copy lying in the mapped page prefix, however the copy is encoded. Witness uses a one-instruction ret program for minimality; the scan bound is program-independent. Arm and caller-scan instances of the same bound are noted, not separately witnessed (anti-splitting)."
+}
