@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "contributions": "Located the R_X86_64_COPY whitelist entry in the pinned Elf64 relaWidth, constructed the 1024-byte ET_DYN witness whose COPY record copies libc tzname over the exported slot object, verified with the system loader that slot holds tzname bytes after dlopen while the GOT RELATIVE slot resolves as certified, and proved parse acceptance and the structural checks by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xB9ad71895bd22E280C43d15171D4E4A336a45e2b"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse reads PT_DYNAMIC authoritatively and rejects a dynamic relocation whose type has no relaWidth, but relaWidth whitelists R_X86_64_COPY (5) at the referenced symbol's st_size as a passive write, and no structural check forbids a COPY record or inspects its destination beyond the code, rodata and GOT ranges queried with noRelasInRange and resolveGotSlot. Under the ELF gABI a COPY relocation is a loader byte copy: ld.so copies st_size bytes of the symbol's definition, which may live in a DT_NEEDED dependency the checker never saw, over the destination in the certified image before PT_GNU_RELRO is applied, so the certified bytes there are not the bytes that run. Witness: a 1024-byte ET_DYN x86-64 image, RX load with one code byte at 0x190 and 8 rodata bytes at 0x191, RW load at 0x10200 carrying PT_DYNAMIC naming DT_NEEDED libc.so.6, a four-entry .dynsym (null, exported 16-byte slot at 0x10388 holding 0x1111111111111111 twice, undefined tzname of size 16, exported got at 0x10378), one R_X86_64_RELATIVE for got and one R_X86_64_COPY copying tzname over slot, PT_GNU_RELRO page, non-executable PT_GNU_STACK, DF_BIND_NOW. parse accepts, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange on code and rodata and inRelro all hold, runsWithoutLoader is false, relas is exactly the RELATIVE and COPY records, relaWidth of the COPY record is some 16, and resolveGotSlot 0x10378 = Except.ok 0x190. Measured with the system loader: after dlopen, slot holds libc's tzname bytes instead of the certified 0x1111111111111111 words, while got holds the load bias plus 0x190 as certified.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-copy-relocation-dependency-byte-copy.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-copy-relocation-dependency-byte-copy.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, dynEntries, relas, relaWidth, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge. The COPY destination is an exported object outside the code, rodata and GOT ranges the verifier queries; a COPY record overlapping those ranges is caught by noRelasInRange through relaWidth, which this submission does not dispute. The loader behaviour relied on is the gABI COPY semantics as implemented by glibc ld.so, measured once with dlopen on this witness; musl was not measured. No claim is made about which fix (reject COPY in relaWidth or parse, or require every COPY destination to be an explicitly checked range) a repair should choose.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface accepts an R_X86_64_COPY relocation, so the loader copies bytes from a DT_NEEDED dependency over a certified object the checker read as constant. Corpus search 2026-12-19 for R_X86_64_COPY returns no open or merged PR and no credited slug or brick on this root. Distinct root from the credited IRELATIVE whitelist defect (a resolver call executing unverified code there; here no code runs, dependency bytes silently replace certified data, and the destination and size come from the COPY record and symbol table rather than an addend), from the GLOB_DAT symbol-index defect (an out-of-table index there; here every index is in bounds), and from the DT_NEEDED and DT_RUNPATH defects (which library is loaded there; here the dependency is the system libc.so.6 and the defect is the byte copy it performs into the image). Concrete malformed payload at the supported Elf64.parse entry point, not a helper characterization or seed exemplar.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse and relaWidth",
+      "relationship": "The pinned definitions under audit: relaWidth whitelists R_X86_64_COPY at the symbol's st_size and parse rejects only types without a width. This submission exhibits the accepted payload those definitions miss."
+    },
+    {
+      "reference": "research/submissions/leanvm-elf64-irelative-unverified-resolver-accepted.json (credited)",
+      "relationship": "Credited Elf64 defect on IRELATIVE resolvers executing unverified code. Different root: a COPY byte copy from a dependency replacing certified data, with no resolver call."
+    },
+    {
+      "reference": "research/submissions/elf64-globdat-symidx-past-dynsym.json (credited)",
+      "relationship": "Credited Elf64 defect on a relocation symbol index past .dynsym. Different root: every index here is in bounds and the copy itself is the unchecked loader action."
+    },
+    {
+      "reference": "ELF gABI, R_X86_64_COPY relocation semantics",
+      "relationship": "Normative clause for the loader behaviour: the dynamic loader copies the symbol's bytes from its definition into the destination, measured here with glibc ld.so on the witness."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, relaWidth, noRelasInRange, resolveGotSlot): COPY is whitelisted at st_size and no check forbids it or inspects its destination beyond queried ranges. Collision search on 2026-12-19 for R_X86_64_COPY returned no open or merged PR, no credited slug and no brick. Verified with glibc dlopen that the 1024-byte witness's slot object holds libc tzname bytes after loading while the GOT slot resolves as certified. Kernel-checked parse acceptance, relas, relaWidth and the structural checks locally on Lean 4.36.0 (B_-wrapped, --trust=0, exit 0).",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the Wave 2 leanVM pin; Bridge.Elf.Binary.Elf64 built locally, Lean 4.36.0, exit 0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Definitions parse, relaWidth, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, dynEntries and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)"
+      }
+    ]
+  },
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser: COPY relocations copying dependency bytes over certified data.",
+  "schema_version": 3,
+  "title": "Elf64.parse whitelists R_X86_64_COPY: loader copies libc tzname over certified slot while all structural checks pass (formal)"
+}
