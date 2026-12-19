@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM offset_coord is an additive, shape-preserving local-to-global column translation",
+  "claim": "At leanVM@b813e679, `layout.rs::offset_coord` (crates/stable_prover/lean_vm_core/src/cpu/layout.rs L46-L54, applied per block at L243) shifts a table-local bus coordinate by the table's `GLOBAL_COLUMN_BASES` entry, recurses through `Coord::Sum`, and leaves `Const`, `Index`, and `Public` untouched. `OffsetCoord.result` proves, for every coordinate of the pinned `leaf::Coord` shape (leaf.rs L23-L42), that this translation is a monoid action: `offset 0 c = c`, `offset b (offset a c) = offset (a+b) c`, and, for every table index `t`, `eraseIndices (offset (globalColumnBases[t]) c) = eraseIndices c`, where `globalColumnBases` is the pinned `Statement.Verifier.Layout` table-base list and `eraseIndices` zeroes every column index while preserving the constructor tree, every constant payload, the `GCol`/`Prod` exponent, `Index`, and the `Public` index. The general `eraseIndices (offset b c) = eraseIndices c` law is proved as the bundle helper `erase_offset`; the selected root states its per-table instance at the actual call site. The list wrapper `offset_coords` is exactly the pointwise map (`offsetCoords_eq_map`). Hence each block's coordinate shape and non-column data survive the local-to-global shift, and nested `Sum` trees compose their offsets additively.",
+  "novelty": "No merged or open verified-ethereum record states `offset_coord` or `offset_coords`. A grep over research submissions and artifacts at canonical head 86096e4 finds no occurrence. The nearest credited work covers `coord_difference` (term merging), `coord_kind`, and `stack_offsets` (placement), but none models the local-to-global column translation performed on every table flush block. The result isolates the algebraic contract that makes the per-table `offset_coords(base, ...)` step at layout.rs L243 compositional.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/layout.rs#L42-L54",
+      "relationship": "Defines `offset_coords` and `offset_coord`, transcribed here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/layout.rs#L243",
+      "relationship": "Applies `offset_coords(base, coords)` to every per-table push/pull/count block in `layout_of`; the checked laws justify composing that step."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/leaf.rs#L23-L42",
+      "relationship": "Pins the seven `Coord` constructors and their payloads."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-coord-difference.json",
+      "relationship": "Credited coordinate-term work; it merges terms but does not model column-index offsetting."
+    }
+  ],
+  "research_direction": "leanVM layout coordinate algebra: local-to-global column translation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/layout.rs#L42-L54",
+        "title": "leanVM stable-prover layout coordinate offsetting",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Rust source of the transcribed functions.",
+        "priority_evidence": "The pinned b813e679 revision contains the functions and the L243 call site before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/leaf.rs#L23-L42",
+        "title": "leanVM leaf::Coord",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Constructor set and payloads modelled by the inductive type.",
+        "priority_evidence": "Pinned enum definition at b813e679."
+      }
+    ],
+    "discovery_basis": "Searched research submissions and artifacts at canonical head 86096e4 for offset_coord, offset_coords, and coordinate offsetting; no record states them. Read layout.rs L42-L54 and its L243 call site."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/offset-coord-action.json",
+    "reproduce": "Compile the bundle with `import Statement.Verifier.Layout` supplied by the pinned imports array. Run Lean 4.36.0 at b813e679-derived pinned environment with --trust=0 -DwarningAsError=true -DmaxHeartbeats=2000000. The bundle defines no module header in `source`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe3ec0db260b72355b05dc9a05f2743ffeb87135f",
+    "contributions": "The contributor transcribed the pinned coordinate type and offset functions, proved the identity, composition, and shape-preservation laws by the nested-inductive recursor, and checked them in Lean 4.36.0.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "codex"
+    }
+  },
+  "limitations": "The `Const` payload is abstracted to `Nat`; the theorem is structural, so it does not depend on the field representation. `Index` and `Public` are fixed by the Rust `other => other` arm and are proved fixed here. The result does not prove that `GLOBAL_COLUMN_BASES` are disjoint from the shifted local indices or build the full block list; it isolates the translation's algebra."
+}
