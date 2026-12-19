@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse never records DT_SONAME: a shared object naming itself libc.so.6 passes all structural checks (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse never records DT_SONAME: the parseDynamic loop handles the string table, symbol table, hash tables, relocation tables and forbidden tags (DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR, non-RELA DT_PLTREL, DT_RELAENT, DT_SYMENT), but has no DT_SONAME case, and the parsed File structure has no soname field. The dynamic loader treats DT_SONAME as the object's identity: glibc _dl_map_object satisfies a later DT_NEEDED request from an already loaded object whose DT_SONAME matches the requested name, without opening the system library of that name. Witness: a 307-byte ET_DYN x86-64 shared object with one read-execute PT_LOAD, a PT_DYNAMIC holding DT_SONAME naming libc.so.6 plus DT_STRTAB/DT_STRSZ, and a non-executable PT_GNU_STACK. Parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, there are no relocations or dynamic symbols, and notExportedInDynsym sphincs_verify holds, while the dynamic entry at offset 232 is tag 14 (DT_SONAME) with string-table offset 1 and the string there is libc.so.6. The contrast image differs only in that string (libfoo.so): the parser records the same program headers, relocations and dynamic symbols for both images, so the identity the loader will use to satisfy DT_NEEDED libc.so.6 is exactly what the verifier cannot see. Once such an object is loaded first (for example by explicit-path dlopen), a later dependency on libc.so.6 binds to it instead of the system libc, while every structural check verifyX64ElfBytes runs before code decoding has passed.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser drops DT_SONAME, so a shared object can claim the identity libc.so.6 while passing parse and the structural checks: authenticated all-states search of verified-ethereum on 2026-12-19 returns DT_SONAME 0, soname 0, SONAME 0, slug 0 and impersonate 0 (libc.so.6 returns only the DT_RUNPATH search-path claim #3599 and unrelated Keccak/NTT titles). Patch-grep of the nearest neighbours #3365 (DT_NEEDED ignored, merged), #3440 (DT_FILTER/DT_AUXILIARY), #3453 (DT_AUDIT/DT_DEPAUDIT), #3599 (DT_RUNPATH/DT_RPATH), #3715 (DF_1_INTERPOSE), #3707 (DT_SYMBOLIC/DF_SYMBOLIC), #3402 (DT_INIT/DT_FINI/DT_PREINIT_ARRAY) and #3238 (DT_INIT_ARRAY) finds SONAME and soname 0 in each. The research tree (1,528 paths, not truncated) has no soname slug, and bricks.json (3,521 bricks, generated 2026-12-19T11:33Z) has no SONAME hit. Not a seed exemplar or helper characterization: a concrete payload at the supported Elf64.parse entry point, with the libfoo.so contrast isolating the dropped identity. The proof is deliberately kernel-light after the lean4lean deterministic timeout that closed #3476: 5,941-byte source, two 307-byte images, one parse-equation helper per image instead of a conjunct-per-rfl whole-parse reduction, local lean --trust=0 exit 0 in 48s. Occupied angles dropped: e_phentsize stride #3240 (ours, credited), dynsym st_name past DT_STRSZ #3476 (ours, closed invalid kernel timeout), e_phoff AT_PHDR #3487 (ours, judging), DT_DEBUG #3585, DT_NEEDED #3365, DT_AUDIT #3453, DT_FILTER #3440, DT_INIT_ARRAY #3238, DT_INIT/DT_FINI/DT_PREINIT_ARRAY #3402, PT_INTERP #3300/#3568, DT_HASH nchain #3296, bindsNow duplicate DT_FLAGS #3283, PT_TLS #3484, IRELATIVE #3251/#3287, e_entry #3410/#3439, GLOB_DAT symIdx #3325, DT_RELACOUNT #3320, p_align #3617, DF_1_INTERPOSE #3715, DT_SYMBOLIC #3707, DT_RUNPATH #3599, PT_GNU_PROPERTY #3636.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse, parseDynamic, File: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parseDynamic records DT_SYMTAB/DT_STRTAB/DT_STRSZ/DT_RELA/DT_JMPREL/DT_HASH/DT_GNU_HASH and rejects DT_TEXTREL/DF_TEXTREL/DT_REL/DT_RELR/non-RELA DT_PLTREL/bad DT_RELAENT/DT_SYMENT, but DT_SONAME falls through the loop unrecorded and File has no soname field, so no consumer of the parsed file can see the object's declared identity."
+    },
+    {
+      "reference": "glibc elf/dl-load.c, _dl_map_object already-loaded search (DT_SONAME match): https://sourceware.org/pipermail/glibc-cvs/2021q3/074753.html",
+      "relationship": "Loader contract: if the requested name matches the soname of a loaded object, use that object; the DT_SONAME string is read from DT_STRTAB plus the DT_SONAME value and cached as an additional name of the object, so a later DT_NEEDED libc.so.6 is satisfied by the already loaded object instead of opening the system library."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point and consumer: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym for spec.hiddenSyms before code, rodata and GOT checks; on the witness every one of these passes while the object declares the identity libc.so.6."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3365 (DT_NEEDED ignored, merged), PR #3599 (DT_RUNPATH/DT_RPATH search path, open), PR #3715 (DF_1_INTERPOSE, open) and PR #3707 (DT_SYMBOLIC/DF_SYMBOLIC, open)",
+      "relationship": "Nearest prior Elf64 loader-semantics defects, disclosed: dependency loading, search-path hijack, symbol interposition and symbolic binding. None mentions DT_SONAME or soname (patch grep 0); the present defect is the object's own declared identity, which decides which already loaded object satisfies a later dependency request."
+    }
+  ],
+  "research_direction": "Elf64.parse DT_SONAME identity recording against glibc already-loaded dependency matching at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 parser and layout validator",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: parseDynamic has no DT_SONAME case and File has no soname field; the declared identity is dropped at parse time.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://sourceware.org/pipermail/glibc-cvs/2021q3/074753.html",
+        "title": "glibc _dl_map_object DT_SONAME already-loaded matching",
+        "authors": [
+          "glibc contributors"
+        ],
+        "relationship": "Normative loader behaviour: a requested dependency name matching a loaded object's DT_SONAME reuses that object instead of opening the system library of that name.",
+        "priority_evidence": "glibc elf/dl-load.c match_one / _dl_map_object already-loaded search, DT_SONAME read from DT_STRTAB."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM linked-ELF layout bridge for x86-64",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supported entry point verifyX64ElfBytes runs parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym before decoding; all pass on the libc.so.6-identity witness.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog spotlight (leanVM@1dc25498 repo-wide bug-hunt, decoder/malformed-payload at supported top-level entry points) applied to the Wave2 Bridge root, after the lean4lean kernel timeout that closed #3476 forced a kernel-light witness: read pinned Elf64.lean parseDynamic entry loop against the dynamic-tag space; DT_SONAME is the one identity-defining tag with no case in the loop and no File field, while glibc dependency matching keys on it. Dedup 2026-12-19: authenticated search DT_SONAME/soname/SONAME/slug/impersonate all 0, patch-grep of #3365/#3440/#3453/#3599/#3715/#3707/#3402/#3238 all 0 for SONAME/soname, research tree 1,528 paths no soname slug, bricks.json 3,521 bricks no SONAME hit; occupied angles dropped (see novelty). Built the 307-byte ET_DYN witness and the libfoo.so contrast byte-for-byte, one parse-equation helper per image."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-soname-libc-identity.json",
+    "reproduce": "Run pnp check research/submissions/elf64-dt-soname-libc-identity.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing DT_SONAME recording in the pinned Elf64 parser, constructed the 307-byte ET_DYN witness naming itself libc.so.6 plus the libfoo.so contrast, and proved parse acceptance and the structural checks by kernel reduction with one parse-equation helper per image."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym, empty relas/dynsym) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair or a second object whose DT_NEEDED is satisfied by the witness. The loader divergence is the glibc already-loaded matching path: the object must be loaded before the libc.so.6 dependency is resolved (for example by explicit-path dlopen or as an earlier dependency under another name), and symbol-version requirements on the real libc may still make later binding fail loudly rather than silently. The claim is the verifier/loader divergence on the object's declared identity, not a complete libc replacement. musl historically did not satisfy DT_NEEDED from a previously dlopened library's DT_SONAME, so the matching behaviour cited is glibc's."
+}
