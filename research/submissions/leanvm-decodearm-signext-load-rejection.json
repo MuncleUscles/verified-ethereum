@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm sign-extending loads rejected: LDRSB/LDRSH/LDRSW/LDURSB/LDPSW proved programs fail matchArmProgram against correctly linked bytes (formal)",
+  "claim": "At leanVM@1dc254984ed1, Bridge.Elf.Binary.DecodeArm.decodeArmWord (used by the top-level matchArmProgram, hence verifyArmElfBytes) decodes only the zero-extending single-register loads: its load/store branches match opc 00 (store) and 01 (zero-extending load) in every addressing form (unsigned scaled offset, unscaled, pre/post-index, register offset), and its pair branch matches only opc 00/10. The sign-extending loads whose Kraken AST and semantics exist -- LDRSB/LDRSH (to W and to X), LDRSW, their unscaled LDURSB/LDURSH/LDURSW forms, and the pair LDPSW -- all fall into the unsupported-encoding error, so a proved program using any of them is rejected against its own correctly linked bytes, although the decoder's stated contract is to reject only FP/NEON/SVE/system/unknown encodings. Witnesses at pc 0x1000 with clang-assembled encodings: ldrb w0, [x1, #8] matches, while ldrsb x0, [x1, #8], ldrsh x0, [x1, #8], ldrsw x0, [x1, #8], ldursb x0, [x1, #8] and ldpsw x0, x1, [sp, #16] are all rejected.",
+  "novelty": "First record that the pinned AArch64 linked-ELF decoder rejects the entire sign-extending load family (LDRSB/LDRSH to W and X, LDRSW, unscaled LDURSB/LDURSH/LDURSW, pair LDPSW) in every addressing form, with concrete clang-assembled witnesses and a succeeding zero-extending contrast (LDRB) at the supported top-level entry matchArmProgram. One root cause (load/store opc matching only 00/01, pair opc only 00/10) with the full affected-form classification; a decoder/verifier completeness defect, not a census of unused encodings: these are ordinary scalar integer loads with Kraken AST and semantics, outside the decoder's stated FP/NEON/SVE/system/unknown rejection scope.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Merged DecodeArm :lo12: matcher asymmetry: symbolic immediates in SUB_e/STR/LDRH etc rejected by armInstrMatches. Different root cause and stage (matcher arms for symbolic immediates in forms the decoder does decode); here decodeArmWord itself rejects the sign-extending load encodings before matching, for numeric addresses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3370",
+      "relationship": "DecodeArm PC-relative defect: decoder certifies absolute .int64 branch/ADR targets that Kraken semantics re-adds pc to. Soundness of branch targets, not completeness of load decoding; no overlap in forms or witnesses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "DecodeArm/Arm.BinaryBridge TBZ width, ADRP-relax .pg_hi21, duplicate-copy and tail-call defects. None states the sign-extending load opc rejection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3624",
+      "relationship": "Elf Arm signExtend helper width frontier (the decoder's internal sign-extension function). About the helper's value, not about which load encodings decodeArmWord accepts."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@1dc25498 Bridge.*: AArch64 linked-ELF decoder completeness at the supported matchArmProgram entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/Elf/Binary/DecodeArm.lean at leanVM@1dc254984ed1: every single-register load/store branch (unsigned offset, unscaled, pre/post-index, register offset) matches only (size,opc) with opc 00/01, and the pair branch only opc 00/10, so opc 10/11 sign-extending loads and LDPSW (pair opc 01) error as unsupported; Kraken AArch64 Syntax/Semantics define LDRSB/LDURSB/LDRSH/LDURSH/LDRSW/LDURSW/LDPSW. Witness encodings assembled with clang --target=aarch64-linux-gnu. Dedup three gates: slug research lookup 404 (submissions and artifacts); bricks live index 707: symbol LDRSB 0, query 'sign-extending load DecodeArm' 0, symbol decodeArmWord only #3370 (PC-relative); GitHub search LDRSB 0 and LDPSW 0, PR titles (1500 most recent) no ldrsb/ldrsh/ldrsw/ldpsw/sign-extend-load item (only #3624 signExtend helper frontier)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-signext-load-rejection.json",
+    "reproduce": "Extract the artifact source, prepend the bundle import Bridge.Elf.Binary.DecodeArm from leanVM@1dc254984ed1 formal/ (closure: Kraken.Attribute, Kraken.Layout, Kraken.AArch64.Syntax, Bridge.Elf.Binary.Elf64, Bridge.Elf.Binary.DecodeArm), compile with Lean 4.36.0 --trust=0; Contribution.result depends only on propext, Classical.choice and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the DecodeArm sign-extending-load target after dedup showed LDRSB/LDPSW untouched, classified the affected forms across all addressing modes and the pair form, built the clang-assembled witnesses with a succeeding LDRB contrast, and formalized them over the pinned Bridge declarations. AI-assisted (Muse Spark via Muse harness, directed by the wallet owner)."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder fails closed, so no unverified code is accepted; proved AArch64 programs that use sign-extending loads simply cannot be verified against their linked ELF, so a rustc recompilation that emits ldrsb/ldrsh/ldrsw/ldpsw for the proved functions breaks verification. It does not claim the current pinned sphincs/xmss assembly uses those forms, nor anything about x86-64 decoding or the PRFM/LDR-literal encodings, which are also rejected but have no Kraken load form in this family."
+}

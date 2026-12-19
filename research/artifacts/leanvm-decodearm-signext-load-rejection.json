@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeArm"
+  ],
+  "source": "namespace Contribution\n\nopen NativeRustc.Binary.Arm\n\n/-- The AArch64 linked-ELF decoder at leanVM@1dc254984ed1\n(`Bridge.Elf.Binary.DecodeArm.decodeArmWord`, used by the top-level\n`matchArmProgram`, hence `verifyArmElfBytes`) decodes only the\nzero-extending single-register loads: every load/store branch matches\n`opc` `00`/`01` (store / zero-extending load) in all addressing forms\n(unsigned offset, unscaled, pre/post-index, register offset), and the\npair branch only `opc` `00`/`10`. The sign-extending loads with Kraken\nAST and semantics -- `LDRSB`/`LDRSH` (to `W` and `X`), `LDRSW`,\nunscaled `LDURSB`/`LDURSH`/`LDURSW`, pair `LDPSW` -- all error as\nunsupported, so a proved program using one is rejected against its own\ncorrectly linked bytes. Witnesses (clang-assembled, pc `0x1000`):\n`ldrb w0, [x1, #8]` matches; `ldrsb x0, [x1, #8]` is rejected by\n`matchArmProgram`, and `ldrsh x0, [x1, #8]`, `ldrsw x0, [x1, #8]`,\n`ldursb x0, [x1, #8]`, `ldpsw x0, x1, [sp, #16]` by `decodeArmWord`. -/\ntheorem result :\n    (matchArmProgram ⟨#[0x20, 0x20, 0x40, 0x39]⟩ 0x1000\n        [.instr ⟨.W32, .LDRB (.low (.reg .X0) .W32)\n          ⟨.X1, .imm ⟨.int64 8, none⟩⟩⟩]\n        (fun _ => none)).toOption = some () ∧\n    (matchArmProgram ⟨#[0x20, 0x20, 0x80, 0x39]⟩ 0x1000\n        [.instr ⟨.W64, .LDRSB (.low (.reg .X0) .W64)\n          ⟨.X1, .imm ⟨.int64 8, none⟩⟩⟩]\n        (fun _ => none)).toOption = none ∧\n    (decodeArmWord 0x1000 0x79801020).toOption = none ∧\n    (decodeArmWord 0x1000 0xB9800820).toOption = none ∧\n    (decodeArmWord 0x1000 0x38808020).toOption = none ∧\n    (decodeArmWord 0x1000 0x694207E0).toOption = none := by\n  decide\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
