@@ -1,0 +1,44 @@
+{
+  "attribution": {
+    "contributions": "Original concrete-witness proof: a 192-byte AArch64 ET_EXEC ELF whose only verified code function is a NOP at 0x4000b0, accepted by verifyArmElf, while e_entry points at 0x4000b4 holding mov x0,#42; mov x8,#93; svc #0, with the parsed entry and the exact entry bytes proved from Elf64.parse and File.vaddrToSlice.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f"
+  },
+  "claim": "The AArch64 linked-ELF validator verifyArmElf (Bridge.Elf.Arm.BinaryBridge) never reads the ELF header entry point. Concrete witness: a 192-byte ET_EXEC AArch64 ELF with one R+X PT_LOAD at 0x400000 and a non-executable PT_GNU_STACK, whose spec verifies a single NOP function f at 0x4000b0 and no rodata or hidden symbols. verifyArmElf accepts this file against that spec and layout, yet Elf64.parse reports e_entry = 0x4000b4, four bytes past the verified function, and the twelve bytes mapped at the entry are exactly mov x0,#42; mov x8,#93; svc #0 (Linux exit(42)). A kernel starting this ET_EXEC therefore runs unverified code at the entry while every verifyArmElf check passes: structuralOk, machine, disjoint loads, NX stack, hidden-symbol, code-segment permission, relocation-range, and decoded-instruction matching all succeed because none of them constrains e_entry to lie inside a verified code function.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ve-arm-elf-entry-unverified-exit.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent Lean checker on the artifact bundle; locally verified against pinned Bridge.Elf.Arm.BinaryBridge with Lean 4.36.0 lean --trust=0 exit 0, axioms exactly propext, Classical.choice, Quot.sound, no sorry/native_decide/bv_decide."
+  },
+  "kind": "lemma",
+  "limitations": "Concrete existential witness for one spec/layout pair (single NOP code function, no rodata, no hidden symbols, static ET_EXEC, no PT_DYNAMIC, no relocations). It does not prove that every accepted Arm ELF has an unconstrained entry, nor anything about the x86-64 validator, duplicate-copy or caller gates, or whether a downstream binding additionally pins e_entry outside verifyArmElf. The exit(42) reading of the entry bytes is the standard AArch64 Linux syscall encoding, stated as bytes in the theorem.",
+  "novelty": "First AArch64 entry-point witness for verifyArmElf. The x86-64 analogue for verifyX64Elf is open PR #3667 (closed duplicate #3439); that is a different validator, spec type, decoder, and machine, and no Arm entry-point claim exists in open or merged PRs (searched verifyArmElf entry: only duplicate-copy #3720 and callers #3462). Arm-specific surface differs: ArmElfSpec has no GOT symbols, verifyArmElfBytes checks codeFns/rodataSecs/hiddenSyms only, and structuralOk checks layout sections only, so the entry is unconstrained on this path too. This submission does not claim duplicate copies, caller edges, PT_INTERP, DT_INIT, or any x86-64 result; it is the single concrete AArch64 ET_EXEC witness with parsed entry and exact entry bytes.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3667 verifyX64Elf ignores e_entry (x86-64)",
+      "relationship": "Same root idea on the x86-64 validator with X64ElfSpec, GOT symbols, and the x64 decoder. This submission is the AArch64 verifyArmElf/ArmElfSpec path, which has no GOT check and a different structuralOk; disclosed as the closest prior art."
+    },
+    {
+      "reference": "Open PR #3720 Arm duplicate gate scans pre-relocation bytes",
+      "relationship": "Duplicate copies of a verified Arm function created by a RELATIVE relocation. This witness has one verified NOP, no relocations, and no second copy; the defect is the unconstrained e_entry."
+    },
+    {
+      "reference": "Open PR #3568 Elf64 verifier surface ignores PT_INTERP",
+      "relationship": "Interpreter segment ignored by the Elf64 surface. This file has no PT_INTERP and is a static ET_EXEC started directly at e_entry; the claim is about the entry point, not an interpreter."
+    },
+    {
+      "reference": "Open PR #3402 Elf64.parse ignores DT_INIT/DT_FINI/PREINIT_ARRAY",
+      "relationship": "Loader-called initializer entries in PT_DYNAMIC. This static ET_EXEC has no PT_DYNAMIC at all; execution starts at e_entry, which verifyArmElf never checks."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Bridge/Elf/Arm/BinaryBridge.lean at the Wave2 pin: verifyArmElfBytes checks parse, eMachine, loadSegmentsDisjoint, hasNonExecStack, hiddenSyms, codeFns (permission, relocation range, slice, matchArmProgram) and rodataSecs, and verifyArmElf adds structuralOk; neither mentions ehdr.eEntry. Built a minimal 192-byte ET_EXEC AArch64 ELF (R+X PT_LOAD, PT_GNU_STACK RW, NOP at 0x4000b0, exit(42) sequence at 0x4000b4, e_entry=0x4000b4) and proved acceptance plus parsed entry and entry bytes in Lean against the pinned Bridge library."
+  },
+  "research_direction": "leanVM Bridge AArch64 linked-ELF validator soundness: entry-point confinement for verifyArmElf",
+  "schema_version": 3,
+  "title": "leanVM verifyArmElf ignores e_entry: AArch64 ET_EXEC entry at 0x4000b4 exits 42 outside verified NOP at 0x4000b0 (formal)"
+}
