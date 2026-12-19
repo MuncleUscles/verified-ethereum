@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_SYMBOLIC and DF_SYMBOLIC: symbolic binding mode passes all structural checks (formal)",
+  "claim": "At the pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse never inspects the DT_SYMBOLIC tag (16) and never tests the DF_SYMBOLIC bit (2) of DT_FLAGS, although the gABI symbolic binding mode makes the dynamic loader resolve references from this object against its own .dynsym before the global scope, changing which definition a GLOB_DAT or JUMP_SLOT relocation binds. Concrete witness: a 224-byte ET_DYN x86-64 image, one read-execute PT_LOAD covering the file at 0, PT_DYNAMIC holding exactly DT_SYMBOLIC = 0, DT_FLAGS = DF_SYMBOLIC, DT_NULL. Kernel-checked: parse accepts, dynEntries = [(16,0),(30,2)], loadSegmentsDisjoint and entryExecutable hold, and relas/dynsym are empty, so the linked-ELF verifier surface cannot see the binding mode the loader will apply. Contrast: the same-size image with tag 16 replaced by DT_TEXTREL (22) is rejected with \"DT_TEXTREL is forbidden\": parseDynamic polices the text-relocation loader-behaviour tags (DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR) while leaving the symbolic-binding mode unexamined, and bindsNow reads only the immediate-binding bits.",
+  "novelty": "First symbolic-binding-mode counterexample for the pinned Elf64 decoder. The credited DT_NEEDED finding (merged PR #3365) is the library-load tag; the open DT_INIT_ARRAY/DT_INIT/DT_FINI/DT_PREINIT_ARRAY findings (#3238, #3402) are loader-called entry points; the open DT_RUNPATH/DT_RPATH finding (#3599) is library search path; none reads DT_SYMBOLIC or DF_SYMBOLIC, and the root defect here is different: the binding-mode entries that change symbol resolution order for this object's own references are dropped by parseDynamic, so no downstream GOT or hidden-symbol check can recover which definition the loader binds. Dedup 2026-12-19: ResearchV6 get_config on Studio 61999 (ledger 0x10092E065eA4cdbc29Be45Fc832E987b12192899) contains no symbolic/Elf64 entry; live bricks index (709 indexed, verified-ethereum) returns no DT_SYMBOLIC match (the one symbolic hit is an unrelated DecodeX64 label); GitHub search of verified-ethereum open+merged returns 0 for DT_SYMBOLIC, DF_SYMBOLIC, VERSYM and VERNEED.",
+  "prior_art": [
+    {
+      "reference": "Elf64.parse ignores DT_NEEDED (merged PR #3365, verified-ethereum)",
+      "relationship": "The library-load tag makes the loader map and initialize a second object. Here no second object is loaded; the ignored entries change the resolution order for this object's own symbol references, a different loader behaviour and root defect."
+    },
+    {
+      "reference": "Elf64.parse ignores DT_INIT_ARRAY / DT_INIT, DT_FINI and DT_PREINIT_ARRAY (open PRs #3238, #3402, verified-ethereum)",
+      "relationship": "Loader-called initializer and finalizer entry points are not rejected. The witness here has no initializer entries; the defect is the unexamined binding mode, not a called entry point."
+    },
+    {
+      "reference": "Elf64.parse ignores DT_RUNPATH/DT_RPATH (open PR #3599, verified-ethereum)",
+      "relationship": "Library search path entries redirect where DT_NEEDED libraries are found. Here there is no DT_NEEDED or search path; DT_SYMBOLIC/DF_SYMBOLIC change which already-loaded definition binds."
+    },
+    {
+      "reference": "leanVM linked-ELF verification (leanEthereum/leanVM PR #984, merged upstream)",
+      "relationship": "Introduced the Elf64 parser and its dynamic-entry rejection list; it states no DT_SYMBOLIC or DF_SYMBOLIC condition, which is the gap witnessed here."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF decoder conformance: dynamic entries that change loader binding behaviour but pass Elf64.parse and the structural validators.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Original counterexample over pinned Bridge.Elf.Binary.Elf64 definitions (parse, parseDynamic, File.dynEntries, File.loadSegmentsDisjoint, File.entryExecutable) at leanVM@1dc254984ed1, against the gABI DT_SYMBOLIC/DF_SYMBOLIC symbolic binding mode. Three-gate dedup 2026-12-19: ResearchV6 get_config ledger keywords 0 hits, live bricks 709 indexed with no DT_SYMBOLIC match, GitHub open+merged search on verified-ethereum 0 for DT_SYMBOLIC/DF_SYMBOLIC/VERSYM/VERNEED; closest prior cards #3365/#3238/#3402/#3599 distinguished above."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-symbolic-ignored-binding-mode.json",
+    "reproduce": "Run pnp check on this submission; imports [Bridge.Elf.Binary.Elf64], theorem Contribution.result. Locally the exact pinned Elf64.lean module (leanVM@1dc254984ed1) was compiled with Lean 4.36.0 and the artifact source checked against it with lean --trust=0, exit 0; #print axioms gives exactly [propext, Classical.choice, Quot.sound]; no sorry/native_decide/bv_decide, proof is rfl/decide components on the concrete 224-byte witness plus the DT_TEXTREL twin rejection."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x74b5B7dce8c9ED4A303b208e82b3B988fDe0C56f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Found the unexamined DT_SYMBOLIC tag and DF_SYMBOLIC bit in the pinned Elf64 parseDynamic, constructed the minimal 224-byte witness and DT_TEXTREL contrast twin, ran the three-gate dedup, wrote and locally verified the Lean proof against the exact pinned module and this submission."
+  },
+  "limitations": "The witness shows the decoder and structural validators accept the symbolic binding mode; it does not itself exhibit a GOT slot binding to a different definition, since that needs a second object and a GLOB_DAT/JUMP_SLOT reference, and DT_SYMBOLIC on an object with no dynamic symbol references is inert. The same root defect covers DF_SYMBOLIC without the tag and is not claimed separately."
+}
