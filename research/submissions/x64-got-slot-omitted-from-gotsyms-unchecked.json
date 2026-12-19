@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf never resolves a GOT slot omitted from spec.gotSyms: checked call *foo@GOTPCREL reaches unchecked 0xD0",
+  "claim": "At leanVM@1dc254984ed1, X64GotSlotOmittedFromGotSyms.result gives a kernel-checked 209-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK). The single proved function at 0xB0 is labelled foo and is call *foo@GOTPCREL(%rip) (ff 15 0a 00 00 00, GOT slot at 0xC0) followed by ret; the slot at 0xC0 holds 0xD0, a bare ret gadget, not foo at 0xB0. Elf64.parse accepts the file and scanX64Func discovers the slot from the proved program's own gotSlot reference, returning sizes [6, 1], calls [(foo, 0xD0)] and gots [(foo, 0xC0)], so discovery records lay.gotAddrs = [(foo, 0xC0)]. Yet verifyX64Elf accepts the file with spec.gotSyms = []: the slot-resolution loop in verifyX64ElfBytes iterates only over the separately supplied spec.gotSyms list, so the slot the program actually calls through is never resolved. The label table puts foo at 0xB0 while elf.resolveGotSlot 0xC0 = .ok 0xD0. Unlike a rodata or code label omitted from the spec, which the matcher rejects because lookupLabel fails, a gotSlot reference inside the proved program is matched against the discovered lay.gotAddrs and then left uncertified unless the caller redundantly repeats the symbol in gotSyms. A caller of the checked entry point therefore reaches unchecked code at 0xD0 through a GOT slot the validator located but did not certify, contradicting the GotAt contract that a proved program's GOT slot holds its label's address.",
+  "novelty": "Kernel-checked witness isolating the gotSyms-gating root cause in the pinned x86-64 linked-ELF validator: discovery (scanX64Func/recordGot) already extracts every gotSlot reference from the proved program and records the slot in lay.gotAddrs, and the matcher already binds the call to that slot, but verifyX64ElfBytes resolves only the symbols a caller separately lists in spec.gotSyms. The witness is at the supported top-level entry points (Elf64.parse, scanX64Func, verifyX64Elf, File.resolveGotSlot) under valid caller preconditions, with the checked function passing the full linked-ELF validator, not a helper-level inconsistency: the same file is simultaneously accepted and its only GOT slot resolves to a different address than the label it is named for. Fixing it requires resolving every slot in lay.gotAddrs (or every gotSlot reference in the proved programs), not only spec.gotSyms.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean X64ElfSpec.gotSyms/verifyX64ElfBytes/scanX64Func/checkLinkedElfX64",
+      "relationship": "Pinned validator under audit: scanX64Func records gotSlot references into lay.gotAddrs during discovery, but verifyX64ElfBytes resolves only spec.gotSyms, so a discovered slot omitted from gotSyms is matched yet never certified."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean File.resolveGotSlot",
+      "relationship": "Pinned slot resolver that returns 0xD0 for the witness slot at 0xC0; it is simply never invoked for this slot because gotSyms is empty."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/Spec/Got.lean GotAt",
+      "relationship": "Proof-side contract requiring a proved program's GOT slot to hold its label's address; the validator acceptance here does not establish it for the foo slot."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3269 (open) verifyX64Elf/checkLinkedElfX64 accept unaligned GOT slot",
+      "relationship": "Closest GOT-slot neighbour, different root defect: slot alignment is not checked for a listed symbol, whereas here the slot is aligned and recorded but resolution is skipped entirely because the symbol is absent from gotSyms."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3387 (open) verifyX64Elf codeFns name unbound in .dynsym",
+      "relationship": "Same validator, different omission: code function names are not bound to dynsym exports, whereas here a gotSlot reference inside the proved program itself is left unresolved."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3405 (open) RELATIVE rela rewrites DT_PLTGOT inside PT_DYNAMIC",
+      "relationship": "Same GOT area, unrelated root cause: lazy binding overwrites a resolved slot, not a slot whose resolution check is gated on a separate spec list."
+    }
+  ],
+  "research_direction": "GOT-slot certification bug-hunt at the verifyX64Elf/scanX64Func top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines X64ElfSpec.gotSyms, verifyX64ElfBytes, scanX64Func and checkLinkedElfX64; this bundle exhibits a concrete accepted ELF whose only GOT slot, discovered from the proved program, resolves to unchecked code because gotSyms is empty.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 Policy v7 library list (Bridge prefix)."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean at leanVM@1dc254984ed1 (verifyX64ElfBytes gotSyms loop, scanX64Func recordGot discovery into lay.gotAddrs, matcher lookupGot binding) and compared the gotSlot path against rodata/code labels, whose omission the matcher rejects; constructed the ET_EXEC witness whose slot holds a ret gadget and checked parse/scan/verify/resolveGotSlot."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-got-slot-omitted-from-gotsyms-unchecked.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-got-slot-omitted-from-gotsyms-unchecked.json --lean under Wave 2 Policy v7. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 8s; #print axioms X64GotSlotOmittedFromGotSyms.result lists only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the gotSyms-gating blind spot in the pinned x86-64 linked-ELF validator, constructed the 209-byte ET_EXEC witness whose discovered GOT slot resolves to a ret gadget, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete shape (static ET_EXEC, one call *foo@GOTPCREL(%rip), slot content in the file) and one omission (gotSyms empty while lay.gotAddrs records the slot). The theorem shows parse/scan/verify acceptance plus a mismatched resolveGotSlot value, not that a deployed binary's spec omits a used GOT symbol; whether production specs always repeat every gotSlot reference in gotSyms is a separate audit question."
+}
