@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf never binds codeFns symbol names to verified addresses: .dynsym exports f at 0x310 while verified ret sits at 0x300",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcX64.BinaryBridge.verifyX64Elf, the complete pure validator for a linked x86-64 ELF against an X64ElfSpec whose codeFns are (symbolName, provedProgram) pairs, checks decoded bytes at layout addresses, non-export of hiddenSyms in .dynsym, and GOT slot resolution to code labels, but never checks that a code function's symbol name is not exported in .dynsym at a different address. Kernel-checked existential witness: a 1024-byte ET_DYN x86-64 ELF (one R+X PT_LOAD, PT_DYNAMIC with DT_SYMTAB/DT_STRTAB/DT_STRSZ/DT_HASH, non-executable PT_GNU_STACK) with a verified ret at 0x300 passes verifyX64Elf for spec codeFns=[(f, ret)] at layout address 0x300, while Elf64.parse of the same bytes yields dynsym [null, (f, st_value=0x310, shndx=1)]. A loader resolving f by name therefore reaches unverified code at 0x310; confirmed on the witness bytes with dlopen/dlsym returning load-base+0x310.",
+  "novelty": "Wave 2 Policy v7 priority #1 repo-wide bug-hunt (Bridge linked-ELF validator entry point, concrete existential witness). The asymmetry is internal to the validator: hiddenSyms export policy is enforced against the authoritative PT_DYNAMIC .dynsym, and GOT symbols must resolve to their code labels, but codeFns names get no binding check at all, so the name a caller links or dlsyms can point outside the verified bytes. Anti-duplicate 2026-12-19: all-state GitHub search in MuncleUscles/verified-ethereum for dynsym, verifyX64Elf and exported symbol returns no name-binding PR (nearest are disjoint: #3325 GLOB_DAT symIdx past .dynsym, #3296 DT_HASH nchain hiding hiddenSyms, #3265 DT_STRSZ truncation bypassing hiddenSyms, #3365 DT_NEEDED, #3238 DT_INIT_ARRAY); research tree has no dynsym/export/name-binding slug; upstream leanVM PRs/issues for verifyX64Elf/dynsym return only the original feature PR #984. Our merged #3228 (Elf64 extended numbering) and #3356 (decoder branch target) are disjoint root causes. Resubmission of #3387 (invalid transcription, no merit verdict) with the single byte-literal fix disclosed in prior_art.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned validator: X64ElfSpec.codeFns are (symbolName, provedProgram); verifyX64ElfBytes uses the name only in error messages and checks hiddenSyms non-export plus GOT resolution, with no codeFns name-to-address binding check."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned parser: dynsym is sourced authoritatively from PT_DYNAMIC (DT_SYMTAB/DT_STRTAB/DT_HASH), the same table notExportedInDynsym consults for hiddenSyms; the witness dynsym entry is exactly what this parser returns."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3228",
+      "relationship": "Our merged Wave 2 Elf64 extended-numbering defect; disjoint parser root cause, no symbol-binding content."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3356",
+      "relationship": "Our merged Wave 2 decoder branch-target defect; disjoint decoder root cause."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3387",
+      "relationship": "Our earlier submission of this same witness, closed 2026-12-19 invalid proof-or-bundle with no merit verdict: a line-wrap split the PT_GNU_STACK type byte 116 into \"1\" / \"16\" in the embedded byte array (Candidate.lean:51 function-expected error). This resubmission changes only that transcription (81, 229, 116, 100 = 0x6474e551); claim, witness bytes and proof are otherwise identical."
+    }
+  ],
+  "research_direction": "Linked-ELF validator bug-hunt at the verifyX64Elf top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned BinaryBridge.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "verifyX64ElfBytes check list: hiddenSyms non-export and GOT resolution enforced, codeFns symbolName never bound to .dynsym.",
+        "priority_evidence": "Pinned commit 1dc254984ed1; collision sweep 2026-12-19 found no dynsym name-binding entry in verified-ethereum or leanVM."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned Elf64.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Authoritative PT_DYNAMIC .dynsym parsing used by notExportedInDynsym; witness dynsym entry is what this parser returns.",
+        "priority_evidence": "Pinned commit 1dc254984ed1."
+      }
+    ],
+    "discovery_basis": "Read verifyX64ElfBytes check list against X64ElfSpec: hiddenSyms and gotSyms are bound to .dynsym/labels, codeFns symbolName is never compared with .dynsym; built a minimal ET_DYN witness exporting f at 0x310 with verified ret at 0x300 and confirmed dlopen/dlsym resolves f to load-base+0x310."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-codefn-dynsym-name-unbound.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend import Bridge.Elf.X64.BinaryBridge, check Contribution.result; both the verifyX64Elf acceptance and the Elf64.parse dynsym projection are closed by decide on the embedded 1024-byte witness."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing codeFns name-to-address binding check in verifyX64Elf, built the minimal ET_DYN witness ELF exporting f at 0x310 against verified bytes at 0x300, and confirmed loader resolution via dlopen/dlsym."
+  },
+  "limitations": "Bounded impact: checkLinkedElfX64 discovers layout addresses from .symtab/entry hints and byte-matches them, so the self-discovering path binds names through discovery; the gap bites consumers that call verifyX64Elf with a caller-supplied layout and then resolve spec names through the loader. The Arm validator verifyArmElf has the same check list shape; only the x86-64 entry point is witnessed here (anti-splitting)."
+}
