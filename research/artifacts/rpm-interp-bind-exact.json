@@ -1,0 +1,9 @@
+{
+  "dependencies": [],
+  "imports": [
+    "Security.Probability"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nset_option maxHeartbeats 800000\nset_option maxRecDepth 16384\n\nnamespace Contribution\n\nopen Rpm\n\n/-- Running a query computation in a monad that answers its queries respects\nsequencing: interpreting `c.bind f` is interpreting `c` and then, on its value,\ninterpreting the continuation. Asking one query and returning its answer\ninterprets to exactly the answering action. This is the homomorphism the\nrandom-permutation model's `run` (interpretation against the lazily sampled\npermutation) relies on when a game is assembled from sequenced phases. -/\ntheorem rpm_interp_bind_exact :\n    ∀ {Q : Type} {A : Q → Type} {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]\n      (answer : (q : Q) → m (A q)) (c : Free Q A α) (f : α → Free Q A β),\n      Free.interp answer (c.bind f) =\n        Free.interp answer c >>= fun a => Free.interp answer (f a) := by\n  intro Q A α β m _ _ answer c f\n  induction c with\n  | pure a => simp [Free.interp, Free.bind]\n  | query q k ih =>\n    show answer q >>= (fun r => Free.interp answer ((k r).bind f)) =\n      (answer q >>= fun r => Free.interp answer (k r)) >>=\n        fun a => Free.interp answer (f a)\n    rw [bind_assoc]\n    congr 1\n    funext r\n    exact ih r\n\nend Contribution\n",
+  "theorem": "Contribution.rpm_interp_bind_exact",
+  "version": 2
+}
