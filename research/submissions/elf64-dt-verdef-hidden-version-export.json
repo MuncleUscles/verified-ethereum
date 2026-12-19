@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse never records DT_VERDEF/DT_VERSYM: hidden-version sphincs_verify export passes all structural checks (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse never records symbol versioning: the parseDynamic loop handles the symbol and string tables, hash tables, relocation tables and forbidden tags (DT_TEXTREL, DF_TEXTREL, DT_REL, DT_RELR, non-RELA DT_PLTREL, DT_RELAENT, DT_SYMENT), but has no DT_VERDEF, DT_VERDEFNUM or DT_VERSYM case, the parsed File structure has no version field, and notExportedInDynsym decides export from name and section index alone. The dynamic loader instead applies the .gnu.version table: a defined global symbol whose version index carries the hidden bit 0x8000 is a hidden version definition and cannot be bound by name and version from another object. Witness: a 482-byte ET_DYN x86-64 shared object with one read-execute PT_LOAD, a PT_DYNAMIC holding DT_SYMTAB, DT_STRTAB, DT_STRSZ and DT_HASH plus DT_VERDEF, DT_VERDEFNUM and DT_VERSYM, and a non-executable PT_GNU_STACK. Parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, there are no relocations, and .dynsym records a defined global sphincs_verify, so notExportedInDynsym sphincs_verify is false: the verifier surface reports an ordinary export. But the .gnu.version entry for that symbol is 0x8002, version index 2 with the hidden bit set, and the version definition at the DT_VERDEF address names index 2 VER_2. The export the verifier records is exactly the hidden version the loader will not bind externally, so any consumer trusting the parsed dynsym export list overstates what another object can link against.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser drops DT_VERDEF/DT_VERSYM, so a hidden-version export is recorded as an ordinary defined global: authenticated all-states search of verified-ethereum on 2026-12-19 returns DT_VERDEF 0, verdef 0, DT_VERSYM 0 and slug 0 (versym returns only #3707, whose patch mentions VERSYM once in a dedup sentence). Patch-grep of the nearest neighbours #3707 (DT_SYMBOLIC/DF_SYMBOLIC, open), #3726 (DT_SONAME, ours judging), #3476 (dynsym st_name truncation, ours closed invalid kernel timeout), #3296 (DT_HASH nchain count, closed), #3610 (dynsym export unbound, open) and #3647 (NX-stack guard, open) finds verdef and versym 0 in each. The research tree (1,530 paths, not truncated) has no verdef/versym/noopen/version slug, and bricks.json has no verdef or versym hit. Not a seed exemplar or helper characterization: a concrete payload at the supported Elf64.parse entry point, with the hidden-bit version entry and the VER_2 definition read back through pinned readU16LE/readCStr. The proof is deliberately kernel-light after the lean4lean deterministic timeout that closed #3476: 4,827-byte source, one 482-byte image, one parse-equation helper instead of a conjunct-per-rfl whole-parse reduction, local lean --trust=0 exit 0 in 79s. Occupied angles dropped: e_phentsize stride #3240 (ours, credited), dynsym st_name past DT_STRSZ #3476 (ours, closed invalid), e_phoff AT_PHDR #3487 (ours, judging), DT_SONAME #3726 (ours, judging), DT_DEBUG #3585, DT_NEEDED #3365, DT_AUDIT/DT_DEPAUDIT #3453, DT_FILTER/DT_AUXILIARY #3440, DT_INIT_ARRAY #3238, DT_INIT/DT_FINI/DT_PREINIT_ARRAY #3402, PT_INTERP #3300/#3568, DT_HASH nchain #3296, GLOB_DAT symIdx #3325, bindsNow duplicate DT_FLAGS #3283, PT_TLS #3484, IRELATIVE #3251/#3287, e_entry #3410/#3439, DT_RELACOUNT #3320, p_align #3617, DF_1_INTERPOSE #3715, DT_SYMBOLIC #3707, DT_RUNPATH/DT_RPATH #3599, PT_GNU_PROPERTY #3636, PT_PHDR #3605, NX-stack guard #3647, read-only GOT slot #3323.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse, parseDynamic, File, notExportedInDynsym: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parseDynamic records DT_SYMTAB/DT_STRTAB/DT_STRSZ/DT_RELA/DT_JMPREL/DT_HASH/DT_GNU_HASH and rejects DT_TEXTREL/DF_TEXTREL/DT_REL/DT_RELR/non-RELA DT_PLTREL/bad DT_RELAENT/DT_SYMENT, but DT_VERDEF, DT_VERDEFNUM and DT_VERSYM fall through the loop unrecorded, File has no version field, and notExportedInDynsym compares only name bytes and shndx, so no consumer of the parsed file can see that the recorded export is a hidden version."
+    },
+    {
+      "reference": "System V gABI, Symbol Versioning: DT_VERDEF/DT_VERSYM and the hidden bit 0x8000 in the .gnu.version table",
+      "relationship": "Loader contract: the version index of a defined symbol is read from .gnu.version; if the high bit 0x8000 is set the symbol is hidden and cannot be referenced from outside the object, and DT_VERDEF/DT_VERDEFNUM define the version names (here index 2 is VER_2) that versioned references must match."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point and consumer: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym for spec.hiddenSyms before code decoding; on the witness the structural checks pass and the dynsym export list records sphincs_verify as an ordinary defined global."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3707 (DT_SYMBOLIC/DF_SYMBOLIC, open), PR #3726 (DT_SONAME, ours judging), PR #3296 (DT_HASH nchain, closed) and PR #3610 (dynsym export unbound, open)",
+      "relationship": "Nearest prior Elf64 loader-semantics defects, disclosed: symbolic binding mode, object identity, hash-count truncation and unbound exports. None mentions verdef or versym in its patch (patch grep 0); the present defect is version-definition visibility, which decides whether the recorded export can be bound from another object at all."
+    }
+  ],
+  "research_direction": "Elf64.parse DT_VERDEF/DT_VERSYM hidden-version recording against loader symbol-version binding at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 parser and layout validator",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: parseDynamic has no DT_VERDEF/DT_VERSYM case and File has no version field; symbol versioning is dropped at parse time.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://refspecs.linuxfoundation.org/LSB_5.0.0/LSB-Core-generic/LSB-Core-generic/symversion.html",
+        "title": "LSB Symbol Versioning: DT_VERDEF, DT_VERSYM and hidden version definitions",
+        "authors": [
+          "Linux Foundation"
+        ],
+        "relationship": "Normative loader behaviour: a .gnu.version entry with the 0x8000 hidden bit marks a hidden version definition that cannot be referenced from outside the object.",
+        "priority_evidence": "gABI/LSB symbol versioning section: version index table, hidden bit, DT_VERDEF/DT_VERDEFNUM entries."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM linked-ELF layout bridge for x86-64",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supported entry point verifyX64ElfBytes runs parse, loadSegmentsDisjoint, hasNonExecStack and notExportedInDynsym before decoding; all structural checks pass on the hidden-version witness.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog spotlight (leanVM@1dc25498 repo-wide bug-hunt, decoder/malformed-payload at supported top-level entry points) applied to the Wave2 Bridge root, after the lean4lean kernel timeout that closed #3476 forced a kernel-light witness: read pinned Elf64.lean parseDynamic entry loop against the dynamic-tag space; DT_VERDEF/DT_VERSYM are the versioning tags with no case in the loop and no File field, while loader binding keys on the hidden bit. Dedup 2026-12-19: authenticated search DT_VERDEF/verdef/DT_VERSYM/slug all 0, patch-grep of #3707/#3726/#3476/#3296/#3610/#3647 all 0 for verdef/versym, research tree 1,530 paths no version slug, bricks.json no verdef/versym hit; occupied angles dropped (see novelty). Built the 482-byte ET_DYN witness byte-for-byte with one parse-equation helper."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-verdef-hidden-version-export.json",
+    "reproduce": "Run pnp check research/submissions/elf64-dt-verdef-hidden-version-export.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing DT_VERDEF/DT_VERSYM recording in the pinned Elf64 parser, constructed the 482-byte ET_DYN witness whose defined global sphincs_verify carries hidden version index 0x8002, and proved parse acceptance and the structural checks by kernel reduction with one parse-equation helper."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack, empty relas, recorded dynsym export) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair or a second object attempting a versioned reference. The divergence direction is over-reporting: the verifier records an ordinary export where the loader sees a hidden version definition, so consumers trusting the parsed export list overstate external bindability, while the bridge hiddenSyms check itself fails closed on this witness. Unversioned dlsym behaviour for hidden-version symbols is loader-specific; the claim is the gABI hidden-version binding rule, not a measured dlsym result. The version definition table is minimal (one definition, VER_2) and no DT_VERNEED side is exhibited."
+}
