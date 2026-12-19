@@ -1,0 +1,63 @@
+{
+  "attribution": {
+    "contributions": "Found e_entry unbound at the Wave 2 Elf64 verifier surface; built the 240-byte ET_EXEC witness (verified ret at 0x4000b0, e_entry payload at 0x4000c0, exits 42) and proved the anchored statement against the pinned Bridge.Elf.Binary.Elf64 module (Lean 4.36.0 kernel-check exit 0, axioms propext/Classical.choice/Quot.sound, re-run green). Verified verifyX64ElfBytes at the same pin never reads eEntry/eType. Duplicate search 2026-12-19 (see discovery_basis).",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x75Ae6F141dfEa98A61CECFf1941bEA22a304BEdA"
+  },
+  "claim": "At the pinned leanVM 1dc254984ed1, the linked-ELF verifier never binds the ELF entry point e_entry to any verified code range. In Bridge/Elf/Binary/Elf64.lean, eEntry is read by parseEhdr and afterwards consulted only by entryExecutable (page granularity: e_entry on some page of an executable PT_LOAD) and runsWithoutLoader through it; parse, loadSegmentsDisjoint and hasNonExecStack do not look at it. Checked at the same pin, the layer above does not rescue this: verifyX64ElfBytes/verifyX64Elf/checkLinkedElfX64 (Bridge/Elf/X64/BinaryBridge.lean) read only ehdr.eMachine from the header, never eEntry or eType, and match codeFns/rodata/GOT without constraining where the kernel starts. Concrete witness: a 240-byte static ET_EXEC x86-64 image, one read-execute PT_LOAD at 0x400000 covering the file, non-executable PT_GNU_STACK, no PT_INTERP, no PT_DYNAMIC. The designated verified code is a lone ret at 0x4000b0, but e_entry = 0x4000c0 points at an unverified 12-byte payload (mov edi,42; mov eax,60; syscall) in the same executable segment. Kernel-checked: parse accepts, loadSegmentsDisjoint, hasNonExecStack, entryExecutable and runsWithoutLoader all hold, relas/dynsym empty, dynEntries none; run locally the image exits 42, so the kernel really starts at the unverified payload. Contrast: byte-identical except e_entry = 0x4000b0 (the verified ret), also accepted: this surface does not distinguish an entry point inside verified code from one outside it.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-e-entry-unbound.json",
+    "kind": "formal",
+    "reproduce": "Run pnp format on both JSON files, then pnp check research/submissions/elf64-e-entry-unbound.json; hosted preflight runs the pinned 6-checker. Witness ELF (240 B, sha256 942a92ba299f34fbc8e795b70c2f1a5952f23142b9737772d82678a7b77cd59d) exits 42 when run."
+  },
+  "kind": "lemma",
+  "limitations": "Honest scope: in the intended .so deployment the loader does not use the entry address (upstream #1081; bindings linked entry 0), and the TCB does not claim whole-program entry confinement. The claim is scoped to the direct-execution surface the pinned code itself supports and models: parse accepts ET_EXEC, entryExecutable checks only page granularity, runsWithoutLoader states the kernel starts such a file at its entry point, and GOT hardening exists for files running without a loader. The theorem is at the Elf64 level with the verified range modelled as the designated ret; verifyX64ElfBytes was checked by source inspection at the pin, not formalized in the artifact.",
+  "novelty": "Neighbouring open Elf64 defects cover loader-called paths inside a dynamically linked image: DT_INIT_ARRAY (#3238), DT_NEEDED (#3365), DT_FINI_ARRAY (#3396), DT_INIT/DT_FINI/DT_PREINIT_ARRAY (#3402) and PT_INTERP interpreter selection (#3300). None covers the ELF header entry point itself: e_entry is a different field, read by parseEhdr, checked only at page granularity by entryExecutable, and never bound to codeFns by verifyX64ElfBytes. A parser fixed for every dynamic tag and PT_INTERP still passes this witness, because the image has no PT_DYNAMIC and no PT_INTERP at all. The authors model direct execution explicitly (runsWithoutLoader, 'the kernel starts such a file at its entry point', GOT hardening for files that run without a loader including a shared library linked with an entry point), yet the entry address they model is the one address never tied to verified code.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3300 PT_INTERP interpreter selection at the Elf64 surface",
+      "relationship": "Closest family neighbour: an unverified entry path via the external interpreter named by PT_INTERP. This witness has no PT_INTERP; the unchecked surface is the e_entry header field itself, and #3300's limitations do not claim e_entry. Fixing PT_INTERP does not fix this witness."
+    },
+    {
+      "reference": "Open PR #3402 Elf64.parse ignores DT_INIT, DT_FINI and DT_PREINIT_ARRAY",
+      "relationship": "Loader-called entry points named by dynamic tags in a PT_DYNAMIC image. Here there is no dynamic section; the kernel entry point in the ELF header is unbound, a different field needing a different fix (bind e_entry to a verified code range or reject ET_EXEC)."
+    },
+    {
+      "reference": "Open PR #3365 Elf64.parse ignores DT_NEEDED: loader-loaded evil.so",
+      "relationship": "A second library object loaded by the dynamic loader. Here nothing is loaded; execution starts inside the same image at an unverified offset chosen by e_entry."
+    },
+    {
+      "reference": "leanVM upstream issue #1081: shared library entry address unused by the loader, bindings linked with entry 0",
+      "relationship": "Honest scope limit: in the intended .so deployment e_entry is not executed. The claim is scoped to the supported direct-execution surface the pinned code itself models (ET_EXEC accepted by parse, runsWithoutLoader, entryExecutable), where the kernel does start at e_entry."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Duplicate search re-run immediately before submission 2026-12-19 ~07:05 WIB: GitHub issue/PR search on MuncleUscles/verified-ethereum returned 0 for e_entry, eEntry and entryExecutable; latest Elf64 PRs #3409/#3405/#3402/#3396 do not touch e_entry. Earlier same-morning check: upstream leanVM e_entry hits only closed #1081/#946 (not bug witnesses), #3300 limitations do not mention e_entry. Seed exemplars disjoint.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Pinned upstream module whose Elf64.parse, entryExecutable and runsWithoutLoader the anchored statement references.",
+        "title": "leanVM Bridge Elf64 parser at 1dc254984ed1"
+      },
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Same Wave 2 pin 1dc254984ed1.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "Top-level verifier checked separately: reads only ehdr.eMachine, never eEntry/eType, so no layer above binds the entry point to codeFns.",
+        "title": "leanVM verifyX64ElfBytes at 1dc254984ed1"
+      }
+    ]
+  },
+  "research_direction": "leanVM Bridge Elf64 verifier: e_entry kernel entry point unbound to verified codeFns (Bridge.Elf.Binary.Elf64)",
+  "schema_version": 3,
+  "title": "Elf64.parse accepts e_entry outside verified code: kernel entry point unbound at the linked-ELF verifier surface (formal)"
+}
