@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_FILTER and DT_AUXILIARY: loader-loaded evil.so passes all structural checks (formal)",
+  "claim": "At leanVM@1dc25498, Elf64.parse and the structural checks verifyX64ElfBytes runs accept a 456-byte ET_DYN x86-64 ELF whose PT_DYNAMIC carries DT_FILTER (0x7fffffff) and DT_AUXILIARY (0x7ffffffd), both naming \"evil.so\" in its DT_STRTAB string table: the dynamic loader loads that library as a filter/auxiliary object, yet parseDynamic's tag loop has no case for either tag and silently drops them, so no check ever sees the loader-loaded library. Contribution.result is the kernel-checked concrete witness: parse succeeds on the byte string, dynEntries is exactly [(DT_STRTAB,0x11a0),(DT_STRSZ,9),(DT_FILTER,1),(DT_AUXILIARY,1),(DT_RELA,0x11b0),(DT_RELASZ,24),(DT_RELAENT,24)], dynsym is empty, the single relocation is the R_X86_64_RELATIVE GOT entry, and every structural predicate the x86-64 bridge checks holds: loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym, isExecNonWritable and noRelasInRange on the 16-byte code at 0x1100, isReadOnly and noRelasInRange on the rodata at 0x10f0 (whose slice is exactly \"RODATA!!\"), and resolveGotSlot 0x1110 = ok 0x1100. So a file the validator certifies as a self-contained verified binary in fact instructs the loader to map and run code from an unverified external library.",
+  "novelty": "The open Elf64 ignored-tag records cover DT_NEEDED (#3365), DT_INIT_ARRAY (#3238), DT_FINI_ARRAY (#3396) and DT_INIT/DT_FINI/DT_PREINIT_ARRAY (#3402): entry points and dependencies inside or named by the file. DT_FILTER and DT_AUXILIARY are different dynamic tags with different loader semantics (a filter object whose symbols interpose for this object's, and an auxiliary object loaded for it), neither is named in any credited, open or closed verified-ethereum record (title, slug and code searches for DT_FILTER, DT_AUXILIARY and the tag values 2147483647/2147483645 all return 0), and parseDynamic drops them in the same silent fall-through. This witness also differs in shape: it certifies the full structural predicate set the x86-64 bridge runs (disjoint loads, non-exec stack, hidden-symbol non-export, exec-non-writable code, read-only rodata with exact slice, no relocations in either range, RELRO-free GOT resolution) on one concrete 456-byte file, not only parse acceptance.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum open PR #3365 Elf64.parse ignores DT_NEEDED: loader-loaded evil.so passes all structural checks",
+      "relationship": "DT_NEEDED dependencies. It does not cover DT_FILTER/DT_AUXILIARY, whose loader semantics (symbol interposition filter / auxiliary object) and tag values are distinct; a validator rejecting DT_NEEDED would still accept this witness."
+    },
+    {
+      "reference": "verified-ethereum open PRs #3238/#3396/#3402 Elf64.parse ignores DT_INIT_ARRAY / DT_FINI_ARRAY / DT_INIT, DT_FINI and DT_PREINIT_ARRAY",
+      "relationship": "Loader-called entry points inside the file. No external library is loaded by those tags; they do not cover DT_FILTER/DT_AUXILIARY."
+    },
+    {
+      "reference": "verified-ethereum open PR #3300 Elf64 verifier surface ignores PT_INTERP",
+      "relationship": "The interpreter program header. A different header and loader path from the DT_FILTER/DT_AUXILIARY dynamic tags proved here."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean parseDynamic, File.dynEntries, File.resolveGotSlot",
+      "relationship": "The pinned parser and structural predicates the witness is stated over, imported unchanged as Bridge.Elf.Binary.Elf64. The result proves the concrete acceptance; it does not modify or re-transcribe the parser."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 validator completeness against dynamic-loader semantics: ignored DT_FILTER/DT_AUXILIARY tags",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Four-gate dedup fresh 2026-12-19: credited ledger (research tree at research branch, 692 submission slugs) has no elf/filter/auxiliary slug; bricks-audit.json has 0 hits for Elf64/DT_FILTER/AUXILIARY/dynEntries/resolveGotSlot; GitHub issue/PR search on MuncleUscles/verified-ethereum: DT_FILTER 0, DT_AUXILIARY 0, 'filter library Elf' 0 (nearest ignored-tag records #3365 DT_NEEDED, #3238/#3396/#3402 init/fini arrays, #3300 PT_INTERP, distinguished in prior_art); code search DT_FILTER 0, tag value 2147483647 0, dynEntries 0 in verified-ethereum and DT_FILTER 0 in leanEthereum/leanVM (open leanVM issues/pulls same terms 0). Anchor module Bridge.Elf.Binary.Elf64 verified present at policy pin leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 via GitHub contents API (formal/Bridge/Elf/Binary/Elf64.lean, 42787 B) and is in the policy libraries prefix Bridge; the local stub is that pin file verbatim, compiled standalone (it has no imports)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-filter-auxiliary-ignored.json",
+    "reproduce": "Run pnp check on the submission (import Bridge.Elf.Binary.Elf64 is in the artifact imports array; the source has zero import lines). Locally verified in verifier assembly form (import Init + import Bridge.Elf.Binary.Elf64 + namespace B_test + source) with Lean 4.36.0 --trust=0, exit 0, against the pin Elf64.lean compiled verbatim as Bridge/Elf/Binary/Elf64.olean; #print axioms Contribution.result is exactly [propext, Classical.choice, Quot.sound]; no sorry/native_decide/bv_decide and no rw/unfold/simp on upstream definitions (proof is rfl/decide on the concrete witness). Triviality self-test: the root existential is not closed by simp, decide, omega, rfl, tauto or simp_all (all exit 1), triviality 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x36A13A134494ed64476BD5AbCe91298a098914E8",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pin Elf64 parser's dynamic-tag handling against loader semantics after the VE #3168 proof-invalid verdict voided the EthLib/LeanVM.Guest.Source reserves (anchor outside the policy libraries). Found DT_FILTER/DT_AUXILIARY fall through parseDynamic's tag loop unrecorded, built a minimal 456-byte ET_DYN witness carrying both tags naming evil.so plus a RELATIVE GOT relocation, and proved parse acceptance together with every structural predicate verifyX64ElfBytes checks, as one concrete existential over the pinned declarations."
+  },
+  "limitations": "The theorem proves the pinned Lean parser and structural predicates accept the witness with both tags present in dynEntries; the loader behaviour of DT_FILTER/DT_AUXILIARY (glibc/musl load the named filter/auxiliary object) is the normative ELF/loader contract cited in the claim, not formalised in Lean. It does not cover DT_NEEDED, DT_INIT/DT_FINI arrays or PT_INTERP (open records), does not run verifyX64ElfBytes itself (its code/rodata/GOT checks are the Elf64 predicates proved here, on the stated ranges), and does not claim the witness's code bytes decode to any particular proved program."
+}
