@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Schemes.HashSignatures"
+  ],
+  "source": "/- Exact fiber and image frontier of FIPS 205 pure framing\n(`HashSig.frame`, Spec.Schemes.HashSignatures, leanVM@1dc254984ed1),\nthe framing leanXMSS and leanSPHINCS put before the message in their\ndigest inputs: `frame ctx` has length `|ctx| + 2`, its length byte is\n`|ctx| mod 256` (truncation past 255 bytes), yet the fiber is exact --\n`frame ctx' = frame ctx` iff `ctx' = ctx` -- and the image is exactly\nthe byte strings of length at least two starting `0, (|y| - 2) mod 256`. -/\n\nopen HashSig\n\nnamespace Contribution\n\ntheorem result :\n    (∀ ctx : Bytes,\n      (frame ctx).length = ctx.length + 2 ∧\n      (frame ctx)[1]? = some (ctx.length % 256).toUInt8 ∧\n      ∀ ctx' : Bytes, frame ctx' = frame ctx ↔ ctx' = ctx) ∧\n    (∀ y : Bytes,\n      (∃ ctx : Bytes, frame ctx = y) ↔\n        2 ≤ y.length ∧ y[0]? = some 0 ∧ y[1]? = some (y.length - 2).toUInt8) := by\n  constructor\n  · intro ctx\n    refine ⟨by simp [frame], ?_, ?_⟩\n    · have hmod : (ctx.length % 256).toUInt8 = ctx.length.toUInt8 := by\n        calc (ctx.length % 256).toUInt8 = UInt8.ofNat ctx.length.toUInt8.toNat := by simp\n        _ = ctx.length.toUInt8 := UInt8.ofNat_toNat\n      simp [frame, hmod]\n    · intro ctx'\n      constructor\n      · intro h\n        have := congrArg (List.drop 2) h\n        simpa [frame] using this\n      · intro h\n        rw [h]\n  · intro y\n    constructor\n    · rintro ⟨ctx, rfl⟩\n      refine ⟨by simp [frame], by simp [frame], ?_⟩\n      simp [frame]\n    · rintro ⟨hlen, h0, h1⟩\n      refine ⟨y.drop 2, ?_⟩\n      obtain ⟨a, b, rest, rfl⟩ : ∃ a b rest, y = a :: b :: rest := by\n        match y, hlen with\n        | a :: b :: rest, _ => exact ⟨a, b, rest, rfl⟩\n      simp at h0 h1 ⊢\n      obtain rfl : a = 0 := by simpa using h0\n      rw [h1]\n      simp [frame]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
