@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Arm duplicate gate scans pre-relocation bytes: RELATIVE rela creates second copy of verified f in RWX slot, gate returns [] (formal)",
+  "claim": "Kernel-checked counterexample against pinned Bridge.Elf.Arm.BinaryBridge (leanVM 1dc254984ed1). There is a 592-byte ET_EXEC AArch64 ELF with PT_INTERP that Elf64.parse accepts and verifyArmElf accepts (isOk=true) for spec codeFns=[(\"f\",[label \"f\", RET x30, RET x30])] at codeAddrs=[0x10040], while armDuplicateCopies [(\"f\",prog)] elf = []. The parsed file has exactly one relocation: R_AARCH64_RELATIVE at offset 0x20080 with addend bits 0xD65F03C0D65F03C0 (RET;RET), and vaddrToSlice 0x20080 8 is eight zero bytes in an RWX PT_LOAD (flags 7); the checked copy sits in an R+X PT_LOAD at 0x10040. The duplicate-entry gate only decodes pre-relocation file bytes in executable segments, so it certifies no duplicate, yet the mandatory PT_INTERP loader step applies the RELATIVE relocation before entry (ET_EXEC load bias 0) and writes a byte-identical second copy of f into the executable RWX slot at 0x20080. noRelasInRange only forbids relocations touching the verified code/rodata ranges; this relocation writes outside them and is accepted. Fix direction: reject RELATIVE (or any) relocations whose addend decodes to a proved function copy in an executable segment, scan post-relocation image, or forbid writable+executable load segments / relocations into executable segments.",
+  "novelty": "New root defect: relocation-created duplicate copy invisible to the duplicate-entry gate. Distinct from merged #3409 (armPrefixMatches ignores ADRP relaxation for an already-present relaxed copy in file bytes), #3323 (RELATIVE into R+X GOT slot accepted by resolveGotSlot), #3405 (RELATIVE rewrites DT_PLTGOT), #3568 (PT_INTERP ignored), and #3582 (noRelasInRange frontier). Here the second copy does not exist in file bytes at all; it is created by the loader relocation the checker accepts.",
+  "prior_art": [
+    {
+      "reference": "PR #3409 armPrefixMatches ADRP-relax duplicate bypass (merged)",
+      "relationship": "Different root: relaxed copy already present in file bytes missed by prefix prefilter; here copy is created by loader relocation."
+    },
+    {
+      "reference": "PR #3323 RELATIVE rela into R+X GOT slot",
+      "relationship": "Different root: GOT slot resolution accepts relocation; here duplicate-entry gate certifies no second copy."
+    },
+    {
+      "reference": "PR #3405 RELATIVE rewrites DT_PLTGOT (merged)",
+      "relationship": "Different root: dynamic tag rewrite; here relocation writes proved function bytes into RWX slot."
+    }
+  ],
+  "research_direction": "leanVM bug-hunt: kernel-checked counterexample at verifyArmElf + armDuplicateCopies with concrete witness.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Searched credited bricks for armDuplicateCopies (only #3409), open+merged PR titles for relocation-created duplicate copy (none; nearest #3323/#3405/#3568/#3582 checked by body), slug absent from research submissions/artifacts (404). Limits: title/brick search cannot exclude every unmerged duplicate; loader RELATIVE application is standard ELF semantics outside Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-duplicate-gate-relocation-created-copy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-arm-duplicate-gate-relocation-created-copy.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Constructed the 592-byte ELF witness, verified parse/verifyArmElf/armDuplicateCopies behaviour, and wrote the kernel-checked Lean proof."
+  },
+  "limitations": "Loader application of R_AARCH64_RELATIVE under PT_INTERP/ET_EXEC is standard ELF semantics and is not itself formalized in Lean; the theorem proves checker acceptance, empty duplicate gate, the exact relocation, zero pre-relocation slot bytes, and segment flags. It does not prove exploitability beyond the byte-identical executable second copy."
+}
