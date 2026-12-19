@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM ElfWitness flatSecsOk defect: dirSizes misalignment passes, flattened size lookup aliases",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.ElfWitness\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/ElfWitness.lean). Defect at the supported section-flattening gate NativeRustc.ElfWitness.flatSecsOk: two sorted, non-overlapping sections (vaddr 0, byteLen 8, program [label, instr, instr], dirSizes []; vaddr 16, byteLen 7, program [instr], dirSizes [7]) pass flatSecsOk against a layout whose instruction at flattened index 4 has size 7, although instrSizesFit is false for the first section (empty dirSizes for two instructions). flattenProg yields five directives with the second section's instruction at index 4, but flattenDirSizes yields only [1, 7], so the flattened size lookup NatTree.get (NatTree.ofList (flattenDirSizes secs)) 4 returns the dummy 1, not 7. flattenDirSizes is documented to match flattenProg and instrSizeList warns a non-fitting size list misplaces every later directive; flatSecsOk, the gate that checks byte lengths, non-overlap and the 2^64 bound, never checks dirSizes alignment with the section programs, so a passing section list can flatten to a program whose size list misplaces an instruction. Root statement is existential over upstream baseline symbols only.",
+  "novelty": "First formal witness on this track that ElfWitness.flatSecsOk accepts a sorted, non-overlapping section list whose dirSizes do not align with the section programs, so flattenDirSizes is shorter than flattenProg and the NatTree size lookup at the second section's flattened instruction index returns a dummy 1 instead of its true size 7. Neighbouring ElfWitness results cover NatTree capacity aliasing past 65536 entries and sortByVaddr/allDistinct exactness; here the tree is queried well inside its period and the root defect is the missing dirSizes-fit check in flatSecsOk. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3342",
+      "relationship": "Open: ElfWitness NatTree lookup exact below 65536, entry 65536 aliases entry 0. That is tree capacity/period aliasing; here the lookup index 4 is inside the period and returns 1 because flattenDirSizes produced only [1, 7] for a five-directive program after flatSecsOk accepted a section with empty dirSizes. Different root defect, no theorem of #3342 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3538",
+      "relationship": "Open: exact sortedness of ElfWitness sortByVaddr and iff for the allDistinct label check. The witness sections are already sorted (sortByVaddr secs = secs is a conjunct); the defect is flatSecsOk not checking instrSizesFit/dirSizes alignment, not sorting or label distinctness."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/ElfWitness.lean",
+      "relationship": "Pinned upstream definitions anchored at: FlatSec, flatSecsOk, flattenProg, flattenDirSizes, instrSizesFit, instrSizeList and NatTree.get/ofList in formal/Bridge/Elf/ElfWitness.lean. Its module doc builds a flat Kraken Executable from sorted non-overlapping sections and flattenDirSizes is documented to match flattenProg; instrSizeList warns a non-fitting size list misplaces every later directive. The misaligned witness and classification are this work."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF witness bug-hunt: ElfWitness section flattening (flatSecsOk/flattenProg/flattenDirSizes) vs layout size alignment.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf: read ElfWitness.lean flatSecsOk/flattenProg/flattenDirSizes/instrSizesFit against the module's flattening obligations; flatSecsOk checks progByteSize, non-overlap and the 2^64 bound but never dirSizes. Dedup 2026-12-19: research-branch tree (716 submissions, 677 artifacts) and 562 open PR titles contain no flatSecsOk/flattenDirSizes/dirSizes record (only open #3342 NatTree capacity and #3538 sortByVaddr/allDistinct); GitHub search repo:MuncleUscles/verified-ethereum for flatSecsOk returned only #3538, flattenDirSizes and flatSecsOk dirSizes returned 0; upstream leanVM search flatSecsOk returned only closed feature PRs, flattenDirSizes 0. Avoided occupied Elf64 strtab/dynsym, grinding, pairup-sibling, batchWith, openWith, sampleQueries #650, GoalT1/T3, mulfield and whir-fold families."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elfwitness-flatsecsok-dirsizes-misalignment-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.ElfWitness\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned ElfWitness module chain (Kraken.Layout, Kraken.Data.List.Infix, Bridge.Elf.ElfWitness built from pinned sources, not a stub), exit 0; axioms propext and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse constructed the two-section misaligned-dirSizes witness and formalized the flatSecsOk/flattenDirSizes defect against the pinned Bridge.Elf.ElfWitness import; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The theorem proves flatSecsOk acceptance plus flattenProg/flattenDirSizes misalignment and the wrong NatTree size lookup on the concrete witness; it does not prove that verifyX64Elf/verifyArmElf accept such a section list, since instrSizeList's doc says its caller ensures instrSizesFit per function. The claim is that flatSecsOk itself, the flattening gate, is incomplete: it does not tie dirSizes to the section programs, so any caller relying on flatSecsOk alone can flatten to a misplaced program. Local compile used the real pinned ElfWitness chain; hosted 6-checker run still required."
+}
