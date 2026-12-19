@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM executor runOp DEREF exact: fault precedence, derefCell frame, pc/fp overwrite and cell copy/link asymmetry (formal)",
+  "claim": "Contribution.result characterizes the DEREF case of the pinned leanVM executor runOp (Spec.Prover.Execute, leanVM@1dc25498, Wave2 Policy v7) for every context, state, offsets and mode, with no hypotheses. Fault precedence is exact and ordered: pointer cell fp+o1 at or past maxCells is outOfMemory; else an unwritten pointer cell is unwrittenRead; else a pointer outside K (nonzero limb 1 or limb 2, i.e. not IsInK) is wildPointer; else a derefCell failure is exactly wildPointer of the pointer (no other fault can arise there); only after derefCell succeeds is the destination cell fp+o3 bound-checked, so a wild pointer masks an out-of-range destination. On derefCell success the target cell a2 is below maxCells and the intermediate state differs from the input only in its discrete-log table (mem, pc, fp, nextFree, cursor, steps unchanged). In pc mode the target a2 is overwritten with ofK (g^(pc+2)) and in fp mode with ofK (g^fp): each conflicts, with the exact conflict fault, iff a2 already holds a different value, and otherwise succeeds with pc+1, fp/dl/nextFree/cursor/steps framed, links unchanged, and a2 holding the written value unless a2 is an inert out-of-range class cell (class index past the values array), which stays unwritten. In cell mode, if a2 holds w the copy to fp+o3 conflicts iff that cell holds a different value and otherwise succeeds preserving a2=w and writing w there (inert exception as above); if a2 is unwritten and fp+o3 holds w the reverse copy to a2 always succeeds (never conflicts), preserving fp+o3=w; if both are unwritten the instruction links them, appending exactly (a2, fp+o3) to the recorded links. This is the one runOp opcode the merged XOR/MUL/SET (#1190) and JUMP/KECCAK (#1198, 'DEREF untouched') characterizations explicitly left out.",
+  "novelty": "New versus credited and open records is the composed runOp DEREF operational semantics itself: the five-stage fault precedence with the destination bound checked after derefCell, the derefCell frame/bound as used by runOp, pc/fp overwrite conflict-iff, and the cell-mode copy/link trichotomy with its conflict asymmetry. Duplication check 2026-12-19: GitHub search over MuncleUscles/verified-ethereum for wildPointer returns only our own closed PR #2901 (invalid under Wave2 for importing the removed Statement module; this record is its Wave2 port to Spec.Prover.Execute with the IsInK wild-pointer condition); slug leanvm-executor-runop-deref-exact is absent from the 690 research-branch submissions. Neighbours are distinct: #1190 XOR/MUL/SET and #1198 JUMP/KECCAK runOp semantics (the latter explicitly 'DEREF untouched'), derefCell/address resolution alone, Mem.put taxonomy, link-class merge asymmetry, and DEREF acceptance in the ISA-level executeWith semantics; none states the runOp .deref composition, its fault order, or the copy-direction conflict asymmetry.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1198",
+      "relationship": "Merged JUMP/KECCAK runOp characterization whose body explicitly says 'DEREF untouched'; this record closes that named gap with the same exact-operational-semantics style, including the inert out-of-range class cell exception."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1190",
+      "relationship": "Merged XOR/MUL/SET runOp characterization; DEREF was excluded there and in #1198. No proof text reused; the put/link/derefCell lemmas here are proved from the pinned definitions."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Prover/Execute.lean",
+      "relationship": "Pinned definitions of runOp, derefCell, Mem.put/link/get, cellAt and Fault that this theorem characterizes."
+    }
+  ],
+  "research_direction": "leanVM executor runOp DEREF exact operational semantics: fault precedence, derefCell frame, overwrite/copy/link trichotomy",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Prover/Execute.lean",
+        "relationship": "Defines runOp .deref, St.derefCell, Mem.put, Mem.link, Mem.get/written/peek, cellAt, maxCells and Fault at the pin.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission.",
+        "title": "Pinned leanVM executor (runOp DEREF, derefCell, Mem) definitions"
+      },
+      {
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1198",
+        "relationship": "Prior JUMP/KECCAK runOp record explicitly leaving DEREF untouched, establishing the gap this record fills.",
+        "priority_evidence": "Merged before this submission; cited as prior art, no text reused.",
+        "title": "Merged JUMP/KECCAK runOp characterization (DEREF untouched)"
+      }
+    ],
+    "discovery_basis": "Candidate found 2026-12-16 by coverage sweep over research-branch submissions and open PR titles plus GitHub issue/PR search; rechecked 2026-12-19 against 690 research submissions (slug absent, wildPointer only in our closed PR #2901): merged #1190 (XOR/MUL/SET) and #1198 (JUMP/KECCAK, body explicitly 'DEREF untouched') leave DEREF as the one runOp opcode without exact operational semantics. Proof developed by Muse Spark (Meta AI) in the Muse harness against a local mock replica of the pinned definitions (mock compiles under Lean 4.36.0), then transferred to pinned names; first submitted as PR #2901 under the old Statement pin, ruled invalid 2026-12-18 after the Wave2 cutover removed that module, and ported here to Spec.Prover.Execute (wild-pointer condition updated from limb 1 to IsInK); hosted Lean verification runs after wallet submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-runop-deref-exact.json",
+    "reproduce": "Hosted verification: pnp preflight PR_NUMBER --wait (Open-Mathematics-Check, 6-checker Lean 4.36.0, Policy v7). Local format check: pnp check research/submissions/leanvm-executor-runop-deref-exact.json. Artifact imports only Spec.Prover.Execute and Mathlib.Tactic, no sorry, no native_decide; theorem Contribution.result states the DEREF fault-precedence, derefCell-frame, pc/fp-overwrite and cell copy/link laws for pinned runOp (leanVM@1dc25498)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdb97FDf805B802c4d9686380f2443B1fC3fbb4C4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: duplication/coverage search over verified-ethereum submissions and open/closed PRs (including a delegated candidate hunt that identified the DEREF gap left by #1190/#1198), statement design, Lean proof developed against a local mock replica of the pinned definitions and transferred to the pinned names, and this record. Upstream definitions are leanEthereum's, cited at the pin; no other contributor's proof text was reused."
+  },
+  "limitations": "Scope is the pinned executor model runOp .deref only. derefCell is characterized by its frame, target bound and exact failure fault, not by logarithm correctness (g^a2 = pointer * g^o2 can fail for an arbitrary, poisoned discrete-log table, so it is not claimed). Success writes at an inert out-of-range class cell (class index past the values array) stay unwritten, stated explicitly. No deployed-executor, guest-completeness, ISA-level executeWith, or soundness consequence is claimed; in reachable runs the memory invariants may rule out inert cells and wild pointers, which this 0-hypothesis statement deliberately does not assume."
+}
