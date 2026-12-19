@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies blind to GOT tail-call: two verified jmp *g@GOTPCREL copies, gate returns [] (formal)",
+  "claim": "At leanVM@1dc254984ed1 (Bridge.Elf.X64.BinaryBridge), a concrete 232-byte static ET_EXEC x86-64 ELF holds two strict copies of f = push %rbp; jmp *g@GOTPCREL(%rip) at 0x4000B0 and 0x4000C0, g = ret at 0x4000D0, and a read-only GOT slot at 0x4000E0 holding 0x4000D0. Elf64.parse accepts it, verifyX64Elf accepts it with f at either copy (spec codeFns f,g; gotSyms [g]), matchX64Program certifies both slices against f when the GOT lookup is supplied, and resolveGotSlot 0x4000E0 = .ok 0x4000D0. Yet scanX64Func at either copy returns ([1,6], [], [], []) with no GOT slot recorded, x64FuncCopies returns [], and x64DuplicateCopies returns []. Root cause: scanX64Func records GOT references for call *mem and mov operands but a jmp *mem tail call hits its catch-all, so x64FuncCopies matches each copy with an empty GOT lookup and rejects it. This contradicts the documented x64DuplicateCopies contract (strict copies counted, GOT slots included; only linker-relaxed lea/addr32-call GOT forms uncounted): a second copy of a GOT tail-call entry point is code verifyX64Elf checks against nothing.",
+  "novelty": "Compact rebuild of the defect surface in closed PR #3496 (proof-or-bundle failure, lean4lean deterministic timeout in verify_lay1, no merit verdict; disclosed in prior_art), with a new minimal 232-byte ET_EXEC witness, one compact existential theorem, no private definitions, and decide+kernel/rfl conjuncts instead of the 768-byte ET_DYN witness and simp proof. Anti-duplicate 2026-12-20: all-state searches scanX64Func, GOT tail-call, tail-call, duplicate-copies-got return only closed #3496 for this root; the original author has no successor PR. Open neighbours are distinct mechanisms disclosed in prior_art: #3634 (quickOk prefilter blinds GOT-first prologues; here push %rbp makes quickPfx=[0x55] nonempty so quickOk passes and the blindness is scanX64Func dropping the jmp GOT reference), #3705 (nopalign zero-pad), #3645 (gotSyms omission; here gotSyms=[g] and the slot resolves).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3496",
+      "relationship": "Closed without merit verdict: isolated verifier lean4lean deterministic timeout in verify_lay1 on a 768-byte ET_DYN witness with private definitions and simp proofs. Same defect root; this is a compact rebuild with a new 232-byte ET_EXEC witness and one theorem, not a resubmission of its bundle."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "Open neighbour: quickOk prefilter passes lookupGot=none, blinding x64FuncCopies to functions starting with a GOT reference, plus direct jmp-rel wrapper and x64CallersOf defects. Distinct: f here starts push %rbp, quickPfx=[0x55], quickOk passes; scanX64Func itself drops the jmp *mem GOT reference."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3705",
+      "relationship": "Open neighbour: duplicate copy dropped by scanX64Func nopalign zero-pad rejection. Distinct mechanism, no GOT reference involved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3645",
+      "relationship": "Open neighbour: verifyX64Elf never resolves a GOT slot omitted from spec.gotSyms. Distinct: here gotSyms=[g], verifyX64Elf resolves the slot, and the defect is in the duplicate-copy gate."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned source: scanX64Func extraction cases (call *mem and mov record GOT references; jmp *mem falls to catch-all), x64FuncCopies empty-GOT match, and the x64DuplicateCopies documented contract counting strict copies with GOT slots included."
+    }
+  ],
+  "research_direction": "Pinned leanVM linked-ELF duplicate-copy gate soundness: GOT tail-call entry points.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned BinaryBridge.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "scanX64Func/x64FuncCopies/x64DuplicateCopies definitions and documented duplicate-copy contract.",
+        "priority_evidence": "Pinned commit 1dc254984ed1; collision sweep 2026-12-20 found only closed #3496 for this root, no successor."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3496",
+        "title": "Closed PR #3496 GOT tail-call witness",
+        "authors": [
+          "loardejut-alt"
+        ],
+        "relationship": "Prior attempt at the same defect, closed on proof timeout without merit verdict; compact rebuild disclosed.",
+        "priority_evidence": "Closed 2026-12-19T14:10:50Z, tracker proof-or-bundle failure, no retry scheduled."
+      }
+    ],
+    "discovery_basis": "Read pinned scanX64Func extraction match: call *mem and mov record GOT references via extractGotAddrRef, jmp *mem has no case and hits the catch-all. Built a minimal static ET_EXEC witness (232 bytes, one R+X PT_LOAD, non-executable PT_GNU_STACK) with two push-rbp/jmp-GOT copies so quickPfx is nonempty, verified both copies locally by execution variant (entry at second copy, g replaced by exit(42) syscall, process exited 42 through the GOT slot), and formalized parse/verify-at-either-copy/match/scan/copies as one existential theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-got-jmp-tail-call-compact.json",
+    "reproduce": "Run pnp check research/submissions/x64-duplicate-copies-got-jmp-tail-call-compact.json for the static bundle check, then hosted preflight and the signed-claim worker verification. Local witness execution: the 232-byte ELF disassembles to push %rbp; jmp *g@GOTPCREL at both 0x4000B0 and 0x4000C0 with slot 0x4000E0 holding 0x4000D0; an execution variant with entry at the second copy and g replaced by an exit(42) sequence exited 42. Local Lean compile could not run (pinned verifier image unavailable locally); hosted worker is the compile gate."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Compact rebuild of the #3496 defect surface: minimal ET_EXEC witness construction, local execution check, anti-duplicate sweep, statement and proof formalization, assembly and submission by the contributor's agent."
+  },
+  "limitations": "One concrete witness for one unextracted GOT-operand form (jmp *mem) in a static ET_EXEC image with a read-only GOT slot; it does not by itself prove blindness for every other unextracted form, nor that a deployed pinned wrapper currently tail-calls through the GOT. Fix direction: a .jmp (.mem ...) recordGot case in scanX64Func mirroring .call (.mem ...). Local Lean compile was not run (pinned image unavailable); proof-pass relies on the compact one-theorem decide+kernel/rfl shape and hosted verification."
+}
