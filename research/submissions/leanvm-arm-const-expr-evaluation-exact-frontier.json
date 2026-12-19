@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 ConstExpr evaluation exact frontier: failure iff unresolved label, pg_hi21/lo12 page decomposition exact",
+  "claim": "Over pinned leanVM@1dc25498 Bridge.Elf.Binary.DecodeArm, for every pc, label lookup and ConstExpr e: evalArmConst pc lookup e succeeds iff armConstIsExternal (fun l => (lookup l).isSome) e, i.e. iff every label in e is resolved; armConstIsExternal is monotone in the allowed-label predicate and is true for every e when all labels are allowed. The ADRP page pair decomposes exactly: if e evaluates to v then .add (.pg_hi21 e) (.lo12 e) evaluates to v, while .pg_hi21 (.lo12 e) and .lo12 (.pg_hi21 e) both evaluate to 0, every .lo12 value has toBitVec.toNat < 4096 and every .pg_hi21 value has its low twelve bits clear. before/after_current_instruction evaluate to Int64.ofNat pc and Int64.ofNat (pc + 4), their .sub evaluates to 4, and .add/.sub evaluation fails iff either operand fails.",
+  "novelty": "Wave 2 bug-hunt over Bridge/Elf (targetRoots Bridge/Elf/Kraken): evalArmConst and armConstIsExternal, the constant-expression evaluator and external-label wildcard that armInstrMatches/matchArmProgram use to certify a decoded AArch64 program against its linked bytes, had no result in any state. The exact frontier is structural, not a census: failure is characterized over all ConstExpr by the resolved-label predicate, and the pg_hi21/lo12 pair is proved an exact page decomposition with mutually annihilating projections, which is what ADRP+ADD :lo12: matching relies on. Dedup 2026-12-19: GitHub search in MuncleUscles/verified-ethereum for evalArmConst, armConstIsExternal, slug and theorem name returned 0 in any state; research slug 404; novelty_index no relevant hit. The x64 analogue #3608 and DecodeArm decoder-rejection PRs are disclosed and distinguished.",
+  "prior_art": [
+    {
+      "reference": "Open verified-ethereum PR #3608 leanVM x64 const-matcher acceptance exact frontier: width-truncation aliasing, external-label wildcard, gotSlot never wildcards",
+      "relationship": "The x86-64 analogue (evalX64Const/x64ConstIsExternal in DecodeX64, with gotSlot and width truncation); it does not mention evalArmConst, armConstIsExternal, pg_hi21 or lo12, which exist only on the AArch64 side proved here."
+    },
+    {
+      "reference": "Open verified-ethereum PRs #3719/#3723/#3733 DecodeArm decoder rejection families (carry, widening/high multiply, load-literal)",
+      "relationship": "decodeArmWord/matchArmProgram acceptance defects for instruction encodings; different functions and root cause, no ConstExpr evaluation or page-decomposition statement."
+    },
+    {
+      "reference": "Closed verified-ethereum PRs #3409 (ADRP-relax .pg_hi21 defects) and #3421 (:lo12: matcher asymmetry)",
+      "relationship": "Matcher-level pg_hi21/lo12 defects in armInstrMatches; neither characterizes evalArmConst failure over all ConstExpr nor proves the pg_hi21/lo12 decomposition identity and projection annihilation."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: AArch64 ConstExpr evaluation failure frontier and ADRP page decomposition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge Elf Binary DecodeArm (pinned 1dc25498)",
+        "relationship": "Defines evalArmConst and armConstIsExternal and the armInstrMatches/matchArmProgram matcher that consumes them, used unchanged.",
+        "priority_evidence": "Pinned upstream definitions predate this work; the failure frontier, monotonicity, page decomposition and projection facts are proved here.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19: GitHub issue/PR search in MuncleUscles/verified-ethereum for evalArmConst, armConstIsExternal, leanvm-arm-const-expr-evaluation-exact-frontier and arm_const_expr_evaluation_frontier returned 0 in any state (open+closed+merged); pg_hi21 returned only closed #3409 and lo12 open #3719/#3714, closed #3421, all disclosed; research submissions+artifacts slug 404; novelty_index query evalArmConst/armConstIsExternal had no relevant hit. First-choice candidate leanvm-keccak-val-value-column-routing was dropped same round after pre-sign dedup found open #3643/#3598 and closed #3314 covering it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-const-expr-evaluation-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-arm-const-expr-evaluation-exact-frontier.json --lean with the pinned Policy v7 verifier (leanVM@1dc254984ed1, protocol 6789310b); proof_gate.py --dir drafts/leanvm-arm-const-expr-evaluation-exact-frontier passes locally; assembled Lean --trust=0 exit 0 with axioms propext, Classical.choice, Quot.sound only (Bridge.Elf.Binary.DecodeArm built locally at the pinned revision)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xeaf2A8479d54E0B7FC33593E598527b443983142",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedup against open/closed/merged verified-ethereum PRs by slug, theorem name and key function, authored the exact frontier statement and complete Lean proof, and prepared this submission record locally; no credited dependency is reused."
+  },
+  "limitations": "Theorem about the pinned evalArmConst/armConstIsExternal decisions; it does not prove Kraken AArch64 instruction semantics, that unresolved labels occur in committed linked binaries, or anything about decodeArmWord encoding acceptance."
+}
