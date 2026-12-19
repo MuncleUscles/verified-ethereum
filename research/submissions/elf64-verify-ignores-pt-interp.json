@@ -1,0 +1,80 @@
+{
+  "attribution": {
+    "contributions": "Located the PT_INTERP omission in the pinned Elf64 verifier surface, constructed the 289-byte ET_EXEC /bin/sh witness and ld-linux contrast, and proved acceptance by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xb8942Cf07e39e24279C1ff800CF0cA8B09C7D44A"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse records a PT_INTERP program header in phdrs but no check in the Elf64 verifier surface (loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, noRelasInRange, resolveGotSlot) inspects its type or contents, and verifyX64ElfBytes adds no PT_INTERP check. Witness: a 289-byte ET_EXEC x86-64 image with one read-execute PT_LOAD covering the file at 0x400000, entry 0x400120 holding ret in an executable non-writable range with no relocations, a non-executable PT_GNU_STACK, and a PT_INTERP segment at file offset 232 naming /bin/sh. parse accepts it and loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and noRelasInRange all pass, yet on execve the kernel starts /bin/sh with this file as its argument instead of the verified entry code. The contrast witness is identical in size, entry, code byte and structural checks with PT_INTERP naming /lib64/ld-linux-x86-64.so.2 instead, so the verifier surface accepts both and cannot distinguish the intended dynamic loader from an arbitrary interpreter program.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-verify-ignores-pt-interp.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-verify-ignores-pt-interp.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, noRelasInRange) that verifyX64ElfBytes runs before and alongside code decoding; it does not exhibit a full spec/layout pair for verifyX64ElfBytes, whose remaining steps (instruction matching for the ret, empty rodata and GOT lists) the witness bytes satisfy by construction. PT_INTERP matters when the file is started with execve as a main program; a PT_INTERP header in a shared library loaded with dlopen is ignored by the loader, so the defect is stated for the executable use the entry point and PT_GNU_STACK checks already contemplate. No claim is made about which interpreter paths a fix should allow.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface leaves PT_INTERP entirely unexamined: re-checked 2026-12-19, no open, closed or merged verified-ethereum PR claims this omission; a title search for PT_INTERP returns only our own earlier PR #3300, which was closed invalid on 2026-12-19 before merit review (isolated lean4lean kernel deterministic timeout on the single-theorem rfl-tuple packaging, 0 points, no merit verdict), and this resubmission restructures the same witnesses and statement into explicit witness/file definitions with small helper lemmas per component, as the tracker directed. Neighbouring Elf64 defects whose witnesses merely carry a PT_INTERP loader header are disclosed: merged #3283 (duplicate DT_FLAGS bindsNow), open #3402 (DT_INIT/DT_FINI/DT_PREINIT_ARRAY), #3396 (DT_FINI_ARRAY), #3365 (DT_NEEDED), #3453 (DT_AUDIT/DT_DEPAUDIT), #3487 (PT_LOAD covering e_phoff) and #3439 (e_entry ignored); none states or proves that the PT_INTERP interpreter path itself is unchecked. Distinct root from the other open Elf64 defects (DT_INIT_ARRAY tag omission, e_phentsize stride, extended e_shnum, IRELATIVE relaWidth, inRelro overflow, unaligned AArch64 code, DT_HASH nchain): this is the kernel-chosen interpreter program, not a loader-called initializer, parser stride, relocation type or segment bound. Not a seed exemplar or helper characterization: a concrete input at the supported Elf64.parse entry point passing every structural check verifyX64ElfBytes runs before code decoding, with the ld-linux contrast isolating the missing check.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse and File.loadSegmentsDisjoint/hasNonExecStack/isExecNonWritable/noRelasInRange: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: PT_INTERP is defined and read only by runsWithoutLoader to decide whether a loader may be present; parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and noRelasInRange never inspect a PT_INTERP header or the interpreter string it names."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint and hasNonExecStack, then per-function isExecNonWritable/noRelasInRange and instruction matching; no step checks PT_INTERP, so both witnesses pass the structural stage and the code stage for the ret at the entry."
+    },
+    {
+      "reference": "ELF gABI, Program Header: https://gabi.xinuos.com/elf/03-pheader.html",
+      "relationship": "Normative clause: PT_INTERP gives the location and size of a null-terminated pathname to invoke as an interpreter; the kernel starts that interpreter with the executable as its argument instead of transferring control to e_entry."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3283, Elf64 bindsNow duplicate DT_FLAGS: https://github.com/MuncleUscles/verified-ethereum/pull/3283",
+      "relationship": "Closest merged neighbour, disclosed: its ET_EXEC+PT_INTERP witness proves a duplicate-DT_FLAGS bindsNow/GOT[1] verifier-loader divergence. It does not state or prove that PT_INTERP itself is unexamined, and its root cause (dynamic-tag last-wins) is disjoint from the missing interpreter-path check claimed here."
+    },
+    {
+      "reference": "verified-ethereum open PRs #3402, #3396, #3365, #3453, #3487, #3439 (Elf64 DT_INIT/FINI/PREINIT, DT_FINI_ARRAY, DT_NEEDED, DT_AUDIT/DT_DEPAUDIT, e_phoff coverage, e_entry)",
+      "relationship": "Open neighbouring Elf64 defect claims disclosed for the jury: several witnesses carry a PT_INTERP header naming the intended loader, but each claims a different root defect (loader-called initializer/destructor, needed/auditor library, AT_PHDR fallback, or ignored entry point); none claims the PT_INTERP interpreter path is unchecked, which is the defect proved here."
+    },
+    {
+      "reference": "verified-ethereum closed PR #3300 (this result, first packaging): https://github.com/MuncleUscles/verified-ethereum/pull/3300",
+      "relationship": "Our own earlier submission of the same witnesses and statement, closed invalid 2026-12-19 with 0 points and no merit verdict because the isolated lean4lean kernel deterministically timed out on the single-theorem rfl-tuple proof; the tracker directed fixing the packaging, testing with pnp check --lean, and opening a new PR with a fresh signed claim, which this resubmission does."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, noRelasInRange, runsWithoutLoader) and its caller verifyX64ElfBytes; grep shows PT_INTERP occurs only in runsWithoutLoader and resolveGotSlot's loader-presence reasoning, never as a check on the interpreter path. Collision search re-checked 2026-12-19: PT_INTERP in a PR title returns only our closed invalid #3300 (kernel timeout, no merit verdict); merged #3283 and open #3402/#3396/#3365/#3453/#3487/#3439 carry PT_INTERP only as a loader header for other defects. Built the 289-byte ET_EXEC /bin/sh witness and the ld-linux contrast byte-for-byte and kernel-checked parse acceptance and all structural checks locally on Lean 4.36.0 against the pinned Elf64 module with only the standard axioms; the proof is split into explicit witness/file definitions and per-component helper lemmas so no single declaration carries the whole rfl-tuple kernel reduction that timed out in #3300.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and noRelasInRange; PT_INTERP occurs only in runsWithoutLoader, never as a check on the interpreter path.",
+        "priority_evidence": "Policy v7 pin leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 per verified-ethereum AGENTS.md Wave 2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM x86-64 linked-ELF bridge (pinned 1dc254984ed1)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "verifyX64ElfBytes is the supported entry point running the Elf64 structural checks before code decoding; it adds no PT_INTERP check.",
+        "priority_evidence": "Policy v7 pin leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 per verified-ethereum AGENTS.md Wave 2."
+      },
+      {
+        "reference": "https://gabi.xinuos.com/elf/03-pheader.html",
+        "title": "ELF gABI, Program Header",
+        "authors": [
+          "System V gABI editors"
+        ],
+        "relationship": "Normative PT_INTERP clause: null-terminated pathname to invoke as an interpreter instead of transferring control to e_entry.",
+        "priority_evidence": "ELF gABI program header specification, PT_INTERP segment type definition."
+      }
+    ]
+  },
+  "research_direction": "Elf64 PT_INTERP interpreter omission at the leanVM linked-binary verifier entry",
+  "schema_version": 3,
+  "title": "Elf64 verifier surface ignores PT_INTERP: /bin/sh interpreter passes all structural checks (formal)"
+}
