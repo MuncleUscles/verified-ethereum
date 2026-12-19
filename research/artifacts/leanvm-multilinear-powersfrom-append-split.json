@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Multilinear"
+  ],
+  "source": "/-!\n# leanVM powersFrom: append decomposition of the geometric table\n\nOver the pinned `Statement.Verifier.Multilinear` of\nleanEthereum/leanVM@b813e679. `powersFrom acc base count` emits `acc`,\n`acc * base`, `acc * base ^ 2`, and so on. This file proves that the table\nis an exact state machine over split counts: the first `m` entries followed\nby the next `n` entries are the `m`-table from `acc` concatenated with the\n`n`-table reseeded at `acc * base ^ m`, the seed reached after `m` steps.\nOnly associativity of multiplication and the power laws are used, so the\nresult also covers a zero or non-unit seed.\n-/\n\nnamespace Contribution\n\nopen LeanVM.Parameters\nopen LeanVM.Protocol.Verifier\n\nset_option maxRecDepth 8192\n\nprivate theorem powersFrom_add (m : Nat) (acc base : E) (n : Nat) :\n    powersFrom acc base (m + n) =\n      powersFrom acc base m ++ powersFrom (acc * base ^ m) base n := by\n  induction m generalizing acc with\n  | zero =>\n    rw [Nat.zero_add, pow_zero, mul_one]\n    rfl\n  | succ m ih =>\n    calc powersFrom acc base (m + 1 + n)\n        = acc :: powersFrom (acc * base) base (m + n) := by\n          rw [Nat.add_right_comm m 1 n]\n          rfl\n      _ = acc :: (powersFrom (acc * base) base m ++\n            powersFrom ((acc * base) * base ^ m) base n) :=\n          congrArg (acc :: ·) (ih (acc * base))\n      _ = powersFrom acc base (m + 1) ++\n            powersFrom (acc * base ^ (m + 1)) base n := by\n          rw [pow_succ', mul_assoc]\n          rfl\n\ntheorem result :\n    ∀ (acc base : E) (m n : Nat),\n      powersFrom acc base (m + n) =\n        powersFrom acc base m ++ powersFrom (acc * base ^ m) base n :=\n  fun acc base m n => powersFrom_add m acc base n\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
