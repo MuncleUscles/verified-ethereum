@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 cannot decode MOVSXD (opcode 0x63): a proved program that sign-extends 32 to 64 bits is rejected against its correctly linked bytes (formal)",
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@1dc25498 Bridge.*: x86-64 linked-ELF decoder/matcher completeness at the supported matchX64Program entry point",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, NativeRustc.Binary.X64.decodeX64Instr (used by the top-level matchX64Program, hence verifyX64Elf and checkLinkedElfX64) has no case for opcode 0x63, the x86-64 MOVSXD encoding (sign-extend a 32-bit source to a 64-bit destination, the usual movslq). It decodes the movsx family only from the two-byte opcodes 0F BE (8-bit source) and 0F BF (16-bit source). Kraken's Operation.movsx (kevaundray/kraken@6930e39c, Kraken/X64/Syntax.lean) is `movsx {w'} (dst : Dst w) (src : RegOrMem w')` whose width side-condition `w'.bits < 32` is commented out, so a 32-bit source is a well-formed instruction and its semantics (Semantics.lean: `val.signExtend _`) is exactly the 32-to-64 sign extension. A proved program that uses movsx with a 32-bit source is therefore rejected against its own correctly linked bytes. Concrete witnesses at pc 0x1000: decodeX64Instr errors on both 48 63 C0 (REX.W 63 /r, movslq %eax,%rax) and 63 C0 (63 /r), while it decodes 48 0F BE C0 to movsx W64 W8 and 48 0F BF C0 to movsx W64 W16; and matchX64Program on the bytes 48 63 C0 for the one-instruction program [movsx rax, eax] returns an error, so verifyX64Elf cannot certify that program against its linked ELF.",
+  "novelty": "First record of the MOVSXD (opcode 0x63) decode gap in the pinned x86-64 linked-ELF bridge: decodeX64Instr produces movsx only from 0F BE and 0F BF, so the single most common 32-to-64 sign extension in compiled Rust has no decoder case and no proved program can use it through matchX64Program, the supported top-level entry. Given with concrete error witnesses (48 63 C0, 63 C0), two succeeding contrast forms (48 0F BE C0, 48 0F BF C0) and a matcher-rejection witness. This is a decoder/verifier completeness defect, one root cause (a missing opcode case), not a census and distinct from the absolute-branch double-count and the AArch64 :lo12: matcher asymmetry.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c, Kraken/X64/Syntax.lean (Operation.movsx) and Kraken/X64/Semantics.lean (movsx = signExtend)",
+      "relationship": "Pinned definition the rejected instruction is built from: movsx permits a 32-bit source (side-condition commented out) with 32-to-64 sign-extension semantics, so the program here is well-formed and meaningful."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3356 (merged): decoder absolute branch target double-count",
+      "relationship": "Sibling x86-64 decodeX64Instr defect; disjoint root cause (relative-branch target arithmetic, not a missing opcode)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3421 (merged): DecodeArm :lo12: matcher asymmetry",
+      "relationship": "Same completeness-defect shape (proved program rejected against correctly linked bytes) on the AArch64 side; disjoint instruction set and root cause (missing matcher arms vs missing decoder opcode)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/Elf/Binary/DecodeX64.lean at leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea and enumerated the opcode cases of decodeX64Instr: movsx is produced only from 0F BE and 0F BF, and there is no 0x63 case (the byte falls through to the unsupported-opcode error). Confirmed Kraken/X64/Syntax.lean allows a 32-bit movsx source. Dedup: slug research-branch lookup 404; GitHub open+merged PR search over the repo for movsxd, movslq, '0x63', MOVSXD and 'movsx W32' returned nothing on the decoder."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-decoder-rejects-movsxd.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Bridge.Elf.Binary.DecodeX64; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: audit of leanVM's x86-64 decoder, the duplicate checks, the witnesses and the Lean proof."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder and matcher fail closed, so no unverified code is accepted; a proved x86-64 program that sign-extends a 32-bit value to 64 bits through movsx (MOVSXD, opcode 0x63) simply cannot be verified against its correctly linked ELF. It does not claim the current pinned sphincs/xmss x86-64 programs use MOVSXD, nor does it say anything about the AArch64 matcher. The statement is relative to Kraken's semantics and leanVM's decoder; byte alignment and instruction encoding beyond the witnessed bytes are outside it."
+}
