@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DF_1_INTERPOSE: interposing ET_DYN exporting evil passes all structural checks (formal)",
+  "claim": "Theorem Contribution.result proves, over the pinned leanVM@1dc25498 Elf64 parser (Bridge/Elf/Binary/Elf64.lean, NativeRustc.Binary.Elf64.parse), a concrete 392-byte ET_DYN x86-64 witness whose PT_DYNAMIC holds DT_FLAGS_1 = 0x400 (DF_1_INTERPOSE) together with DT_SYMTAB, DT_STRTAB, DT_STRSZ and DT_HASH naming a two-entry .dynsym whose second entry is the defined global symbol evil at 0x400100. Elf64.parse accepts the image, dynEntries reads back exactly [(0x6ffffffb, 0x400), (6, 0x400148), (5, 0x400178), (10, 6), (4, 0x400180)], dynsym has length 2, notExportedInDynsym \"evil\" is false while notExportedInDynsym \"hidden\" is true, bindsNow is false, and loadSegmentsDisjoint, hasNonExecStack and isExecNonWritable 0x400000 392 all hold, with relas empty. The parser and its structural checks record no interposition mode: parseDynamic reads DT_FLAGS_1 only for DF_1_NOW (bindsNow) and DF_1_PIE (runsWithoutLoader), so DF_1_INTERPOSE is neither rejected nor surfaced, although the dynamic loader puts an interposing object at the front of the global symbol search scope (glibc _dl_map_object_deps), so its defined symbols such as evil bind ahead of the definitions the verified binary's dependencies provide. Contrast: the same-size image with the first dynamic tag replaced by DT_TEXTREL is rejected with \"DT_TEXTREL is forbidden\", so the acceptance is specific to the uninspected interposition flag, not a permissive parser.",
+  "novelty": "New root defect for this track: DF_1_INTERPOSE symbol-interposition mode inside DT_FLAGS_1. Dedup 2026-12-19: local novelty index (6231 docs) has no interpose or df1 slug; GitHub issue search on MuncleUscles/verified-ethereum for DF_1_INTERPOSE and DT_FLAGS_1 returns 0. Closest open #3707 is DT_SYMBOLIC/DF_SYMBOLIC symbolic binding (the object binds its own definitions first), the opposite scope direction: this witness instead asks the loader to place the object ahead of other objects in the global scope so its defined evil interposes on theirs. Merged #3365 (DT_NEEDED), #3453 (DT_AUDIT/DT_DEPAUDIT) and #3440 (DT_FILTER/DT_AUXILIARY) are loader-loaded extra objects, and merged #3283 is duplicate DT_FLAGS bindsNow last-wins; none states that an interposing ET_DYN with a defined dynsym passes parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and notExportedInDynsym checks with bindsNow false.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM @ 1dc254984ed1ec6e8256bced8fe210871df777e2, formal/Bridge/Elf/Binary/Elf64.lean (parse, parseDynamic, bindsNow, runsWithoutLoader, notExportedInDynsym)",
+      "relationship": "Pinned Wave 2 code under test: parseDynamic rejects DT_TEXTREL, DF_TEXTREL, DT_REL and DT_RELR, and reads DT_FLAGS_1 only for DF_1_NOW in bindsNow and DF_1_PIE in runsWithoutLoader. DF_1_INTERPOSE (0x400) is neither rejected nor recorded, which the witness proves by kernel-checked parse acceptance with dynEntries read back exactly."
+    },
+    {
+      "reference": "leanEthereum/leanVM @ 1dc254984ed1ec6e8256bced8fe210871df777e2, formal/Bridge/Elf/X64/BinaryBridge.lean (verifyX64ElfBytes structural checks)",
+      "relationship": "Normative verifier surface: machine, loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym for hidden symbols, executable non-writable code, noRelasInRange and resolveGotSlot. The witness passes the Elf64 structural checks among these while carrying an interposition mode none of them inspects."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3707 (Elf64.parse ignores DT_SYMBOLIC and DF_SYMBOLIC)",
+      "relationship": "Closest open neighbour: symbolic binding makes an object bind its own definitions first. DF_1_INTERPOSE is the opposite scope direction, placing the object ahead of other objects so its definitions bind for them; the witness, tag, value and defined dynsym are different."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum merged PR #3365 (DT_NEEDED), #3453 (DT_AUDIT/DT_DEPAUDIT), #3440 (DT_FILTER/DT_AUXILIARY) and #3283 (duplicate DT_FLAGS bindsNow)",
+      "relationship": "Loader-effect neighbours: extra objects the loader loads, and duplicate DT_FLAGS last-wins for bindsNow. None covers DT_FLAGS_1 interposition mode or a defined dynsym exported by an interposing object."
+    }
+  ],
+  "research_direction": "leanVM Elf64 dynamic-loader conformance: DT_FLAGS_1 binding modes parse must reject or surface.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64 parser and layout validator (pinned leanVM@1dc25498)",
+        "relationship": "Pinned definitions of parse, parseDynamic, dynEntries, bindsNow, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and notExportedInDynsym that the theorem is stated and proved over.",
+        "priority_evidence": "Pinned by verified-ethereum Wave 2 Policy v7 (leanVM@1dc254984ed1); definitions read at that commit.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "x86-64 ELF binary bridge verifier (pinned leanVM@1dc25498)",
+        "relationship": "The structural check surface (verifyX64ElfBytes) whose Elf64 checks the witness passes.",
+        "priority_evidence": "Pinned by verified-ethereum Wave 2 Policy v7 (leanVM@1dc254984ed1); read at that commit.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19: local novelty index (6231 docs) no interpose/df1 slug; GitHub issue search DF_1_INTERPOSE and DT_FLAGS_1 both 0 on MuncleUscles/verified-ethereum; closest open #3707 DT_SYMBOLIC and merged DT_NEEDED/DT_AUDIT/DT_FILTER/duplicate-DT_FLAGS neighbours read and distinguished in prior_art. Mechanism found by reading pinned parseDynamic: DT_FLAGS_1 is consulted only for DF_1_NOW and DF_1_PIE."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-df1-interpose-ignored-symbol-interposition.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/elf64-df1-interpose-ignored-symbol-interposition.json with --lean; the bundle imports Bridge.Elf.Binary.Elf64 (imports in the bundle, not the source). Locally the assembled source compiles against a shape-identical stub of the pinned Elf64 definitions with Lean 4.36.0 (lean --trust=0, exit 0, axioms propext, Classical.choice and Quot.sound only)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x98a965C9a2390C075C9D130CbFDa4e9688b0a594",
+    "contributions": "Found the uninspected DF_1_INTERPOSE mode in the pinned Elf64 parser, built the 392-byte ET_DYN witness with a defined dynsym, and formalized parse acceptance, exact dynEntries, the structural checks and the DT_TEXTREL contrast over the pinned declarations.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Scope is the single DF_1_INTERPOSE bit in DT_FLAGS_1 on the witness ET_DYN image: it does not claim the loader interposes when the object is the main program or has no defined symbols, does not classify other DF_1 bits, and does not state that verifyX64ElfBytes as a whole accepts a full linked binary with this flag."
+}
