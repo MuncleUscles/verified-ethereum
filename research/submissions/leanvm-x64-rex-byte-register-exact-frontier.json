@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM x86-64 REX byte-register exact frontier: REX presence flips ah/ch/dh/bh to spl/bpl/sil/dil iff (formal)",
+  "claim": "Contribution.leanvm_x64_rex_byte_register_exact_frontier (Lean 4.36.0, imports [Bridge.Elf.Binary.DecodeX64] at leanVM@1dc25498, the Wave 2 pinned Bridge library). parseRex and decodeReg8 are the pure x86-64 prefix and byte-register decoders every scalar instruction in the linked leanSPHINCS/leanXMSS binaries passes through; upstream states no theorem about them. With no extra hypotheses, in one conjunction: (1) parseRex reports present iff the byte at the offset exists and lies in 0x40..0x4F, in which case the w/r/x/b flags are exactly bits 3/2/1/0 of that byte and the offset advances by one; present is false iff the returned Rex is the default, the offset is unchanged, and any byte present lies outside 0x40..0x4F; (2) decodeReg8 accepts exactly indices below 8 without REX and below 16 with REX, the two modes agree exactly below 4, disagree on every index 4..7, the high-byte registers ah/ch/dh/bh occur iff there is no REX and the index is in 4..7, and with REX every decoded byte register is a low register, never a high-byte register; (3) within each mode decoding is injective on accepted indices. This is the exact malformed-encoding frontier of the REX-gated byte-register naming the binary verification rests on: any REX byte, even 0x40, silently renames indices 4..7.",
+  "novelty": "Wave 2 (2026-12-18) newly pins leanVM@1dc25498 with Bridge.* as a target library; GitHub search over verified-ethereum (open, closed and merged, 2026-12-19) returns total 0 for decodeReg8, decodeReg64, parseRex and this slug, and the only REX hit is the open NOP/SAL acceptance frontier #3527, which states nothing about byte-register naming. Upstream Bridge.Elf.Binary.DecodeX64 defines parseRex, decodeReg8 and decodeReg64 but proves nothing about them: the exact REX presence interval, the flag-bit readout, the 8-versus-16 acceptance dichotomy, the ah/ch/dh/bh versus spl/bpl/sil/dil flip on indices 4..7 and per-mode injectivity are all unstated. Nearest prior work is defect witnesses against other DecodeX64 stages (jcc label collision #3391, duplicate-copy prefilter #3420, NOP/SAL acceptance #3527) and a Kraken partial-register write law (#3503), none of which classifies REX presence or byte-register decoding.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3527",
+      "relationship": "Open DecodeX64 NOP-padding/SAL acceptance frontier: tryDecodeNop/checkNopPadding accept register/SIB 0F1F forms and mkShiftOp rejects selector 6; it mentions REX only as a rejected NOP prefix and states nothing about parseRex flags or decodeReg8 naming, acceptance or injectivity proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3391",
+      "relationship": "Open DecodeX64 jcc hex-label collision defect in x64InstrMatches/matchX64Program; a matcher label defect, not the REX presence interval or byte-register frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3420",
+      "relationship": "Open x64DuplicateCopies alternate-encoding prefilter defect over Elf64.parse/verifyX64Elf; no statement about parseRex or decodeReg8."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3503",
+      "relationship": "Open Kraken replaceLow partial-register write frontier over Kraken.X64.Semantics (ah/bh/ch/dh write semantics); it classifies register writes, not which byte register a ModRM index decodes to with or without a REX prefix."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc25498/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Upstream pinned Bridge.Elf.Binary.DecodeX64 source: definitions of parseRex, decodeReg8 and decodeReg64 only, zero theorems about them; all presence, acceptance, flip, high-byte and injectivity statements and proofs here are new."
+    }
+  ],
+  "research_direction": "Wave 2 leanVM Bridge: exact REX-presence and byte-register naming frontier of the x86-64 decoder",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc25498/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeX64: parseRex, decodeReg8, decodeReg64 (pinned)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned definitions imported unchanged; exact REX presence, flag readout, byte-register acceptance/flip/high-byte classification and injectivity are new.",
+        "priority_evidence": "Pinned leanVM commit 1dc25498 in live Wave 2 policy predates this submission; upstream states no theorem about these definitions."
+      }
+    ],
+    "discovery_basis": "Read pinned leanVM@1dc25498 formal/Bridge/Elf/Binary/DecodeX64.lean against the Wave 2 objective (repo-wide structural, decoder and malformed-payload work over Bridge.*). parseRex decides REX presence for every x86-64 instruction and decodeReg8 is where that presence silently renames byte-register indices 4..7 from ah/ch/dh/bh to spl/bpl/sil/dil and unlocks r8b..r15b, yet the module proves nothing about either: the exact presence interval, flag bits, acceptance bounds, mode agreement/disagreement boundary and injectivity are all unstated, while the decoder's accept/reject and register-naming behaviour on malformed prefixes depends on exactly those facts. Dedupe by declaration name and semantic synonyms (REX prefix, high byte, byte register, spl/bpl) over open/closed/merged PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-rex-byte-register-exact-frontier.json",
+    "reproduce": "Assemble imports [Bridge.Elf.Binary.DecodeX64] around the artifact source and run Lean 4.36.0 lean --trust=0; #print axioms Contribution.leanvm_x64_rex_byte_register_exact_frontier shows only propext, Classical.choice, Quot.sound. Local gate evidence in the reserve directory (gate.md)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x424f1e9f681E35E3CaC06595013C16edCe6CD360",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact REX/byte-register frontier classification and kernel-checked proof: REX presence iff byte in 0x40..0x4F with exact flag bits and offset advance, default/no-advance dichotomy outside, decodeReg8 acceptance 8 versus 16, agreement below 4, disagreement and high-byte occurrence exactly on 4..7 without REX, low-only with REX, and per-mode injectivity.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Classifies the pinned parseRex and decodeReg8 only: presence, flags, offset, byte-register acceptance, naming flip and injectivity. It does not classify decodeModRM, SIB or displacement decoding, wider register widths beyond the byte-register mode, or whole-instruction decodeX64Instr acceptance, and does not claim conformance of the whole decoder to the Intel manual beyond this REX/byte-register step."
+}
