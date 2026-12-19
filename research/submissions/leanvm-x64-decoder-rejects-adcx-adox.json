@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 refuses the mandatory 66/F3 prefixes of ADCX and ADOX, so proved dual-carry-chain programs fail against linked bytes (formal)",
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@1dc25498 Bridge.*: x86-64 linked-ELF decoder/matcher completeness at the supported matchX64Program entry point",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.X64.decodeX64Instr (used by the top-level matchX64Program, hence verifyX64Elf and checkLinkedElfX64) cannot decode ADCX or ADOX. ADCX is encoded 66 REX.W 0F 38 F6 /r and ADOX is F3 REX.W 0F 38 F6 /r: both are scalar general-purpose instructions whose 0x66 and 0xF3 bytes are mandatory opcode selectors rather than operand-size or repeat prefixes, and neither is a VEX, EVEX, SSE, AVX or x87 encoding, so neither falls under the module docstring rejection list nor under the SSE/NEON scope boundary in formal/LIMITATIONS.md. The decoder rejects both at the prefix stage, with disallowed prefix byte 0x66 and 0xf3 respectively, even though it accepts 0x66 in its alignment-NOP path, so this is not a blanket prefix rule. Kraken (kevaundray/kraken@6930e39c) carries both with exact flag-isolating semantics (Kraken/X64/Semantics.lean lines 689-700): .adcx adds through the carry flag and updates only CF, .adox adds through the overflow flag and updates only OF, which is what makes them the two independent carry chains of a big-integer multiply; its parser elaborates and delaborates both (Kraken/X64/Parser/Delab.lean). A proved Kraken program that uses either is therefore rejected against its own correctly linked bytes. Concrete witnesses at pc 0x1000: 66 48 0F 38 F6 C1 (adcx rax, rcx) and F3 48 0F 38 F6 C1 (adox rax, rcx) both error, while 66 90 decodes to Operation.nop 2 and 48 11 C8 decodes to Operation.adc at 3 bytes; and matchX64Program on the bytes 66 48 0F 38 F6 C1 for the one-instruction program [adcx rax, rcx] returns an error.",
+  "novelty": "First record that the x86-64 bridge cannot decode the ADCX/ADOX pair. The root cause is distinct from a missing opcode: the decoder refuses 0x66 and 0xF3 at the prefix stage, so an instruction whose encoding needs one of them as a mandatory opcode selector can never reach an opcode case, however the opcode table grows. The 66 90 witness shows the decoder does accept a 0x66-prefixed encoding in its alignment-NOP path, so the statement pins the failure to the general prefix gate rather than to prefix blindness. The pair matters because ADCX and ADOX exist precisely to run two independent carry chains at once, the standard trick in big-integer multiplication for the modular arithmetic underneath post-quantum signature verification, and Kraken already proves their flag isolation (credited in #3326). That submission is about Kraken semantics; this one is about leanVM failing to decode them at all. One root cause (the mandatory-prefix gate), not a census, and disjoint from the MOVSXD opcode gap (#3714) and the string-operation gap, which fail at different stages of the same decoder.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c: Kraken/X64/Syntax.lean (Operation.stos, .cld, .std) and Kraken/X64/Semantics.lean lines 654-660, 942-943",
+      "relationship": "Pinned definitions the rejected program is built from: stos has full REP and direction-flag semantics through MachineData.repString and stepString, and cld/std write the direction flag, so the program here is well-formed and meaningful."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c: Kraken/X64/Syntax.lean (Operation.adcx, .adox) and Kraken/X64/Semantics.lean lines 689-700",
+      "relationship": "Pinned definitions the rejected programs are built from: adcx updates only CF and adox only OF, the flag isolation that makes the pair two independent carry chains, so the programs here are well-formed and meaningful."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3714 (open): DecodeX64 cannot decode MOVSXD (opcode 0x63)",
+      "relationship": "Sibling x86-64 decoder completeness defect by the same author; disjoint root cause (a single missing sign-extend opcode in the two-byte movsx family, not the absence of the string-operation idiom) and no overlap in the witnessed bytes."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3326 (merged): Kraken x86-64 ADCX/ADOX exact flag-isolation frontier",
+      "relationship": "Concerns Kraken's semantics for a different instruction pair, not leanVM's decoder; disjoint subject and no shared witnesses."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3723 (open): DecodeArm rejects the widening and high multiply family",
+      "relationship": "Same defect shape (proved program rejected against correctly linked bytes) by the same author on the AArch64 decoder; disjoint instruction set, encoding class and root cause."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Extracted the 77 constructors of Kraken's X64 Operation at kraken@6930e39c and matched each against the decode cases of decodeX64Instr at leanVM@1dc254984ed1. Thirty-three had no case; all but six were SSE/AVX/SHA-NI forms that the module docstring rejects by design and that formal/LIMITATIONS.md scopes out for the pinned build (SSE and NEON off), and MULX is VEX-encoded so it falls under the same documented exclusion. That left the scalar legacy-encoded group stos/cld/std, filed separately, and this mandatory-prefix pair. Confirmed by #eval that both witnessed encodings error at the prefix stage while 66 90 and 48 11 C8 decode. Dedup: slug lookup on the research branch 404; GitHub open+merged PR search over the repo for adcx, adox and mandatory prefix found only #3326, which is about Kraken semantics and not the decoder."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-decoder-rejects-adcx-adox.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Bridge.Elf.Binary.DecodeX64; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the Kraken-to-decoder coverage matrix, the duplicate checks, the witnesses and the Lean proof."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder and matcher fail closed, so no unverified code is accepted; a proved x86-64 program that uses ADCX or ADOX simply cannot be verified against its correctly linked ELF. It does not claim that the currently pinned sphincs/xmss programs emit either instruction, and it does not analyse MULX, which shares the 0F 38 F6 opcode but is VEX-encoded and so falls under the documented VEX rejection. It covers the two witnessed register-to-register forms rather than every operand form in the pair, and says nothing about the AArch64 side."
+}
