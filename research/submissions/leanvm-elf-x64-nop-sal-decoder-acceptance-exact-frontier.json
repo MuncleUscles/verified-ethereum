@@ -1,0 +1,42 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf x64 decoder acceptance exact frontier: NOP padding accepts register/SIB 0F1F forms, rejects 2E/double-66/REX prefixes, SAL shift selector 6 rejected",
+  "claim": "Over pinned leanVM@1dc25498 Bridge.Elf.Binary.DecodeX64, the top-level decodeX64Instr entry and the checkNopPadding verifier used for .nopalign padding in scanX64Layout/matchX64Program: tryDecodeNop accepts only first bytes 0x90, 0x66 or 0x0F, and 0x90 always decodes as length 1; checkNopPadding never accepts zero-length padding and every accepted padding has positive length. But the documented canonical NOP frontier is crossed in both directions: 0F 1F C0 (register-direct ModRM) and 0F 1F 04 25 disp32 (SIB memory operand, no base) are accepted as NOP padding of lengths 3 and 8, and decodeX64Instr accepts the former with length 3, because tryDecodeNop checks only the ModRM reg field through the general decodeModRM; while 2E 0F 1F 00, 66 66 0F 1F 00 and 48 0F 1F 00 are all rejected, the last two also by decodeX64Instr. Separately mkShiftOp sel dst cnt = none iff sel = 6 or 8 <= sel exactly: the Group 2 SAL selector 6, architecturally identical to SHL selector 4, is rejected by decodeX64Instr (C1 F0 01 fails) while SHL decodes (C1 E0 01 length 3).",
+  "novelty": "Wave 2 bug-hunt over Bridge/Elf (targetRoots Elf/Bridge/Kraken), a surface with no prior tryDecodeNop, checkNopPadding, mkShiftOp or nopalign result in any state. The mismatch is structural: the NOP recognizer delegates operand decoding to the general ModRM decoder and checks only the reg field, so register-direct and SIB-memory 0F1F forms pass as alignment padding while canonical prefix spellings fail, and the shift selector table omits exactly the SAL alias. Proved as general first-byte and empty-padding frontiers, an exact iff classification of shift-selector rejection, and concrete witnesses through the top-level decoder on both sides, not a census or helper restatement. Dedup 2026-12-19: GitHub search in MuncleUscles/verified-ethereum for tryDecodeNop, checkNopPadding, mkShiftOp, SAL and nopalign returned 0 PRs in any state; decodeX64Instr returned only open #3356 (branch target) and a closed relaWidth PR; slug free on research; novelty_index has no hit.",
+  "prior_art": [
+    {
+      "reference": "Open verified-ethereum PR #3356 decodeX64Instr absolute branch target double-counts pc under Kraken semantics",
+      "relationship": "Only other decodeX64Instr result: a branch-target pc arithmetic defect, a different function path and root cause; it does not mention tryDecodeNop, checkNopPadding, mkShiftOp, NOP padding or the SAL selector."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: Elf x86-64 decoder NOP-padding and shift-selector acceptance exact frontier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge Elf Binary DecodeX64 (pinned 1dc25498)",
+        "relationship": "Defines tryDecodeNop, checkNopPadding, mkShiftOp, decodeModRM and the top-level decodeX64Instr, plus scanX64Layout/matchX64Program which verify .nopalign padding with checkNopPadding, used unchanged.",
+        "priority_evidence": "Pinned upstream definitions predate this work; the acceptance frontier, the prefix/SAL mismatches and the witnesses are proved here.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19: GitHub issue/PR search in MuncleUscles/verified-ethereum for tryDecodeNop, checkNopPadding, mkShiftOp, SAL, nopalign, x64-nop-padding and leanvm-elf-x64-nop all returned 0; decodeX64Instr returned 2 (open #3356 branch target, disclosed, and closed #3251 relaWidth); research slug leanvm-elf-x64-nop-sal-decoder-acceptance-exact-frontier 404 (free); novelty_index query tryDecodeNop/checkNopPadding/mkShiftOp/decodeX64Instr/nopalign had no hits. Sphincs, aggregate and RustcIngest surfaces deliberately avoided as saturated or just submitted."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-x64-nop-sal-decoder-acceptance-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-elf-x64-nop-sal-decoder-acceptance-exact-frontier.json --lean with the pinned Policy v7 verifier (leanVM@1dc254984ed1, protocol 6789310b); proof_gate.py --dir drafts/leanvm-elf-x64-nop-sal-decoder-acceptance-exact-frontier passes locally; assembled Lean --trust=0 exit 0 with axioms propext, Classical.choice, Quot.sound only (Bridge.Elf.Binary.DecodeX64 and the real Elf64 compiled locally against a minimal Kraken.X64.Syntax stub, since only the decoder definitions are used)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xeaf2A8479d54E0B7FC33593E598527b443983142",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedup against open/merged verified-ethereum PRs by slug, theorem name and key function, authored the exact frontier statement and complete Lean proof, and prepared this submission record locally; no credited dependency is reused."
+  },
+  "limitations": "Theorem about the pinned tryDecodeNop/checkNopPadding/mkShiftOp acceptance decisions and the decodeX64Instr entry they feed; it does not prove Kraken instruction semantics, that register-direct or SIB-memory 0F1F bytes occur in the committed linked binaries, or that SAL encodings occur in proved code."
+}
