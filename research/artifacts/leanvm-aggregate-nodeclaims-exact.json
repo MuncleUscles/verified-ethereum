@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Aggregate"
+  ],
+  "source": "/-!\n# The statement's claims, exactly\n\n`LeanVM.Aggregate.AggregateClaims.nodeClaims` (leanVM@1dc25498,\n`Spec/Aggregate.lean`) turns an aggregate's claims into the node\nstatement's claims that `statement` hands the verifier: the leanXMSS and\nleanSPHINCS lists move across unchanged, and the DA digest is the zero\ndigest exactly in the no-commitment case, while a present 32-byte DA\nroot is carried as `daClaimDigest` of that root's digest under its\nmembership challenge.  This file pins that frontier for every claims\nvalue, with no hypotheses: no claim is dropped, reordered, or\nre-keyed (the strict-sortedness check `AggregateClaims.Sorted` reads\nthe very lists the statement carries), the DA digest's two cases are\nexactly the commitment's two cases, and `statement` pairs these claims\nwith the proof's deferred claim unchanged.\n-/\n\nnamespace Contribution\n\nopen LeanVM.Aggregate LeanVM.Node\n\ntheorem result (claims : AggregateClaims) :\n    claims.nodeClaims.xmss = claims.xmss ∧\n    claims.nodeClaims.sphincs = claims.sphincs ∧\n    ((claims.daCommitment = none ∧ claims.nodeClaims.daDigest = zeroDigest) ∨\n      ∃ root, claims.daCommitment = some root ∧\n        claims.nodeClaims.daDigest =\n          daClaimDigest ⟨digestOfBytes root,\n            LeanDa.membershipChallenge (digestOfBytes root)⟩) ∧\n    (StrictlySorted LeanXmssClaim.key claims.nodeClaims.xmss &&\n      StrictlySorted LeanSphincsClaim.key claims.nodeClaims.sphincs) =\n        claims.Sorted ∧\n    ∀ proof, (statement claims proof).claims = claims.nodeClaims ∧\n      (statement claims proof).deferredClaim = proof.deferredClaim := by\n  obtain ⟨xmss, sphincs, da⟩ := claims\n  cases da <;> simp [AggregateClaims.nodeClaims, AggregateClaims.Sorted, statement]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
