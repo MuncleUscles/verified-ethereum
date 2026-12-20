@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken RegZmms.set vs setLegacy exact dichotomy iff: VEX writes erase upper bits, legacy preserves, sharp fiber, 0 hypotheses (formal)",
+  "claim": "For the pinned Kraken x86-64 semantics (Kraken@6930e39c, Kraken/X64/Semantics.lean, Wave 2 Policy v7), the AVX register file writes RegZmms.set (VEX/EVEX style) and RegZmms.setLegacy (legacy SSE style) have exactly the following dichotomy, with 0 hypotheses, for every state s, register r and value v: (1) a zmm write reads back as v under get512 and set and setLegacy coincide; (2) a ymm write under set reads back as v.zeroExtend 512 (bits 256-511 erased) while under setLegacy it reads back as (s.get512 r).replaceLow v (bits 256-511 preserved), and the two writes produce the identical state iff bits 256-511 of the old register are already zero, extractLsb' 256 256 (s.get512 r) = 0; (3) an xmm write under set reads back as v.zeroExtend 512 (bits 128-511 erased) while under setLegacy it reads back as (s.get512 r).replaceLow v (bits 128-511 preserved), and the two writes produce the identical state iff bits 128-511 of the old register are already zero, extractLsb' 128 384 (s.get512 r) = 0; (4) an xmm write, either style, leaves every other register r' != r unchanged under get512; (5) sharp fiber: s.set (.xmm r) v = s'.set (.xmm r) v' iff v = v' and s and s' agree under get512 on every register other than r, so of the old state exactly the other registers are visible and the old value of r is wholly invisible. Dependencies [].",
+  "novelty": "Credited Kraken results nearby price other objects: BitVec.replaceLow alone (width frontier n <= w, #3503, which mentions RegZmms.setLegacy only as a use site), RegZmms.zeroUpper (vzeroupper erases bits 128-511 of mm0-mm15, #3529), the lane/ofLanes codec (#3694), and the open Reg64s partial-register frontier (#3796) for the general-purpose register file. None states the AVX register-file write dichotomy itself: that set and setLegacy differ exactly on the upper bits, coincide iff those bits are already zero (both directions, at xmm and ymm widths), with frame preservation and the exact xmm fiber. The pinned upstream file states no theorem about RegZmms.set, setLegacy, get512 or set512 (its only theorem is inert_of_size_zero). Three-way dedup 2026-12-20: credited slug table (822 slugs, research tree untruncated) has 0 reg64/get64/set64/partial/legacy/zmms entries; live bricks index (783 indexed) matches 0 for setLegacy and RegZmms.set, 1 for get512 (zeroUpper #3529); GitHub issue search in the track repo returned setLegacy 1 and RegZmms 2 (the credited replaceLow #3503 and zeroUpper #3529 records), RegZmms.set 0, get512 0, set512 0.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3503",
+      "relationship": "Credited: BitVec.replaceLow partial-register write laws hold iff n <= w. A BitVec-level width frontier mentioning RegZmms.setLegacy as a use site; it does not state RegZmms.set/setLegacy readback, their coincidence iff, frame or fiber."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3529",
+      "relationship": "Credited: RegZmms.zeroUpper keeps low 128 bits of mm0-mm15, erases 6144 bits, fiber iff. The vzeroupper transition, not the set/setLegacy write dichotomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3796",
+      "relationship": "Open: Reg64s.get/set/get64 partial-register exact frontier for the general-purpose register file (W32 zero-extends, W16/W8 and high-byte preserve). Different register file and functions; no AVX set/setLegacy content."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned upstream definitions of RegZmms, RegZmms.get512/set512/set/setLegacy and BitVec.replaceLow, with no stated write-dichotomy, frame or fiber theorem."
+    }
+  ],
+  "research_direction": "Kraken x86-64 AVX semantics: exact RegZmms.set vs setLegacy write dichotomy, coincidence iff and fiber",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics: RegZmms, RegZmms.get512, RegZmms.set512, RegZmms.set, RegZmms.setLegacy, BitVec.replaceLow",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; the file states no set/setLegacy dichotomy, frame or fiber theorem.",
+        "priority_evidence": "Kraken commit 6930e39c named by the Wave 2 Policy v7 libraries table (prefix Kraken) in verified-ethereum main .open-math/open-policy.json (sha256 89c69349), rechecked live 2026-12-20; intake targetRoots include Kraken."
+      }
+    ],
+    "discovery_basis": "Wave 2 ve reserve scan 2026-12-20 evening: the first-choice Reg64s partial-register dichotomy was found occupied by open #3796, and shuffle/blend/align lane formulas and sseBinOp were already credited or open (#3694, #3771). RegZmms.set/setLegacy had zero hits as a topic in credited slugs, live bricks and GitHub search, and no upstream theorem. The dichotomy was checked exact before formalizing: set zero-extends xmm/ymm writes, setLegacy replaceLow-preserves the upper bits, so the two states coincide iff exactly those upper bits of the old register are zero, and the xmm fiber is pinned by get512 readback plus frame preservation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-regzmms-set-setlegacy-exact-dichotomy.json",
+    "reproduce": "Lean 4.36.0, imports [Kraken.X64.Semantics] from pinned Kraken@6930e39c (Wave 2 Policy v7): compile the artifact source assembled after that import with lean --trust=0 -DwarningAsError=true; exit 0 and #print axioms KrakenRegZmmsSetLegacy.result gives [propext, Quot.sound]. Locally verified both at declared-imports strength (verbatim pinned AvxWidth/RegMm/AvxReg/RegZmms/get512/set512/set/setLegacy/replaceLow stub, no Mathlib) and at Mathlib.Tactic strength, exit 0 each; pnp format both JSON files, then pnp check the submission (static)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdfcaF7fA80a9565FcCE3AC2F3373BB7a8463211a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The exact RegZmms.set vs setLegacy dichotomy with coincidence iff at xmm and ymm widths, frame preservation, the sharp xmm fiber, and the full Lean formalization were produced for this submission."
+  },
+  "limitations": "Write dichotomy, frame and fiber laws for the pinned Kraken RegZmms.set/setLegacy definitions only. No claim about RegZmms.zeroUpper, instruction-level AVX/SSE encoding, masking or memory effects, the general-purpose Reg64s file, or any Rust/hardware refinement; the ymm setLegacy branch is characterized as pinned even though upstream comments it impossible for legacy encodings."
+}
