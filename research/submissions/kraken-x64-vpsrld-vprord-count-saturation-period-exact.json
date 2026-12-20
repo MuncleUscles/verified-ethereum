@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 VPSRLD/VPRORD count exact: packed shift saturates to zero at 32, packed rotate is period-32 identity",
+  "claim": "Over pinned kevaundray/kraken@6930e39c Kraken.X64.Semantics (BitVec.mapLanes, BitVec.lane), at 128-bit width with 32-bit lanes, exactly as AvxOperation.interp writes .vpsrld (mapLanes 32 (fun x => if count < 32 then x >>> count else 0), count the imm8 value) and .vprord (mapLanes 32 (rotateRight (count % 32))): (1) for count < 32 every lane i < 4 of the shift is exactly lane i of the operand logically shifted right by count; (2) for every count >= 32 the shift result is exactly 0, annihilating all lanes rather than wrapping the count; (3) every lane of the rotate is exactly that lane rotated right by count % 32; (4) the rotate is periodic in the count with period 32; (5) at count 32 the two instructions split exactly: shift gives 0 for every operand while rotate is the identity; (6) sharpness at lanes [0x80000001,2,3,4]: shift by 31 gives lane0 = 1, rotate by 31 gives lane0 = 3, shift by 33 gives 0, rotate by 33 gives lanes 0xc0000000 and 1. This is the exact Intel SDM count dichotomy between VPSRLD saturation and VPRORD modulo-32 periodicity.",
+  "novelty": "No vpsrld/vprord/maplanes/kraken/rotate/shift/packed slug in the 587-slug verified-ethereum ledger, 0 vpsrld/vprord/mapLanes/rotateRight hits in the live bricks index (3717 bricks, generated 2026-12-20T02:42Z), and GitHub search repo:MuncleUscles/verified-ethereum vpsrld, vprord and the exact slug each total 0 (open and closed) on 2026-12-20; the 56 open Kraken PR titles were enumerated and none is a packed shift/rotate count family (nearest is generic mapLanes frontier #3724, which states lane action/composition/fiber for an arbitrary lane function and says nothing about shift saturation versus rotate periodicity, and own scalar shift-count mask #3769, a different instruction family). Upstream proves nothing about these count clauses.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3724 open: Kraken mapLanes exact frontier (lane action, composition, fiber iff, identity mask, degenerate zero)",
+      "relationship": "Generic lane-map algebra for an arbitrary lane function at every width. This candidate is the instruction-specific count specification of the two lane functions AvxOperation.interp instantiates it with (saturating shift vs periodic rotate); no composition, fiber, tail-lane or degenerate-width claim is repeated, and the 128/32 lane readback used in the proof is proved internally, not claimed."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3769 open (own): Kraken x86-64 shift count mask exact; PR #3658 credited (own): REP string count; PR #3275 credited (own): executable address entry; PR #3524 merit-rejected (own): AVX alignment fault; PR #3771 open: SSE NaN propagation + Layout.apply (reserve7 collision)",
+      "relationship": "Own/occupied families avoided: scalar shift-count masking (CL/imm8 masked to 5/6 bits, a different clause from packed saturation/periodicity), REP count, executable entry, AVX alignment fault, sseBinOp NaN and Layout.apply. Packed VPSRLD/VPRORD count dichotomy is a new structural family, not a retry."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3839 open: VPALIGNR/VPSHUFD exact frontier; PR #3822 open: blendWords immediate fiber; PR #3770 open: PSHUFB shuffleBytes mask-fiber; PR #3694 open: lane/ofLanes shuffle/blend/align",
+      "relationship": "Open vector-lane families (align/shuffle/blend). Different lane functions and normative clauses (immediate field selection vs shift/rotate count handling); shuffleDwords/alignBytes/blendWords families were scanned this round and dropped as occupied."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3613 open: Kraken AArch64 ShiftRegExpr exact frontier; PR #3842 open: SHA-256 instructions fault on unaligned operands; PR #3431 merged: looped SHA-NI block routine",
+      "relationship": "AArch64 scalar shift annihilation/sign-fill is a different architecture and clause. SHA-256 msg1/msg2/rounds2 exact schedule was scanned this round and dropped: the merged SHA-NI routine and open fault claim already touch that family. No SHA claim here."
+    },
+    {
+      "reference": "Intel SDM VPSRLD/VPRORD operation clauses and pinned AvxOperation.interp .vpsrld/.vprord entries (Kraken@6930e39c)",
+      "relationship": "Normative basis: VPSRLD with count greater than 31 gives zero in every dword; VPRORD rotates each dword by count modulo 32. The theorem is the exact formal classification of that dichotomy in the pinned model, sharp at counts 31/32/33."
+    }
+  ],
+  "research_direction": "Kraken x86-64 AVX packed dword shift/rotate: SDM count saturation (VPSRLD) versus modulo-32 periodicity (VPRORD) frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "slug ledger 587 no vpsrld/vprord/maplanes/kraken/rotate/shift/packed slug; bricks.json 3717 vpsrld/vprord/mapLanes/rotateRight 0; GitHub vpsrld/vprord/exact-slug search total 0, Kraken open 56 enumerated; shuffleDwords/alignBytes/blendWords (open #3839/#3822/#3694), SHA msg/rounds (open #3842 fault, merged #3431 SHA-NI routine), CondCode table (routine, bricks 12), BitOffset modulo (too close to own scalar shift-mask #3769) scanned and dropped; occupied families avoided: sseBinOp NaN/Layout.apply (#3771), shift-count mask (#3769), REP string (#3658), executable entry (#3275), AVX alignment fault (#3524 merit-rejected), require_access (#3717) Enabled 2026-12-20 after ve#3658 credited raised cap to 3 (headroom 2); reserve7 sse-nan voided by open #3771 collision; three-gate re-run 0 hits, Kraken pin 6930e39c unchanged under new policy 89c69349/protocol fb01d2c8."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-vpsrld-vprord-count-saturation-period-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-vpsrld-vprord-count-saturation-period-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xaF4302ef09eE9C7458A584b584Cd8E4bBD2720bd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected the target after ledger/bricks/GitHub collision checks, wrote the Lean proof against the pinned upstream definitions, verified a core analogue with lean --trust=0, and prepared this submission."
+  },
+  "limitations": "Local machine has no Kraken library and the source carries no import lines (imports are in this JSON), so lean --trust=0 on proofs/ve-reserve8.lean fails locally (unknown BitVec.mapLanes): the hosted file is NOT locally compiled. The identical proof script passed lean --trust=0 -DwarningAsError=true (Lean 4.36.0) on a core-Lean analogue with BitVec.lane/BitVec.ofLanes/BitVec.mapLanes copied verbatim from the pinned source; hosted Wave 2 verification still required. Scope: 128-bit width only (the same lane functions are used at 256/512 in AvxOperation.interp but not claimed), count stated as a Nat (the imm8 take-8/toNat extraction at the interp entry is not claimed), and no memory-operand alignment or destination zero-extension claim."
+}
