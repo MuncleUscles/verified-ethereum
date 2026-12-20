@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Elf64.parse ignores PN_XNUM extended program-header numbering: one-phdr file encoded e_phnum = 0xffff rejected, plain encoding accepted",
+  "claim": "The ELF gABI extended program-header numbering (PN_XNUM) says e_phnum = 0xffff means the actual number of program headers is the sh_info field of section header 0. The pinned Elf64.parse never consults that field and treats e_phnum literally. Exact frontier, three clauses with no extra hypotheses: (1) for every byte array whose header parses to e with eType = ET_EXEC, ePhnum = 0xffff and ePhentsize >= 56, if the file is smaller than ePhoff + 65535 * ePhentsize then parse returns exactly the error \"program header table extends past EOF\"; (2) a concrete 184-byte witness whose header parses with eType = ET_EXEC and ePhnum = 0xffff and whose section header 0 (at offset 120, read through parseShdrsAux) has sh_info = 1, the gABI extended encoding of a one-entry program header table, is rejected by parse (the general clause pins the exact error); (3) the identical 184 bytes with the plain encoding e_phnum = 1 parse successfully with exactly one program header and one section header. So the parser's acceptance depends only on the literal e_phnum spelling: a conforming extended-numbering encoding of a one-entry table is rejected solely because sh_info is never read. Bounded completeness defect, not a soundness break.",
+  "novelty": "PN_XNUM is uncovered: local novelty index queries for PN_XNUM, pn_xnum, e_phnum and ePhnum return 0 hits, and GitHub search in MuncleUscles/verified-ethereum for PN_XNUM, \"0xffff phnum\", \"65535 program header\" and \"sh_info phnum\" returns 0. The nearest prior work is the merged e_shnum extended-numbering defect #3228, which is the dual field: there e_shnum = 0 hid the section table from parse (a soundness-flavoured acceptance bypass); here e_phnum = 0xffff is taken literally and a conforming file is rejected (a completeness defect), with the general rejection frontier and the plain-encoding contrast proved, not just a witness. Distinct from the e_phentsize-stride defect #3240 (header stride, not count encoding), the AT_PHDR coverage defect #3487, and the e_shstrndx disguise #3287.",
+  "prior_art": [
+    {
+      "reference": "Merged PR #3228 Elf64.parse hides the section table under ELF extended e_shnum numbering",
+      "relationship": "Dual extended-numbering field: e_shnum = 0 made parse return empty shdrs, hiding an allocatable SHT_RELA section (acceptance bypass). Ours is e_phnum = PN_XNUM taken literally, rejecting a conforming one-phdr file; different field, different direction, plus a general frontier clause."
+    },
+    {
+      "reference": "Closed PR #3240 Elf64.parse strides program headers by unvalidated e_phentsize = 80",
+      "relationship": "Program-header table stride defect; ours is the program-header count encoding (PN_XNUM/sh_info), with e_phentsize fixed at the standard 56 in the witness."
+    },
+    {
+      "reference": "Closed PR #3487 Elf64.parse never checks a PT_LOAD covers e_phoff (AT_PHDR fallback)",
+      "relationship": "Loader AT_PHDR placement defect; ours is header count decoding before any segment mapping."
+    },
+    {
+      "reference": "Merged PR #3287 Elf64.parse accepts a disguised SHT_RELA IRELATIVE (e_shstrndx out of range)",
+      "relationship": "Section-name string table index disguise in static ET_EXEC; ours never reaches section contents, the rejection happens at the program-header table size check."
+    }
+  ],
+  "research_direction": "Elf64 parser conformance to ELF gABI extended numbering (PN_XNUM) at the leanVM binary-ingestion entry point",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Local novelty index queries for PN_XNUM, pn_xnum, e_phnum, ePhnum (0 hits each) and GitHub search in MuncleUscles/verified-ethereum (PN_XNUM 0, \"0xffff phnum\" 0, \"sh_info phnum\" 0, \"extended numbering\" 1 = merged #3228 e_shnum, distinguished in prior_art). Elf64 validator-classification family avoided after the hasNonExecStack merit rejection; Spec HashSig chain/wotsLeaf/address and ladder/frobenius families found occupied by closed/open PRs (#3534, #3607, #3253) during the same scan. Proof written from scratch and compiled against the real pinned Bridge.Elf.Binary.Elf64 olean; Elf64.lean verified byte-identical between leanVM pins 1dc254984ed1 and ce9d18fe2679 via GitHub API.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64 parser and layout validator at the pinned leanVM commit",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned upstream definitions formalized here (parse, parseEhdr, parseShdrsAux, Ehdr, Shdr).",
+        "priority_evidence": "Public pinned source predating this submission."
+      },
+      {
+        "reference": "https://refspecs.linuxfoundation.org/elf/gabi4+/ch4.eheader.html",
+        "title": "ELF gABI, ELF Header (e_phnum, PN_XNUM extended numbering)",
+        "authors": [
+          "Linux Foundation"
+        ],
+        "relationship": "Normative clause: e_phnum = PN_XNUM (0xffff) means the actual program header count is in the sh_info field of section header 0.",
+        "priority_evidence": "Public specification predating this submission."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-pn-xnum-extended-phnum-exact.json",
+    "reproduce": "Run pnp check research/submissions/elf64-pn-xnum-extended-phnum-exact.json; imports Bridge.Elf.Binary.Elf64 (leanVM pin ce9d18fe2679, core-only single-module closure). Locally verified in verifier assembled form against the real pinned module olean with Lean 4.36.0 --trust=0, axioms exactly propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x41562fea8d28f4Ae94410079733594E3FE1a44D6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5"
+    },
+    "contributions": "Found the uncovered PN_XNUM extended-numbering defect by scanning the pinned Elf64 parser against the gABI, stated the general rejection frontier plus the 184-byte extended/plain witness pair, proved it in Lean against the real pinned source, and prepared this submission."
+  },
+  "limitations": "Bounded completeness defect only: no file is accepted that should be rejected, and the witness is not claimed to be executed by a kernel or loader (entry point and segment contents are not exercised); the claim is that the gABI encoding of the program-header count is not decoded. The general clause covers files smaller than the literal 65535-entry table; a file of at least ePhoff + 65535 * ePhentsize bytes would have 65535 headers read literally, which this result does not classify. Only e_phnum extended numbering is addressed; e_shnum and e_shstrndx extended numbering are prior art (#3228, #3287)."
+}
