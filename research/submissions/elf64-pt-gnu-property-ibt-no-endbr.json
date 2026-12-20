@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse accepts PT_GNU_PROPERTY IBT image with bare-RET entry, no ENDBR64 (formal)",
+  "claim": "Defect at leanVM@1dc254984ed1 (Wave 2 bug-hunt, Bridge.Elf): Elf64.parse accepts a 288-byte ET_EXEC x86-64 image whose third program header is PT_GNU_PROPERTY (0x6474e550, offset 232, 32 bytes) carrying an NT_GNU_PROPERTY_TYPE_0 note (readU32LE at 240 = 5) with property pr_type 0xc0000002 = GNU_PROPERTY_X86_FEATURE_1_AND (readU32LE at 248) and pr_data 1 = GNU_PROPERTY_X86_FEATURE_1_IBT (readU32LE at 256) -- the x86-64 psABI marking that all executable sections are IBT-compatible, ENDBR64 starting each indirect-branch target. The parsed phdrs are exactly [PT_LOAD R+X at 0x400000 covering the file, PT_GNU_STACK RW, PT_GNU_PROPERTY R], and every structural guard verifyX64ElfBytes runs before code matching accepts: loadSegmentsDisjoint, hasNonExecStack, entryExecutable, and isExecNonWritable 0x400110 1 are all true. Yet the executable entry byte at file offset 272 (vaddr 0x400110) is 0xc3, a bare RET with no ENDBR64 (readU8 at 272 = 0xc3). No guard in Elf64.parse / verifyX64ElfBytes / verifyX64Elf (\"Complete pure validator for a linked x86-64 ELF binary\") reads the property segment or requires ENDBR at verified entries, so under CET IBT enforcement -- which the IBT property asks the loader/kernel to enable -- an indirect call to the certified entry faults (#CP) instead of executing the verified program.",
+  "novelty": "First item on this ledger on PT_GNU_PROPERTY / CET IBT / ENDBR64: fresh GitHub search 2026-12-20 in verified-ethereum for PT_GNU_PROPERTY and ENDBR each total 1 (only the author's own closed PR #3636, this same witness invalidated on a lean4lean kernel timeout in its get!-by-rfl packaging, not on merit), and in upstream leanEthereum/leanVM each total 0. The witness is a concrete 288-byte ET_EXEC image proved against the pinned parser and guards, with the IBT property note fields and the bare-RET entry byte pinned in the statement via Elf64.readU32LE/readU8.",
+  "prior_art": [
+    {
+      "reference": "#3636 Elf64.parse PT_GNU_PROPERTY IBT no-ENDBR64 (author's own, closed invalid)",
+      "relationship": "Same witness and defect; closed on lean4lean deterministic timeout from bs.get! conjuncts closed by rfl. This resubmission restates those bytes via Elf64.readU32LE/readU8 closed by decide +kernel and drops the DecodeX64 conjunct; locally exported and accepted by lean4lean before resubmission."
+    },
+    {
+      "reference": "#3617 Elf64 parser drops PT_LOAD p_align (open)",
+      "relationship": "Same parse+guards witness shape, different root defect: a dropped Phdr field, not an uninspected PT_GNU_PROPERTY segment / IBT marking."
+    },
+    {
+      "reference": "#3585 DT_DEBUG, #3568 PT_INTERP, #3484 PT_TLS filesz>memsz, #3520 PT_GNU_RELRO covering code (open)",
+      "relationship": "Neighbouring ignored-segment/tag defects; none reads PT_GNU_PROPERTY, CET, IBT, or ENDBR64, and the loader effect here (IBT enforcement faulting indirect entry) is distinct."
+    },
+    {
+      "reference": "#3614 DecodeX64 SETcc reg-field defect (open)",
+      "relationship": "Decoder acceptance defect in ModRM handling; not the missing ENDBR64 / property-note check."
+    }
+  ],
+  "research_direction": "leanVM Bridge.Elf ELF64 verifier-surface bug-hunt (Wave 2 policy #1) over pinned Elf64.parse, structural guards, and DecodeX64",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Wave 2 bug-hunt audit 2026-12-19 of Bridge.Elf at leanVM@1dc25498: read Elf64.parse/parseDynamic/guards and DecodeX64 in full; the ignored-tag/segment family is heavily claimed (DT_DEBUG/DT_INIT*/DT_AUDIT/PT_INTERP/PT_TLS/PT_PHDR/p_align and more), but PT_GNU_PROPERTY is read by no guard and DecodeX64 rejects the ENDBR64 prefix. Fresh three-way dedup 2026-12-19 and re-checked 2026-12-20: GitHub search verified-ethereum PT_GNU_PROPERTY/ENDBR total 1 each (only author's own closed #3636); upstream leanVM PT_GNU_PROPERTY/ENDBR total 0 each; credited slugs contain no property/CET item. GNU property constants checked against the x86-64 psABI (FEATURE_1_AND 0xc0000002, IBT bit 1, NT_GNU_PROPERTY_TYPE_0 5). Pinned sources: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean ; https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean ; https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean"
+  },
+  "limitations": "Statement is at the Elf64.parse + structural-guard level: it does not state verifyX64Elf spec bs lay = .ok () for a full spec/layout, because kernel rfl on verifyX64Elf over the concrete bytes exhausts elaborator memory locally; the guards proved are exactly the ones verifyX64ElfBytes runs before per-function code matching. The IBT fault consequence is the psABI/loader contract, not a Lean theorem. A CET-disabled loader runs the RET fine; the defect is certifying an IBT-claiming image whose verified entry cannot be reached indirectly under the enforcement the image itself requests.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-pt-gnu-property-ibt-no-endbr.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-pt-gnu-property-ibt-no-endbr.json --lean. Root theorem Contribution.result over pinned NativeRustc.Binary.Elf64.parse/guards/readU32LE/readU8 (imports Bridge.Elf.Binary.Elf64; leanVM@1dc25498 Wave 2). Locally verified 2026-12-20 with a single-file stub copying the pinned Elf64 definitions: Lean 4.36.0 --trust=0 exit 0, axioms only propext/Classical.choice/Quot.sound, no sorry/native_decide/bv_decide; exported via leanexport and accepted by lean4lean (result declaration ~2.6 s), leanchecker and con-leche. The prior get!-by-rfl packaging reproduced the lean4lean deterministic timeout locally; the readU32LE/readU8 + decide +kernel packaging does not."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8cf472572d66dC33d2B729cF46589b3286bD3B24",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited Bridge.Elf at the Wave 2 pin, found the uninspected PT_GNU_PROPERTY/IBT surface, built the concrete witness image and proof, and wrote this record, with AI agent assistance."
+  }
+}
