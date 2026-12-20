@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm move-wide shift exact lane window: hw accepted iff lane inside register width, unique inverse, imm16 never overflows",
+  "claim": "For the pinned AArch64 move-wide shift decoder NativeRustc.Binary.Arm.decodeMovShift (Bridge.Elf.Binary.DecodeArm at leanVM 1dc25498, the decoder decodeArmWord uses for MOVN/MOVZ/MOVK in linked-ELF matching against proved Kraken programs): a shift field hw is accepted iff hw < w.bits / 16, i.e. exactly lanes 0-1 at W32 and lanes 0-3 at W64, so the reserved 32-bit encodings hw = 2, 3 and hw = 4 at either width are rejected rather than truncated into a low lane; every accepted field decodes to a MovShift whose lane offset is exactly 16 * hw with the whole 16-bit lane inside the register width (offset + 16 <= w.bits); every legal MovShift lane is reached by exactly one field value, so the decoder is a bijection between accepted fields and lanes with no unreachable lane and no aliasing; and any 16-bit immediate shifted into an accepted lane stays below 2 ^ w.bits, so an accepted move-wide encoding can never place immediate bits outside the destination register.",
+  "novelty": "First exact frontier for decodeMovShift: GitHub PR search on verified-ethereum for decodeMovShift returns 0 hits. The result is not a restatement of the match arms: it packages the acceptance window as the arithmetic iff hw < w.bits / 16 (uniform in the width, not a case list), the lane-offset identity 16 * hw with the in-width bound, the two-sided inverse (every MovShift lane has exactly one preimage field), and the immediate-fit consequence imm <<< offset < 2 ^ w.bits for every imm16. Together these are exactly what a linked-ELF matcher needs: reserved move-wide encodings are rejected, legal lanes are all reachable, and accepted encodings cannot overflow the destination width.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #3591 Kraken AArch64 MOVZ/MOVK/MOVN exact lane frontier: 16-bit lane replaced, zero/one/preserve elsewhere",
+      "relationship": "That result is about Kraken semantics of executing MOVZ/MOVK/MOVN once a MovShift is given. The present result is about the pinned ELF decoder that produces the MovShift from the hw field: which field values are accepted at each width, that acceptance is exactly the in-width lane window, and that the field-to-lane map is bijective. Neither implies the other."
+    },
+    {
+      "reference": "verified-ethereum open PR #3830 leanVM DecodeArm logical-immediate value decoder exact: acceptance frontier; open PR #3831 highestSetBit7 exact frontier; open PR #3810 signExtend width frontier",
+      "relationship": "Neighbouring DecodeArm helpers (logical immediates, highest set bit, sign extension). None mentions decodeMovShift or the move-wide hw field; the present acceptance window, inverse, and immediate-fit statements are disjoint from those helpers."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3663 leanVM DecodeArm sign-extending loads rejected; merged PR #3421 DecodeArm :lo12: matcher asymmetry; merged PR #3409 DecodeArm TBZ width and ADRP defects",
+      "relationship": "Decoder/matcher defects in load, immediate-symbol, and branch families. The present result is a positive exact specification of the move-wide shift field, a family none of those touch, showing the reserved hw encodings are rejected exactly at the width boundary."
+    }
+  ],
+  "research_direction": "Exact decoder acceptance frontiers for the pinned leanVM Bridge Elf AArch64/x64 binary decoders used in linked-ELF matching.",
+  "provenance": {
+    "discovery_basis": "Prior-art search refreshed 2026-12-20: GitHub PR search on verified-ethereum (decodeMovShift: 0; MOVZ/MOVK/MOVN: only closed Kraken-semantics lane frontier #3591, disclosed in prior_art; move-wide decode: 0). Pinned source read at leanVM 1dc254984ed1 formal/Bridge/Elf/Binary/DecodeArm.lean (decodeMovShift, called by decodeArmWord move-wide branch) and Kraken 6930e39c Kraken/AArch64/Syntax.lean (RegWidth.bits, MovShift, MovShift.toNat). Root statement uses only pinned declarations, no submission-defined symbols. Kernel-verified locally in verifier assembled form (B-namespace wrapping, pinned definitions reproduced verbatim, lean --trust=0, axioms propext/Quot.sound only).",
+    "mode": "discovery",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-movshift-lane-window-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodearm-movshift-lane-window-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact acceptance iff hw < w.bits / 16 for the pinned move-wide shift decoder at both register widths, lane offset identity 16 * hw with in-width bound, unique-preimage inverse for every MovShift lane, and imm16 shifted-lane fit below 2 ^ w.bits, in one kernel-checked statement over pinned declarations only."
+  },
+  "limitations": "Scope is the hw shift field decoder decodeMovShift and its lane/immediate consequences; it does not by itself characterise the full decodeArmWord move-wide branch (opc selection MOVN/MOVZ/MOVK and the reserved opc = 1 rejection are outside the statement), nor Kraken execution semantics of the resulting instruction, which prior work covers. The immediate-fit clause bounds the shifted imm16 value; MOVN complementation and MOVK lane preservation are semantic properties not restated here."
+}
