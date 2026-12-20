@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM assemble: first duplicate raw leanXMSS signature wins, valid duplicate cannot rescue invalidSignature",
+  "claim": "For any leanXMSS public key and message with an invalid signature bad and a valid signature good for the same claim, LeanVM.Aggregate.assemble with no children, no leanSPHINCS signatures, no blobs, output all and logInvRate 1 is order-sensitive: raw signatures [bad, good] fail with AggregateError.invalidSignature even though a valid signature for the claim was supplied, while [good, bad] assembles successfully and publishes exactly the single claim (pk, message) with no leanSPHINCS claims and no DA commitment. The stable sortDedup keeps the first of the equal-key duplicates and discards the other before the signature gate runs.",
+  "novelty": "Duplicate searches on 2026-12-20 found no prior claim of this order defect: verified-ethereum searches for sortDedup first invalid, invalidSignature duplicate, assemble rawXmss and assemble_duplicate each returned 0, and leanVM upstream search returned only bindings/verifier features. The new step is the kernel-checked two-direction statement at the top-level assemble entry point: the same multiset of raw signatures both fails and succeeds depending only on duplicate order, with the published claims pinned exactly in the succeeding direction.",
+  "limitations": "This proves the behaviour of the pinned Lean model Spec.Aggregate.assemble at leanVM ce9d18fe2679; it is not a refinement proof about the Rust aggregation code, and it does not show a soundness break: assemble never publishes an unverified claim. The assemble docstring already documents first-of-duplicates-kept, so the contribution is the exact order-sensitivity consequence at the public entry point, including that a supplied valid signature cannot rescue the node. Only the leanXMSS raw-signature path with no children or blobs is proved; the leanSPHINCS path is analogous but not claimed here.",
+  "research_direction": "leanVM Spec.Aggregate aggregation entry-point defect hunting",
+  "prior_art": [
+    {
+      "reference": "leanVM Spec/Aggregate.lean assemble docstring at ce9d18fe2679: raw signatures in any order, of several on one claim the first given is kept, valid or not",
+      "relationship": "Normative source clause for the first-duplicate behaviour; this result proves its exact invalidSignature versus success consequence at the top-level entry point."
+    },
+    {
+      "reference": "leanVM Spec/Aggregate.lean sortDedup at ce9d18fe2679: the list sorted by key, the first of equal keys kept, stable",
+      "relationship": "Mechanism that discards the second duplicate before the signature gate; the proof unfolds it on the two-element equal-key list."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3615 sortDedup exact frontier (closed)",
+      "relationship": "Closest credited/closed sortDedup work; it characterises sortedness of sortDedup output, not which duplicate signature assemble keeps or the resulting error."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3360, #3270, #3256 assemble gate defects (closed)",
+      "relationship": "Neighbouring assemble defects at the child/blob gates; disjoint from the raw-signature duplicate-order gate proved here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #132 decoded AggregateClaims sorting note (merged) and PR #4083 aggregate wire codec exact (open)",
+      "relationship": "Codec-entry-point neighbours about unsorted/duplicate claims and verify rejection; this result is about raw signature deduplication inside assemble, a different entry point and root cause."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean",
+        "title": "leanVM Spec.Aggregate pinned source",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned definitions of assemble, sortDedup, published, AggregateClaims and AggregateError that the theorem unfolds; assemble lines 317-367, sortDedup lines 255-260 at this commit.",
+        "priority_evidence": "The file documents first-of-duplicates-kept valid or not in the assemble docstring and runs sortDedup on rawXmss before the LeanXmss.verify signature gate that throws invalidSignature."
+      }
+    ],
+    "discovery_basis": "Found by auditing pinned Spec/Aggregate.lean entry points against the verified-ethereum objective, then duplicate-searching the track and upstream repositories on 2026-12-20 as detailed in novelty. Search limits: GitHub issue/PR search over titles and bodies plus nearest-neighbour PR body reads; research-branch artifact contents of every open PR were not exhaustively read, so the duplicate search must be re-run immediately before submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assemble-duplicate-signature-first-wins.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-assemble-duplicate-signature-first-wins.json, then pnp check with --lean in the pinned Policy v7 image. Locally on 2026-12-20 the artifact source was compiled with Lean 4.36.0 --trust=0 -DwarningAsError=true against Spec.Aggregate built from leanVM ce9d18fe2679 (generated guest Data stubbed empty locally; proof is independent of guest data values), exit 0, axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x956E96e3c83Bbd0273C05ba2Cf78bD6fCA2EB77F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the two-direction duplicate-order counterexample for LeanVM.Aggregate.assemble: bad-first raw leanXMSS signatures fail with invalidSignature despite a supplied valid duplicate, good-first assembles and publishes exactly the one claim."
+  }
+}

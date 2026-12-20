@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Aggregate"
+  ],
+  "source": "namespace Contribution\n\nopen LeanVM.Aggregate\n\n/-- **First duplicate raw signature wins in `assemble`, valid or not.**\nFor one leanXMSS claim `(pk, message)` with an invalid signature `bad` and a\nvalid signature `good`, the order of the two raw signatures decides the\noutcome of the top-level aggregation entry point `LeanVM.Aggregate.assemble`:\n`bad` first fails with `.invalidSignature` even though a valid signature for\nthe same claim was supplied, while `good` first assembles successfully and\npublishes exactly that one claim. The valid duplicate is discarded by\n`sortDedup` (stable, first of equal keys kept) before the signature gate\nruns, so it cannot rescue the node. -/\ntheorem result :\n    ∀ (pk : LeanXmss.PublicKey) (message : HashSig.Message)\n      (bad good : LeanXmss.Signature),\n      LeanXmss.verify pk message bad = false →\n      LeanXmss.verify pk message good = true →\n      assemble [] [(pk, message, bad), (pk, message, good)] [] none .all 1 =\n          .error .invalidSignature ∧\n        ∃ (statement : LeanVM.Node.NodeStatement)\n          (witness : LeanVM.Node.NodeWitness),\n          assemble [] [(pk, message, good), (pk, message, bad)] [] none .all 1 =\n            .ok (⟨[(pk, message)], [], none⟩, statement, witness) := by\n  intro pk message bad good hbad hgood\n  constructor\n  · simp [assemble, sortDedup, sortDedup.dedup, published, publishedDaRoot,\n      LeanVM.Node.nodeWeight, LeanVM.Node.nodeBudget, hbad]\n    rfl\n  · refine ⟨⟨(⟨[(pk, message)], [], none⟩ : AggregateClaims).nodeClaims,\n      honestClaim (List.replicate bytecodeVars 0)⟩,\n    ⟨[], [((pk, message), good)], [], none, ⟨[], 0⟩⟩, ?_⟩\n    simp [assemble, sortDedup, sortDedup.dedup, published, publishedDaRoot,\n      LeanVM.Node.nodeWeight, LeanVM.Node.nodeBudget, hgood]\n    rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
