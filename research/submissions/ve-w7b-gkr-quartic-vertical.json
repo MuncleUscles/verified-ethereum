@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM quartic GKR: vertical message flushing, sparse folds and radix-four products agree with the dense prover",
+  "claim": "Contribution.result proves algebraic conformance for the single-round kernels in gkr.rs at ce9d18fe2679. For arbitrary E endpoints and weight, both quartic_summand and vertical::add_message compute the tag (p(0)+p(1), [X²]p, [X³]p, [X⁴]p) of the imported scaleCoeffs applied to lineProd 2. The two formulas differ in their evaluations at one. For any prefix fitting n groups, the Message loop over ceil(size/64) stored groups, with either eight lanes or two four-lane halves, equals the dense sum over 8n pairs. It keeps a current block, pending sum and total, skips covered groups, flushes on a change of high block and flushes once at finish. For B groups per low table, the resulting pair weight at b=8g+i is H(g/B)·L(8(g%B)+i). No hypothesis asserts that a group or a flush computes the desired answer.\n\nThe even/odd fold_pairs lane from the two source groups agrees entrywise with foldStride 2. Interleaved products agree with next_level; expanding its possibly short result with ones gives exactly two mulPairsA calls. Iteration recovers treeLayers at every even index, including the first two cached levels, and gives the final binary root at odd depth. For arbitrary honest identity runs, the staged 16-pair scalar message equals reading the separately folded prefix, including its odd tail. This prefix expanded with ones equals foldStride 2 and the message equals a dense weighted lineProd sum. With eqTable and three independently sparse inputs, batching the fused results by the combiner gives the tag of gkrRound 2 on the three folded arrays. Four explicit zero children and an implicit all-one row give the nonzero tag (1,0,0,1).",
+  "novelty": "The older stable-prover proof #608 already covers quartic Karatsuba arithmetic and a sparse GKR script. The focus here is the current one-prover implementation's distinct data paths: the scalar six products versus the vertical reconstruction of both quadratic values at one, a stateful Message.add/flush/finish proof for arbitrary high/low factors and skipped blocks, and the AVX2 half schedule versus AVX-512. The invariant evaluates a pending state by finishing it; each non-skipped step then adds exactly its high-scaled group. A separate address argument identifies the staged read at 8*(pair-first)+child with the stored scalar fold, and justifies skipping a pair after two coarsenings. These results meet at the actual dense lineProd, foldStride and gkrRound, rather than a second self-defined polynomial specification. This neither re-derives SplitEq nor uses the tall two-round pass. No credited artifact is imported.",
+  "limitations": "A hand transcription at the field and array level, not Rust extraction or a proof of intrinsics, pointer or allocation safety, overflow bounds, threads, transcript bytes, or the complete prover. Products and XOR accumulators denote their reduced E values; vertical sums are viewed after horizontal reduction. Message traverses the stored groups in order, abstracting parallel task boundaries and map-reduce scheduling. The split factors are inputs (in use B = 2^(lo_bits-3)); no theorem about constructing SplitEq is assumed or reproved. Coarsen and covered are modeled by containment in a single run with rounded endpoints, not the binary search or run iterator. Metadata must name true identity rows. A factor of four represents two successive pair coarsenings. The 16-pair stage is modeled by its address and tail guard, not the lifetime of a temporary buffer. Cached levels are taken to have been built by next_level. The binary root uses one for a missing second child. Layer comparisons concern the logical one-padded prefix, not unused vector slots. This addresses one completeness-related part of LIMITATIONS.md, not soundness.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5: The Rust verifier and prover are tested against the Lean, not proved equal to it. This narrows that gap for prover arithmetic only."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/gkr.rs#L47-L819",
+      "relationship": "Source for products_into, next_level, build_layers, quartic_summand, coarsen, the scalar fold/message kernels, Group, add_message, Message and fold_pairs. The batch immediately below the cited range combines the three trees."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Gkr.lean#L26-L68",
+      "relationship": "Operational targets mulPairsA, treeLayers, foldStride, lineProd and gkrRound in LeanVM.Prover; the coefficient and equality table operations come from its Mle import."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Field.lean",
+      "relationship": "The actual three-limb E field arithmetic; the pinned Common.FieldLaws supplies its field and characteristic-two laws."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/850",
+      "relationship": "Merged #850 proves split equality-table lanes and sums at b813e679. Here the inputs are factors and the question is how the quartic accumulator uses them, not the SplitEq construction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3970",
+      "relationship": "#3970 treats the different two_rounds.rs tall-layer path and its reversed binding order for two folds. Here a single fold feeds the next quartic message."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/608",
+      "relationship": "#608 proves the older stable prover script comparison at b813e679, including sparse folds and quartic wire algebra. This proof concerns the current block accumulator, two lane schedules and staged scalar fusion, not a new whole-script result."
+    }
+  ],
+  "research_direction": "formal/LIMITATIONS.md:16 — algebraic conformance of the single-round Rust grand-product prover",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "title": "leanVM grand-product GKR prover",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/gkr.rs",
+        "relationship": "Supplies the endpoint formulas, block transition, transposed addresses, staged reads, one-run rule and product tree schedule transcribed in the theorem.",
+        "priority_evidence": "The implementation and its direct-evaluation and fused-versus-separate tests are in the pinned ce9d18fe2679 source. The universal Lean proofs are original."
+      }
+    ],
+    "discovery_basis": "Compared the current Rust kernels and tests with Spec.Prover.Gkr and Spec.Prover.Mle, and distinguished the older stable GKR, SplitEq and tall two-round results. Derived the finish-state invariant and proved both the sparse address and polynomial equalities over the imported E."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w7b-gkr-quartic-vertical.json",
+    "reproduce": "Run pnp check research/submissions/ve-w7b-gkr-quartic-vertical.json --lean under the ce9d18fe2679 verified-ethereum Policy v7 image. Check Contribution.result with no credited dependencies."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Transcribed the single-round field kernels, proved the accumulator invariant, sparse padding and folding laws, product-layer induction and three-tree polynomial comparison, and provided the nonzero instance."
+  }
+}
