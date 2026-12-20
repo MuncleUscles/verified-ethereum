@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM DecodeX64 has no string-operation support (STOS/REP STOS/CLD/STD), so proved programs fail against their linked bytes (formal)",
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@ce9d18fe Bridge.*: x86-64 linked-ELF decoder/matcher completeness at the supported matchX64Program entry point",
+  "claim": "At leanVM@ce9d18fe2679, NativeRustc.Binary.X64.decodeX64Instr (used by the top-level matchX64Program, hence verifyX64Elf and checkLinkedElfX64) has no case for any x86-64 string operation nor for either direction-flag control. Its own module docstring says it 'covers every scalar general-purpose instruction used across sphincs_verify, sphincs_verify_bool, sphincs_verify_checked, memcpy, memset, keccak_f, Hasher::update, and Hasher::finalize' and that it rejects only VEX/EVEX/SSE/AVX/x87/address-size-override (0x67) encodings. The string operations are scalar general-purpose and are in none of those rejected groups, yet STOSB (AA), STOSQ (48 AB), CLD (FC) and STD (FD) all fail with 'unsupported x86-64 opcode' and REP STOSQ (F3 48 AB), the canonical memset idiom, fails earlier with 'disallowed prefix byte 0xf3'. leanVM's own proof stack models these instructions: formal/Proofs/elf/Elf/X64/Frame.lean carries frame and preservation lemmas for Operation.stos including its rep case (lines 390 and 1296). Kraken (kevaundray/kraken@6930e39c) models them exactly: Operation.stos (rep : Bool) stores rax at [rdi], steps rdi forward or backward by w.bytes according to the direction flag, and iterates through MachineData.repString when rep is set, while .cld and .std are the direction-flag writes (Kraken/X64/Semantics.lean lines 654-660 and 942-943). A proved Kraken program that uses them is therefore rejected against its own correctly linked bytes. Concrete witnesses at pc 0x1000: the five encodings above error; by contrast add rax, rcx (48 01 C8) decodes to Operation.add at 3 bytes and the 0x66-prefixed alignment NOP (66 90) decodes to Operation.nop 2 at 2 bytes, so the decoder is live on scalar encodings and is not blind to prefixes; and matchX64Program on the bytes F3 48 AB for the one-instruction program [rep stosq] returns an error.",
+  "novelty": "First record that the x86-64 bridge has no string-operation support at all. This is not one missing opcode but a whole addressing idiom: the store primitive STOS, its REP form, and the two direction-flag controls CLD/STD that its semantics reads. The decisive evidence that this is a gap and not a scope boundary is internal to leanVM: formal/Proofs/elf/Elf/X64/Frame.lean proves frame and ZMM/direction-flag preservation lemmas for Operation.stos at lines 390 and 1296, handling the rep case through repString_frame and repString_preserves_zmms_df. leanVM therefore reasons about string operations inside its own ELF proof stack while its binary decoder cannot decode a single one of them, so a program the frame layer is equipped to prove cannot be certified against its bytes. formal/LIMITATIONS.md scopes out SSE and NEON for the pinned build but says nothing about string operations, and the decoder docstring rejects only VEX/EVEX/SSE/AVX/x87/address-size-override encodings. The witnesses separate the two distinct failure modes, an unsupported-opcode error for AA/48 AB/FC/FD and an earlier disallowed-prefix error for the F3 REP form, and the two contrast forms show the decoder is otherwise live on scalar encodings and does handle a 0x66 prefix in its alignment-NOP path. One root cause (no string-operation decode arms), not a census, and disjoint from the MOVSXD opcode gap (#3714) and from the ADCX/ADOX semantics frontier (#3326), which is about Kraken flag isolation and not the decoder.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c: Kraken/X64/Syntax.lean (Operation.stos, .cld, .std) and Kraken/X64/Semantics.lean lines 654-660, 942-943",
+      "relationship": "Pinned definitions the rejected program is built from: stos has full REP and direction-flag semantics through MachineData.repString and stepString, and cld/std write the direction flag, so the program here is well-formed and meaningful."
+    },
+    {
+      "reference": "leanVM@ce9d18fe2679: formal/Proofs/elf/Elf/X64/Frame.lean lines 390 and 1296 (frame and ZMM/direction-flag preservation for Operation.stos, rep case via repString_frame and repString_preserves_zmms_df)",
+      "relationship": "Pinned evidence inside leanVM that string operations are in scope for its ELF proof stack: the frame layer proves preservation lemmas for stos, so the decoder gap is an inconsistency within leanVM rather than a documented scope boundary."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3714 (open): DecodeX64 cannot decode MOVSXD (opcode 0x63)",
+      "relationship": "Sibling x86-64 decoder completeness defect by the same author; disjoint root cause (a single missing sign-extend opcode in the two-byte movsx family, not the absence of the string-operation idiom) and no overlap in the witnessed bytes."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3326 (merged): Kraken x86-64 ADCX/ADOX exact flag-isolation frontier",
+      "relationship": "Concerns Kraken's semantics for a different instruction pair, not leanVM's decoder; disjoint subject and no shared witnesses."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3723 (open): DecodeArm rejects the widening and high multiply family",
+      "relationship": "Same defect shape (proved program rejected against correctly linked bytes) by the same author on the AArch64 decoder; disjoint instruction set, encoding class and root cause."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Extracted the 77 constructors of Kraken's X64 Operation at kraken@6930e39c and matched each against the decode cases of decodeX64Instr at leanVM@ce9d18fe2679. Thirty-three had no case; all but six were SSE/AVX/SHA-NI forms that the module docstring rejects by design, and MULX is VEX-encoded so it falls under the same documented exclusion. That left the scalar, legacy-encoded group stos/cld/std and the mandatory-prefix pair adcx/adox. This submission is the string-operation group; adcx/adox is a separate root cause. Confirmed by #eval that the five witnessed encodings error while add rax, rcx and 66 90 decode. Dedup: slug lookup on the research branch 404; GitHub open+merged PR search over the repo for stos, rep stos, memset decoder, cld/std direction flag returned nothing."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-decoder-no-string-operations.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Bridge.Elf.Binary.DecodeX64; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the Kraken-to-decoder coverage matrix, the duplicate checks, the witnesses and the Lean proof."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder and matcher fail closed, so no unverified code is accepted; a proved x86-64 program that uses a string operation simply cannot be verified against its correctly linked ELF. It does not claim that the pinned memset or memcpy compile to rep stos rather than an explicit loop; the argument that string operations are in scope rests on leanVM's own frame lemmas for Operation.stos, not on the docstring's list of covered functions. It covers STOS, its REP form and CLD/STD, not the other string operations (MOVS, LODS, SCAS, CMPS), and says nothing about the AArch64 side."
+}
