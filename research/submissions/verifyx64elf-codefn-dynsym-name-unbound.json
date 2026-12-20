@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf never binds codeFns symbol names to verified addresses: .dynsym exports f at 0x181, verified ret at 0x180 (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcX64.BinaryBridge.verifyX64Elf, the complete pure validator for a linked x86-64 ELF against an X64ElfSpec whose codeFns are (symbolName, provedProgram) pairs, checks decoded bytes at layout addresses, non-export of hiddenSyms in .dynsym, and GOT slot resolution to code labels, but never checks that a code function's symbol name is not exported in .dynsym at a different address. A concrete 386-byte ET_DYN ELF proves the gap: Elf64.parse accepts it, verifyX64Elf accepts it for spec codeFns=[(f,ret)] at layout address 0x180, yet the parsed .dynsym is [null, (f, 0x181, shndx=1)] with ret bytes at both 0x180 and 0x181, so a loader resolving f by name reaches the unverified byte at 0x181, not the verified ret at 0x180. Locally, dlopen+dlsym(\"f\") on the same bytes returns load-base+0x181 and the call succeeds. Fix: reject when .dynsym defines a codeFns name at a value != its layout address.",
+  "novelty": "Wave 2 Policy v7 priority #1 repo-wide bug-hunt (Bridge linked-ELF validator entry point, concrete existential witness). The asymmetry is internal: hiddenSyms export policy is enforced against the authoritative PT_DYNAMIC .dynsym and GOT symbols must resolve to their code labels, but codeFns names get no binding check, so the name a caller links or dlsyms can point outside the verified bytes. Third repair after three verification stops with no merit verdict (disclosed in prior_art): same 386-byte witness and decomposed #3296-shape proof as the last head, with the single elaboration fix that parseDynamic's Except equality is closed through the same okChk wrapper as parseEhdr/parsePhdrsAux (Except has no DecidableEq instance, so a direct decide on the Except equality cannot synthesize; okChk decides the payload equality, whose DecidableEq instance exists). Anti-duplicate 2026-12-20 fresh: all-state search dynsym+codeFns / slug finds only our closed #3387 and #3610; slug absent from research (404); our only open VE PRs are #3812/#3823 (different defects).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3610",
+      "relationship": "Our same-root PR, now closed, three heads all stopped in verification with NO merit verdict, 0 penalty: 342396f158d0 (1024-byte witness, plain decide, verifier stderr bound); 07223112a769 (386-byte compact, duplicated byte array, monolithic kernel reduction, checker-limit Killed, tracker 2026-12-20T01:25:15Z); 9072d5f2bf2b (decomposed proof, tracker claim 7878406522: 'failed to synthesize Decidable (parseDynamic xb xf.ehdr xf.phdrs [] = Except.ok (xf.dynsym, []))' at Candidate.lean:61:60). This new PR is the repair: identical witness/statement, parseDynamic step wrapped in okChk like the other parse pieces."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3296",
+      "relationship": "Merged precedent for the proof shape only (DT_HASH nchain hiddenSyms bypass, different defect): parse assembled from pieces and verify acceptance via rewriting the parse result, with small decide +kernel obligations, instead of monolithic kernel reduction. No statement or witness overlap."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned validator: X64ElfSpec.codeFns are (symbolName, provedProgram); verifyX64ElfBytes uses the name only in error messages and checks hiddenSyms non-export plus GOT resolution, with no codeFns name-to-address binding check."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned parser: dynsym is sourced authoritatively from PT_DYNAMIC (DT_SYMTAB/DT_STRTAB/DT_HASH), the same table notExportedInDynsym consults for hiddenSyms; the witness dynsym entry is exactly what this parser returns."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3387",
+      "relationship": "Our earlier submission of this same witness, closed 2026-12-19 invalid proof-or-bundle with no merit verdict: a line-wrap split the PT_GNU_STACK type byte 116 into \"1\" / \"16\" in the embedded byte array (Candidate.lean:51 function-expected error). This resubmission changes only that transcription (81, 229, 116, 100 = 0x6474e551); claim, witness bytes and proof are otherwise identical."
+    }
+  ],
+  "research_direction": "Linked-ELF validator bug-hunt at the verifyX64Elf top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned BinaryBridge.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "verifyX64ElfBytes check list: hiddenSyms non-export and GOT resolution enforced, codeFns symbolName never bound to .dynsym.",
+        "priority_evidence": "Pinned commit 1dc254984ed1; collision sweep 2026-12-19 found no dynsym name-binding entry in verified-ethereum or leanVM."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned Elf64.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Authoritative PT_DYNAMIC .dynsym parsing used by notExportedInDynsym; witness dynsym entry is what this parser returns.",
+        "priority_evidence": "Pinned commit 1dc254984ed1."
+      }
+    ],
+    "discovery_basis": "Read verifyX64ElfBytes check list against X64ElfSpec: hiddenSyms and gotSyms are bound to .dynsym/labels, codeFns symbolName is never compared with .dynsym; built a minimal 386-byte ET_DYN witness exporting f at 0x181 with verified ret at 0x180 and confirmed dlopen/dlsym resolves f to load-base+0x181 (compact rebuild after checker-limit stop on the 1024-byte bundle, no merit verdict)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-codefn-dynsym-name-unbound.json",
+    "reproduce": "Run pnp check research/submissions/verifyx64elf-codefn-dynsym-name-unbound.json, then hosted preflight and signed-claim worker verification. Witness re-verified 2026-12-20: 386-byte ET_DYN, nm -D f at 0x181, dlopen+dlsym(\"f\") returns load-base+0x181 and the call succeeds, verified ret at 0x180 (ret byte also at 0x181). Elaboration fix verified standalone against pinned Elf64.lean (Lean 4.36.0): DecidableEq (List Sym x List Rela) synthesizes, Decidable on the Except equality does not, which is exactly the okChk wrapper's purpose. Full local Lean compile not run (pinned image); hosted worker is the gate."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Third verification repair: same minimal 386-byte ET_DYN witness and dlopen/dlsym loader proof, anti-duplicate sweep, decomposed parse/verify proof in the merged #3296 shape, plus the okChk elaboration fix for the parseDynamic Except equality (Except has no DecidableEq; payload equality decides), assembly and submission by the contributor's agent."
+  },
+  "limitations": "Bounded impact: checkLinkedElfX64 discovers layout addresses from .symtab/entry hints and byte-matches them, so the self-discovering path binds names through discovery; the gap bites consumers that call verifyX64Elf with a caller-supplied layout and then resolve spec names through the loader. One concrete witness (single ret, adjacent export byte); the Arm validator verifyArmElf has the same check-list shape, only x86-64 is witnessed. Full local Lean compile not run (pinned image; a local import-chain build was stopped by an execution-risk flag on a dependency checkout and not bypassed); hosted worker is the gate. Three prior heads stopped in verification without merit verdicts, disclosed in prior_art."
+}
