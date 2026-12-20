@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeArm rejects whole CRC32 family: matchArmProgram cannot certify CRC32 programs",
+  "claim": "For every pc, sf bit s<2, CRC32 opcode offset c<8 (opcodes 16..23: CRC32B/H/W/X and CRC32CB/CH/CW/CX) and register fields rm,rn,rd<32, NativeRustc.Binary.Arm.decodeArmWord (Bridge.Elf.Binary.DecodeArm at leanVM ce9d18fe2679) returns .error on the AArch64 CRC32 encoding s*2^31+0x1AC00000+rm*2^16+(16+c)*2^10+rn*2^5+rd: the word reaches the data-processing 2-source arm (op0=1101, bit28=1, bits[24:21]=0110, bits[30:29]=00) but its opcode is outside the accepted {UDIV,SDIV,LSLV,LSRV,ASRV,RORV} set, so it falls to \"unsupported DP-2src opcode\". Sharpness: the sibling UDIV encoding 0x9AC20820 decodes .ok. Consequence: a one-instruction program whose slice is the CRC32X word 0x9AC24C20 makes matchArmProgram error for every expected instruction, lookup and allowExt, so verifyArmElf can never certify a proved function containing a CRC32 instruction.",
+  "novelty": "Searched 2026-12-20: authenticated GitHub PR/issue search on MuncleUscles/verified-ethereum for CRC32 (only hit: closed EIP-2124 fork-hash PR #1722, unrelated), DecodeArm CRC, and slug grep over 813 research-branch submissions (no crc32/decodearm-crc slug). Adjacent decoder over-rejection families are taken (ADC/SBC #3719, widening/high multiply #3723, HINT #3888) but none covers the CRC32 opcode range 16..23 in the DP-2src arm; this is the full 2x8x32^3 encoding frontier, not one magic word.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM formal/Bridge/Elf/Binary/DecodeArm.lean decodeArmWord DP-2src arm at commit ce9d18fe2679781bd3e575182234dc4372b176ea",
+      "relationship": "Source of the decoder dispatch this theorem characterizes: bits[24:21]=0110 with bits[30:29]=00 accepts only opcodes 2,3,8,9,10,11."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PRs #3719 (ADC/SBC family) and #3723 (widening/high multiply family), checked 2026-12-20",
+      "relationship": "Closest related over-rejection frontiers for the same decoder; disjoint encoding families (carry bits[28:21]=11010000, multiply bits[24:21] in 9..15 odd/even set), no CRC32 opcode coverage."
+    }
+  ],
+  "research_direction": "Decoder completeness frontiers for leanVM Bridge AArch64 ELF certification",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM DecodeArm: decodeArmWord and matchArmProgram",
+        "relationship": "Pinned upstream decoder whose DP-2src dispatch and matchArmProgram entry point the root statement references directly (Bridge root).",
+        "priority_evidence": "File read at pinned commit ce9d18fe2679 on 2026-12-20; DP-2src arm accepts opcodes 0b000010,0b000011,0b001000..0b001011 only.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Static reading of the pinned DecodeArm dispatch plus authenticated duplicate search (PR/issue search and 813-slug grep) on 2026-12-20. Two initially chosen families (ADC/SBC, widening multiply) were found already claimed by open PRs #3719/#3723 and abandoned before submission; CRC32 opcode range 16..23 had no hit. Proof checked locally against the pinned Bridge build (Lean 4.36.0), axioms propext/Classical.choice/Quot.sound only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-crc32-family-rejection.json",
+    "reproduce": "Run pnp format on both JSON files, then pnp check research/submissions/leanvm-decodearm-crc32-family-rejection.json; hosted Lean verification runs after the signed claim is submitted. Locally the source checks against leanVM formal/Bridge at ce9d18fe2679 with lake env lean (import Bridge.Elf.Binary.DecodeArm)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdc8cc999d10c688d8143b827ca4ff5d43c65df4a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Muse harness) selected the target after duplicate search (abandoning two already-claimed decoder families), proved the generic encoding frontier with bit-extraction lemmas over the pinned upstream decodeArmWord/matchArmProgram declarations, and wrote this record. No upstream issue/PR was opened, per track red-line rule."
+  },
+  "limitations": "Over-rejection (completeness) only: rejection is safe, no soundness break is claimed. It covers the CRC32/CRC32C opcode range 16..23 in both widths and all register fields; it does not show any current proved leanVM function emits CRC32, nor characterize other DP-2src opcodes outside 16..23. Significance is that of an exact decoder frontier blocking verifyArmElf certification."
+}
