@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM ISA KECCAK: state-cell inverses, exact guarded input splice and byte-for-byte placed writes from prior limbs",
+  "claim": "Contribution.result proves algebraic conformance to the four Rust cell operations at leanVM@ce9d18fe2679. For either layout, decoding the 13 cells of any state recovers all 25 lanes (8 bytes each, 200 total). Encoding after decoding preserves exactly the occupied limbs, clears the spare and the third limbs, and is the identity iff those were zero. For any valid flags and 17 reads, it identifies the prover's spare fill and the verifier's val bit. keccakInput returns a proposed state iff all top limbs vanish and the byte contract holds, including the gated slot readback: with val off the slots are zero and the state unchanged; with val on bytes [42,82) were zero, the two 32-byte slots have zero tails from byte 20, and exactly their 20-byte prefixes replace that interval. The proof relates all eight value words to byteWindows, the six keccakLimbTerms to the message zero guard, and keccakSlotLimbs to two padded byte slices and both actual flushesKeccak slot payloads. For every o = 2c with c : Fin 8, it computes [fill_b, part_b, part_a, fill_a] by whole limbs and byte masks from arbitrary prior data. XOR of the actual keccakPlaceLimb columns using those fills and inputWords/outputWords gives exactly the prior bytes with the first 20 output bytes copied at o. The resulting cells have the right count, zero high limbs and placedBytes equal to outputValue. A three-cell copy at o = 14 with distinct nonzero prior and output bytes witnesses both boundaries.",
+  "novelty": "This proves a forward copy from arbitrary prior data rather than assuming that the written cells already satisfy the ISA postcondition. The verifier selects a different sum of real and virtual columns for each limb; we reduce the routing with symbolic words, then prove the shifts, masks, and XORs give the entire Rust byte buffer, including all untouched bytes. On reads, the same byte argument relates the Lean shift/OR construction and its rejection guards to the Rust slice operations and to the gated slot payloads. Earlier track results leanvm-keccak-placed-write-window-disjointness, leanvm-keccakfills-place-last-wins-exact and leanvm-keccak-slot-limbs-exact-frontier treat window support, fill selection and column indices separately. Upstream KeccakPlace.lean starts its placedLimb_eq result from written cells satisfying placedBytes; KeccakCells.lean proves row reconstruction. Neither is used as a premise or proof dependency here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5 under The rest: The Rust verifier and prover are tested against the Lean, not proved equal to it. This proof addresses only their shared ISA cell interface at the algebraic level."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/isa/src/keccak.rs#L1-L177",
+      "relationship": "Rust state_of_cells and cells_of_state (68, 88), little-endian conversions, keccak_input (117) and place_value (153): the read guards, byte-copy intervals, spare limb and four outside-value masks formalized here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Layout.lean#L153-L618",
+      "relationship": "The actual window and word programs, keccakLimbTerms, keccakSlotLimbs, keccakPlaceLimb and flushesKeccak. The result evaluates selected columns on symbolic states and identifies the slot Forms, not just the index ranges."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/LeanIsa.lean#L192-L287",
+      "relationship": "Defines both cell layouts, the guarded state constructor and the outputValue and placedBytes observations used in executeWith. Valid flags disallow odd input under val; placement is indexed by Fin 8."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Witness.lean#L155-L220",
+      "relationship": "Defines lowBytes, placeFills, keccakFills and rowIn. We evaluate placeFills on the prior buffer, as in the Rust loop, and supply the resulting limbs to the verifier columns."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Arithmetization/Completeness/KeccakPlace.lean#L150-L270",
+      "relationship": "Upstream placeFills_spec and placedLimb_eq analyze the honest witness from a given write. Here the initial data need not satisfy any output constraint; reconstruction by the pinned column list produces the write."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Semantics/KeccakCells.lean",
+      "relationship": "Related upstream rowCells_of_keccakInput and keccakInput_rowCells relate rows and semantic reads. This result instead characterizes arbitrary reads by literal byte slices and evaluates the value columns and the two slot payload lists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/8535c28656683ff3c87419fe3fc475433effd5ac/research/submissions/leanvm-keccak-placed-write-window-disjointness.json",
+      "relationship": "Prior output-window result explicitly leaves fill values and input words out of scope. The new proof includes their contribution to every written byte and checks the Lean ISA guard on the constructed cells."
+    }
+  ],
+  "research_direction": "leanVM formal/LIMITATIONS.md:16 — algebraic conformance of the Rust KECCAK cell interface to Lean ISA and verifier layout",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/isa/src/keccak.rs",
+        "title": "leanVM Rust ISA KECCAK memory operations",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the little-endian splice, zero checks, placement and mask contract. The imported Lean definitions and related proofs are listed under prior art.",
+        "priority_evidence": "The implementation and companion Lean modules are in the pinned Policy v7 revision ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Compared the Rust array loops to the Lean update fold and guards, then traced how the verifier's input and output windows reconstruct the slot and placement bytes. Proved the resulting byte identities directly over the pinned definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w7-isa-keccak-state-cells.json",
+    "reproduce": "Run pnp check research/submissions/ve-w7-isa-keccak-state-cells.json --lean with the Policy v7 tools and image for ce9d18fe2679. The selected theorem is Contribution.result; imports are Spec.Verifier.Layout and Spec.Prover.Witness."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "contributions": "AI-assisted source comparison, formulation of the byte-level contract, Lean proof and local verification. The Rust implementation and imported specifications are due to the leanVM contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Algebraic conformance, not compilation or verification of Rust source, binary execution, or a full closure of LIMITATIONS.md:16. Rust Limbs correspond to the two low limbs; Lean also checks limb 2. Rejection is by success equivalence, not Rust's first error index. Prior data are read as exactly 2 * placedCells c consecutive limbs of a function. The result uses the selected placed-mode sum in characteristic two, not evaluation of the entire gated bus, address arithmetic, counters, the permutation, or proof-system soundness. It does not claim that arbitrary 13-cell inputs with a nonzero spare survive re-encoding unchanged."
+}
