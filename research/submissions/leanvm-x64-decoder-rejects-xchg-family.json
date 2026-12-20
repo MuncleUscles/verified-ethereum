@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects the whole XCHG family: REX.W 91+r, 87 /r and 86 /r error at every pc and ModRM, so matchX64Program cannot certify an exchange",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea (Bridge/Elf/Binary/DecodeX64.lean, over Kraken@6930e39c710ac5e5307612e985f97520858023ab), NativeRustc.Binary.X64.decodeX64Instr has no case for any x86-64 XCHG encoding, and this is proved for the whole family, not one witness: for every pc, (1) every one-byte xchg rAX,r encoding REX.W (0x91+r) with r<7 errors (0x90 is NOP, the only accepted neighbour in that opcode row); (2) every register/memory form REX.W 0x87 /r errors for every ModRM byte; (3) every byte form REX.W 0x86 /r errors for every ModRM byte; and (4) the supported top-level matcher matchX64Program on the bytes 48 91 (xchg rax,rcx) errors for every pc and every label/GOT lookup table, so a linked function containing an exchange cannot be certified against a proved Kraken program through verifyX64Elf. XCHG is the plain swap encoding a compiler emits for exchanges (and the non-LOCK form of the atomic exchange); Kraken's x86-64 Operation likewise has no xchg constructor, so the gap is in both the decoder dispatch and the instruction AST it decodes into.",
+  "novelty": "First record of the XCHG decode gap in the pinned x86-64 linked-ELF bridge: searches on 20 December 2026 for xchg/XCHG in verified-ethereum open and merged PRs returned 0. Sibling missing-opcode records are disjoint opcode rows: MOVSXD 0x63 (#3714, open), moffs A0-A3 (#3755, open), push-immediate 6A/68 (#3753, open), pop r/m 8F /0 (#3754, open), BT/BTS imm8 0F BA (#3752, open), ADCX/ADOX prefixes (#3728, open), STOS/CLD/STD (#3727, open). Unlike those concrete-witness records, this statement quantifies over every pc, every r<7 in the 91+r row and every ModRM byte of both 86 /r and 87 /r, plus the top-level matcher, so the whole XCHG family is one root defect (no dispatch case, no Kraken constructor) in one submission.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3714",
+      "relationship": "Open sibling: DecodeX64 cannot decode MOVSXD (opcode 0x63), concrete witnesses. Disjoint opcode row and root cause; this record is the XCHG family 86/87/91+r quantified over pc and ModRM."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
+      "relationship": "Open sibling: DecodeX64 rejects BT/BTS imm8 (0F BA /4,/5). Disjoint two-byte opcode family."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3727",
+      "relationship": "Open sibling: DecodeX64 has no string-operation support (STOS/REP STOS/CLD/STD). Disjoint instruction family."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Syntax.lean",
+      "relationship": "Pinned instruction AST decodeX64Instr decodes into; its Operation inductive has no xchg constructor, so the missing dispatch case cannot be repaired decoder-side alone."
+    }
+  ],
+  "research_direction": "Bug-hunting over pinned leanVM Bridge.*: x86-64 linked-ELF decoder/matcher completeness at matchX64Program.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned decoder dispatch in Bridge/Elf/Binary/DecodeX64.lean at leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea: TEST 84/85, MOV 88-8B and LEA 8D are handled, but 86/87 (XCHG r/m,r) and 91-97 (XCHG rAX,r) have no case and fall through to the unsupported-opcode error; Kraken X64 Syntax at 6930e39c has no xchg Operation constructor. Dedup by GitHub search on 20 December 2026: xchg and XCHG in verified-ethereum PRs total 0; decodeX64Instr total 12, all sibling opcode families disclosed in prior_art; leanEthereum/leanVM xchg total 1 unrelated closed feature PR. No upstream issue or PR was opened."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-decoder-rejects-xchg-family.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-x64-decoder-rejects-xchg-family.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x84E033762a0386dF7F2434aA27ad071Bb03ba708",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection, dedup, statement design and the Lean proof were produced with AI assistance and verified locally at the pinned leanVM@ce9d18fe / Kraken@6930e39c checkout with Lean 4.36.0 --trust=0; axioms are propext, Classical.choice and Quot.sound only; no simp or unfold of upstream definitions (rfl dispatch reduction only), environment diff against the import baseline adds only Contribution declarations."
+  },
+  "limitations": "Only the REX.W forms are stated (48 91+r, 48 87 /r, 48 86 /r); the same dispatch fall-through rejects the non-REX and other-REX forms, but they are not separately quantified here. The matcher conjunct uses one concrete expected instruction because matchX64Program rejects before comparing the expected instruction; the decode conjuncts are the quantified family statement. No claim is made that rustc currently emits XCHG in the proved signature verifiers; the defect is decoder/AST completeness for linked code that does contain an exchange."
+}
