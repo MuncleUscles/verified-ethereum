@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm pair/unscaled symbolic offsets rejected by matchArmProgram (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Bridge.Elf.Binary.DecodeArm.armInstrMatches (used by the top-level matchArmProgram) resolves a symbolic :lo12:sym offset against the decoded numeric offset only for ADD_e, scaled LDR and scaled LDRB. The two remaining addressing families whose Kraken AST carries the same ConstExpr offset -- load/store pair LDP/STP (scaled imm7 in AddrExpr) and the unscaled single-register forms LDUR/STUR/LDURB/STURB/LDURH/STURH (imm9 in UnscaledAddrExpr) -- have no matcher arm and fall through to exact syntactic equality, so a proved program using a symbolic offset in any of them is rejected against its own correctly linked bytes, although decodeArmWord decodes those words fine and the same words match the numeric-offset programs. Witnesses at pc 0x1000: symbolic ldr x0,[x1,:lo12:sym] (sym=0x1008) matches; numeric stp x0,x1,[x2,#16] and ldur x0,[x1,#8] match; symbolic stp/ldp x0,x1,[x2,:lo12:sym] (sym=0x1010) and symbolic ldur/stur x0,[x1,:lo12:sym], ldurb w0,[x1,:lo12:sym], sturh w0,[x1,:lo12:sym] (sym=0x1008) are all rejected.",
+  "novelty": "First record that the pinned AArch64 linked-ELF matcher rejects symbolic offsets in exactly the pair (LDP/STP) and unscaled (LDUR/STUR family) addressing modes: these are the only remaining ConstExpr-carrying address forms with no armInstrMatches arm, with concrete witnesses, a succeeding symbolic scaled-LDR contrast and succeeding numeric pair/unscaled contrasts at the supported top-level entry matchArmProgram. One root cause (matcher arm set omits the pair AddrExpr and UnscaledAddrExpr offset forms while checkExpr already handles their ConstExpr); a decoder/verifier completeness defect, not a census of unused encodings.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Credited DecodeArm :lo12: matcher asymmetry for SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH (scaled single-register and add/sub-immediate forms). Pair LDP/STP and unscaled LDUR/STUR-family offsets were not stated there; different addressing families, AddrExpr pair imm7 and UnscaledAddrExpr imm9 versus scaled imm12."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3969",
+      "relationship": "Open DecodeArm move-wide/logical symbolic-immediate matcher rejection (MOVZ/MOVK/MOVN/AND_i). Immediate operands, not memory-address offsets; pair/unscaled addressing not stated there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3909",
+      "relationship": "Open DecodeArm LDNP/STNP rejection (pair mode 00 unsupported in the decoder). Here the pair words decode fine (signed-offset mode) and only symbolic-offset matching fails; decoder support versus matcher arm set."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4017",
+      "relationship": "Open DecodeX64 RCL/RCR symbolic shift-count matcher rejection on x86-64. Different architecture, decoder and operand kind; AArch64 pair/unscaled address offsets not stated there."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@ce9d18fe Bridge.*: AArch64 linked-ELF matcher completeness at the supported matchArmProgram entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read DecodeArm armInstrMatches: arms for ADRP/ADR/branches/ADD_e/LDR/LDRB only; LDP/STP AddrExpr and LDUR/STUR-family UnscaledAddrExpr carry ConstExpr offsets with no arm. Witness encodings stp x0,x1,[x2,#16]=A9010440, ldp=A9410440, ldur x0,[x1,#8]=F8408020, stur=F8008020, ldurb=38408020, sturh=78008020. Dedup: slug research submissions/artifacts 404; bricks live pair-unscaled/unscaled-symbolic 0; PR search pair symbolic offset/unscaled symbolic/LDUR symbolic/STP lo12 0, armInstrMatches only #3881/#3763 scanArmRefs, distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-pair-unscaled-symbolic-offset-rejection.json",
+    "reproduce": "Extract artifact source, prepend bundle import Bridge.Elf.Binary.DecodeArm from leanVM@ce9d18fe2679, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected pair/unscaled symbolic-offset target after dedup, classified the missing matcher arms against the full ConstExpr address-form set, built witnesses with symbolic and numeric contrasts, formalized over pinned Bridge declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Completeness defect, fails closed: no unverified code accepted; proved AArch64 programs whose pair or unscaled load/store offset is a symbolic constant cannot verify against linked ELF. Numeric offsets match by exact equality, and scaled LDR/LDRB symbolic offsets match through their existing arms."
+}
