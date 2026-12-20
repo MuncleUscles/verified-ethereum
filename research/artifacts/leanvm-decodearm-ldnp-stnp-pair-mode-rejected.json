@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeArm"
+  ],
+  "source": "namespace Contribution\n\nopen NativeRustc.Binary.Arm\n\ntheorem result :\n    ∃ pc : Nat, ∃ prog : Program,\n      (∀ m : Nat, m < 4 →\n        (decodeArmWord pc (0xA8400440 + UInt32.ofNat (m * 8388608))).toOption.isSome =\n          decide (m ≠ 0)) ∧\n      decodeArmWord pc 0xA8000440 = .error\n        \"AArch64 decode error at 0x1000 (word 0xa8000440): unsupported load/store pair mode=0\" ∧\n      decodeArmWord pc 0x28400440 = .error\n        \"AArch64 decode error at 0x1000 (word 0x28400440): unsupported load/store pair mode=0\" ∧\n      matchArmProgram ⟨#[0x40, 0x04, 0x40, 0xA8]⟩ pc prog (fun _ => none) = .error\n        \"AArch64 decode error at 0x1000 (word 0xa8400440): unsupported load/store pair mode=0\" ∧\n      matchArmProgram ⟨#[0x40, 0x04, 0x40, 0xA9]⟩ pc prog (fun _ => none) = .ok () ∧\n      prog = [.instr ⟨.W64, .LDP (.low (.reg .X0) .W64) (.low (.reg .X1) .W64)\n        { base := .low (.reg .X2) .W64,\n          off := .imm { imm := .int64 0, index := none } }⟩] := by\n  refine ⟨0x1000,\n    [.instr ⟨.W64, .LDP (.low (.reg .X0) .W64) (.low (.reg .X1) .W64)\n      { base := .low (.reg .X2) .W64,\n        off := .imm { imm := .int64 0, index := none } }⟩],\n    ?_, rfl, rfl, rfl, rfl, rfl⟩\n  · intro m hm\n    have h : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 := by omega\n    rcases h with rfl | rfl | rfl | rfl <;> rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

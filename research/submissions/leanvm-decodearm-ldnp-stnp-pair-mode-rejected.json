@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm LDNP/STNP rejection: load/store pair mode 00 errors while LDP/STP modes decode and match (formal)",
+  "claim": "Concrete completeness defect at the pinned leanVM@1dc25498 Bridge AArch64 decoder surface (NativeRustc.Binary.Arm.decodeArmWord and matchArmProgram): the load/store pair branch dispatches on the two-bit addressing mode in bits 24:23 and accepts post-index (01), signed offset (10) and pre-index (11), but mode 00, the architecturally defined non-temporal pair form LDNP/STNP with the same registers, base and scaled immediate as the offset form, falls into the error arm. Kernel-checked witness at pc = 0x1000: for every m < 4, the 64-bit pair word 0xA8400440 + m * 2^23 (ldnp/ldp-post/ldp-offset/ldp-pre x0, x1, [x2]) decodes successfully iff m != 0, an exact mode frontier; stnp x0, x1, [x2] (0xA8000440) and the 32-bit ldnp w0, w1, [x2] (0x28400440) likewise error with 'unsupported load/store pair mode=0'; and matchArmProgram rejects the correctly linked ldnp bytes 40 04 40 A8 against the proved one-instruction Kraken program [ldp x0, x1, [x2]] while accepting the sibling ldp bytes 40 04 40 A9 with .ok (). LDNP/STNP differ from LDP/STP only in the non-temporal cache hint, which Kraken's Operation.LDP/STP pair transfer already models, so a proved pair program whose linked bytes a compiler emitted as ldnp/stnp (the streaming pair form) can never be certified against its bytes.",
+  "novelty": "Fresh three-gate refresh on 2026-12-20 (credited submission/artifact slugs 805/766, bricks 760 titles/theorems/statements, open 602, merged 888 and closed-unmerged PR titles and head branches, nearest-neighbour PR bodies, plus leanEthereum/leanVM open PRs 54 and issues 61, by theorem name, statement and key function): ldnp, stnp, non-temporal, nontemporal, unprivileged and 'pair mode' have zero hits in every gate (open, merged, closed-unmerged, bricks, slugs, upstream open PRs/issues). The nearest DecodeArm cards are completeness rejections of other families: sign-extending loads #3663, load-literal #3733, ADC/SBC carry #3719, widening multiply #3723 and the HINT NOP-space classification #3888; none states the load/store pair mode frontier. What is new is the exact mode-00 hole inside an otherwise fully dispatched pair branch: three of the four architectural pair modes decode and match, the non-temporal mode errors in both widths and both directions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Open: DecodeArm sign-extending loads (LDRSB/LDRSH/LDRSW/LDURSB/LDPSW) rejected. Single-register and LDPSW family; no LDNP/STNP pair-mode statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3888",
+      "relationship": "Open: DecodeArm HINT NOP-space exact classification, only NOP accepted. Hint encodings, not load/store pair addressing modes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3733",
+      "relationship": "Open: DecodeArm load-literal rejection. PC-relative literal loads, not pair modes."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: Bridge AArch64 decoder load/store pair mode completeness versus matchArmProgram certification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge DecodeArm at pinned verified-ethereum revision",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines the pinned top-level decoder/matcher anchoring the root; upstream does not state this result.",
+        "priority_evidence": "Pinned leanVM 1dc25498 / Kraken 6930e39c per verified-ethereum Policy v7 libraries; module compiled locally from pinned source."
+      }
+    ],
+    "discovery_basis": "After the verified slot freed, a fresh spotlight scout rechecked the DecodeArm load/store dispatch: the pair branch enumerates modes 01/10/11 and errors on 00, which is exactly the LDNP/STNP encoding. The smallest witnesses (ldnp/stnp x0, x1, [x2] and the m < 4 mode frontier) make the hole kernel-checkable by evaluation and matchArmProgram rejection."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-ldnp-stnp-pair-mode-rejected.json",
+    "reproduce": "Lean 4.36.0; pinned Bridge.Elf.Binary.DecodeArm (leanVM@1dc25498, with Kraken.AArch64.Syntax at Kraken@6930e39c and Bridge.Elf.Binary.Elf64) closure built from pinned source on LEAN_PATH; assembled bundle form (import Init, bundle imports, hashed namespace, source) with lean --threads=1 --trust=0 exits 0; axioms propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines and no custom definitions; existential witness plus bounded mode frontier, canonical size a few KB, far below 32768 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6041FE09842361cA35dA0031820BD257DFBDe7C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared by a Muse agent: refreshed credited, bricks, open/merged/closed-unmerged and upstream collision checks, identified the pair mode-00 error arm in decodeArmWord, proved the exact m < 4 mode frontier with ldnp/stnp witnesses in both widths and matchArmProgram rejection/acceptance contrast, verified against pinned leanVM@1dc25498 and Kraken@6930e39c."
+  },
+  "limitations": "The formalized frontier fixes opc = 10 (64-bit pair), imm7 = 0, Rt = x0, Rt2 = x1, Rn = x2 at pc = 0x1000, with stnp and 32-bit ldnp witnesses at the same registers; other register, immediate and width combinations reach the same mode dispatch by source inspection but are not separately formalized. No claim is made about cache-hint performance, about LDTR/STTR unprivileged single-register forms, or about ELF loading. The non-temporal hint has no architectural effect beyond cache policy, which is why the Kraken LDP/STP program is the right proved counterpart."
+}
