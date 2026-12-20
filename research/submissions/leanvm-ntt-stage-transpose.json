@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM: tiled transpose and masked gathered NTT stages yield the Spec stack codes and 64-word leaves",
+  "claim": "Contribution.result proves an algebraic refinement of the two lane-major input paths in leanVM@ce9d18fe26. For a message of n complete blocks of 2^κ words and 1 ≤ n ≤ w ≤ 4096, the exact transpose tile height is positive, fits 4096 words and divides 2^κ. Every destination belongs to a full tile. The column fold from an uninitialized slot yields zero for l < w−n and otherwise message[(w−1−l)·2^κ+x] at row x, lane l. For every valid Stage::fill octet and residue window, the filtered byte OR and shift/AND test mask exactly the padding lines. Every stage destination has unique coordinates (i,s,k), takes row t+s+i·2^b and lane 8·o+k of the transpose, and has an in-bounds source when live. A nine-lane witness checks masks 127 and 0, a masked zero and distinct live words in two octets.\nFor w ≤ 64 the Spec ntt of each transposed column is exactly stackCodes (κ+6) R at w−1−l. For 8 dividing w and 3 ≤ b ≤ κ, the same result holds for columns reassembled directly from the stage buffers: each input cell selects a valid task, octet and slot. At every p and R, prepending 64−w zeros to either encoded row gives the entire imported stackWordFast leaf. The first w−n encoded columns themselves vanish. This includes every lane count from 1 to 64 with w rounded up to an octet.",
+  "novelty": "The new link is from the actual eight-bit mask construction and the inverse task-to-message indexing to the pinned Spec.Prover.Ntt arrays and whole reversed leaf. The proof does not postulate a correct padding predicate, a correct assembled input, or zero preservation: it proves the bit test, reconstructs every column from flat stage slots, and follows zero through K.clmul, nttStage and ntt.go. Wave-1 #977 treated the tiled initializer, #1110 gathered transport, and #1125 local backend parity with a predicate for padding. #563 connected an older stable encoder to stackWordFast without this gathered stage path. No prior proof bundle is imported.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5 under The rest: 'The Rust verifier and prover are tested against the Lean, not proved equal to it.' This addresses the prover input-layout part of that gap, not verifier soundness."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/stage.rs#L1-L286",
+      "relationship": "Source contract and indexing: transpose_lane_major lines 37–90, Stage::fill lines 118–151, fill_stage_tiles lines 164–209 including pad_lines line 184, and scalar fill_tile lines 273–286."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean#L60-L111",
+      "relationship": "The theorem applies the imported nttTwiddles and ntt and compares the resulting arrays and leaves with stackCodes and stackWordFast, not a new reference encoder."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/gathered.rs#L80-L160",
+      "relationship": "GatheredPass::new and run supply the step, task and octet ranges. The caller in crates/prover/pcs/src/whir.rs:97–154 rounds the physical row width to a multiple of eight, up to 64."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1125",
+      "relationship": "Closed (merged) Wave-1 #1125, leanVM@b813e679: fill_tile backend parity across AVX512, AVX2 and scalar using a padding predicate. Here the computed mask and the complete stage family feed the imported encoder; no SIMD parity claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/977",
+      "relationship": "Wave-1 experimental transpose initialization and reverse-layout proof. The initializer here serves as the row-major side of a comparison with the gathered path and the Spec stack word."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1110",
+      "relationship": "Earlier gathered row transport and twiddle-index results. This work follows the lane-major stage reads through column reassembly to stackCodes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "Wave-1 stable prover commit refinement to the former Statement modules, including lane ordering and trees. The present theorem addresses the one-prover stage mask and residue gather, not the old encoder or Merkle builder."
+    }
+  ],
+  "research_direction": "formal/LIMITATIONS.md:16 — Rust prover lane-major NTT staging and Spec stack-word conformance",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/stage.rs#L1-L286",
+        "title": "Lane-major transpose and gathered first-pass stage",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Source of the tile rule, scratch-column writes, byte mask, scalar base offsets and destination order transcribed as local Lean expressions.",
+        "priority_evidence": "The pinned Rust source specifies the descending layout and the 8-by-8 stage store before this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean#L60-L111",
+        "title": "The additive NTT and the committed words",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Imported unchanged as Spec.Prover.Ntt. Provides the transform, stack codewords and leaf serialization order used by the theorem.",
+        "priority_evidence": "Wave-2 policy pin ce9d18fe2679781bd3e575182234dc4372b176ea includes these executable definitions."
+      }
+    ],
+    "discovery_basis": "Compared the pinned stage and gathered pass with the commit caller and Spec stack word. Checked earlier transpose, transport, backend and commitment records for overlap; the proof focuses on composing the byte mask and task indexing with the imported encoder."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-ntt-stage-transpose.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-ntt-stage-transpose.json --lean with the verified-ethereum Policy v7 image pinned to leanVM@ce9d18fe26. Check Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean transcription and proof of the mask, tiled and staged addressing, task inversion, zero preservation and equality with both imported stack outputs."
+  },
+  "limitations": "Algebraic conformance of a hand transcription, not execution of compiled Rust. Natural-number addresses assume nonoverflowing machine operations, full slices and exact tile copies. The stage uses scalar word routing, not SIMD instructions, pointer semantics, parallel scheduling or streaming stores. Stage::fill produces inputs, not encoded leaves: after reassembling columns the theorem uses the pinned Lean ntt for the transform. It does not verify Rust butterfly execution, the pass planner, Merkle hashing or a complete commitment. The gathered reconstruction requires full octets and a step of at least eight dividing the message height; the direct path has no such restriction."
+}
