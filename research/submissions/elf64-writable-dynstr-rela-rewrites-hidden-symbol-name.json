@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf accepts a writable .dynstr whose R_X86_64_64 relocations rewrite a defined export name into spec.hiddenSyms",
+  "claim": "Top-level entry verifyX64Elf (Bridge.Elf.X64.BinaryBridge, leanVM@1dc254984ed1) accepts the concrete 832-byte ET_DYN x86-64 witness in the artifact with spec.hiddenSyms = [\"hidden_fn\"] and a one-byte proved ret function at 0x130. As parsed, .dynsym = [null, an undefined weak symbol \"w\" (st_info 0x20, st_shndx 0), a defined global (st_info 0x12, st_shndx 1, st_value 0x130) named \"aaaaaaaaa\"], so File.notExportedInDynsym \"hidden_fn\" holds and the hidden-symbol loop passes. The theorem also fixes elf.relas to two R_X86_64_64 entries against symbol index 1 (the undefined weak symbol) at 0x12F3 and 0x12FB -- exactly the nine name bytes, shown by vaddrToSlice 0x12F3 9 = \"aaaaaaaaa\" -- with addends 0x665F6E6564646968 (\"hidden_f\" little-endian) and 110 (\"n\"), and elf.vaddrFlags 0x12F0 32 = some 6, i.e. DT_STRTAB lies in a PF_R|PF_W PT_LOAD. By the x86-64 psABI, R_X86_64_64 writes S + A and an undefined weak symbol resolves to S = 0, so the dynamic loader writes both addends verbatim over the name in the writable string table during relocation, before any dependent object looks a symbol up in this one; the one-bucket SysV hash table in the witness already chains bucket 0 to symbol 2. After relocation the defined global export is named \"hidden_fn\", the very symbol the validator certified as not exported. Root cause: Elf64.parseDynamic records DT_STRTAB without requiring it to lie in a read-only segment, and verifyX64ElfBytes checks relocations only against code, .rodata and listed GOT slots (noRelasInRange/resolveGotSlot), never against the string table its hidden-symbol check just read. A runnable counterexample at the supported verifier entry under valid parameters, not a helper precondition strip: locally, glibc dlopen of the witness bytes succeeds and dlsym(\"hidden_fn\") resolves while dlsym(\"aaaaaaaaa\") fails as undefined.",
+  "novelty": "First witness of a relocation rewriting the .dynstr bytes behind the hidden-symbol check: the checked name and the exported name differ because DT_STRTAB is writable and R_X86_64_64 against an undefined weak symbol is an attacker-controlled verbatim 8-byte write (S = 0). Distinct from the writable DT_RELA table rewriting a later relocation entry, from the writable .dynsym COPY-width snapshot, from st_name at DT_STRSZ emptying a name at parse time, and from hash-count truncation hiding a symbol from the parser: here parsing is faithful, the hash table is consistent, and the name changes after the check, at loader relocation time. The fix direction is to require DT_STRTAB (and the other dynamic tables the checks read) in read-only segments or to reject relocations touching them.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean verifyX64ElfBytes/X64ElfSpec.hiddenSyms",
+      "relationship": "Pinned validator under audit: the hiddenSyms loop calls File.notExportedInDynsym on the parsed dynsym names, while code/.rodata relocation checks (noRelasInRange) never cover DT_STRTAB."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean parseDynamic/File.notExportedInDynsym/relaWidth",
+      "relationship": "Pinned parser: DT_STRTAB is accepted wherever a PT_LOAD maps it, R_X86_64_64 is whitelisted by relaWidth, and notExportedInDynsym compares the pre-relocation name bytes."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3818 (open) Elf64 COPY width snapshot: writable .dynsym lets a RELATIVE entry enlarge st_size",
+      "relationship": "Closest neighbour, different table and mechanism: a writable .dynsym st_size field read by relaWidth for a COPY relocation, whereas here the writable table is .dynstr and the write renames a defined export into hiddenSyms."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3317 (merged) Elf64 DT_RELA table in writable segment rewrites second entry addend",
+      "relationship": "Writable dynamic-table precedent, different target: the relocation table itself is rewritten so resolveGotSlot certifies a stale snapshot; here the table is intact and the string table behind notExportedInDynsym is rewritten."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3476 (closed) Elf64.parse empties a dynsym name at st_name=DT_STRSZ",
+      "relationship": "Same hidden-export surface, different root defect: a parse-time name truncation, whereas here the parsed name is exact and changes only when the loader applies relocations."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged) verifyX64Elf never resolves a GOT slot omitted from spec.gotSyms",
+      "relationship": "Same top-level entry, different omission: an unchecked GOT slot resolution, not a writable string table or a symbol rename."
+    }
+  ],
+  "research_direction": "Linked-ELF dynamic-table certification bug-hunt at the verifyX64Elf/Elf64.parse top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines parseDynamic (DT_STRTAB/DT_SYMTAB/DT_RELA handling), relaWidth whitelisting R_X86_64_64, and File.notExportedInDynsym; this bundle exhibits a concrete accepted ET_DYN whose writable .dynstr is renamed by weak-undefined R_X86_64_64 relocations into a hiddenSyms export.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 Policy v7 library list (Bridge prefix)."
+      }
+    ],
+    "discovery_basis": "Read the pinned Elf64.lean parseDynamic/notExportedInDynsym/relaWidth and BinaryBridge.lean verifyX64ElfBytes at leanVM@1dc254984ed1; noted relocations are checked against code, .rodata and listed GOT slots but not against DT_STRTAB, and that R_X86_64_64 against an undefined weak symbol writes its addend verbatim; constructed the 832-byte ET_DYN witness and checked parse/verify/dynsym/relas/vaddrFlags/vaddrToSlice in Lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-writable-dynstr-rela-rewrites-hidden-symbol-name.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-writable-dynstr-rela-rewrites-hidden-symbol-name.json --lean under Wave 2 Policy v7. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 52s; #print axioms Elf64WritableDynstrRelaRewritesHiddenSymbol.result lists only propext, Classical.choice, Quot.sound; declaration diff against the import-only baseline contains no congr_simp. The witness bytes also dlopen under glibc locally, after which dlsym hidden_fn resolves and dlsym aaaaaaaaa is undefined."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the writable-DT_STRTAB blind spot in the pinned x86-64 linked-ELF validator, constructed the 832-byte ET_DYN witness whose weak-undefined R_X86_64_64 relocations rename a defined export into hiddenSyms, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete shape (ET_DYN, one-bucket SysV hash, two R_X86_64_64 relocations against one undefined weak symbol, .dynstr in a PF_R|PF_W PT_LOAD). The theorem fixes parse/verify acceptance, the parsed dynsym names/info/shndx, the exact relas, the string-table segment flags and the pre-relocation name bytes; the loader write itself (S = 0 for an undefined weak symbol, relocation before dependent lookup) is the x86-64 psABI/dynamic-loader contract stated in the claim, not a Lean theorem about ld.so. Whether deployed binaries ever place .dynstr in a writable segment is a separate audit question; the validator accepts the shape today."
+}
