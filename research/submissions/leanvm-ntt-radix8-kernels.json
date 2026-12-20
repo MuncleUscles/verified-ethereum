@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM: fused radix-8 and radix-4 interleaved butterflies refine nttStage, with the exact transpose adjoint",
+  "claim": "Contribution.result proves algebraic conformance for the prover kernels at leanVM ce9d18fe2679. Its Rust side is a hand transcription at the field-operation and word-index level. Its reference actually runs LeanVM.Prover.nttStage on a column extracted from the flat interleaved input.\n\nFor any num_ntts n, block b, slab height 2^s, row r < 2^s and lane j < n, take log_d = m+s. For d = 2, 4 or 8 the block must fit: d*b+d ≤ 2^m. At every one of the d outputs the result equals the following stage composition, for arbitrary input and stage twiddle arrays:\n• butterfly_lanes including the zero shortcut: stage s.\n• butterfly_interleaved_fused_2layer: four calls at distances 2 then 1 slabs, using b then 2b,2b+1, equal stages s+1 then s.\n• butterfly_interleaved_fused_3layer: twelve calls at distances 4,2,1 slabs with the seven breadth-first twiddles indexed by b, 2b..2b+1, 4b..4b+3, equal stages s+2, s+1, s in that order. Rust layer L corresponds to Lean stage log_d−1−L.\n\nEvery block word has a unique slab, row and lane. The selector for each backend returns exactly j for live lanes and none otherwise: scalar, NEON groups of eight with scalar remainder, AVX2 four-wide including both in-flight counts, AVX-512 eight-wide with a short last vector count. No divisibility of n is required. Over K the transpose satisfies the dot-product adjoint identity both per pair and summed over whole rows. For nine columns of ones and twiddle 0x8000000000000000, lane 8 survives every backend and the (0,1) pairing of the actual stage output is that nonzero twiddle on both sides.",
+  "novelty": "The new step is the correspondence between the explicit breadth-first register dataflow and repeated calls to the imported array stage, including its independently indexed half-sized product cache. A single edge lemma relates the slab stride to the stage half-width; instantiating it at all 4 and 12 scheduled edges proves the dependency chains, not just an isolated butterfly formula. The same theorem ties the flat word partition and live-prefix arithmetic to those outputs and proves the transposed row identity. Earlier work covers scalar stage semantics, the older stable prover encoder, twiddle generation and input staging. None of those results supplies this fused-kernel comparison. No new transform or field arithmetic is claimed.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 formal/LIMITATIONS.md:16, bullet 5",
+      "relationship": "The Rust verifier and prover are tested against the Lean, not proved equal to it. This narrows the prover side for a specific arithmetic kernel; it does not establish full implementation equivalence or verifier soundness."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/kernels.rs#L1-L926",
+      "relationship": "fused_rows and schedules at 24–84, fused entry points at 98 and 229, scalar and NEON paths at 310–496, AVX-512 at 503–680 and AVX2 through 926. The theorem transcribes their pair dependencies, word selection and field formulas."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean#L62-L90",
+      "relationship": "Imported nttStage computes a separate array of twiddle products and reuses each in two entries. The reference composes this definition, in the descending index order of ntt.go."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 formal/Spec/Field.lean:47-100 and formal/Proofs/common/Common/FieldLaws.lean:42-80",
+      "relationship": "The executable K.add and K.mul and their proved field structure support operand reversal, the zero shortcut and the adjoint, without assuming algebraic laws as hypotheses."
+    },
+    {
+      "reference": "verified-ethereum research/submissions/ntt-stage-butterfly-linearity.json",
+      "relationship": "Single-stage equations and linearity over the earlier Statement pin, explicitly excluding Rust conformance. Here the pair equation is proved from Spec to support fused scheduling and interleaving."
+    },
+    {
+      "reference": "verified-ethereum research/submissions/rust-prover-commit-equals-stackwordfast-levelwordfast-buildtree.json",
+      "relationship": "The b813e679 stable prover commitment proof connects its layer schedule to Lean but assumes SIMD scalar steps and excludes the experimental encoder. This proof studies the newer kernels.rs schedules, not the commitment tree."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #1153 and #1125",
+      "relationship": "Earlier experimental NTT twiddle expansion and gathered input tile work respectively. The present theorem uses the supplied twiddles and proves what the fused butterflies do with them."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/535",
+      "relationship": "Verus proofs for annotated copies of SIMD and NTT routines. The comparison here is a Lean theorem against the pinned operational nttStage, not a claim that SIMD or NTT refinements were previously unknown."
+    }
+  ],
+  "research_direction": "Rust prover conformance at the interleaved additive NTT kernel boundary of formal/LIMITATIONS.md:16.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt",
+        "title": "AdditiveNttF64 kernel sweeps and caller geometry",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "kernels.rs supplies the schedules, zero branch, SIMD prefix lengths and transpose. layers.rs supplies the global block convention and twiddles.rs describes the breadth-first twiddle order.",
+        "priority_evidence": "Published in the tracked leanVM revision ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec",
+        "title": "Prover/Ntt.lean and Field.lean",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Imported transform and field definitions. Common.FieldLaws provides the compatible field instance for those word operations.",
+        "priority_evidence": "The policy's ce9d18fe2679 pin contains the reference stage and its arithmetic before this formalization."
+      }
+    ],
+    "discovery_basis": "Compared the pinned kernel, layer driver, twiddle order, field and Lean stage. Searched the research snapshot for nttStage, butterfly and radix schedules and checked related public PRs, including the earlier Verus work. This is a formalization of published algorithms, not an exhaustive priority claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-ntt-radix8-kernels.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-ntt-radix8-kernels.json --lean with the ce9d18fe2679 policy, fb01d2c8 tools and pinned verified-ethereum-v7 image. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Hand-transcribed the word selectors and fused dataflow, developed the stage, coverage, composition and transpose proofs, and prepared the record with AI assistance. The upstream algorithms and field implementation are credited above."
+  },
+  "limitations": "Algebraic refinement, not Rust extraction or machine-code verification. Reduced lane products are K.mul and XOR is K.add; hardware carry-less multiply, reduction, broadcasts, masked access and compiler lowering are not verified. Lane selectors model the source and store positions of live words, not the execution of a mutable loop. Outputs are compared pointwise in slab order. The input is the logical source image, whether read in place or copied. Indices are natural numbers. Actual calls require valid nonempty dimensions, buffers and twiddles, no overflow and disjoint storage as in Rust; getD extends the equations by zero outside supplied arrays, not a claim about malformed calls. The kernel theorem takes the twiddles as supplied, not their generation or the choice of blocks by the planner. It does not prove completeness of the whole prover."
+}
