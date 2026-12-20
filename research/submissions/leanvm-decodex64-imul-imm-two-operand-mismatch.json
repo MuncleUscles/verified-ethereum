@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 matcher rejects two-operand imul immediate: imull $5, %eax never matches its linked 6B/69 bytes",
+  "claim": "Bug in pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeX64 (NativeRustc.Binary.X64.decodeX64Instr and x64InstrMatches, the pair behind matchX64Program and hence verifyX64Elf/checkLinkedElfX64): the two-operand immediate IMUL that Kraken@6930e39c parses and prints as imull $5, %eax is Operation.imul none eax (imm 5), whose semantics writes the product back to its first operand, but its x86 encoding 6B C0 05 (imm8) decodes to a value d with Operation.imul (some eax) eax (imm 5), and x64InstrMatches returns false for the two-operand form against d at pc 4096 because its imul arm requires the optional-destination shapes to agree (none vs some) before comparing operands. So a proved two-operand imul-immediate program can never match its own correctly linked bytes. The sibling three-operand spelling imull $5, %eax, %eax (imul (some eax) eax (imm 5)) matches the same decoded d. The gap is specific to the immediate form, where the decoder always produces the some-destination shape while the Kraken two-operand syntax always produces none.",
+  "novelty": "No credited or open verified-ethereum work covers the imul optional-destination matcher mismatch: GitHub code search in the track for imul-imm, two-operand and x64InstrMatches returns zero hits, the bricks index contains no x64InstrMatches entry, and the 635 open PR titles contain no imul-matcher entry. Neighbouring work is distinct: Group 3 DIV/IDIV rejection #4097 is a decoder-completeness gap in F6/F7, MUL/IMUL flag frontier #3932 is Kraken semantics, MULX #4075 is a missing VEX decoder/matcher arm, and RCL/RCR #4017 is a missing matcher arm for rotate-through-carry. Here both decoder and matcher arms exist; they disagree only on the none/some destination shape of the same immediate instruction.",
+  "prior_art": [
+    {
+      "reference": "DecodeX64 Group 3 DIV/IDIV #4097 (open); MUL/IMUL flag frontier #3932 (open)",
+      "relationship": "Decoder completeness for F6/F7 div/idiv and Kraken flag semantics; neither touches the imul none/some destination shape or x64InstrMatches."
+    },
+    {
+      "reference": "DecodeX64 MULX #4075 and RCL/RCR matcher #4017 (open)",
+      "relationship": "Missing decoder/matcher arms for VEX MULX and rotate-through-carry; here the imul decoder and matcher arms both exist but disagree on shape."
+    },
+    {
+      "reference": "Kraken@6930e39c Parser/Elab two-operand imul (imul none dst src), PrintATT imul none form, Semantics imul none writes src1",
+      "relationship": "Use sites: parser, printer and semantics all support two-operand imul-immediate; only the DecodeX64 decoder/matcher pair cannot certify it against linked bytes."
+    }
+  ],
+  "research_direction": "Matcher defect: imul immediate none/some destination shape mismatch between Kraken syntax and DecodeX64.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-check 2026-12-21: GitHub code search repo:MuncleUscles/verified-ethereum for imul-imm / two-operand / x64InstrMatches = 0 hits each (imul alone only README); bricks.json has no x64InstrMatches entry and its imul hits are simulate; 635 open PR titles scanned, imul entries only #4097 DIV/IDIV and #3932 flag frontier, x64InstrMatches only #4075 MULX. Pinned sources read verbatim: leanVM@ce9d18fe2679 formal/Bridge/Elf/Binary/DecodeX64.lean (69/6B decode to imul (some dst), 0F AF to imul none, x64InstrMatches imul arm requires od shapes to agree) and kraken@6930e39c Kraken/X64/Parser/Elab.lean two-operand imul, PrintATT.lean imul none, Semantics.lean imul dst-none writes src1."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-imul-imm-two-operand-mismatch.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-imul-imm-two-operand-mismatch.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6eB9B9740909d4349882d8549Bdda130dB985431",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored formal proof with human direction: candidate selection, duplicate scan, proof and submission."
+  },
+  "limitations": "Completeness defect only: the matcher fails closed, so no unverified code is accepted; the theorem covers the concrete W32 eax/$5 imm8 instance plus its three-operand sibling at pc 4096, not every width/register/immediate or the imm32 encoding 69 C0 05 00 00 00, which decodes to the same some-destination shape by the same code path but is not separately witnessed, or the memory-destination two-operand form, which has no x86 encoding. Locally verified against verbatim pinned definitions with Lean 4.36 --trust=0 (axioms propext/Classical.choice/Quot.sound); hosted checker confirms against the real Bridge module."
+}
