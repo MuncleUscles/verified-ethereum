@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Pinned verifyKeccak exact transcript budget: 26h+1001 scalars, 24-byte front reads, h+6 point, 64 slices",
+  "claim": "For the pinned leanVM verifier specification (leanVM@1dc25498, Spec/Verifier/Keccak.lean, Bus.lean and Transcript.lean), every successful run of verifyKeccak h inst output inputs with 9 <= h <= 30, inst.length = h and no ground challenge waiting consumes exactly 26h+1001 scalars and exactly 24*(26h+1001) proof bytes, all from the front (a scalar is three 8-byte words); the recorded scalar list grows by exactly that many, roots and openings are untouched, no ground challenge remains, the returned point has length h+6 and the returned slices length 64. A proof shorter than 24*(26h+1001) bytes makes the run none. The count decomposes exactly: 1 committed scalar, twelve verifyKeccakLayer rounds at 2*(h-3)+83 scalars each (47 product coefficients, an equality-mode degree-2 sumcheck over the h-3 claim-point coordinates, an 11-round plain degree-3 sumcheck at 3 scalars a round, and 3 terminal scalars), a final plain sumcheck over h+6 coordinates at 2 scalars a round, and 64 slice scalars. Each layer separately reads exactly 2*claim.point.length+83 scalars and returns a claim with the same point length, 16 instance weights and 1600 bit weights; a sumcheck of count 3 or 4 over eqs reads exactly (count-1)*eqs.length scalars and returns a point of length eqs.length.",
+  "novelty": "Credited and open verified-ethereum Keccak work proves soundness or completeness of the reduction (credited 521 end-to-end soundness, 506/500 layer and reduction error bounds, 529 honest-layer completeness), claim-shape threading (credited 1164), layer-walk composition by tranche (open 3102) or Rust refinement of the old stack (open 209); none counts what a successful run of the pinned Spec verifyKeccak consumes. This submission gives the exact transcript budget as a function of the table log-height h: 26h+1001 scalars, 24 bytes each from the front, roots/openings untouched, ground challenge none at the end, returned point h+6 and 64 slices, with the sharp short-proof rejection, decomposed into the exact per-layer budget 2*point.length+83 and the exact sumcheck budget (count-1) per round for counts 3 and 4. The bus GKR walk budget (the authors' earlier transcript-budget work on verifyGkrGrandProducts) counts a different program: different sumcheck shapes, child scalars and a quadratic depth term; it does not give the Keccak reduction's linear 26h+1001 law.",
+  "prior_art": [
+    {
+      "reference": "Credited verified-ethereum: leanVM's verifyKeccak is sound end to end for committed tables, false output lane accepted with probability at most (24k+1010)/2^128 (credited 521)",
+      "relationship": "Soundness error bound for the reduction; this submission counts exact scalar/byte consumption of successful runs of the pinned Spec verifyKeccak and the sharp short-proof rejection, which the soundness statement does not give."
+    },
+    {
+      "reference": "Credited verified-ethereum: leanVM Keccak claim shapes thread exactly, first-claim law, layer decomposition identities, verifyKeccak point (credited 1164)",
+      "relationship": "Claim-shape threading through the layers; this submission instead budgets the transcript: 26h+1001 scalars at 24 front bytes each, roots/openings untouched, point h+6, 64 slices."
+    },
+    {
+      "reference": "Open verified-ethereum: leanvm-keccaklayers-append-range-composition, Keccak layer walk composes by tranche (PR 3102)",
+      "relationship": "Composition law for the layer walk; this submission proves the exact per-layer scalar budget 2*point.length+83 and the whole-reduction total, not a tranche composition identity."
+    },
+    {
+      "reference": "Open verified-ethereum: leanVM keccak.rs verify_keccak refines Keccak.lean verifyKeccak (PR 209)",
+      "relationship": "Rust-to-Lean refinement of the old stack given simulating steps; this submission is about the pinned Spec program's own run accounting, with no implementation claim."
+    }
+  ],
+  "research_direction": "leanVM Spec verifier: exact transcript budgets of the Keccak GKR reduction and its sumchecks",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Keccak.lean",
+        "title": "Keccak GKR reduction specification (verifyKeccak, verifyKeccakLayer, keccakLayers, keccakFirstClaim)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; the specification states no scalar or byte budget for a run.",
+        "priority_evidence": "Pinned leanVM commit prefix 1dc25498 as named by the Wave 2 policy stack; GitHub open-PR search for verifyKeccak scalars, verifyKeccak transcript, verifyKeccak budget and 26h/1001 returned no hits, keccakLayers returned only composition/refinement work (3102/3110/209)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Bus.lean",
+        "title": "Sumcheck specification (sumcheck, sumcheckRoundPoly)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned sumcheck definitions whose per-round read count (count-1 scalars in both modes) the budget is proved from.",
+        "priority_evidence": "Pinned leanVM commit prefix 1dc25498; credited/open corpus search for verifyKeccak/keccakLayers found soundness, completeness, claim-shape and refinement records, no transcript budget."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Transcript.lean",
+        "title": "Verifier transcript and run semantics (VerifierProgram, run, takeScalar, Read, VerifierProgramState)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned run semantics: a scalar read takes 24 front bytes and records one scalar; roots/openings change only on commit/query, which verifyKeccak never performs.",
+        "priority_evidence": "Pinned leanVM commit prefix 1dc25498; the budget law 26h+1001 is derived from these definitions and is not stated upstream."
+      }
+    ],
+    "discovery_basis": "Duplicate search over the credited/open verified-ethereum corpus (590 credited + 1371 open snapshot) and GitHub open PRs for verifyKeccak scalars/transcript/budget, keccakLayers and 26h/1001; closest records are credited 521 (soundness), 1164 (claim shapes), 506/500/529 (error bounds and completeness) and open 3102 (layer-walk composition) and 209 (Rust refinement), none of which counts successful-run scalar/byte consumption of the pinned Spec verifyKeccak."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verify-keccak-transcript-budget.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/verify-keccak-transcript-budget.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the pinned verifyKeccak exact transcript budget: per-layer and sumcheck read accounting composed over twelve layers to 26h+1001 scalars at 24 front bytes each, roots/openings/ground invariants, returned point/slices shapes and sharp short-proof rejection."
+  },
+  "limitations": "Exact consumption accounting for successful runs of the pinned Spec verifyKeccak, its layers and its sumchecks, for 9 <= h <= 30 and inst.length = h. No soundness or completeness of the Keccak reduction, no acceptance existence, and no Rust/guest implementation refinement is proved."
+}
