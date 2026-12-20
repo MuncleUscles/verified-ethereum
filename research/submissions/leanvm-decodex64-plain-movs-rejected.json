@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 plain MOVS rejection: movsb/movsw/movsl/movsq and rep movsw error while rep movsb/movsq decode (formal)",
+  "claim": "Concrete completeness defect at the pinned leanVM@1dc25498 Bridge x86-64 decoder surface (NativeRustc.Binary.X64.decodeX64Instr and matchX64Program): the string-move dispatch only exists inside the 0xF3 branch, which accepts REP MOVSB (F3 A4), REP MOVSL (F3 A5) and REP MOVSQ (F3 48 A5), but the plain forms MOVSB (A4), MOVSW (66 A5), MOVSL (A5) and MOVSQ (48 A5), and REP MOVSW (F3 66 A5), all error. Kernel-checked witness at pc = 0x1000: each of A4, 66 A5, A5, 48 A5 and F3 66 A5 decodes to no instruction, while F3 A4 decodes to .regular .W64 .W8 (.movs true) of length 2 and F3 48 A5 to .regular .W64 .W64 (.movs true) of length 3; and matchX64Program rejects the correctly linked bytes A4 C3 against the proved Kraken program [movsb; ret] (.movs false at W8, then .ret) with an unsupported-opcode error. Kraken models the full family (Operation.movs with a rep flag at every width, and its AT&T parser corpus contains plain movsb/movsq beside rep movsb/movsl), so a proved program using a plain or 16-bit string move can never be certified against its linked bytes, even though the repeated byte/doubleword/quadword forms certify fine.",
+  "novelty": "Fresh three-gate refresh on 2026-12-20 (credited submission/artifact slugs 805/766, bricks 760 titles/theorems/statements, open 602, merged 888 and closed-unmerged PR titles and head branches, nearest-neighbour PR bodies, plus leanEthereum/leanVM open PRs 54 and issues 61, by theorem name, statement and key function): movsb, movsw, movsq and plain-movs spellings have zero hits in every gate (open, merged, closed-unmerged, bricks, slugs, upstream open PRs/issues). The nearest card is #3727, which covers STOS/REP STOS/CLD/STD having no decoder case; it does not state the MOVS frontier, and its table omits that REP MOVSB/MOVSL/MOVSQ already decode. What is new is the exact split inside the one string-move family the decoder partially supports: acceptance iff the 0xF3 prefix is present and the width is not W16, with plain and 16-bit forms rejected in both the decoder and matchX64Program.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3727",
+      "relationship": "Open: DecodeX64 has no string-operation support (STOS/REP STOS/CLD/STD). Store-string and direction-flag family; no plain/W16 MOVS statement, and REP MOVS already decodes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3755",
+      "relationship": "Open: DecodeX64 mov moffs (A0-A3) rejection. Absolute-address mov family, not string moves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3527",
+      "relationship": "Open: x64 decoder acceptance frontier for NOP padding forms and SAL selector 6. No MOVS statement."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: Bridge x86-64 decoder string-move completeness versus matchX64Program certification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge DecodeX64 at pinned verified-ethereum revision",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines the pinned top-level decoder/matcher anchoring the root; upstream does not state this result.",
+        "priority_evidence": "Pinned leanVM 1dc25498 / Kraken 6930e39c per verified-ethereum Policy v7 libraries; module compiled locally from pinned source."
+      }
+    ],
+    "discovery_basis": "After the verified slot freed, a fresh spotlight scout rechecked the DecodeX64 prefix dispatch: string moves exist only in the 0xF3 branch without the 0x66 operand-size prefix, so plain A4/A5 forms fall to unsupported-opcode and every W16 form to a disallowed-prefix error. The five rejected encodings plus the two accepted REP siblings make the split kernel-checkable by evaluation and matchX64Program rejection."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-plain-movs-rejected.json",
+    "reproduce": "Lean 4.36.0; pinned Bridge.Elf.Binary.DecodeX64 (leanVM@1dc25498, with Kraken.X64.Syntax at Kraken@6930e39c and Bridge.Elf.Binary.Elf64) closure built from pinned source on LEAN_PATH; assembled bundle form (import Init, bundle imports, hashed namespace, source) with lean --threads=1 --trust=0 exits 0; axioms propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines and no custom definitions; existential witness bundle, canonical size a few KB, far below 32768 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6041FE09842361cA35dA0031820BD257DFBDe7C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared by a Muse agent: refreshed credited, bricks, open/merged/closed-unmerged and upstream collision checks, identified the plain/W16 MOVS hole in decodeX64Instr's prefix dispatch, proved the five rejected encodings with REP sibling acceptance and matchX64Program rejection, verified against pinned leanVM@1dc25498 and Kraken@6930e39c."
+  },
+  "limitations": "The witnesses fix pc = 0x1000 and the canonical encodings A4, 66 A5, A5, 48 A5, F3 66 A5 against F3 A4 and F3 48 A5; REP MOVSL (F3 A5) acceptance follows the same F3 branch by source inspection but is not separately formalized. No claim is made about STOS, LODS, SCAS, CMPS or direction-flag instructions, about addr32 string addressing, or about ELF loading."
+}
