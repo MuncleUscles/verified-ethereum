@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 SETcc defect: 0F 94 C8 decodes and matchX64Program certifies as sete al, exact 8-spelling fiber (formal)",
+  "claim": "Concrete defect witness at the pinned leanVM@1dc25498 Bridge x86-64 decoder surface (NativeRustc.Binary.X64.decodeX64Instr and matchX64Program): the bytes 0F 94 C8, whose ModRM byte C8 has reg field ((0xC8 >>> 3) &&& 7) = 1 rather than the /0 reg field of the SETcc encoding 0F 94 /0, decode at pc = 0x1000 to .regular .W64 .W8 (.setcc .z (.reg (.low .rax .W8))) with length 3, exactly as the canonical 0F 94 C0 does, and matchX64Program certifies those bytes against a one-instruction program containing sete al, returning .ok [3]. The reg field is entirely invisible to the SETcc branch: for every k < 8, the byte 0F 94 (0xC0 + 8*k) decodes to the same sete al instruction, so eight distinct ModRM spellings, seven of them non-canonical, are certified as the same proved instruction. The same decoder enforces the /digit reg field elsewhere (tryDecodeNop requires regField == 0 for 0F 1F /0 and the C6/C7 branch rejects regField &&& 7 != 0), so the SETcc branch is internally inconsistent with the decoder's own /digit discipline.",
+  "novelty": "Fresh three-gate refresh on 2026-12-19 before submission (credited submission/artifact slugs, bricks titles/theorems/statements, open, merged and closed-unmerged PR titles and head branches, nearest-neighbour PR bodies, plus leanEthereum/leanVM open PRs and issues, by theorem name, statement and key function): setcc has zero hits in every gate (open 0, merged 0, closed-unmerged 0, bricks 0, slugs 0, upstream open PRs 0, upstream open issues 0); decodeX64Instr appears only in merged #3356 (absolute branch target double-counts pc) and the jcc hex-label collision merged as #3391, different roots and functions of the matcher. The nearest open card is #3527, an x64 decoder acceptance frontier about NOP padding forms and SAL shift selector 6 rejection; its body contains no setcc statement. What is new is the SETcc /0 omission: a non-canonical ModRM reg field is decoded and certified by matchX64Program as the canonical sete al, with the exact 8-element reg-field fiber, against the decoder's own /0 checks for 0F 1F and C6/C7 in the same file.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3527",
+      "relationship": "Open: Elf x64 decoder acceptance exact frontier (NOP padding register/SIB 0F1F forms, 2E/double-66/REX prefix rejection, SAL shift selector 6 rejected). Decoder acceptance surface, but no SETcc, ModRM reg-field fiber, or matchX64Program certification statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3356",
+      "relationship": "Merged: decodeX64Instr absolute branch target double-counts pc under Kraken semantics. Branch-target semantics defect; nothing about SETcc decoding or ModRM reg fields."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3391",
+      "relationship": "Merged: DecodeX64 jcc hex-label collision in the matcher equality shortcut. Jump-label matching defect; nothing about SETcc or /digit reg-field checks."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: Bridge x86-64 decoder /digit discipline versus matchX64Program certification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge DecodeX64 at pinned verified-ethereum revision",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines decodeX64Instr, tryDecodeNop, matchX64Program and the C6/C7 /0 check; the pinned top-level decoder/matcher anchoring the root. Upstream does not state this reg-field fiber.",
+        "priority_evidence": "Pinned leanVM 1dc25498 per verified-ethereum Policy v7 libraries (Spec/Security/Bridge); module compiled locally from pinned source."
+      }
+    ],
+    "discovery_basis": "After the verified slot freed by the credited DecodeArm witness, a fresh spotlight scout rechecked the DecodeX64 /digit branches: tryDecodeNop and C6/C7 enforce reg field 0, group shifts/ALU consume it as a selector, but the SETcc branch (0F 90..9F) decodes the ModRM and discards regField entirely. The smallest witness 0F 94 C8 plus the full k < 8 fiber makes the omission kernel-checkable by evaluation and matchX64Program certification."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-setcc-regfield-fiber-defect.json",
+    "reproduce": "Lean 4.36.0; pinned Bridge.Elf.Binary.DecodeX64 (leanVM@1dc25498, with Kraken.X64.Syntax at Kraken@6930e39c and Bridge.Elf.Binary.Elf64) closure built from pinned source on LEAN_PATH; assembled bundle form (import Init, bundle imports, hashed namespace, source) with lean --threads=1 --trust=0 exits 0; axioms propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source has no import lines, no custom definitions, no match/if-let in the statement; existential witness plus bounded reg-field fiber, canonical size a few KB, far below 32768 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6041FE09842361cA35dA0031820BD257DFBDe7C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared by a Muse agent: refreshed credited, bricks, open/merged/closed-unmerged and upstream collision checks, identified the SETcc branch discarding the ModRM reg field against the decoder's own /0 checks, proved the 0F 94 C8 witness with matchX64Program certification and the exact 8-spelling fiber, verified against pinned leanVM@1dc25498 and Kraken@6930e39c."
+  },
+  "limitations": "The witness proves the fiber for sete al (0F 94) at pc = 0x1000 with register ModRM forms; the same discarded-regField pattern in the SETcc branch covers all sixteen condition codes and memory ModRM forms by source inspection, but those are not separately formalized here. The /0 reg field is the documented SETcc encoding and the decoder itself enforces /0 for 0F 1F and C6/C7; no claim is made about how any particular CPU executes the non-canonical spelling, about ELF loading, or about Kraken semantics of the decoded instruction, which is identical to the canonical one."
+}
