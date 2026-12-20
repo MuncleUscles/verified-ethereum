@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.LeanIsa"
+  ],
+  "source": "open LeanVM.Parameters LeanVM.Semantics\n\nnamespace Contribution\n\n/-- A taken `JUMP` in the statement semantics moves to the register values read\nfrom memory, with no check that the target names a bytecode slot: if the target\nis outside the bytecode address set `{g^i}`, the next step fails at fetch for\nevery program and memory. -/\ntheorem result :\n    ∀ (read : K → Option E) (registers : Registers K) (oc od of_ : K) (c d f : E),\n      read (registers.fp * oc) = some c →\n      read (registers.fp * od) = some d →\n      read (registers.fp * of_) = some f →\n      IsInK c → IsInK d → IsInK f → c ≠ 0 →\n      (∀ i : Nat, d.limb 0 ≠ addressOfIndex i) →\n      ∃ r : Registers K,\n        executeWith read registers (.jump oc od of_) = some r ∧\n        r.pc = d.limb 0 ∧ r.fp = f.limb 0 ∧\n        ∀ {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImage κ),\n          step program memory r = none := by\n  intro read registers oc od of_ c d f hc hd hf hIc hId hIf hc0 htarget\n  refine ⟨⟨d.limb 0, f.limb 0⟩, ?_, rfl, rfl, ?_⟩\n  · simp [executeWith, hc, hd, hf, hIc, hId, hIf, hc0, guard]\n  · intro κ program memory\n    have hfetch : program.fetch (d.limb 0) = none := by\n      by_cases h : ∃ i : Fin (2 ^ program.logSize), d.limb 0 = addressOfIndex i\n      · obtain ⟨i, hi⟩ := h\n        exact absurd hi (htarget i.val)\n      · simp [LeanIsaProgram.fetch, addressIndex?, h]\n    simp [step, hfetch]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
