@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 F3-hint rejection: ENDBR64/ENDBR32/PAUSE error while rep movsb and multi-byte NOP match (formal)",
+  "claim": "At leanVM@ce9d18fe2679 with Kraken@6930e39c, Bridge.Elf.Binary.DecodeX64 accepts an 0xF3 prefix only for the rep movs string moves (F3, optional REX, then A4/A5), so the hint-only 0xF3 instructions are rejected outright. At 0x1000, F3 0F 1E FA is ENDBR64 and F3 0F 1E FB is ENDBR32, the CET/IBT landing pads placed at every indirectly reachable function entry, and F3 90 is PAUSE, the spin-loop hint. All three are NOP-equivalent without CET, and ENDBR64 is the required landing pad with it, so a proved Kraken program spells them .nop 4 and .nop 2. Yet decodeX64Instr errors on each with the disallowed-prefix message, and matchX64Program cannot certify a CET-compiled proved function whose entry is ENDBR64, nor a proved spin loop containing PAUSE. The sibling forms do decode and match: F3 A4 rep movsb against a .movs true program returns [2], and the canonical multi-byte NOP 0F 1F 40 00 against .nop 4 returns [4]. The accepted 0xF3 frontier is exactly the string moves; every 0xF3 hint form lies outside it, so the linked-binary bridge cannot verify the entry bytes of an IBT binary even though they carry no semantics beyond the NOP the proved program already states.",
+  "novelty": "First kernel-checked witness that the 0xF3 hint forms are outside DecodeX64's accepted frontier: authenticated search of verified-ethereum 2026-12-20 returns ENDBR64/endbr 2 (#3875 open and #3636 closed, both Elf64.parse accepting a PT_GNU_PROPERTY IBT image whose entry is a bare RET - the opposite direction, parser acceptance without a landing pad, no DecodeX64 conjunct in the resubmission), pause+DecodeX64 0, F3 0F 1E 0. Patch-grep of neighbours #3875/#3912 (plain MOVS rejection)/#3727 (string operations)/#3527 (NOP/SAL acceptance frontier) finds pause 0 and F3 0F 0 in each; research tree (1,656 paths, not truncated) has no endbr/pause/f3-hint/cet/ibt slug. Distinct from #3875: that is Elf64 structural acceptance of an IBT-declaring image with no ENDBR64; this is the decoder/matcher rejecting the ENDBR64 bytes themselves against the .nop 4 program, so a correctly CET-compiled proved function cannot be certified at all. Distinct from #3912/#3727: those are string-operation completeness (plain movs, stos/cld/std); here the accepted sibling is rep movsb and the rejected forms are hints with an exact Kraken .nop spelling. Distinct from #3527: that classified NOP padding spellings the decoder accepts; the F3 hint spellings of the same NOP semantics are the missing side of that frontier.",
+  "prior_art": [
+    {
+      "reference": "leanVM@ce9d18fe2679 formal/Bridge/Elf/Binary/DecodeX64.lean, decodeX64Instr 0xF3 prefix case and matchX64Program: https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned code under audit: the 0xF3 case returns rep movs for A4/A5 and errors disallowed-prefix otherwise, before the 0x0F escape is ever reached, so F3 0F 1E FA/FB and F3 90 all error identically."
+    },
+    {
+      "reference": "Intel CET ENDBR64/ENDBR32 (F3 0F 1E FA/FB) and PAUSE (F3 90) encodings; Kraken@6930e39c Kraken/X64/Syntax.lean Operation.nop and Semantics.lean nop/nopalign step",
+      "relationship": "Normative encodings and proved-program spelling: ENDBR64/32 are hint NOPs without CET and the required IBT landing pads with it, PAUSE is the spin-loop hint; Kraken .nop n is the exact semantic counterpart the matcher is asked to certify."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3875 (Elf64 PT_GNU_PROPERTY IBT bare-RET acceptance, open), PR #3912 (plain MOVS rejection, open), PR #3727 (string-operation support, open), PR #3527 (NOP/SAL acceptance frontier, closed)",
+      "relationship": "Nearest prior results, disclosed: #3875 is parser-side IBT acceptance without ENDBR64, #3912/#3727 string-operation completeness, #3527 accepted NOP spellings. None contains an ENDBR/PAUSE decode or match witness (patch grep pause/F3-0F 0)."
+    }
+  ],
+  "research_direction": "DecodeX64 0xF3 prefix frontier soundness/completeness for CET ENDBR and PAUSE hint forms at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM x86-64 decoder and instruction matcher",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: 0xF3 rep-movs-only prefix case, tryDecodeNop canonical NOP forms, matchX64Program entry.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679781bd3e575182234dc4372b176ea (ve policy 89c69349, DecodeX64 soundness significance 2-3)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "Kraken x86-64 syntax: Operation.nop",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Proved-program spelling of hint NOPs: .nop length, matched exactly by x64InstrMatches against decoded canonical NOPs.",
+        "priority_evidence": "Pinned Kraken revision 6930e39c710ac5e5307612e985f97520858023ab in ve policy libraries."
+      }
+    ],
+    "discovery_basis": "2026-12-20 ve policy rotation (89c69349): Elf64 single-field capped, significance 2-3 reserved for Spec/Security/Decode soundness; two Elf64 kernel-timeout invalids require kernel-light witnesses. Audited DecodeX64 prefix dispatch: 0x66 mov16/NOP and 0xF3 rep-movs are the only legacy prefixes admitted, so every 0xF3 hint form (ENDBR64/32, PAUSE) errors before the 0x0F escape, while rep movsb and canonical multi-byte NOP match their Kraken spellings. Dedup 2026-12-20: search ENDBR64 2 (#3875/#3636 Elf64 IBT acceptance, opposite direction), pause+DecodeX64 0, F3 0F 1E 0; patch-grep #3875/#3912/#3727/#3527 pause and F3-0F both 0; research tree 1,656 paths no endbr/pause slug. Witness is four 2-4 byte instructions, kernel-light by rfl (local lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-f3-hint-endbr-pause-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-f3-hint-endbr-pause-rejection.json --lean against leanVM@ce9d18fe2679 (Bridge.Elf.Binary.DecodeX64, Kraken@6930e39c, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the 0xF3 rep-movs-only prefix frontier in pinned DecodeX64, verified ENDBR64/ENDBR32/PAUSE encodings against the Kraken .nop spelling, and proved decode/match rejection for the three hint forms with rep-movsb and multi-byte-NOP sibling acceptance."
+  },
+  "limitations": "The witness is at the decodeX64Instr/matchX64Program entry with one-instruction programs; it does not exhibit a full CET ELF through verifyX64ElfBytes, and whether the pinned rustc build emits ENDBR64 at proved-function entries is not established here - the defect is that the bridge cannot certify such bytes when they occur, which is the entry form an IBT binary requires. Only ENDBR64, ENDBR32 and PAUSE are exhibited; other 0xF3 forms (RDSSPQ and the rest of the F3 0F 1E space, F3-prefixed SSE) error by the same prefix case but are not separately witnessed. This is a completeness/frontier defect, not a soundness acceptance: no wrong program is certified, a correct one is refused."
+}
