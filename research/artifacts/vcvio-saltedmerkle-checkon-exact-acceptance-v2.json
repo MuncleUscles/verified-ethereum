@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "imports": [
+    "VCVio.CryptoFoundations.MerkleTree.Salted.Defs",
+    "VCVio.CryptoFoundations.MerkleTree.Hashing.Encoding",
+    "VCVio.CryptoFoundations.VectorCommitment.Basic",
+    "VCVio.OracleComp.QueryTracking.QueryLogCheck",
+    "Mathlib.Tactic"
+  ],
+  "source": "namespace Contribution\n\n/-- Exact acceptance frontier of the pinned salted-Merkle opening verifier\n(`SaltedMerkle.checkOn`, VCVio@de1c84d6): against a partial oracle table `D`,\nthe verifier accepts iff the opening proof is present exactly at the answered\npositions (domain agreement, no hypothesis) and every prescribed check of\nevery answered opening -- the leaf check and the `d` node checks of\n`SaltedMerkle.leafLog`, deduplicated across positions -- is answered by `D`\nwith the logged value. A domain mismatch at any position rejects for every\ntable and root, and a single prescribed check missing from or disagreeing\nwith `D` rejects; conversely those are the only rejection causes. -/\ntheorem saltedMerkle_checkOn_exact_frontier {X Y Msg Salt : Type}\n    [DecidableEq X] [DecidableEq Y]\n    (enc : MerkleTreeHashing.QueryEncoding X Unit Unit (Msg × Salt) Y) (d : ℕ)\n    (D : X → Option Y) (rt : Y) (ans : PartialVec (2 ^ d) Msg)\n    (pf : SaltedMerkle.Pf Y Salt d) :\n    SaltedMerkle.checkOn enc d D rt ans pf = true ↔\n      (∀ i, (pf i).isSome = (ans i).isSome) ∧\n      ∀ i a pp, ans i = some a → pf i = some pp →\n        ∀ q ∈ SaltedMerkle.leafLog enc rt i a pp, D q.1 = some q.2 := by\n  unfold SaltedMerkle.checkOn SaltedMerkle.pairs\n  by_cases hdom : ∀ i, (pf i).isSome = (ans i).isSome\n  · rw [ite_eq_left hdom]\n    simp only [Option.elim_some]\n    rw [OracleSpec.QueryLog.agreesWith_eq_true_iff]\n    simp only [OracleSpec.QueryCache.ofFn_apply]\n    constructor\n    · intro h\n      refine ⟨hdom, fun i a pp ha hp q hq => ?_⟩\n      exact h q (List.mem_dedup.mpr (List.mem_flatMap.mpr\n        ⟨i, List.mem_finRange i, by rw [ha, hp]; exact hq⟩))\n    · intro h q hq\n      rw [List.mem_dedup, List.mem_flatMap] at hq\n      obtain ⟨i, _, hq⟩ := hq\n      cases ha : ans i with\n      | none =>\n        cases hp : pf i <;> simp [SaltedMerkle.entryLog, ha, hp] at hq\n      | some a =>\n        cases hp : pf i with\n        | none => simp [SaltedMerkle.entryLog, ha, hp] at hq\n        | some pp =>\n          have hq' : q ∈ SaltedMerkle.leafLog enc rt i a pp := by\n            simpa [SaltedMerkle.entryLog, ha, hp] using hq\n          exact h.2 i a pp ha hp q hq'\n  · rw [ite_eq_right hdom]\n    simp only [Option.elim_none, Bool.false_eq_true, false_iff]\n    exact fun h => hdom h.1\n\nend Contribution\n",
+  "theorem": "Contribution.saltedMerkle_checkOn_exact_frontier",
+  "dependencies": []
+}
