@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm MOVZ/MOVK/MOVN/AND_i symbolic immediates rejected by matchArmProgram (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Bridge.Elf.Binary.DecodeArm.armInstrMatches (used by the top-level matchArmProgram, hence verifyArmElfBytes) resolves a symbolic immediate against the decoded numeric immediate only for branches, ADD_e, LDR and LDRB. The move-wide and logical-immediate forms whose Kraken AST carries the same ConstExpr -- MOVZ/MOVK/MOVN and AND_i/ORR_i/EOR_i/ANDS_i -- have no matcher arm and fall through to exact syntactic equality, so a proved program using a symbolic immediate in any of them (the assembler's movz/movk #:abs_g0_nc:sym / #:abs_g1_nc:sym address materialization, or a :lo12:sym logical mask) is rejected against its own correctly linked bytes, although decodeArmWord decodes those words fine. Witnesses at pc 0x1000, sym=0x1008: numeric movz x0, #8 matches, while symbolic movz x0, #:lo12:sym, movk x0, #:lo12:sym, lsl #16, movn x0, #:lo12:sym and and x0, x1, #:lo12:sym (sym=0x10ff) are all rejected by matchArmProgram.",
+  "novelty": "First record that the pinned AArch64 linked-ELF matcher rejects symbolic immediates in the entire move-wide (MOVZ/MOVK/MOVN) and logical-immediate (AND_i/ORR_i/EOR_i/ANDS_i) families, with concrete witnesses and a succeeding numeric contrast at the supported top-level entry matchArmProgram. One root cause (armInstrMatches has symbolic-immediate arms only for branches/ADD_e/LDR/LDRB, none for the ConstExpr-carrying move-wide/logical forms) with the full affected-family classification; a decoder/verifier completeness defect blocking the standard movz/movk absolute-address materialization of proved programs, not a census of unused encodings.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Merged DecodeArm :lo12: matcher asymmetry for SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH (arithmetic/memory forms). Different instruction families and root arm set: move-wide and logical-immediate ConstExpr forms were not stated there; here the decoder decodes the words and only the missing MOVZ/MOVK/MOVN/AND_i matcher arms reject them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Merged DecodeArm sign-extending load rejection (decoder stage, numeric addresses). Here decodeArmWord succeeds and armInstrMatches rejects symbolic immediates; different stage, forms and witnesses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3802",
+      "relationship": "Kraken AArch64 printer bare-symbol round-trip defect. About text printing/parsing, not the linked-ELF matcher arm set."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@ce9d18fe Bridge.*: AArch64 linked-ELF matcher completeness at the supported matchArmProgram entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read DecodeArm armInstrMatches: symbolic arms only ADRP/ADR/B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ/ADD_e/LDR/LDRB; Kraken AArch64 Syntax gives MOVZ/MOVK/MOVN and AND_i/ORR_i/EOR_i/ANDS_i a ConstExpr immediate, decoder returns .int64. Witness encodings movz x0,#8=D2800100, movk x0,#8,lsl16=F2A00100, movn x0,#8=92800100, and x0,x1,#0xff=92401C20. Dedup: GitHub search MOVZ lo12 / movz matcher / armInstrMatches MOVZ / AND_i lo12 no occupying PR (only #3802 printer); slug lookup before signing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-movwide-logical-symbolic-immediate-rejection.json",
+    "reproduce": "Extract artifact source, prepend bundle import Bridge.Elf.Binary.DecodeArm from leanVM@ce9d18fe2679, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected move-wide/logical symbolic-immediate target after dedup, classified affected families, built witnesses with numeric contrast, formalized over pinned Bridge declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Completeness defect, fails closed: no unverified code accepted; proved AArch64 programs materializing addresses with movz/movk symbolic immediates or logical symbolic masks cannot verify against linked ELF. Does not claim current pinned sphincs/xmss assembly uses those forms."
+}
