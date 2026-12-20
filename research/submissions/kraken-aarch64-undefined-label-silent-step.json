@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 undefined branch label silently steps to -1 (formal)",
+  "claim": "At pinned Kraken@6930e39c, the AArch64 omni-semantics silently succeeds on an unresolved branch: Executable.labels defaults an undefined label to the sentinel -1, a branch (B) to that label steps from pc 0 to pc -1, and Executable.step at a pc where no directive starts (-1 after the branch, or an invalid pc such as 100) produces no unimplemented/fault effect -- Effects.All accepts every postcondition holding at the unchanged state. Contrast: the defined label main resolves to 0 and a branch to main steps to pc 0, so the witness (label main; B missing at address 0) is well-formed apart from the single undefined label.",
+  "novelty": "First record that the pinned Kraken AArch64 execution semantics has no fault for an unresolved branch label or an invalid pc: the missing-label sentinel -1 is reached by an actual branch step, and the next step at -1 (like a step at pc 100) is accepted by Effects.All for every postcondition true at the unchanged state, instead of an unimplemented/fault effect. One root cause: Executable.labels defaults missing labels to -1 and Executable.step interprets the empty directivesAtAddress list as successful return at the same pc.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3468",
+      "relationship": "Closed x86-64 label-resolution sentinel frontier: an unresolved x64 label resolves to -1, colliding with a label placed at -1. That is the x86-64 label table only; it does not state the AArch64 branch step to -1 nor that Executable.step/Effects.All then silently accepts at -1 and at invalid pcs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3871",
+      "relationship": "Open x64 label-address table frontier (order, base-shift, monotonicity, saturation). Label-table properties on x86-64; no AArch64 execution step, undefined-label branch, or invalid-pc acceptance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3275",
+      "relationship": "Merged Kraken executable address-entry exactness: directivesAtAddress is empty iff no directive starts at the address. That characterizes the empty list; it does not state that interpreting that empty list in Executable.step is a silent success for arbitrary postconditions, nor the undefined-label branch reaching -1."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3760",
+      "relationship": "Open Kraken layout address-collision frontier. Layout address assignment, not AArch64 label resolution or step semantics at an invalid pc."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned Kraken@6930e39c AArch64 omni-semantics: undefined-label and invalid-pc handling at the Executable.step entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Executable.labels (findSome? with getD (-1)) and Executable.step (Directives.interp over directivesAtAddress; the empty list returns at the same pc) in Kraken AArch64 Semantics/OmniSemantics. Witness: label main (size 0) and B (label missing) (size 4) at startAddr 0; defined-label contrast B main. Dedup: slug research submissions/artifacts 404; PR search undefined label sentinel / Executable.labels / step1 / unresolved label branch only #3658 (REP string), #3468 (x64 sentinel, distinguished), #529 (Keccak GKR); label missing only #3872/#3760/#3366 data-table/layout, distinguished."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-undefined-label-silent-step.json",
+    "reproduce": "Extract artifact source, prepend bundle import Kraken.AArch64.OmniSemantics from Kraken@6930e39c, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected undefined-label silent-step target after dedup, built the branch witness with defined-label contrast and invalid-pc parts, formalized over pinned Kraken declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Soundness/completeness defect in the proof semantics, not in a decoder: a proved AArch64 program whose branch label is unresolved does not fault; it steps to pc -1 and thereafter every step is silently accepted at the unchanged state, so an omni-semantics proof can close on a postcondition at -1 for a program that should not execute. Defined labels resolve and step normally (main contrast)."
+}
