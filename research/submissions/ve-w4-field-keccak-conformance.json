@@ -1,0 +1,86 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifier: masked word arithmetic through cubic inversion and placed-write Keccak GKR conformance",
+  "claim": "For leanVM ce9d18fe2679 the hand-transcribed Rust masked low product, bit-reversed high half and spreading network agree with Spec.Field's 64-step carry-less loop on all K lanes. XOR addition, two-fold reduction, the Itoh–Tsujii schedule and six-product cubic extension arithmetic agree with the imported K and E operations, including squaring, Frobenius and norm inversion. Both inversions send zero to zero and the inverse at y is 1 + y². For the checked depth-12 reduction, the translated output and input weight functions, transpose, point, instance weights, slot row, layer and reduction equal the imported functions. Equality in VerifierProgram fixes every scalar read, challenge, require, failure and return, not just the final Boolean. The first flag with unit slot weights projects to 1 on slice zero.",
+  "novelty": "Wave 1 compared Rust to different imported fields and an earlier Keccak reduction. Here the target is the word-based Spec.Field with its own shift loop, different inversion chain and three-limb E. The proof relates the earlier carry argument to the pinned loop and cubic formulas. It also proves that projecting a 4096-entry scatter after the writes equals scaling each write before the 64-entry accumulation. This invariant covers overlapping windows and truncated weight prefixes. The split local check and shifted lane batches are recombined inside the sumcheck continuation.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum #137 (pr-137-c6e8fec5b37f-662891014bcd)",
+      "relationship": "Reused credited result: its integer masked product equals a schoolbook fold. It does not target the present K.clmul or E."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #165 (pr-165-c71e9f00511b-d0b61c2d32d1)",
+      "relationship": "The generic Itoh–Tsujii theorem works on abstract powers. Here the chain uses the actual spreading masks, word reduction and masked products on the pinned K."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #615 (Wave 1)",
+      "relationship": "BF64 and quadratic Ext comparison. The spreading-ladder invariant and polynomial square argument here adapt that proof to the new K.clmul target."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #423 and #430 (Wave 1)",
+      "relationship": "Checked-mode simulation of the old layer and reduction; the current protocol uses a different point map and a combined opening with placed-write input windows."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum, leanvm-keccak-input-slice-weights-exact",
+      "relationship": "Entry and dependence results for the Lean slice table, not its equivalence to Rust's scatter-then-project order."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open #3946",
+      "relationship": "Addresses the 1600 output weights and their prefix dependence, not the cubic field or the full checked reduction."
+    }
+  ],
+  "research_direction": "Rust verifier arithmetic and checked Keccak reduction against Spec (formal/LIMITATIONS.md, The rest, item 5).",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/verifier/src/field.rs",
+        "title": "leanVM verifier field arithmetic",
+        "relationship": "Word-level algorithms compared to formal/Spec/Field.lean; the imported Common.FieldLaws supplies field laws, not these Rust schedules.",
+        "priority_evidence": "Pinned revision ce9d18fe2679, lines 10–218.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/verifier/src/keccak.rs",
+        "title": "leanVM Keccak reduction",
+        "relationship": "Defines the placed-write windows, verifier layers, transcript schedule and final opening compared to formal/Spec/Verifier/Keccak.lean.",
+        "priority_evidence": "Pinned revision ce9d18fe2679; depth 12 from crates/verifier/src/layout.rs:90.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Compared the pinned Rust and Lean sources, earlier merged arithmetic and reduction proofs and open Keccak PRs. This is a conformance result, not a defect claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w4-field-keccak-conformance.json",
+    "reproduce": "Run pnp check research/submissions/ve-w4-field-keccak-conformance.json --lean with the ce9d18fe2679 Policy v7 configuration and its pinned image."
+  },
+  "dependencies": [
+    {
+      "id": "pr-137-c6e8fec5b37f-662891014bcd",
+      "use": "Cm.base_mul_correct supplies the masked low and reverse-high product identities. Cm.fold_filter puts the reference loop into branch form.",
+      "importance": "The residue-class carry bound and reversal connect integer products to K.clmul."
+    },
+    {
+      "id": "pr-165-c71e9f00511b-d0b61c2d32d1",
+      "use": "Specialize LeanVmKInv.kInv_eq_inv at K using K.card after proving the word squaring loop computes x^(2^n).",
+      "importance": "Bridges the Rust chain to the distinct Spec K.inv schedule, including at zero."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "pi"
+    },
+    "contributions": "Rust translation and refinement proofs. Uses #137 and #165, adapts pyggie's #615 spread argument (Apache-2.0 option), and uses leanVM's field laws and wide-loop bridge."
+  },
+  "limitations": "Hand translation, not rustc extraction. K lanes represent u64, wrapping products are taken mod 2^64. GKR uses the field API, including t*t for square. Checked mode after Rust's guard: log_steps ≥ 4, instance length log_steps, output length 1600 and at most 27 input weights. Lists use zero-default reads; no claim about panics, unchecked replay or rejected shapes. Column and slot-row updates are grouped by destination in encounter order; zipped slices use zero extension. Shared calls use imported window constructors, Keccak round constants and permutations, powers, multilinear, sumcheck and transcript primitives. Does not independently verify those implementations, Scaled, serialization, general exponentiation or the whole verifier."
+}
