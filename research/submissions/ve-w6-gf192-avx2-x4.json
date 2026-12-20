@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM AVX2 GF(2^192): four-lane products, Mixed4 and the pre-fold Sum4 shortcut agree with Spec.Field",
+  "claim": "Contribution.result proves algebraic conformance of the hand-transcribed x4.rs prover kernel at leanVM ce9d18fe2679. For every four-lane input, F64x4 XOR and product give K.add and K.mul, embedding gives ofK, and the three coefficient planes implement F192x4 load/store, broadcast, E.add and E.mul. The product path selects qwords using bits 0 and 4 of the VPCLMULQDQ immediate within each 128-bit half, does six wide multiplications per parity, applies the shared cubic XOR network and reinterleaves the two parities for reduction. The reduction includes the byte-valued top-nibble spill function.\n\nFor every list of four-lane E × K blocks, Mixed4::add from zero followed by reduce gives each lane's exact E.add fold of E.mul with ofK. For every list of E × E blocks, XOR of mul_unreduced gives the four scalar dot products after reduction. Even before reduction, the two 128-bit halves of each Sum4 coefficient obtained by XOR-accumulating mul_sum equal those obtained by merging the even and odd banks of that Mixed4 accumulator. For any raw Mixed4 state, merging banks, XORing halves and reducing once gives the sum of the four separately reduced lanes. Thus Sum4::reduce gives the sum of all the E products. Both list laws include empty inputs. A concrete four-lane instance checks nonzero mixed outputs with bit 63 set and a horizontal product sum of (4,4,0).",
+  "novelty": "The key equality is at the unreduced register boundary: x4.rs::mul_sum XORs the even and odd products before the one Karatsuba fold, whereas mul_unreduced folds the parities separately. I prove these orders commute at all three coefficients, then transport the equality through arbitrary XOR batches and both horizontal and interleaved reduction. This is stronger than comparing individual reduced products. The pinned tests sample 200 cases apiece; neither scalar cubic arithmetic nor the logical eight-lane equations of verified-ethereum #3991 specify this YMM routing and Sum4 shortcut. Upstream leanVM #1220 instead proposes replacing these intrinsics with proved assembly. This is a refinement of the existing pinned Rust algorithm, not a defect claim, a new multiplication algorithm or a claim about the replacement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5 under The rest: The Rust verifier and prover are tested against the Lean, not proved equal to it. The theorem addresses the algebra of one prover kernel only."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/x4.rs#L1-L325",
+      "relationship": "Implementation and sampled tests. Lines 35–66 define the local operations; 68–231 cover F64x4, F192x4 and Sum4; 233–275 implement the two Mixed4 banks. The AVX2 path is used by lean_vm_core/src/leaf.rs:309 and gkr.rs:549,595–600."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Field.lean",
+      "relationship": "The imported reference: LeanVM.Parameters.K.mul reduces K.clmul; E.mul is the nine-term schoolbook expansion with y³ = y + 1 and y⁴ = y² + y. The scalar answers use these operations, E.add and ofK directly."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/gf2_64x3.rs#L748-L883",
+      "relationship": "Distinct scalar and shared backend module. Its x86_64::fold, G_SPILL_256, reduce_lanes128/256 and reduce_halves256 supply the formulas called from x4.rs. The theorem does not cover this module's separate mul_vec4 or inverses."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/x8.rs",
+      "relationship": "Distinct AVX-512 module with four double-word halves per plane and different packing. No assertion about x8.rs or dispatch; field/mod.rs:18–26 selects x4 on AVX2 + VPCLMULQDQ without AVX-512F."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3991",
+      "relationship": "Related scalar and logical eight-lane GF(2^192) work on gf2_64x3.rs, f192x8.rs and gf2_64.rs. Here the target is the underlying four-lane x4.rs register interface, especially the raw Sum4/Mixed4 identity. No bundle import."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1220",
+      "relationship": "Separate upstream assembly contracts for replacement fragments, including AVX2. This result concerns the intrinsics and list accumulations at the policy pin, not those assembly programs or their frame conditions."
+    },
+    {
+      "reference": "research/submissions/leanvm-acc8-backend-refinement.json",
+      "relationship": "Earlier Acc8 work treated the two-limb GF(2^128) tower and WHIR dot. The new target has three limbs and an explicit pre-fold Sum4 path. No proof dependency."
+    }
+  ],
+  "research_direction": "Rust prover conformance at formal/LIMITATIONS.md:16: YMM routing, cubic recombination and deferred lane reduction.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/x4.rs",
+        "title": "Four-lane prover fields and accumulators",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the register algorithm; gf2_64x3.rs supplies its shared XOR fold and reducer. The field module credits succinctlabs/flock (MIT OR Apache-2.0).",
+        "priority_evidence": "Present at the pinned leanVM revision before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/fast/Fast/Field.lean#L282-L293",
+        "title": "Wide carryless loop and its connection to K.clmul",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Uses clmulWide for the 64-by-64 primitive, wide_clmul for its word semantics, Common.FieldLaws for the concrete fields and Spec.Field for the reference operations.",
+        "priority_evidence": "Prebuilt upstream Lean modules at ce9d18fe2679."
+      }
+    ],
+    "discovery_basis": "Compared x4.rs and its callees with the pinned spec, checked the local research corpus and reviewed related open PRs. The theorem formalizes a published implementation, not an original algorithm."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w6-gf192-avx2-x4.json",
+    "reproduce": "pnp check research/submissions/ve-w6-gf192-avx2-x4.json --lean with the Policy v7 ce9d18fe2679 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Transcribed the x4.rs register paths and shared reduction, proved lane selection, multiplication, the raw pre-fold fusion identity and the list invariants, and supplied a concrete witness."
+  },
+  "limitations": "Hand translation of the algebra, not compiler extraction or an ISA proof. Qwords are 64-bit vectors in memory order. The model uses the mathematical bit semantics of CLMUL, selected qwords for unpack and the defining byte function for the repeated shuffle table; it does not verify instruction decoding, the table's physical layout, signed casts, memory safety, feature detection or code generation. The two horizontal halves and three planes are explicit. The result does not establish correctness of the caller, the whole prover or verifier, or a security theorem."
+}
