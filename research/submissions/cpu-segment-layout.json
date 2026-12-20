@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM CPU segment merge: rebasing local memory and bytecode reads recovers every serial rowsOf table and counter",
+  "claim": "For arbitrary ordered segments of steps, reconstruct the witness using per-segment local memory counts, zero-based per-PC counts and constant per-segment offsets. The resulting Rows equals the imported rowsOf on the concatenated steps. This includes all six ordered opcode tables, every memory and bytecode counter and the intermediate read values used in rowIn. The result holds even for repeated accesses in one instruction, empty segments and an arbitrary address lookup map.",
+  "novelty": "PR #598 proved ordered table reconstruction for the serial counter scan at b813e679. Here each segment starts from its own memory snapshots and resets its PC counts, so the correctness question is how to recover serial rows across boundaries. The new simulation covers the two different corrections used during Rust segment merge. An overlay cell starts with a snapshot and adds the difference from the serial count. Each PC starts at zero and adds the preceding serial total. The proof carries both corrections through every row and through arbitrary subsequent segments, including missed lookups. The resulting equality is at the full imported witness type.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L398-L475",
+      "relationship": "Models the overlay delta, memory fixups and the exclusive prefix scan of per-PC counts."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/trace.rs#L163-L193",
+      "relationship": "Models ordered concatenation and the adjustment of each bytecode_read by the offset at its PC."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Witness.lean#L141-L249",
+      "relationship": "Uses the pinned countReads, stepRows and rowsOf as the reference and shares the address and row encoders."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/Witness.lean",
+      "relationship": "Existing serial execution argument. The new proof introduces local exponent states with separate segment corrections and handles arbitrary step lists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/598",
+      "relationship": "Closest prior work. The older serial u32 counter scan already recovers ordered tables and proves overflow bounds. The contribution here is correctness of merging independently seeded segments, including the overlay delta and separate per-PC exclusive prefix offsets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1600",
+      "relationship": "Serial row cardinalities and final powers. Here segmented reconstruction yields equality of all row contents in order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2094",
+      "relationship": "Serial countReads composition. Here local count states are independently seeded and rebased, including a separate bytecode prefix scan."
+    }
+  ],
+  "research_direction": "Functional conformance of CPU trace construction to the pinned leanVM witness generator",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L398-L475",
+        "title": "Segment replay and row fixups",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Models the overlay delta, memory fixups and the exclusive prefix scan of per-PC counts.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/trace.rs#L163-L193",
+        "title": "Trace row append",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Models ordered concatenation and the adjustment of each bytecode_read by the offset at its PC.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Witness.lean#L141-L249",
+        "title": "Serial witness specification",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Uses the pinned countReads, stepRows and rowsOf as the reference and shares the address and row encoders.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/Witness.lean",
+        "title": "Serial witness invariant",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Existing serial execution argument. The new proof introduces local exponent states with separate segment corrections and handles arbitrary step lists.",
+        "priority_evidence": "Pinned upstream source."
+      }
+    ],
+    "discovery_basis": "Encode local exponent functions plus a fixed offset as arrays of powers. A point increment commutes with encoding. Lift this through the ordered memory accesses, each full row and the outer segment scan."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/cpu-segment-layout.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/cpu-segment-layout.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa modeled the segmented counter adjustments and wrote the original Lean simulation and witness reconstruction proof."
+  },
+  "limitations": "This is the counter and row reconstruction subproblem, given the ordered steps and memory image. The scalar model fuses the fixups into row emission and uses unbounded counts. A seed is parameterized by min(request, serial count) to range over all legal snapshots. For a successful checked subtraction this is exactly the requested snapshot. Rust rejects an excessive snapshot instead of clamping it. Own cells with no correction correspond to current-count seeds. The proof does not verify speculation, held-cell handoff, fixup discovery, scheduling, pointer operations, integer bounds or the Rust implementation of rowIn."
+}
