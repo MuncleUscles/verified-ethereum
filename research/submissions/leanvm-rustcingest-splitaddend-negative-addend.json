@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest splitAddend: negative label addend never split, adrp/add :lo12: table-8 unsplit while table+8 accepted (formal)",
+  "claim": "Theorem Contribution.result, baseline-only over the pinned Bridge.RustcIngest.Core (leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2), imported, not transcribed. Ingest.parseLines feeds every ingested function line through Ingest.splitAddend: a line ending in a label with an addend is parsed by Kraken's parser without the addend, which Arch.addend puts back. Arch.addend is typed I -> Int -> Except String I, so the addend contract is signed, and the AArch64 adapter implements it for adrp and add :lo12: with Int64.ofInt c. The theorem proves every addend splitAddend ever returns is nonnegative (it only splits on +<digits> and casts a Nat), the twin line adrp x0, table+8 splits to (\"adrp x0, table\", 8), and the negative-addend lines adrp x0, table-8 and add x0, x0, :lo12:table-8 are returned unsplit (none). parseLines then hands the whole table-8 operand to Kraken's parser, which does not read label addends, so ingestion of any core function referencing a label at a negative offset fails outright, with no diagnostic pointing at splitAddend. This is a verifier-input acceptance defect at a supported top-level ingestion entry point under a valid assembler precondition (GNU/LLVM label-minus-constant operands), not a helper restatement: the normative contract is Arch.addend over Int plus parseLines' documented label-with-addend handling.",
+  "novelty": "First splitAddend witness: GitHub search in MuncleUscles/verified-ethereum for \"splitAddend\", \"negative addend\", \"label addend ingest\" and \"adrp addend\" returned 0 PRs (2026-12-20); \"addend\" returns 16 PRs, all ELF relocation addends or the parseData data-word label addend of open #3751, none the instruction-line splitAddend. Local merged research (583 submissions, 544 artifacts) has no splitAddend or addend entry; slug contents API 404. Distinct root defect: splitAddend's splitOn \"+\" plus digit check, which makes the signed Arch.addend contract unreachable for negative offsets.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3751",
+      "relationship": "Open: parseData word-label addend (.quad label+8 in data). Same word 'addend', different function and root: data-word argument parsing, not instruction-line splitAddend or negative offsets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3548",
+      "relationship": "Closed: parseData .p2align padding inside a data item dropped. RustcIngest rodata layout root; no label addends."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3537",
+      "relationship": "Closed: $-immediate .Ltmp reference invisible to localTokens. Local-label token scanning root; no addend splitting."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/RustcIngest/Core.lean splitAddend/parseLines/Arch.addend; formal/Bridge/RustcIngest/Arm.lean addend",
+      "relationship": "Pinned upstream definitions classified here; upstream states no nonnegativity or negative-addend limitation."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest ingestion acceptance: signed label-addend contract vs splitAddend",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+        "title": "leanVM RustcIngest core ingestion",
+        "relationship": "Defines splitAddend, parseLines and Arch.addend (Int), the pinned declarations classified here.",
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "splitAddend splits only on '+' with all-digit suffix and casts post.toNat! to Int; Arch.addend : I -> Int -> Except String I."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Arm.lean",
+        "title": "leanVM RustcIngest AArch64 adapter",
+        "relationship": "Implements Arch.addend for adrp and add :lo12: via Int64.ofInt c, signed.",
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "addend cases .ADRP and .ADD_e lo12 with Int64.ofInt c."
+      }
+    ],
+    "discovery_basis": "Wave2 audit 2026-12-20 after VE #3678 merit rejection (checked-error-code family retired): selected RustcIngest (targetRoots) splitAddend. Sweep: splitAddend/negative-addend search 0, local merged index no addend entry, slug contents 404."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-splitaddend-negative-addend.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-splitaddend-negative-addend.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xDb77a532c41D155bD011cFb56ea8Aeee11994D1A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved Ingest.splitAddend returns only nonnegative addends, splits adrp x0, table+8 to (\"adrp x0, table\", 8), and returns none on adrp x0, table-8 and add x0, x0, :lo12:table-8, so the signed Arch.addend contract is unreachable for negative label offsets and parseLines hands the unsplit operand to Kraken's parser. Root statement references only the pinned RustcIngest declaration, zero candidate definitions, no match/if-let. Verified Lean 4.36.0 --trust=0 against a local transcription of the pinned splitAddend definition, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "Ingestion acceptance only; no claim that the currently committed sphincs/xmss assembly contains a negative label addend, only that the Arch.addend Int contract admits one and splitAddend can never deliver it. Local compile used a transcription stub because leanVM oleans are not built locally; claim-time pnp check --lean against the hosted baseline is required."
+}
