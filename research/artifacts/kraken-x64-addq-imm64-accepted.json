@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "/-!\n# Kraken x64: `addq $4294967296, %rax` is accepted with no Intel encoding\n\nSPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\nOver pinned `kevaundray/kraken@6930e39c`: `Operand.imm` carries a full\n`ConstExpr.int64`, `elabImm` (Kraken/X64/Parser/Elab.lean) elaborates any\nInt64 immediate with no range validation for the operation, and\n`Operand.interp` (Kraken/X64/Semantics.lean) truncates it to the operand\nwidth, relying on assemblers to reject too-large immediates. Intel ADD\nr/m64, imm has only imm8/imm32 sign-extended encodings; there is no imm64\nform, and GNU as rejects `addq $4294967296, %rax` (operand type mismatch).\nThe existential witness below is that exact instruction in the pinned\nmodel, with its immediate interpreting to 4294967296, outside the signed\nimm32 range. Baseline symbols only, no match/if-let, no self definitions.\n-/\n\n\nnamespace Contribution\n\ntheorem result :\n    ∃ instr : Instr,\n      instr = Instr.regular Width.W64 Width.W64\n        (Operation.add (RegOrMem.reg (Reg.low Reg64.rax Width.W64))\n          (Operand.imm (ConstExpr.int64 4294967296))) ∧\n      ∀ (labels : Labels) (p : Std.Rco Int64),\n        @ConstExpr.interp labels (ConstExpr.int64 4294967296) p = 4294967296 ∧\n        (4294967296 : Int64).toInt = 4294967296 ∧\n        ¬ (-2147483648 ≤ (4294967296 : Int64).toInt ∧\n           (4294967296 : Int64).toInt ≤ 2147483647) := by\n  refine ⟨_, rfl, fun _ _ => ⟨rfl, by decide, by decide⟩⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

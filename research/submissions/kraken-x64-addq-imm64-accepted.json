@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x64 defect: addq imm64 4294967296 accepted, no Intel encoding exists",
+  "research_direction": "Wave 2 Kraken@6930e39c bug-hunting: x64 immediate range validation at the parser/semantics entry point.",
+  "claim": "Over pinned kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab, Contribution.result proves with 0 hypotheses, existential baseline-only witness: the pinned model contains Instr.regular W64 W64 (Operation.add (reg rax) (Operand.imm (ConstExpr.int64 4294967296))), i.e. addq $4294967296, %rax, and for every Labels instance and instruction range p its immediate interprets via ConstExpr.interp to exactly 4294967296, which lies outside the signed imm32 range [-2147483648, 2147483647]. Intel ADD r/m64,imm encodes only imm8/imm32 sign-extended; no imm64 encoding exists, and GNU as rejects this instruction (operand type mismatch, verified 2026-12-20). Kraken elabImm elaborates any Int64 immediate with no per-operation range check, and Operand.interp truncates to operand width relying on assemblers to reject too-large immediates, so this unencodable instruction is accepted and executed at full 64-bit value. No axioms, no self definitions, match or if-let in the statement; single import Kraken.X64.Semantics.",
+  "novelty": "Checked 2026-12-20: GitHub PR search (open+closed+merged) on MuncleUscles/verified-ethereum for 'addq immediate', 'addq imm64', 'elabImm', 'imm64', 'Kraken addq' all returned 0 PRs; code search same queries 0 hits. No credited slug mentions addq/imm64. Nearest prior work is other Kraken x64 frontier records (adcx/adox, bswap, cmovcc, mulx), none about immediate range validation. The defect is the missing imm8/imm32 range check in elabImm for uniform ALU ops, witnessed concretely at 2^32, the smallest positive value with no sign-extended imm32 encoding.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+      "relationship": "elabImm/elabConstExpr elaborate any Int64 immediate with no operation-specific range validation (used unchanged)."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Operand.interp truncates immediates to operand width, comment relying on assemblers erroring on too-large immediates; ConstExpr.interp used unchanged."
+    },
+    {
+      "reference": "Intel SDM ADD instruction reference: ADD r/m64, imm8 and ADD r/m64, imm32 (sign-extended) only; no imm64 form. GNU as rejects addq $4294967296, %rax with operand type mismatch (verified locally 2026-12-20).",
+      "relationship": "Normative encoding contract the pinned model violates for this witness."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "title": "Kraken x64 parser elaborator at pinned commit 6930e39c",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned source defining elabImm with no immediate range check.",
+        "priority_evidence": "Pinned in Wave 2 verified-ethereum policy; read directly 2026-12-20."
+      }
+    ],
+    "discovery_basis": "Wave 2 policy v7 prioritizes genuine Kraken defects with concrete existential witnesses. Swept PRs open+closed+merged and code search for addq/imm64/elabImm (all 0), read pinned Elab.lean/Semantics.lean, found Operand.imm carries full ConstExpr.int64 with truncation semantics and no range validation, verified GNU as rejects the witness, and proved acceptance in Lean 4.36.0 locally (lake env lean --trust=0 exit 0, no axioms)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-addq-imm64-accepted.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-addq-imm64-accepted.json on pinned Policy v7 verifier. Locally: lake build Kraken.X64.Semantics at kraken@6930e39c, then lake env lean --trust=0 on artifact source; exit 0, Contribution.result depends on no axioms. Witness: printf 'addq $4294967296, %%rax' | as rejects operand type mismatch."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC4d5527e872128A616B754Df7cbF46aB772D3600",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected defect after novelty sweep, verified GNU as rejection, stated and proved existential witness in Lean, verified locally, prepared submission. Work by AI coding agent (Muse Spark via Muse) directed by wallet owner.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Witness is one concrete value (2^32) for ADD at W64; sibling ALU ops sharing Operand.imm/elabImm likely share the root defect but are not claimed separately (one root defect, one award). Parser acceptance is shown via the elaborated Instr term and elabImm source, not by running the parser inside the theorem. No claim about deployed leanVM guest code using such immediates."
+}
