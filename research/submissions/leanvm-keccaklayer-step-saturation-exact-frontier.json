@@ -1,0 +1,44 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: limitation hunt over pinned leanVM Spec (ce9d18fe), anti-duplication search across MuncleUscles/verified-ethereum (open and closed), reading of Spec/Verifier/Keccak.lean verifyKeccakLayer/keccakLayers and Spec/Keccak.lean keccakRC, Lean formalization compiled with --trust=0 on GitHub Actions (run 50599247913, axioms [propext, Quot.sound]), and this record. Self-contained: no dependency imported, no other contributor code copied.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Exact-frontier limitation: pinned verifyKeccakLayer (Spec.Verifier.Keccak, leanVM ce9d18fe) never validates its step argument. Step enters the whole verifier program only through the iota round-constant index keccakDepth * (segment + 1) - step - 1 with keccakDepth = 12 and keccakSegments = 2, and Nat subtraction saturates: segment 0 is pinned to index 0 from step 11 on, segment 1 from step 23 on. The theorem proves whole-program equality verifyKeccakLayer logSteps step claim = verifyKeccakLayer logSteps 23 claim for every logSteps, every claim and every step >= 23, so any layer beyond the designed depth silently reuses keccakRC[0] = 1 as the iota constant in both segments instead of being rejected. Sharpness is pinned exactly: at step 22 segment 1 still reads keccakRC[1] = 0x8082, at step 11 segment 0 already reads keccakRC[0] = 1 while segment 1 reads keccakRC[12] = 0x8000808B, keccakRC.length = 24, and the deployed caller keccakLayers over List.range keccakDepth = [0..11] stays inside the table with segment-1 indices >= 12. The safe envelope is therefore exactly the deployed range, and it is enforced nowhere in verifyKeccakLayer itself: a caller that extends the layer list past 23 gets a fabricated iota correction, indistinguishable from the step-23 program.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-keccaklayer-step-saturation-exact-frontier.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check the submission and compile the artifact source with imports Spec.Verifier.Keccak and Mathlib.Tactic prepended against leanVM ce9d18fe2679781bd3e575182234dc4372b176ea formal/Spec (Lean 4.36.0, --trust=0); GitHub Actions inescz-cyber/ethpq-compile-check run 50599247913 exit 0, axioms [propext, Quot.sound]."
+  },
+  "kind": "lemma",
+  "limitations": "Whole-program equality for step >= 23 plus the exact index frontier at steps 11, 22 and 23 and the deployed List.range keccakDepth envelope; it does not claim the deployed verifyKeccak caller ever passes step >= 12 (it passes List.range keccakDepth), so this is a limitation-closure of the layer entry point, not a deployed-path exploit. The fix is to validate step < keccakDepth inside verifyKeccakLayer (or carry the bound in its type), making the safe envelope a checked precondition instead of a caller convention. No hash, transcript or field arithmetic is evaluated: the equality is by congruence on the single iota term where step occurs.",
+  "novelty": "Search-first 2026-12-20 MuncleUscles/verified-ethereum live: slug total 0, 'verifyKeccakLayer saturation' total 0, 'keccaklayer-step-saturation' total 0, 'verifyKeccakLayer' total 15 (transcript budget, refinement, product/instance-weight binding, kappa, t-gate, chi neighbours; none states step saturation), 'iota' total 22 with nearest open #3937 iota-correction dichotomy (segment-challenge root and lane-0 blindness; it reads the index as given and never states that the index saturates in step). Here the defect is the unchecked step argument itself: two different saturation thresholds (11 and 23) from the two segments, whole-program equality beyond 23, and a sharpness witness at 22. Fix differs: bound step at the layer entry point.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3937",
+      "relationship": "Keccak GKR iota correction exact dichotomy: segment-challenge root iff segment weight sums differ, lane-0 blindness. Different mechanism: it characterises when the iota correction vanishes for the index as computed; here the index computation itself saturates in step, so every step >= 23 is the same program with keccakRC[0] in both segments. No clause overlaps."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3674",
+      "relationship": "Closed predecessor of the same iota dichotomy family. Same distinction as #3937: dichotomy of the correction value, not saturation of the step argument or whole-program equality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3394",
+      "relationship": "Pinned verifyKeccak exact transcript budget. Different object: read/sample counts of the deployed caller, not the step domain of verifyKeccakLayer."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Limitation hunt 2026-12-19/20 over pinned leanVM Spec: Spec/Verifier/Keccak.lean verifyKeccakLayer (line 103 at ce9d18fe) uses step only in keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0 inside the iota sum over List.range keccakSegments, with keccakDepth = 12 and keccakSegments = 24 / keccakDepth = 2 in Spec/Verifier/Layout.lean, keccakRC of length 24 in Spec/Keccak.lean, and the deployed caller keccakLayers logSteps (List.range keccakDepth); no step bound is checked anywhere in the layer.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "leanVM Spec verifier limitation: verifyKeccakLayer step saturation exact frontier",
+  "schema_version": 3,
+  "title": "leanVM Keccak GKR: verifyKeccakLayer step unchecked, iota saturates to keccakRC[0] both segments step >= 23 (formal)"
+}
