@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM single-state AVX-512 Keccak-f[1600]: five-vector layout and all 24 rounds equal imported keccakF1600",
+  "claim": "At leanVM ce9d18fe2679, Contribution.result proves algebraic conformance of a hand transcription of the single_avx512.rs live-lane kernel to Spec.Keccak. For every a : LeanVM.Semantics.KeccakState (Vector UInt64 25), loading five rows, executing the indexed rounds with the Rust RC table, and storing five rows yields LeanVM.Semantics.keccakF1600 a. There are no state, table or simulation hypotheses. This is the AVX-512F branch of keccak256::keccak_f called by the prover's Fiat-Shamir duplex.\n\nThe theorem gives the SCALE recurrence and endpoint, proves that the initial row layout returns at 24 and not earlier, and equates both RC and RHO with the imported tables, with rotation counts below 64. For every r : Fin 24 the ordinary point layout, intermediate by-y layout (row layout at next=0), and x_map are bijections. For each destination q and candidate z the pi_map search succeeds at z iff z = maps r q, using imported keccakPi; the source vector in this closed form depends only on the destination vector and phase. X_MAPS converts intermediate to next-round coordinates. The neighbor shuffles move x by t without changing y for every t : Fin 5, including both chi reads.\n\nFor every state and arbitrary UInt64 constant, step r after packing equals packing at r+1 after imported Keccak.round. Both theta schedules reduce to the same column XOR by an affine permutation of the five samples. The proof reads through the actual Keccak.linear scatter fold, then the chi vector and iota update; a zipIdx fold induction composes the commuting squares. A concrete check: on lanes 0 through 24 in order, round 0 with constant 1 produces 0x18000000001b at vector 0, lane 0.",
+  "novelty": "The older lanes.rs permutation proof treats carried parities and row-by-row code outside this single-state AVX-512 branch. The hash.rs verifier proof treats a scalar implementation and leaves the keccak256 crate permutation abstract in its sponge result. Neither proves the change of coordinates in single_avx512.rs. Here each round has two representations: the one used to reduce columns before rho and the intermediate one used to find chi neighbors after pi. The new step is a closed solution of the phase-dependent source-vector and cyclic lane search certified by a unique-match iff, combined with an affine parity invariant covering both the within-vector and across-vector theta instructions. The resulting round simulation composes to a full state equality with the pinned Spec.Keccak fold, not a comparison to a copied permutation or a sample test. This narrows the Rust-to-Lean gap in formal/LIMITATIONS.md:16 for the prover's Keccak primitive only.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5 under The rest: The Rust verifier and prover are tested against the Lean, not proved equal to it. This result addresses one prover primitive, not the complete programs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/keccak256/src/single_avx512.rs#L1-L276",
+      "relationship": "Implementation transcribed: INV, SLOPE, SCALE, mid_scale and point (10-51), rho, pi_map, x_map and compile-time tables (53-159), rotate_by and round (174-228), masked row I/O and permute (230-276). Its header credits temporalxyz/svm-vec for layout inspiration."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Keccak.lean#L39-L101",
+      "relationship": "Spec.Keccak provides the actual Parameters.keccakRC, keccakRho, keccakPi and Semantics.KeccakState, Keccak.lane, rot, linear, round and keccakF1600 used in the proof."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/keccak256/src/lib.rs#L51-L116",
+      "relationship": "RC and RHO literals and the public keccak_f dispatch to single_avx512::permute on x86_64 with avx512f."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/fiat_shamir_prover/src/lib.rs#L83-L90",
+      "relationship": "Operational caller: duplex permutes the prover state with keccak256::keccak_f before extracting the challenge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/146",
+      "relationship": "leanvm-keccak-lanes-permutation covers lanes.rs at an earlier pin, including its x86 two-buffer path, not the five-vector AVX-512 single-state layout. No proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/rust-verifier-keccak-f-and-keccak-hash-equal-imported-keccak256.json",
+      "relationship": "The earlier hash.rs scalar verifier refinement and parameterized crate sponge do not supply the single_avx512.rs permutation theorem. No proof dependency."
+    }
+  ],
+  "research_direction": "formal/LIMITATIONS.md:16 — Rust prover Keccak-f single-state AVX-512 conformance against pinned Spec.Keccak",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/keccak256/src/single_avx512.rs",
+        "title": "leanVM Keccak-256 single-state AVX-512 kernel and parent crate tables",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the layout, schedule, shuffles and live-lane operations transcribed in Lean. Rust RC and RHO come from lib.rs in the same directory.",
+        "priority_evidence": "Wave-2 leanVM source at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Keccak.lean",
+        "title": "leanVM Keccak specification",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported specification, including the state, round and full permutation equated to the Rust transcription.",
+        "priority_evidence": "Pinned Spec library at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Compared the pinned AVX-512F dispatch, constant generator and unrolled Rust kernel with the Lean scatter-and-fold semantics, and checked related Keccak records and open work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w6-keccak256-single-avx512.json",
+    "reproduce": "pnp check research/submissions/ve-w6-keccak256-single-avx512.json --lean with the verified-ethereum Policy v7 image pinned to leanVM ce9d18fe2679."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted source comparison, derivation of the phase-dependent shuffle formulas, original Lean proof of layout, round and permutation conformance, and verification. Implementation and specification by leanEthereum contributors."
+  },
+  "limitations": "This is a hand transcription of the Rust algebra, not a Rust extraction, compiler proof or x86 instruction semantics proof. Only low lanes 0-4 are modeled: the row masks select these lanes, the low shuffle indices stay in Fin 5, and the remaining operations act lane-wise. Unsigned word operations use UInt64, rotates use Keccak.rot at the indicated counts, and ternary immediates 0x96 and 0xd2 are interpreted as three-way XOR and x XOR ((NOT y) AND z). Masked injection is normalized to the (0,0) cell. Compile-time search is modeled extensionally by its proved unique solution rather than execution of the Rust while loops. The dispatch, memory safety, CPU features, other backends, sponge, challenge extraction, whole prover/verifier and cryptographic security are not proved."
+}
