@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies blind to ALU GOT read: two add g@GOTPCREL copies, gate returns [] (formal)",
+  "claim": "Over leanVM@ce9d18fe2679 (Bridge.Elf.X64.BinaryBridge), scanX64Func drops the GOT reference of an ALU memory operand: for the entry program push %rbp; add g@GOTPCREL(%rip), %rax; ret at 0x1000 with GOT slot 0x2000 it returns sizes [1,7,1] with empty callees, empty GOT slots and empty rodata, while the identical program with mov g@GOTPCREL(%rip), %rax in place of add returns the discovered slot [(g, 0x2000)]. Consequently the top-level duplicate-copy gate x64DuplicateCopies returns [] on a file holding two strict copies of the add entry at 0x1000 and 0x1010, although the same layout with mov is reported as [(f, [0x1000, 0x1010])]. A second copy of an entry point whose only GOT reference is read through an ALU operand is therefore invisible to the gate whose documented purpose is to flag copies verifyX64Elf checks against nothing; only linker-relaxed GOT forms (lea, addr32 call) are documented as uncounted, and a strict ALU GOT read is not one of them.",
+  "novelty": "GitHub code search in MuncleUscles/verified-ethereum on 2026-12-20 returned 0 hits for scanX64Func, x64DuplicateCopies, extractGotAddrRef, 'ALU GOT scan' and 'add GOTPCREL duplicate'; pull-request search for scanX64Func returned the distinct GOT tail-call jmp defect (#3496 closed on proof timeout, #3812 open compact rebuild), the .rodata opcode discovery blind spot (#3883), reference-extraction frontier (#3787) and merged GOT-prefilter/tail-call/caller-edge defects (#3634), none of which covers the ALU-operand GOT component that scanX64Func extracts with extractRmRefs/extractOpRefs and then discards in its add/sub/xor/or/and/cmp and movzx/movsx cases while recording it in the mov case. This is the first witness of that discarded component and its duplicate-gate consequence. The dated search is evidence of track novelty, not a claim that all related literature has been exhausted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream scanX64Func, x64FuncCopies and x64DuplicateCopies definitions and docstrings: the scan returns discovered GOT slots, and only linker-relaxed lea/addr32-call GOT forms are documented as uncounted by the duplicate gate. The artifact imports these definitions directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3496",
+      "relationship": "Closed GOT tail-call jmp witness by the same contributor; distinct root cause (jmp *mem falls into the scan catch-all) from this ALU-operand discard, and it received no merit verdict (proof verifier timeout)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3883",
+      "relationship": "Open .rodata discovery blind spot for cmovcc/test/imul/adc/sbb opcodes absent from the scan match; distinct from the GOT component extracted and discarded for the ALU opcodes already present in the match."
+    }
+  ],
+  "research_direction": "Pinned leanVM x86-64 linked-ELF reference discovery: GOT slots read through ALU operands.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies scanX64Func, extractRmRefs, x64FuncCopies and x64DuplicateCopies in formal/Bridge/Elf/X64/BinaryBridge.lean, with docstrings stating the scan discovers GOT slots and only linker-relaxed GOT forms are uncounted.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly on a 32-byte two-copy witness and a mov contrast layout, showing the ALU GOT slot is extracted but discarded and both copies escape the duplicate gate.",
+        "title": "Pinned leanVM x86-64 BinaryBridge scan and duplicate-copy gate"
+      }
+    ],
+    "discovery_basis": "Prior-art search on 2026-12-20: GitHub code search in MuncleUscles/verified-ethereum for scanX64Func, x64DuplicateCopies, extractGotAddrRef, 'ALU GOT scan' and 'add GOTPCREL duplicate' returned 0 hits each; pull-request search for scanX64Func returned #3496/#3812 (GOT tail-call jmp), #3883 (.rodata opcodes), #3787 (extraction frontier), #3634 (merged prefilter/tail-call/caller-edge) and #3645 (unresolved GOT slot), none covering the discarded ALU GOT component. Upstream leanVM is pinned at ce9d18fe2679781bd3e575182234dc4372b176ea by the current Policy v7 rotation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-alu-got-scan-blind.json",
+    "reproduce": "Run pnp check research/submissions/x64-alu-got-scan-blind.json for the static bundle check and pnp check research/submissions/x64-alu-got-scan-blind.json --lean for isolated Lean verification; locally the proof was checked with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at the pinned leanVM commit and kernel-replayed with leanchecker in about 10 seconds, depending only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect identification, witness construction, Lean proof, novelty search, local verification and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "The witness is a synthetic 32-byte two-copy layout over the pinned File/scan/gate definitions, not a full verifyX64Elf acceptance proof for a linked ELF; it isolates the scan discard and its duplicate-gate consequence with a mov contrast. It does not claim the GOT slot value is wrong, that discoverX64ElfLayout fails on a real binary, or anything about the jmp tail-call and .rodata opcode blind spots covered by other submissions. Whether rustc emits an ALU GOT read in a proved entry program is not established; the defect is that the scan extracts and discards a strict GOT reference its own docstring says it discovers."
+}
