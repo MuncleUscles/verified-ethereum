@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM BitFold over GF(2^192): table construction, 24-byte SIMD maps and two-run folding agree with Spec",
+  "claim": "At leanVM ce9d18fe2679, Contribution.result proves an algebraic refinement of the prover's BitFold over the imported three-limb E. The zero-initialized table is updated at v = 1 through 255, reading v XOR low and adding the weight indexed by the trailing zeros of low. Every byte lookup equals both Spec.Prover.KeccakTables' byteSums entry and the sum of exactly the selected weights. For a 64-bit lane in little-endian order the fold agrees with the imported wordDot on laneTabs.\n\nFor each constructor width n in {8,16,32,64,128}, every 8n-element weight list, every column array and every p : Fin 64, the table sum is the flat sum using byte s/8 and bit s%8, and takes row XOR to addition in E. Each bit of all 24 output bytes in E.toBytes equals both the XOR of the low/high nibble shuffles accumulated across columns and the affine matrix accumulator. The theorem also proves that these 192 output bits determine E uniquely.\n\nFor any two legal widths A and B, equal run lengths up to 64, and matching weights, adding the two zero-padded folds gives the single flat sum on the concatenated row and weights for live rows, and zero otherwise. A+B need not be a legal constructor width. The concrete 16+8 example selects bits 127 and 128 with weights (g,1,0) and (1,0,g), giving (K.ofBits 3,1,g).",
+  "novelty": "The earlier BitFold results concern Wave 1 or register addressing. This proof checks the 255 writes by a prefix invariant rather than assuming the table contents. It connects the resulting lookup to the current imported byteSums and wordDot, then compares complete 24-byte outputs via an injective projection of Spec.Field.E. A single bit-projection argument accounts for both 16-entry shuffles and the two affine operations (matrix creation and application). The two-run theorem compares padding before addition with output zero-fill and reindexes across the head/tail boundary. This covers the 128+64-bit split used by the current ring-switch prover, not just independent single-row calls.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/bit_fold.rs",
+      "relationship": "Defines the weighted set-bit contract, lookup recurrence, two-run interface and SIMD maps. Its tests compare random columns, a 16+8 split at lengths 64 and 5, and 8-byte rows. The theorem quantifies over all legal widths, lengths, weights and data."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/346 (closed, Wave 1)",
+      "relationship": "Earlier F128 portable, nibble and GFNI refinement including register permutations. This proof is independent, over the current imported cubic E, with a direct prover-table bridge and the new two-run contract. It does not redo the register permutations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3112",
+      "relationship": "Describes the earlier GF(2^128) stable prover's table recurrence, linearity and row sum. It excludes the SIMD maps and does not state the new 192-bit pair result."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1329",
+      "relationship": "Proves bijective tile-register addressing, separate from the byte images, weight indexing and accumulated values proved here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum: leanvm-keccak-table-generation-b813e679 and #897",
+      "relationship": "Earlier Keccak ByteMap scatter and lane-table reads. Here the producer is BitFold's lowest-bit DP, and the output comparison includes per-bit affine and nibble maps over all three limbs."
+    }
+  ],
+  "research_direction": "Rust prover conformance, formal/LIMITATIONS.md (The rest, item 5): BitFold for GKR openings and ring switching.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/bit_fold.rs",
+        "title": "Weighted sums of packed bit rows",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Hand translation of the table updates, logical row/column indexing, nibble tables, reversed gather, zero-immediate GFNI parity and pair sum.",
+        "priority_evidence": "Lines 1–132, 176–249, 265–295, 471–521, 556–586, 633–663, 777–845 and 862–903 at the policy pin."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Field.lean",
+        "title": "The fields",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Uses E, its addition, limbs and byte serialization directly; Common.FieldLaws supplies the field laws for finite sums.",
+        "priority_evidence": "K.add, E.ofLimbs, E.add and E.toBytes at ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/KeccakTables.lean#L24-L37",
+        "title": "Tables for the Keccak prover",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Independent baseline: byteSums folds over eight individual bit tests, and wordDot reads eight lane tables.",
+        "priority_evidence": "Imported definitions at the pinned revision, not local replicas."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ring_switch.rs#L229-L320",
+        "title": "RingWeight::fold and RingFold::fold_products",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Splits a product into head and tail bytes at bit 128. Motivates the concrete boundary case, not a claim about weight derivation.",
+        "priority_evidence": "BitFold construction at line 256 and pair call at line 320."
+      }
+    ],
+    "discovery_basis": "Compared the pinned Rust contract and tests with the imported Lean tables, the ring-switch caller and related public BitFold proofs. This is a positive conformance result."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w5-bit-fold-gf192.json",
+    "reproduce": "Run pnp check research/submissions/ve-w5-bit-fold-gf192.json --lean with the ce9d18fe2679 Policy v7 image. The exported theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean translation and proofs of the table invariant, imported prover equalities, linearity, wire characterization, backend agreement and two-run law. No credited proof bundle is imported."
+  },
+  "limitations": "This is a hand transcription of algebraic behavior, not extraction from Rust or proof of compiled instructions. F192 addition is interpreted by the pinned E addition. The table is a function with point updates; the three padding slots are never read. On positive bytes, isolate_lowest_one is two raised to the first set-bit index. Rows and columns are functions read only on their width prefix. Equal-length lists represent the two runs. The SIMD comparison uses logical byte positions, low/high nibble indices and affine parity on the reverse-gathered weight bytes. It does not verify physical register routing, transposes, memory accesses, CPU feature dispatch, overflow, panics, or caller-side generation of weights. This addresses one component of the Rust/Lean prover gap, not whole-prover equivalence, completeness or security."
+}
