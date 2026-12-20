@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM NTT encode_rows conformance: payload blobs encode to codewords, per limb, over pinned Spec and Rust (formal)",
+  "claim": "Conformance of the leanVM NTT encode_rows step, per limb, over the pinned Spec and the pinned Rust. PR #722 (credited 225 points, 2026-12-12) states its limitation verbatim: 'the NTT encode_rows step from payload blobs to codewords is outside this record, so this is the Merkle builder (trees, padding, count, paths), not the full build pipeline from raw blobs.' This record closes that gap. For a payload p : Fin (2^13) -> E with zero c2 limb and novel-basis coefficients c (length 2^13) with novelEval c (subspaceAt 13 (K.ofBits a)) = p a for every payload node a, the Spec ntt encoder (nttTwiddles 14 13, kappa 13, rate 1) applied to each K-limb of c equals the Lagrange interpolant of that limb of p evaluated on the doubled domain Fin (2^14). The statement is per limb because the pinned Rust encode_rows acts on the two K-limbs of each E symbol apart: it copies the blob into the codeword first half, applies the inverse additive NTT on 2*BLOB_SYMBOLS words, then the forward encode on the doubled domain (crates/lean_da/src/encode.rs at b813e679). The scalar layer loop used here is the reference the pinned Rust test proves equal to the optimized encode (crates/stable_prover/pcs/src/ntt.rs at b813e679, test encodes_match_the_scalar_transform), and the Spec ntt is that loop with layer 0 folded into message repetition. The proof reuses the stage-2 encoder identity of PR #3953 (our own record, not a dependency) and identifies each limb polynomial with the Lagrange interpolant by degree and node values.",
+  "novelty": "PR #722 credited the BlobMatrix builder (Merkle trees, padding, count, paths) and explicitly left the NTT encode_rows step from payload blobs to codewords outside its record. No later record covers it: a search for encode_rows over the track's open and merged PRs returns no hit. This record proves the encode step itself as a Rust-to-Lean conformance identity: the pinned Spec ntt encoder, applied per K-limb to the novel-basis coefficients of a payload, equals the Lagrange interpolant of that payload limb evaluated on the doubled domain. The per-limb form is forced by the pinned Rust, which transforms the two K-limbs of each E symbol as separate lanes, and by the v7 policy, which forbids self-definitions and non-baseline names in the statement, so the interpolant is stated with Mathlib Lagrange.interpolate over K and the encoder with the pinned Spec ntt. The proof identifies each limb polynomial with the interpolant by degree below 2^13 and agreement on the 2^13 payload nodes, using the stage-2 encoder identity for the NTT evaluation. This is the first record of the encode_rows step; the distance law over the same encoder is a separate job (PR 2, blocked until PR #3953 is credited).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/722",
+      "relationship": "Credited 225 points 2026-12-12. Its stated limitation is the gap this record closes, verbatim: 'the NTT encode_rows step from payload blobs to codewords is outside this record, so this is the Merkle builder (trees, padding, count, paths), not the full build pipeline from raw blobs.' This record proves the encode step; it does not restate the Merkle builder."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/96",
+      "relationship": "Merged 2026-12-06: leanVM Rust LeanDA verify_cell is complete for the specified commitment and binds cell and blob count. It covers the verifier side of the LeanDA commitment (cell opening completeness), not the NTT encode_rows step from payload blobs to codewords, which is the gap this record closes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/encode.rs",
+      "relationship": "The pinned Rust encode_rows at b813e679: copies each blob into the codeword first half, applies the inverse additive NTT on 2*BLOB_SYMBOLS words, then the forward encode on the doubled domain. The statement's per-limb form follows its two-lane action on the K-limbs of each E symbol."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/ntt.rs",
+      "relationship": "The pinned scalar layer loop at b813e679 (forward/inverse butterflies, normalized subspace-polynomial twiddles) and the test encodes_match_the_scalar_transform proving the optimized encode equals that loop. The Spec ntt used here is this loop with layer 0 folded into message repetition."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanDa.lean",
+      "relationship": "The pinned Lean encodeRow/interpolate definitions at b813e679 (systematic encoding, payload as the codeword first half) whose content is restated here per limb over K with Mathlib Lagrange.interpolate, because the v7 verifier has no Statement library and the statement must be baseline-only."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3953",
+      "relationship": "Our own record (the #3642 fix, queued-for-worker): the stage-2 encoder identity (ntt evaluates the novel basis at every domain point) and the inlined field bridge reused here as source. It is not a dependency of this record; the distance-law follow-up (PR 2) is blocked until #3953 is credited."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1161",
+      "relationship": "Statement-era port source for the encoder identity machinery (hatAt, subspaceAt, novelBasis), re-proved here over the pinned Spec declarations. It does not state the encode_rows conformance proved here."
+    }
+  ],
+  "research_direction": "leanVM NTT encode_rows conformance: Rust encode_rows equals Lean interpolate evaluation per limb",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/lean_da/src/encode.rs",
+        "title": "leanVM Rust encode_rows, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The encode_rows step whose conformance is proved: blob copy into the codeword first half, inverse additive NTT, forward encode on the doubled domain.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-20."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/ntt.rs",
+        "title": "leanVM stable_pcs scalar NTT, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The scalar layer loop and its test proving the optimized encode equals that loop, the reference for the Spec ntt used in the statement.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-20."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Prover/Ntt.lean",
+        "title": "leanVM Spec prover, additive NTT, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The ntt encoder, stage butterfly and hatAt twiddle table whose per-limb evaluation is proved, read at the pinned commit.",
+        "priority_evidence": "Pinned commit 1dc25498 predates this submission; read on 2026-12-19."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Whir.lean",
+        "title": "leanVM Spec verifier, WHIR opening, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "novelEval/subspaceAt, the verifier-side evaluation identified with the encoder output, read at the pinned commit.",
+        "priority_evidence": "Pinned commit 1dc25498 predates this submission; read on 2026-12-19."
+      }
+    ],
+    "discovery_basis": "Closing the limitation stated in credited PR #722: the NTT encode_rows step from payload blobs to codewords was outside that record. The per-limb statement follows the pinned Rust two-lane action and the v7 baseline-only statement rule."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-ntt-encode-rows-conformance.json",
+    "reproduce": "pnp check research/submissions/leanvm-ntt-encode-rows-conformance.json --lean with the track-pinned tools (Policy v7). No dependencies. Imports: Spec.Field, CompPoly.Fields.Binary.BF64, Mathlib.Tactic, Mathlib.LinearAlgebra.Lagrange, Spec.Prover.Ntt, Spec.Verifier.Whir. Selected theorem EncodeRows.encode_rows_conform; Qpoly_eval/Qpoly_degree_lt (limb polynomial), novelEval_c0/novelEval_c1 (limb sums), Qpoly_eq_of_eval_eq (Lagrange identification), result_13_1 (stage-2 encoder identity at kappa 13, rate 1), plus the inlined private field bridge (K.toBF, Field K, CharP K 2, Algebra K E). Local Lean 4.36.0 compile of the assembled artifact: exit 0, axioms propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "contributions": "Chose the target from credited PR #722's stated limitation, verified the pinned Rust encode_rows and scalar NTT sources at b813e679, designed the per-limb baseline-only statement (Mathlib Lagrange.interpolate over K, pinned Spec ntt), proved the limb identification by degree and node values on top of the stage-2 encoder identity, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "In-envelope only: payload domain 2^13, codeword domain 2^14, payload c2 limb zero, coefficients length exactly 2^13, and the novelEval hypothesis on every payload node; positions b >= 2^14 are not in the statement. The identity is per K-limb (c0, c1); the E-level encode is the two lanes together, and no Field E is built. The scalar-loop transcription (rFwd/rInv) is not separately formalized; the conformance is proved through the Spec ntt and the Lagrange identification. No WHIR soundness consequence is claimed beyond the encode identity itself. The distance law over the same encoder is a separate job (PR 2, blocked until PR #3953 is credited)."
+}
