@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 loader-write exact frontier: bindsNow iff, lazy GOT words bound, runsWithoutLoader vacuous branch",
+  "claim": "Over the pinned Elf64 parser surface (leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Bridge/Elf/Binary/Elf64.lean), the loader-write classification that resolveGotSlot relies on is exact. File.bindsNow holds iff the PT_DYNAMIC entries contain DT_BIND_NOW, DT_FLAGS with DF_BIND_NOW, or DT_FLAGS_1 with DF_1_NOW. Immediate binding leaves no lazy words; every lazyBindWords entry comes from a DT_PLTGOT entry (GOT[1] or GOT[2], value+8 or value+16) or a DT_TLSDESC_GOT entry (the word itself), and there are at most two lazy words per dynamic entry, so the set of words glibc's loader writes with no relocation record is exactly bounded by the dynamic table. Without dynamic entries bindsNow is false and there are no lazy words. File.runsWithoutLoader holds iff no PT_INTERP header is present and the file is ET_EXEC, its entry is executable, or its dynamic entries carry DT_FLAGS_1/DF_1_PIE -- the last disjunct being vacuous when there are no dynamic entries at all, so a non-PIE ET_DYN with no PT_DYNAMIC and no PT_INTERP is still classified as running without a loader, the branch resolveGotSlot uses to demand a non-writable GOT segment instead of PT_GNU_RELRO coverage.",
+  "novelty": "First exact classification of the pinned Elf64 bindsNow/lazyBindWords/runsWithoutLoader triple as one loader-write frontier: the bindsNow iff over dynamic entries, lazy-word membership with the sharp two-per-entry length bound, the empty dynamic table case, and the runsWithoutLoader iff including its vacuous no-PT_DYNAMIC branch. Prior Elf64 work proves defect witnesses around duplicate DT_FLAGS, TLSDESC and PT_INTERP handling, and GOT slot resolution; none states this classification or the lazy-word bound. The statement uses only baseline pinned Elf64 symbols, with no self definitions and no match or if-let, per Wave 2 noSelfDefsInStatement/baselineOnlyStatement.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3283 (closed, credited artifact elf64-bindsnow-duplicate-dt-flags-got1): Elf64 bindsNow duplicate DT_FLAGS",
+      "relationship": "A defect witness: duplicate DT_FLAGS entries make bindsNow accept while glibc's last-wins reading binds lazily and writes GOT[1]. Here the object is the exact classification itself -- bindsNow iff over the entry list, lazy-word membership and the two-per-entry bound, and runsWithoutLoader -- which that witness does not state."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3826 (open): leanVM ELF TLSDESC bug, DT_TLSDESC_PLT ignored",
+      "relationship": "An open defect claim about the TLSDESC descriptor stub pointing at unverified code. This candidate makes no defect claim about TLSDESC handling; it classifies which words lazyBindWords returns, including the DT_TLSDESC_GOT word, with a length bound."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3907 (open): ELF64 RELATIVE relocation gate exact frontier, validateRelativeRela",
+      "relationship": "The relocation-entry gate inside resolveGotSlot. This candidate classifies the loader-write inputs resolveGotSlot consults before that gate (bindsNow, lazyBindWords, runsWithoutLoader), not relocation validation."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3670 (merged, credited): leanvm-of-little-endian-exact-frontier",
+      "relationship": "The previous verified-ethereum submission from this pipeline, aggregate decoder arithmetic in Spec.Aggregate. This candidate is a different module and family: Bridge Elf64 loader-write classification."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 loader-write surface resolveGotSlot relies on, spotlight priority 1/2",
+  "provenance": {
+    "discovery_basis": "Derived from the pinned Bridge/Elf/Binary/Elf64.lean source at leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 (bindsNow, lazyBindWords, runsWithoutLoader, dynEntries and their docstrings) and the 2026-12-17 ethpq changelog verified-ethereum spotlight; duplicate sweep of merged research slugs and artifacts, open/closed PR titles for bindsNow/lazyBindWords/runsWithoutLoader recorded in report-v5.md; no external proof text reused.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned commit URL in reference; duplicate sweep 2026-12-20 found no same-family exact-frontier submission.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Pinned leanVM Bridge source defining bindsNow, lazyBindWords, runsWithoutLoader and dynEntries used in the statement; read at the pinned commit, no proof text reused.",
+        "title": "Elf64.lean pinned Bridge ELF64 parser and loader-write classification"
+      },
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned commit URL in reference; spotlight priority 2 closure surface.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md",
+        "relationship": "Pinned limitations file scoping the machine-code proofs whose ELF host surface Elf64.lean provides.",
+        "title": "LIMITATIONS.md pinned leanVM formal limitations"
+      },
+      {
+        "authors": [
+          "ethpq contributors"
+        ],
+        "priority_evidence": "Changelog anchor URL in reference.",
+        "reference": "https://ethpq.org/changelog/#2026-12-17-verified-ethereum-leanvm-bug-hunt-spotlight",
+        "relationship": "Changelog spotlight directing verified-ethereum work at the pinned leanVM Spec/Security/Bridge surface.",
+        "title": "2026-12-17 verified-ethereum leanVM bug-hunt spotlight changelog"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-loader-write-frontier.json",
+    "reproduce": "Bundle imports [Bridge.Elf.Binary.Elf64]; source carries no import lines. With leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, compile Bridge/Elf/Binary/Elf64.lean (no imports of its own) and prepend the bundle import to the source, then run Lean 4.36.0 lean --trust=0 -DwarningAsError=true; expected exit 0 and axioms exactly propext, Classical.choice, Quot.sound. Performed 2026-12-20 against the pinned Elf64 module compiled standalone: exit 0, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xf629cb7926Bd50B4cfbb4CAF24171B39B65f45E9",
+    "contributions": "Statement design, formalization and proof are original to this submission; cited prior work is distinguished in prior_art."
+  },
+  "limitations": "Classification of the pinned Elf64 definitions only: no claim that any branch is a defect, and no statement about glibc or musl loader behaviour beyond what the pinned docstrings record, about parse accepting a file with the stated dynamic entries, or about resolveGotSlot's verdict on any concrete slot. The vacuous no-dynamic-entries branch of runsWithoutLoader is stated as the definition computes it, for an arbitrary File value."
+}
