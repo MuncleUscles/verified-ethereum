@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM WHIR prover: eight-lane folds, deferred round messages and fused L1 stages agree with Spec.Prover",
+  "claim": "Contribution.result compares a hand transcription of leanVM ce9d18fe2679 crates/prover/pcs/src/whir.rs:261-520 with the imported array prover over E = GF(2^192). For every table and challenge, deinterleave selects the even and odd entries in order, and both fold_adjacent and the 2048-output task schedule of fold_lsb give foldPairsA. This includes every even length, with full 16-input blocks and a scalar remainder.\n\nFor any two equal-length tables, reducing adjacent_dots and reducing the round_msg_lsb task accumulators give the same two coefficients, exactly wire none of prodRound. The model accumulates the constant and quadratic products as triples of unreduced 128-bit coefficients, including the scalar tail. On even lengths the entire prodRound is [u0, dotA x y + u2, u2], and evaluating it at r yields the dotA of the two folded tables. For arbitrary messages and claims t, RoundQuad's Horner expression equals polyEval and the coefficient triple (u0,t+u2,u2) is uniquely characterized by q(0)=u0, a=u2 and q(0)+q(1)=t.\n\nThe fused 2048/256 schedule computes prodFold and the next prodRound wire message from stage-local outputs, with direct or streaming writes. The two-round send/sample program using this fused update and a final plain fold equals foldRoundsA 2 as a Script, for all challenge responses. The eight-at-a-time add_scaled plus remainder equals both the pointwise update and singleton glueTablesA. For 17 ones followed by zero, pairing the table with itself gives (1,1); at u=(0,1,0) the ninth folded entry is 1+u, not zero.",
+  "novelty": "The imported prover specifies global coefficient sums and table folds. It does not specify Rust's 16-to-8 lane permutation, deferred base reduction or the read-after-fold schedule. The proof covers both individual indices and whole adjacent pairs with the same partition argument, composes it at the task and stage widths, and replaces the reads in each stage by reads of the corresponding folded slice. It proves XOR linearity of the pinned K.reduce and moves reduction past the nested sums; it does not assume message agreement or a scalar reference oracle. A separate argument derives all three prodRound coefficients from the imported sumCoeffs loop, identifying the omitted linear coefficient with the dot-product claim plus u2. Together these results give the actual two-round Script equation. This connects the current prover kernels to Spec rather than just testing the Rust scalar references (whir.rs:984-1032), proving a verifier equation (#3978), or verifying the field primitives alone (#3991).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L16",
+      "relationship": "formal/LIMITATIONS.md:16, bullet 5: The Rust verifier and prover are tested against the Lean, not proved equal to it. This result addresses the prover algebra in that gap, not soundness."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/whir.rs#L261-L520",
+      "relationship": "RoundQuad, fold_adjacent, deinterleave, adjacent_dots, round_msg_lsb, fold_and_msg_lsb, accumulate_msg_chunks, fold_lsb and add_scaled. See also glue, tail_sumcheck and fold_rounds at lines 566-628."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/f192x8.rs#L212-L287",
+      "relationship": "The single-sum Acc8 path and the two packed kernel formulas. See also even_odd at lines 53-65, gf2_64x3.rs:411-471 for F192Unreduced, multilinear.rs:16-18 for interp, and formal/Spec/Field.lean for the imported K.clmul, K.reduce and E operations."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Mle.lean#L25-L73",
+      "relationship": "Imported foldPairsA, prodRound and prodFold, including the coefficient loop and array indexing. The proof also uses wire and sumcheckBy in Spec/Prover/Script.lean and polyEval in Spec/Verifier/Multilinear.lean."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Whir.lean#L83-L171",
+      "relationship": "Imported glueTablesA, dotA and foldRoundsA. The separate upstream Proofs/lean_vm/LeanVM/Prover/WhirTables.lean:76 prodRound_eq compares array coefficients with list sums, not the Rust scheduling or accumulator model."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3978",
+      "relationship": "#3978 compares the checked verifier (crates/verifier/src/whir.rs) with verifyWhir. This proof instead constructs prover messages from paired tables and compares the resulting prover Script. Not a proof dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3991",
+      "relationship": "#3991 concerns gf2_64x3 and f192x8 field arithmetic and packed sums. Here the primitive boundary is K.clmul/K.reduce; linearity is proved locally for the three wide coefficients to relate chunked WHIR messages to prodRound. No backend equivalence or inversion claim, and no reuse of that proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/976",
+      "relationship": "The retired b813e679 stable prover Dense refinement concerns stride-changing novel-basis rounds over F128. This is the ce9d18fe plain adjacent-pair prover over F192, including its fused next message."
+    }
+  ],
+  "research_direction": "formal/LIMITATIONS.md:16 — WHIR prover sumcheck and SIMD fold conformance to Spec.Prover",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/whir.rs",
+        "title": "WHIR prover round and glue kernels",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the inline kernel schedules and formulas. The comparison uses the unchanged Spec.Prover.Mle and Spec.Prover.Whir definitions with Common.FieldLaws.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Compared the pinned Rust loops and their scalar tests to the prover arrays, the upstream array-to-list proof and the cited WHIR and field contributions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w7b-whir-prover-simd-fold.json",
+    "reproduce": "Run pnp check research/submissions/ve-w7b-whir-prover-simd-fold.json --lean with the leanVM ce9d18fe2679 Policy v7 image. The theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean transcription, partition and wide-sum arguments, fold and coefficient proofs, Script comparison and concrete example. Rust and the imported specifications and field laws are by leanEthereum contributors."
+  },
+  "limitations": "Value-level algebraic model, not Rust extraction or a claim about compiled code, machine indexing, memory safety, concurrency, performance, cache effects or SIMD intrinsics. The model uses natural indices and the single-sum meaning of Acc8, with logical lane order and wide schoolbook products folded by y^3=y+1. The backend implementation of those operations is not reverified. Parallel reductions are represented in task order, flattening stage groups under XOR. Streaming stores are value copies; a zero-length final window is neutral. The total array model discards incomplete pairs. Rust round entry points require matching power-of-two lengths at least two; two live rounds need at least four entries. The 18-entry example exercises the chunk and tail algebra, not a supported round invocation. The Script comparison covers two rounds, not the whole opening, serialization, challenge generation, or completeness and soundness of leanVM."
+}
