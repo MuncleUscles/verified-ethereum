@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM: all five 64-byte bit transposes produce the Keccak slice masks; both REV4 networks transpose each lane",
+  "claim": "Contribution.result proves the data transformation in leanVM@ce9d18fe2679 crates/prover/primitives/src/bits.rs by algebraic transcription. For arbitrary bytes, each of the portable, AVX-512 VBMI+GFNI, AVX2+GFNI, AVX2 masked-swap and AArch64 NEON paths places input[8*x+b] bit t at output[8*b+t] bit x. The 64-bit 8x8 masked transpose is an involution. The whole 64-byte map T also gathers columns: it cycles three coordinates, so T cubed is the identity on the block, not T squared. Restoring row layout by byte transposition after each call gives an involution. For each path a block with just byte 0 equal to 2 gives byte 1 equal to 1 after one call and byte 8 equal to 1 after two, unequal to its original value. For both 256- and 512-bit register widths the REV4 and four unpack rounds send register p, byte k of each 128-bit lane to register k, byte p of that lane, and square to the identity.\n\nFor every K column, height h, E point, slot o and slice z below 64, take the little-endian words at steps 8*g through 8*g+7 of the slot. Byte z produced by any backend equals the imported LeanVM.Prover.KeccakGkr.packBits of their z-th bits as an exact natural number. Reading bit x mod 8 of byte z in group x/8 to select eqTable weights in step order yields exactly the entry at (o,z) of the imported sliceTable, with both array lookups successful. Thus the transpose used in slot_slices supplies the bits of the Lean opening, without assuming correctness of any gather, transpose or parity calculation.",
+  "novelty": "The Rust tests compare random blocks and edges to a reference. Existing Keccak table and opening proofs describe bit selection or assume a different packing granularity. Here the implementation routes themselves are proved, then used as the selectors of the imported sliceTable fold. The proof factors each XOR swap into disjoint wire moves, derives the GFNI one-hot parity rule, and traces the AVX2 unpack, 0xd8 permutation and both shuffles, VBMI reversal and four NEON index vectors. The same element-interleave formula handles all four REV4 stages at both widths. Only bounded control indices are enumerated; the byte data, committed column and point are arbitrary. The block round trip distinguishes the extra gather from a word transpose. This addresses the bit-layout part of formal/LIMITATIONS.md:16, not a defect claim.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/LIMITATIONS.md:16 (The rest, bullet 5)",
+      "relationship": "The Rust verifier and prover are tested against the Lean, not proved equal to it. This result covers the prover's transpose and its bit-selection interface to the opening, not the entire prover."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 crates/prover/primitives/src/bits.rs:1-392",
+      "relationship": "Source of the bit law, transpose_8x8_bits, bit_transpose_64bytes and its arms including bit_transpose_64bytes_m512 and gather_columns_avx2, REV4, transpose_bytes16x16_per_lane256/512 and reference tests. The file credits succinctlabs/flock (MIT OR Apache-2.0) and cites Hacker's Delight §7-3."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 crates/prover/keccak_gkr/src/open.rs:346-397 (slot_slices and le_bytes); crates/prover/primitives/src/bit_fold.rs:79-82",
+      "relationship": "The caller groups eight consecutive steps into a column of 64 bytes. The proof identifies exactly the masks presented to fold_columns, not its internal arithmetic."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 formal/Spec/Prover/KeccakTables.lean:21-23,40-42; formal/Spec/Prover/Keccak.lean:53-56; formal/Spec/Prover/Mle.lean:21-22",
+      "relationship": "Imported packBits, addBits, sliceTable and eqTable supply the actual packed number and the step-weighted array semantics. The theorem reads the table by optional indexing rather than using a fallback for missing entries."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 formal/Proofs/lean_vm/LeanVM/Prover/Keccak/Reduction.lean:155,234,1178; verified-ethereum research/submissions/ve-keccak-tables-addbits-exact.json",
+      "relationship": "Related mathematical packing, bit scatter and slice readout lemmas. This proof derives the readout it needs directly by induction and connects it to five concrete Rust routes. No proof dependency on these results."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research/submissions/leanvm-bitsliced-keccak-witness-conformance.json and rust-keccak-gkr-openings-equal-imported-keccakprove.json",
+      "relationship": "Earlier witness and opening comparisons at different granularities and pins do not verify the present five-arm 64-byte primitive and the REV4 networks. Neither proof is imported."
+    }
+  ],
+  "research_direction": "Rust prover conformance at the Keccak slot_slices byte layout and SIMD lane transposes (formal/LIMITATIONS.md:16)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/bits.rs",
+        "title": "Bit transposes in leanVM prover primitives",
+        "authors": [
+          "leanEthereum contributors",
+          "succinctlabs/flock contributors (credited in bits.rs)"
+        ],
+        "relationship": "The masks, immediates, permutation tables, register pairing and intrinsic operations were transcribed as local Lean functions. The control vectors are encoded as little-endian hex words.",
+        "priority_evidence": "Pinned Rust source and its reference tests precede this formalization."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/keccak_gkr/src/open.rs#L346-L397",
+        "title": "Keccak GKR committed-slot bit slices",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines the little-endian eight-step grouping and byte-z consumer layout formalized here.",
+        "priority_evidence": "The pinned caller at line 372 uses the primitive on each eight-word group."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Keccak.lean#L51-L56",
+        "title": "Keccak prover sliceTable and imported table operations",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Supplies the Lean array fold whose observable entries are reconstructed using the actual backend masks.",
+        "priority_evidence": "The theorem uses the unmodified Spec.Prover.Keccak import at the policy pin."
+      }
+    ],
+    "discovery_basis": "Compared the Rust primitive, its test oracle and the slot_slices consumer to the pinned Keccak prover definitions. The original contribution is the algebraic correspondence proof, not the algorithms."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w7-bit-transpose-64bytes.json",
+    "reproduce": "Using the verified-ethereum Policy v7 configuration at leanVM ce9d18fe2679 and verifier fb01d2c8, run pnp check research/submissions/ve-w7-bit-transpose-64bytes.json --lean. The exported theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean transcription of the control routes, proofs for arbitrary data, round-trip and witness analysis, Keccak table correspondence and submission record. Algorithm and specification sources are credited above."
+  },
+  "limitations": "Hand transcription of register and byte algebra, not extraction from Rust, machine-code verification, feature dispatch, memory safety or compiler correctness. Arrays of bytes are functions observed at the stated offsets; SIMD loads, stores and independent lanes use little-endian indexing. Only the fixed in-range shuffle controls are modeled. The slice result proves the mask interface and the full scalar selector fold in Lean order; it does not verify BitFold, high/low weight factorization, parallel reduction, or all of slot_slices. For actual complete eight-word groups the Rust step height is at least nine; the equality with the Lean fold itself needs no height or point-length hypothesis. No end-to-end prover completeness or soundness claim."
+}
