@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Schemes.HashSignatures"
+  ],
+  "source": "\n/- Exact framing frontier for pinned leanVM HashSig `frame`\n(FIPS 205 pure framing): `frame ctx = [0, ctx.length.toUInt8] ++ ctx`\nis injective on all contexts, and its image is exactly the byte\nstrings of length at least two whose first byte is `0` and whose\nsecond byte is the tail length modulo 256. -/\n\nnamespace HashSigFrameFrontier\n\nopen HashSig\n\ntheorem result :\n    (∀ a b : Bytes, frame a = frame b ↔ a = b) ∧\n    ∀ y : Bytes, (∃ ctx : Bytes, frame ctx = y) ↔\n      2 ≤ y.length ∧ y.getD 0 1 = 0 ∧\n        y.getD 1 0 = (y.length - 2).toUInt8 := by\n  constructor\n  · intro a b\n    constructor\n    · intro h\n      have h2 : (0 :: a.length.toUInt8 :: a) =\n          0 :: b.length.toUInt8 :: b := h\n      exact (List.cons.inj (List.cons.inj h2).2).2\n    · intro h\n      rw [h]\n  · intro y\n    constructor\n    · rintro ⟨ctx, rfl⟩\n      refine ⟨by simp [frame], by simp [frame], ?_⟩\n      simp [frame]\n    · rintro ⟨hlen, h0, h1⟩\n      refine ⟨y.drop 2, ?_⟩\n      match y, hlen, h0, h1 with\n      | [], hlen, _, _ => simp at hlen\n      | [_], hlen, _, _ => simp at hlen\n      | x :: z :: rest, _, h0, h1 =>\n        have hx : x = 0 := by simpa using h0\n        have hz : z = rest.length.toUInt8 := by\n          have h2 : z = (rest.length + 2 - 2).toUInt8 := by\n            simpa using h1\n          simpa using h2\n        simp [frame, hx, hz]\n\nend HashSigFrameFrontier\n\n",
+  "theorem": "HashSigFrameFrontier.result",
+  "dependencies": []
+}
