@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest panic classifier mismatch: shortName assigns SliceIndexFail to the short suffix isPanic does not trap (formal)",
+  "claim": "The pinned RustcIngest ingestion classifiers disagree on slice-index panic symbols. Ingest.isPanic (Bridge/RustcIngest/Core.lean at leanVM@ce9d18fe) is true exactly for the three long panic suffixes 9panicking9panic_fmt, 5slice5index16slice_index_fail and 6option13unwrap_failed, while Ingest.shortName assigns the trap name SliceIndexFail exactly to symbols ending in the shorter suffix 5index16slice_index_fail. So a symbol carrying the short suffix without the preceding 5slice is named SliceIndexFail yet is not classified as a panic: the exact mismatch frontier is shortName s = some SliceIndexFail and isPanic s = false iff s ends with 5index16slice_index_fail but with neither the long slice suffix nor the other two panic suffixes, and on the SliceIndexFail name isPanic holds iff the long suffix is present. Every true panic does receive one of the three trap names PanicFmt, SliceIndexFail or UnwrapFailed, so the disagreement is one-directional. Sharp witnesses: 5index16slice_index_fail and x5index16slice_index_fail are distinct symbols that both receive SliceIndexFail with isPanic false, while 5slice5index16slice_index_fail receives the same name with isPanic true. In ingestScheme isPanic decides trap versus parsed core function and short-name distinctness is checked only inside the core, so such a short-suffix symbol would be parsed as a core function named SliceIndexFail rather than trapped, colliding in name with the genuine trap.",
+  "novelty": "Scouted 2026-12-22 against research@1793b24 (911 submission slugs, no panic/shortname slug) and 608 open PR titles (no isPanic/shortName/SliceIndexFail; rechecked immediately before submission, slug still free, no open PR on these definitions). GitHub code search in verified-ethereum returns 0 hits for isPanic, shortName and panicSuffixes. The pinned module defines panicSuffixes/isPanic/shortName with no theorem relating the two classifiers; the suffix-length disagreement (long 5slice5index... for trapping versus short 5index... for naming) is nowhere stated upstream. Neighbouring RustcIngest naming PRs (#4067 fnLabelName, #4068 labelIdent, #4069 importName) concern other name functions and do not touch the panic classifiers or this mismatch frontier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean",
+      "relationship": "Pinned upstream definitions Ingest.panicSuffixes/isPanic/shortName (imported via Bridge.RustcIngest.Core). isPanic uses the long slice suffix, shortName the short one; no relating theorem is stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4067",
+      "relationship": "RustcIngest fnLabelName naming; different function, does not cover isPanic/shortName or the panic mismatch."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest conformance: exact isPanic vs shortName agreement frontier and mismatch defect witness.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean",
+        "title": "leanVM Bridge: RustcIngest/Core.lean (panicSuffixes/isPanic/shortName)",
+        "relationship": "Imported directly (Bridge.RustcIngest.Core): the root theorem is stated over the upstream Ingest.isPanic and Ingest.shortName themselves at pinned commit ce9d18fe (Wave 2 Bridge library).",
+        "priority_evidence": "The two classifiers use different slice-index suffixes (long for isPanic, short for shortName) with no upstream theorem; the mismatch class is exactly characterised here with concrete witnesses.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scouted 2026-12-22 (Round 97) after PR #3896 was jury-rejected on merit: wire-partition backup was dropped (semantic duplicate open PR #4322, wrong at pin ce9), defect hunts in Aggregate/LeanDA/Transcript/Verifier/Schemes and Bridge decoders/Elf64/LIMITATIONS found only covered or documented-boundary items. The isPanic/shortName suffix disagreement is a distinct defect with a concrete witness in a policy-listed bug-hunting area (RustcIngest)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-panic-shortname-mismatch.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-panic-shortname-mismatch.json --lean. Locally verified 2026-12-22 with Lean 4.36.0 against the pinned Bridge.RustcIngest.Core (leanVM@ce9d18fe, definitions identical to the Wave 2 checkout; Kraken.Layout olean built at the Bridge manifest rev): exact bundle (import Bridge.RustcIngest.Core + artifact source, theorem Contribution.result) exits 0 with 0 bytes on stdout and stderr. Core tactics only, no Mathlib import, no sorry/native_decide. #print axioms Contribution.result = [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5969a59a46B49ED282080784a2610c848BD03277",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Scout, target selection, proof and record drafted by Muse Spark (Meta AI) under user direction; verified locally against the pinned leanVM Bridge library before submission."
+  },
+  "limitations": "Classifier layer only: this characterises the exact disagreement between isPanic and shortName and its witnesses. It does not prove ingestScheme end-to-end behaviour on a full assembly, that any currently pinned rustc symbol actually carries only the short suffix (pinned symbols contain 5slice, so the mismatch is latent), or trap soundness of the guest runtime. RustcIngest is trusted ingestion meta-code, not the deployed verifier."
+}
