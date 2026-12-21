@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Kraken X64 POP [rsp] semantics writes to [rsp+8]: destination effective address evaluated after the stack-pointer increment",
+  "claim": "At Kraken@6930e39c, Operation.interp for .pop loads the word at RSP, increments RSP by the operand width, and only then calls MachineData.set on the destination. For a memory destination whose effective address mentions RSP, the address is therefore computed from the incremented RSP. Contribution.result fixes RSP = 0x8000 with the mapped stack word 0x1122334455667788 at 0x8000 and a mapped word at 0x8008, for arbitrary Labels, span, state, continuation and jump target at 64-bit address size: pop qword ptr [rsp] requires read access to [0x8000, 0x8008) and then write access to [0x8008, 0x8010), finishing with RSP = 0x8008 and the popped word stored at 0x8008. On x86-64, POP m64 computes the destination effective address before incrementing RSP (the SDM operation is DEST <- Pop(), with the memory address formed from the pre-instruction RSP; only the increment itself is ordered after the load), so the popped word belongs at 0x8000, the slot it was loaded from, not one slot above it. A proved Kraken program using pop [rsp] (or any [rsp+disp] destination) thus has semantics that write one slot higher than the hardware instruction it models.",
+  "novelty": "The new step is the memory-destination effective-address ordering in Kraken X64 POP semantics: the destination address is evaluated after RSP has been incremented, so pop [rsp] stores the popped word at [rsp+8] instead of [rsp]. This is distinct from the merged #3886 PUSH/POP RSP register self-reference frontier (push rsp stores the original RSP; pop rsp ends with the loaded word), which covers only register destinations and classifies correct behaviour, and from the closed #3754 DecodeX64 8F /0 pop r/m rejection, which is about the bridge decoder refusing the encoding, not about Kraken semantics computing the wrong address for the proved instruction. No credited record, bricks entry, or open/merged verified-ethereum PR mentions this root defect (searched pop [rsp], pop memory rsp, pop m64, pop effective address and Operation.pop on 2026-12-21).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3886",
+      "relationship": "Closest neighbour, merged: Kraken X64 PUSH/POP RSP register self-reference exact frontier (push rsp stores original RSP, pop rsp ends with loaded word). Register destinations only, and the classified behaviour is correct; the present defect is the memory destination effective address being formed after the RSP increment, which that frontier does not cover."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3754",
+      "relationship": "DecodeX64 rejects 8F /0 pop r/m as unsupported while sibling pop reg decodes. That is a bridge-decoder completeness gap for the encoding; the present claim is that Kraken's own Operation.interp semantics for the proved pop [rsp] instruction writes to the wrong slot. Different layer and root cause."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned baseline context: the bridge decoder currently refuses 8F /0, so this semantics defect is not reachable through linked-ELF certification today; it affects proved Kraken programs and any future decoder support. Cited for scope, not as prior claim."
+    }
+  ],
+  "research_direction": "Kraken x86-64 operational semantics (Operation.interp) stack instruction effective-address ordering against the Intel SDM POP m64 definition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM@ce9d18fe with Kraken@6930e39c (Kraken.X64.Semantics Operation.interp, MachineData.set, AddrExpr.interp)",
+        "authors": [
+          "leanVM contributors",
+          "Kraken contributors"
+        ],
+        "relationship": "Baseline definitions under test: .pop loads at RSP, increments RSP, then MachineData.set evaluates the destination AddrExpr against the updated registers.",
+        "priority_evidence": "Pinned verified-ethereum baseline leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea with Kraken@6930e39c."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, POP instruction operation",
+        "authors": [
+          "Intel"
+        ],
+        "relationship": "Normative clause: POP m64 stores the popped value at the destination effective address formed from the pre-instruction RSP; the RSP increment does not shift the destination address.",
+        "priority_evidence": "Intel SDM POP operation definition (long-standing architectural rule)."
+      }
+    ],
+    "discovery_basis": "Read Kraken X64 Semantics .pop/.push cases and MachineData.set/AddrExpr.interp at the pinned baseline, compared with the register-destination frontier in #3886, and proved the concrete RSP=0x8000 pop [rsp] execution by simp unfolding; searched credited slugs, bricks and GitHub PRs for pop [rsp], pop m64 and Operation.pop neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-pop-memory-rsp-effective-address-after-increment.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves by simp unfolding Operation.interp/MachineData.load/set/store, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Witness construction, dedup searches and Lean proof produced by the owner's Muse agent; the defect is in the pinned upstream baseline definitions cited above.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Concrete mapped-memory witness at RSP=0x8000, 64-bit address size, destination [rsp] with zero displacement; the same ordering shifts any [rsp+disp] destination by one slot. It proves Kraken semantics write one slot above the hardware destination; it does not claim the bridge decoder currently certifies 8F /0 encodings (it rejects them, see #3754), nor cover unmapped/nonmem store branches."
+}

@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "namespace Contribution\n\ntheorem result (labels : Labels) (p : Std.Rco Int64) (s : MachineData)\n    (next : MachineData → Effects) (jmp : Int64 → MachineData → Effects)\n    (hrsp : s.regs.rsp = 0x8000)\n    (hload : Mem.loadInt s.dmem (32768#64) 8 = some 0x1122334455667788)\n    (hstore : Mem.loadInt s.dmem (32776#64) 8 = some 0) :\n    @Operation.interp labels ⟨.W64⟩ .W64\n        (.pop (.mem ⟨some (.reg .rsp), none, .int64 0⟩)) p s next jmp =\n      Effects.require_read_access ⟨⟨0x8000, by decide⟩, ⟨0x8008, by decide⟩⟩ (fun () =>\n        Effects.require_write_access ⟨⟨0x8008, by decide⟩, ⟨0x8010, by decide⟩⟩ (fun () =>\n          next { s with regs := s.regs.set64 .rsp 0x8008,\n                        dmem := Mem.storeInt s.dmem (32776#64) 8\n                          0x1122334455667788 })) := by\n  simp [Operation.interp, MachineData.load, MachineData.set, MachineData.store,\n    require_access, hrsp, hload, AddrExpr.interp, BitVec.toAddressSize,\n    Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, ConstExpr.interp]\n  have h1 : BitVec.ofInt 64 ((32776#64).take 64).signed = 32776 := rfl\n  simp [h1, hstore]\n  rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
