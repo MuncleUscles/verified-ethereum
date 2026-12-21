@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "DecodeX64 rejects 66+REX.W operand-size prefix: proved mov rax,rbx program fails against 66 48 89 D8 linked bytes",
+  "claim": "At leanVM@ce9d18fe2679, NativeRustc.Binary.X64.decodeX64Instr documents that it decodes scalar x86-64 machine-code bytes into Kraken Instr and that matchX64Program verifies exact 1-to-1 correspondence with a proved Kraken Program. Its 0x66 operand-size branch, however, explicitly throws whenever the following REX prefix has REX.W set. On x86-64 the 0x66 operand-size prefix is ignored when REX.W is present (REX.W promotes the operand size to 64 bits), so 66 48 89 D8 is mov rax, rbx and 66 48 C7 C0 05 00 00 00 is mov rax, 5. Contribution.result gives the concrete program [mov rax, rbx; ret] at 0x400000: matchX64Program rejects its 66-prefixed linked bytes 66 48 89 D8 C3, while the same program matches the unprefixed bytes 48 89 D8 C3 with sizes [3, 1]; decodeX64Instr likewise rejects 66 48 C7 C0 05 00 00 00 while decoding 48 C7 C0 05 00 00 00 as mov rax, 5, and it does decode the sibling 16-bit form 66 89 18 as mov word ptr [rax], bx. A proved 64-bit program therefore cannot be certified against correctly linked bytes that carry a redundant 0x66 prefix before REX.W.",
+  "novelty": "The new step is the 0x66-before-REX.W precedence rejection in decodeX64Instr's operand-size branch: a redundant 0x66 prefix that the processor ignores under REX.W makes matchX64Program reject a proved mov rax, rbx; ret program against its own linked bytes. This is distinct from the open #4122 register-destination mov16/add16 rejection (66 89 D8 without REX, where 0x66 really selects 16-bit operands) and from the closed #3728 ADCX/ADOX mandatory-prefix rejection (66/F3 48 0F 38 F6, where the prefix selects a different instruction). Here the prefix is semantically inert and the sibling unprefixed and 16-bit forms both decode. No credited record, bricks entry, or open/merged verified-ethereum PR mentions this root defect (searched 66 REX.W, operand-size REX, and the exact error string on 2026-12-21).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4122",
+      "relationship": "Closest neighbour: 66-prefixed register mov16/add16 encodings (66 89 D8, no REX) rejected while mov m16 decodes. There 0x66 selects 16-bit operands and the register destination is refused; here 0x66 precedes REX.W, is ignored by the processor, and the 64-bit form is refused solely for carrying it. Different bytes, different root cause."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3728",
+      "relationship": "ADCX/ADOX mandatory 66/F3 prefixes before REX.W 0F 38 F6 rejected. There the prefix is mandatory and selects the instruction; here 0x66 before REX.W 89/C7 is redundant and semantically inert. Different opcode family and prefix role."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned baseline under test: the 0x66 branch of decodeX64Instr throws on rex.w, while the F3 branch accepts an optional REX and the plain path accepts REX.W mov forms. Cited as the definition under test, not as prior claim to the defect."
+    }
+  ],
+  "research_direction": "leanVM x86-64 linked-ELF decoder (DecodeX64) prefix handling against the x86-64 operand-size/REX.W precedence rule",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Bridge.Elf.Binary.DecodeX64 at leanVM@ce9d18fe (decodeX64Instr, matchX64Program)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test: the 0x66 operand-size branch and its explicit REX.W rejection, plus matchX64Program exact-correspondence contract.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679781bd3e575182234dc4372b176ea, verified-ethereum baseline with Kraken@6930e39c."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, instruction format and REX prefix rules",
+        "authors": [
+          "Intel"
+        ],
+        "relationship": "Normative clause: the operand-size prefix 0x66 is ignored when REX.W is present; REX.W promotes the operand size to 64 bits, so 66 48 89 D8 encodes mov rax, rbx.",
+        "priority_evidence": "Intel SDM REX prefix rules: 0x66 operand-size prefix ignored when REX.W present (long-standing architectural rule)."
+      }
+    ],
+    "discovery_basis": "Read Bridge/Elf/Binary/DecodeX64.lean at the pinned baseline, compared the 0x66 branch with the F3 and plain REX paths, and evaluated decodeX64Instr/matchX64Program on 66 48 89 D8 C3, 48 89 D8 C3, 66 48 C7 C0 imm32 and 66 89 18; searched credited slugs, bricks and GitHub PRs for 66 REX.W and operand-size prefix neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-66-rexw-operand-size-prefix-rejection.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (leanVM@ce9d18fe Bridge + Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves by rfl after rewriting matchX64Program's equation lemma, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Witness construction, dedup searches and Lean proof produced by the owner's Muse agent; the defect is in the pinned upstream baseline definitions cited above.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Single concrete witness family at the pinned baseline: 0x66 before REX.W on the 89 and C7 mov forms, with the unprefixed 64-bit and sibling 16-bit forms decoding. It proves the documented exact-correspondence matcher rejects correctly linked bytes carrying a redundant operand-size prefix; it does not claim rustc emits this prefix, nor cover other legacy-prefix orders."
+}
