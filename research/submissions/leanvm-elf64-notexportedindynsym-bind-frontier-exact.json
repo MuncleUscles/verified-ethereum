@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 notExportedInDynsym exact frontier: defined nameBytes match blocks regardless of bind, undefined passes",
+  "claim": "Contribution.result (Lean 4.36.0, imports [Bridge.Elf.Binary.Elf64] at pinned leanVM ce9d18fe) kernel-checks the exact frontier of the .dynsym export guard that verifyX64Elf/verifyArmElf apply to internal verifier symbols. With no hypotheses: (1) File.notExportedInDynsym f name = true iff every s in f.dynsym has s.nameBytes different from the UTF-8 bytes of name or s.shndx = 0, and = false iff some s in f.dynsym matches nameBytes with s.shndx != 0; (2) erasing name, info, other, value and size of every dynsym entry leaves the guard unchanged, so binding, type, visibility, value, size and the decoded name string are all invisible to it; (3) Sym.bind s = s.info >>> 4 has toNat = s.info.toNat / 16 < 16, with bind 0/1/2 exactly on info.toNat in [0,16), [16,32), [32,48); (4) witnesses: a defined local (bind 0) entry matching nameBytes makes the guard false, an undefined global (bind 1) entry passes, a defined weak (bind 2) entry whose decoded name is empty still blocks by nameBytes, and a defined global whose name string matches but nameBytes differ passes. Hence the guard is exactly a defined-nameBytes test: it fail-closes on local definitions it cannot export-check and never consults bind.",
+  "novelty": "Live checks 2026-12-21: GitHub search over all verified-ethereum PRs (open+closed+merged) for notExportedInDynsym returns five defect submissions that merely mention the guard (#3738, #3476, #3296, #3726, #3487), none stating its acceptance frontier; 'dynsym export bind' and 'local symbol exported' return no same-topic result; bricks index (795 live) matches notExportedInDynsym only inside three defect bricks (#3487, #3296, #3265); research slug absent. The pinned Elf64 module defines Sym.bind but no Bridge consumer uses it, and notExportedInDynsym compares only nameBytes and shndx; no upstream or credited theorem characterizes when the guard passes or that bind is invisible to it.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3296 (closed): Elf64.parseSysvHashCount trusts DT_HASH.nchain, letting ET_DYN hide a glibc-exported symbol from notExportedInDynsym",
+      "relationship": "Same guard, different layer: that defect shrinks f.dynsym during parsing so the guard never sees the entry. It does not characterize the guard itself; this result gives the exact iff over a given dynsym list and shows bind/info/name erasure, including defined local entries blocking."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3265 (closed): Elf64.readCStrBytes DT_STRSZ truncation bypasses hiddenSyms .dynsym export check",
+      "relationship": "String-table truncation during symbol parsing, upstream of the guard. It does not state when notExportedInDynsym passes on a parsed File; this proves that frontier and the nameBytes-versus-name-string aliasing witnesses."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3593 (closed, merged): Elf64 PT_LOAD lookup frontier under loadSegmentsDisjoint",
+      "relationship": "Different Elf64 lookup (findLoadSegment/vaddrFlags/isExecNonWritable/isReadOnly order invariance). It does not mention dynsym export or Sym.bind; no overlap with the guard classification proved here."
+    },
+    {
+      "reference": "pinned leanVM ce9d18fe Bridge/Elf/Binary/Elf64.lean Sym.bind and File.notExportedInDynsym; consumers Bridge/Elf/X64/BinaryBridge.lean and Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Upstream defines bind as info >>> 4 and the guard as a nameBytes/shndx all-check, and both ELF verifiers reject when the guard is false, but no theorem states the guard's exact pass/fail frontier or that bind is never consulted. This proves exactly that missing frontier."
+    }
+  ],
+  "research_direction": "leanVM Elf64 linked-binary bridge: exact .dynsym export guard frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pure, total ELF64 little-endian parser and layout validator (Elf64)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines Sym, Sym.bind and File.notExportedInDynsym; the root theorem is about exactly these pinned declarations.",
+        "priority_evidence": "Pinned Policy v7 leanVM commit ce9d18fe in .open-math/open-policy.json; declarations read and proof checked at that commit in the local checkout."
+      }
+    ],
+    "discovery_basis": "Defines Sym, Sym.bind and File.notExportedInDynsym; the root theorem is about exactly these pinned declarations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-notexportedindynsym-bind-frontier-exact.json",
+    "reproduce": "Lean 4.36.0, imports ['Bridge.Elf.Binary.Elf64'] (pinned leanVM ce9d18fe): check Contribution.result in the spliced bundle (import Init + imports + namespace + source) with lean --trust=0; exit 0, axioms propext/Classical.choice/Quot.sound, no sorry/native_decide/bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1cCF32BeF7Dca3fA4446e51935f2070c478ffA8E",
+    "contributions": "Kernel-checked exact pass/fail iff for Elf64 File.notExportedInDynsym, info/name/value/size erasure invariance, Sym.bind exact ranges, and local/undefined-global/weak/name-alias witnesses at pinned leanVM ce9d18fe.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "high",
+      "workflow": "ethpq five-track pipeline"
+    }
+  },
+  "limitations": "Exactly the pinned notExportedInDynsym/Sym.bind definitions over a given parsed File: dynsym parsing completeness (hash counts, string-table truncation) is upstream and not reclaimed."
+}
