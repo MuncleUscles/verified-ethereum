@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies misses a nopalign-first second entry copy: prefilter matches decoded NOP against .nopalign",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesNopalignPrefilter.result gives a kernel-checked 201-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) for the program .nopalign 20; ret. verifyX64Elf accepts the checked copy at 0xB0 (four nop bytes, ret at 0xB4, sizes [4,1]), and x64ProgramAt certifies a second copy at 0xC0 (eight nop bytes, ret at 0xC8). Yet x64FuncCopies returns [] and x64DuplicateCopies returns []: x64QuickPrefix is empty for this program, so the prefilter decodes the first instruction at each candidate offset and requires x64InstrMatches against the first proved instruction, which is the .nopalign directive itself. scanX64Func and matchX64Program handle .nopalign as a special padding case, but x64InstrMatches has no .nopalign arm and the decoder returns a plain .nop (or ret) for the bytes at every offset, so every candidate is rejected before the scan that would certify it. The duplicate gate therefore reports no copies at all, although the binary holds a second entry-point copy checked against nothing.",
+  "novelty": "Kernel-checked witness isolating a first-instruction prefilter root cause in the pinned duplicate-copy gate: when the proved program begins with .nopalign, the empty-quick-prefix path compares decoded padding bytes against the directive via x64InstrMatches, which has no .nopalign arm, while scanX64Func/matchX64Program certify the same placements. Distinct from the credited alternate-encoding quick-prefix miss (literal byte prefix), from the closed zero-padding nopalign scan rejection (second copy dropped inside scanX64Func), and from GOT scan-blindness misses (scan reference extraction); here the copy is dropped earlier, in the x64FuncCopies prefilter, and even the checked copy is absent from x64FuncCopies.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean x64QuickPrefix/x64FuncCopies/x64DuplicateCopies/verifyX64Elf/x64ProgramAt",
+      "relationship": "Pinned gate under audit: with an empty quick prefix, x64FuncCopies decodes the first instruction at each offset and requires x64InstrMatches against the first proved instruction before scanning; x64DuplicateCopies documents that a second entry-point copy is unchecked code a caller could reach."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeX64.lean decodeX64Instr/x64InstrMatches/scanX64Func/matchX64Program",
+      "relationship": "Pinned decoder/matcher: scanX64Func and matchX64Program special-case .nopalign padding, but x64InstrMatches has no .nopalign arm and decodeX64Instr returns .nop/.ret for the padding bytes, so the prefilter comparison can never succeed for a nopalign-first program."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3705 (closed) x64DuplicateCopies misses a second copy whose nopalign loop alignment pads zero bytes at its placement",
+      "relationship": "Closest nopalign neighbour, different mechanism: there the program starts with push rbp and the second copy is dropped inside scanX64Func because zero-length nopalign padding is rejected; here the program starts with .nopalign and every copy is dropped earlier by the x64FuncCopies first-instruction prefilter."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3891 (merged/credited) x64DuplicateCopies misses an FF /6-encoded second copy of a push rbp; push r15; ret entry point",
+      "relationship": "Credited quick-prefix neighbour, different root cause: a non-empty literal byte prefix [0x55,0x41,0x57] misses an alternate encoding; here the quick prefix is empty and the decoded-first-instruction matcher cannot match .nopalign at any offset."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3812 (open) x64DuplicateCopies blind to GOT tail-call copies",
+      "relationship": "Same gate, different miss mechanism: GOT tail-call references are not extracted by the scan, whereas this witness has no GOT and is dropped by the first-instruction prefilter before scanning."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3944 (open) x64 GOT scan blindness for ALU/movzx/movsx forms",
+      "relationship": "Same gate family, different mechanism: scan reference extraction misses GOT operands of certain opcodes; this witness is a nopalign-first program rejected by the prefilter matcher, with no GOT reference involved."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64QuickPrefix, x64FuncCopies, x64DuplicateCopies, x64ProgramAt and verifyX64Elf; this bundle exhibits a concrete accepted ELF whose nopalign-first second entry-point copy the duplicate gate reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge x86-64 decoder and matcher at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines decodeX64Instr, x64InstrMatches, scanX64Func and matchX64Program; the special-case .nopalign handling in scan/match versus its absence in x64InstrMatches is the root cause exhibited.",
+        "priority_evidence": "Same pinned leanVM revision 1dc254984ed1 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean and DecodeX64.lean at leanVM@1dc254984ed1: x64FuncCopies' empty-quick-prefix prefilter decodes the first instruction at each candidate offset and requires x64InstrMatches against the first proved instruction, while scanX64Func/matchX64Program special-case .nopalign and x64InstrMatches has no .nopalign arm. Constructed a nopalign-first two-copy ET_EXEC witness, checked verifyX64Elf acceptance of the first copy and x64ProgramAt certification of the second, and proved x64FuncCopies/x64DuplicateCopies both return []."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-nopalign-first-instruction-prefilter.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-nopalign-first-instruction-prefilter.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 8.8s; #print axioms X64DuplicateCopiesNopalignPrefilter.result lists only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the nopalign-first-instruction prefilter blind spot in the pinned x64 duplicate-copy gate, constructed the 201-byte two-copy ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete nopalign-first program (.nopalign 20; ret) in a static ET_EXEC file; other nopalign-first programs and alignments share the prefilter mechanism but are not exhibited. The theorem shows parse/verifyX64Elf acceptance of the checked copy, x64ProgramAt certification of the second copy, and x64FuncCopies/x64DuplicateCopies both returning []; it does not formalize a caller reaching the second copy."
+}
