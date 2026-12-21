@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeArm PRFM/PRFUM prefetch-hint exact frontier: size=11 opc=10 hint rejected in all addressing forms while LDR/STR X decode",
+  "claim": "At pinned leanVM 1dc254984ed1, DecodeArm decodeArmWord rejects the AArch64 prefetch-hint family PRFM/PRFUM (single-register load/store size=11, opc=10) in unsigned-offset, unscaled and register-offset forms at every pc, although a prefetch is an architecturally no-effect hint (no register or memory transfer, cannot fault, prfop in the Rt field) that the decoder could soundly map to Kraken NOP, and compilers emit prfm for __builtin_prefetch. The frontier is exact inside the size=11 table: opc=00 STR X and opc=01 LDR X decode (sibling ldr x0,[x0]=0xF9400000 in the statement), while opc=10, the only allocated hint opc at this size, rejects in all three addressing forms the branch implements; matchArmProgram rejects prfm;ret slices against the proved [nop; ret] program. This is distinct from the HINT-space classification (different encoding space) and from sign-extending loads, where opc=10 at size<11 is a transfer, not a hint.",
+  "novelty": "New exact frontier: no prior entry classifies PRFM/PRFUM decoding. Dedup 2026-12-21 in verified-ethereum: PRFM 0, PRFUM 0, prefetch 0, slug 0. Neighbours distinct: #3888 credited HINT-space nop classification is a different encoding space (0xD5032xxx, not the load/store size/opc table); #3663 sign-extending loads are opc=10 transfers at size<11; #3733 load-literal excludes the PRFM literal form claimed here in register addressing forms only.",
+  "prior_art": [
+    {
+      "reference": "Arm ARM DDI0487 C6.2 PRFM/PRFUM (prefetch memory, hint, no architectural effect)",
+      "relationship": "normative semantics: no-effect hint the decoder could map to NOP"
+    },
+    {
+      "reference": "Bridge.Elf.Binary.DecodeArm decodeArmWord load/store single-register branch at leanVM 1dc254984ed1 (lines 373-461), matchArmProgram line 698",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #3888 DecodeArm HINT nop-space classification (credited)",
+      "relationship": "different encoding space; same no-effect-hint exact-frontier logic"
+    }
+  ],
+  "research_direction": "verified-ethereum DecodeArm completeness exact frontier: compiler-emitted no-effect hint encodings",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1 is the policy library commit in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "Pinned upstream; DecodeArm decodeArmWord/matchArmProgram are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc254984ed1 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-21 (PRFM/PRFUM/prefetch/slug: 0 hits; #3888 HINT-space, #3663 sign-extend, #3733 load-literal distinguished). Encodings verified with clang --target=aarch64 assembly. Local assembly compile: pinned Kraken Syntax+Elf64+DecodeArm prefix plus source, Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide; fallen design 1/9."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/decodearm-prfm-prefetch-hint-rejected.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the PRFM/PRFUM size=11 opc=10 hint frontier, built the 9-component exact classification with sibling LDR decode and matcher rejection, kernel-checked against pinned DecodeArm Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the decodeArmWord/matchArmProgram classification for the three register addressing forms; the PRFM literal form is deliberately excluded. Arm ARM hint semantics and __builtin_prefetch emission are documented external facts stated in the claim, not formalized."
+}
