@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Elf.X64.RepMovs"
+  ],
+  "source": "/-! Elf X64 repMovsq symbolic-iteration exact frontier (Elf.X64.RepMovs, leanVM@1dc25498). -/\n\nnamespace RepMovsqFrontier\n\nopen NativeRustcX64\n\nprivate theorem iter_add (S : Sym.SState) (m n : Nat) :\n    S.movsqIter (m + n) = (S.movsqIter m).bind (fun S' => S'.movsqIter n) := by\n  induction m generalizing S with\n  | zero => simp [Sym.SState.movsqIter]\n  | succ m ih =>\n    rw [Nat.succ_add]\n    simp only [Sym.SState.movsqIter, Option.bind_assoc]\n    exact congrArg _ (funext fun S₁ => ih S₁)\n\ntheorem result :\n    (∀ (S : Sym.SState) (m n : Nat),\n      S.movsqIter (m + n) = (S.movsqIter m).bind (fun S' => S'.movsqIter n)) ∧\n    (∀ S : Sym.SState, (∃ S', S.repMovsq = some S') ↔\n      ∃ n S', S.reg Reg64.rcx = some (Sym.lit n) ∧ n < 2 ^ 64 ∧\n        S.movsqIter n = some S') ∧\n    (∀ (S : Sym.SState) (m n : Nat) (S' : Sym.SState),\n      S.movsqIter (m + n) = some S' →\n      ∃ S₁, S.movsqIter m = some S₁ ∧ S₁.movsqIter n = some S') ∧\n    (∀ (S : Sym.SState) (m n : Nat),\n      S.movsqIter m = none → S.movsqIter (m + n) = none) := by\n  refine ⟨fun S m n => iter_add S m n, ?_, ?_, ?_⟩\n  · intro S\n    constructor\n    · rintro ⟨S', h⟩\n      unfold Sym.SState.repMovsq at h\n      split at h\n      · rename_i n hn\n        split at h\n        · rename_i hlt\n          exact ⟨n, S', hn, hlt, h⟩\n        · cases h\n      · cases h\n    · rintro ⟨n, S', hr, hlt, hi⟩\n      refine ⟨S', ?_⟩\n      unfold Sym.SState.repMovsq\n      rw [hr]\n      simp [hlt, hi]\n  · intro S m n S' h\n    rw [iter_add] at h\n    exact Option.bind_eq_some_iff.mp h\n  · intro S m n h\n    rw [iter_add, h]\n    rfl\n\nend RepMovsqFrontier\n",
+  "theorem": "RepMovsqFrontier.result",
+  "dependencies": []
+}
