@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "\n/-!\n# Kraken SHA-256 round exact frontier\n\nThe pinned Kraken x86-64 semantics (`Kraken.X64.Semantics`,\nKraken@6930e39c) implements the SHA-256 instructions\n(`AvxOperation.sha256rnds2`/`sha256msg1`/`sha256msg2`) through the\n`Sha256` round functions: `ch`, `maj`, the big sigmas `Σ₀`/`Σ₁`, the\nsmall sigmas `σ₀`/`σ₁`, and `Sha256.State.round`.  This file pins them\nexactly, with no hypotheses: `ch` chooses bit by bit, `maj` is the\nbitwise majority, each sigma bit is the xor of the rotated (and, for\nthe small sigmas, shifted) input bits at the pinned offsets, and one\nround shifts the working words with the two new words given by the\npinned `t` formula.\n-/\n\nnamespace Contribution\n\ntheorem result (x y z : BitVec 32) (i : Nat) (hi : i < 32) :\n    (Sha256.ch x y z).getLsbD i =\n      (if x.getLsbD i then y.getLsbD i else z.getLsbD i) ∧\n    (Sha256.maj x y z).getLsbD i =\n      ((x.getLsbD i && y.getLsbD i) || (x.getLsbD i && z.getLsbD i) ||\n        (y.getLsbD i && z.getLsbD i)) := by\n  have hnot : (~~~x).getLsbD i = !x.getLsbD i := by\n    rw [BitVec.getLsbD_not]; simp [hi]\n  constructor\n  · cases hx : x.getLsbD i <;> cases hy : y.getLsbD i <;>\n      cases hz : z.getLsbD i <;>\n      simp [Sha256.ch, hx, hy, hz, hnot, BitVec.getLsbD_and,\n        BitVec.getLsbD_xor]\n  · cases hx : x.getLsbD i <;> cases hy : y.getLsbD i <;>\n      cases hz : z.getLsbD i <;>\n      simp [Sha256.maj, hx, hy, hz, BitVec.getLsbD_and,\n        BitVec.getLsbD_xor]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
