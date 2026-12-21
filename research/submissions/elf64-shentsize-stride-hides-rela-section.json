@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyArmElf accepts e_shentsize=128: Elf64.parse strides by unvalidated entry size, hiding allocated SHT_RELA IRELATIVE section from static gate",
+  "claim": "Top-level entry verifyArmElf (Bridge.Elf.Arm.BinaryBridge, leanVM@1dc254984ed1) accepts the concrete 1280-byte ET_EXEC AArch64 witness in the artifact: an R+X PT_LOAD holding a one-instruction proved ret function at 0x10100, an RW PT_LOAD at 0x20000, a non-executable PT_GNU_STACK, no PT_DYNAMIC, and a section-header table at 0x200 with e_shnum = 3 but e_shentsize = 128, twice the fixed 64-byte Elf64_Shdr size. Elf64.parse only rejects e_shentsize < 64 and then strides section headers by the unvalidated e_shentsize (parseShdrsAux bs eShoff eShentsize), so it reads headers at 0x200, 0x280, 0x300 (null, SHT_PROGBITS, null; theorem: List.map Shdr.shType elf.shdrs = [0, 1, 0], elf.relas = []) and never reads the header at 0x240. That header is section 1 at the fixed 64-byte psABI stride: sh_type = SHT_RELA (readU32LE bytes 0x244 = 4), sh_flags = SHF_ALLOC (readU64LE bytes 0x248 = 2), sh_addr 0x20000, sh_offset 0x400, size 24, holding one R_AARCH64_IRELATIVE relocation (r_offset 0x20000, r_type 1032; readU64LE bytes 0x400 = 0x20000, readU32LE bytes 0x408 = 1032) into the RW segment. GNU readelf warns e_shentsize is larger than an ELF section header and lists section 1 as an allocated RELA; llvm-readelf rejects the file for invalid e_shentsize = 128. This bypasses parseDynamic's static-ET_EXEC gate, which scans the parsed section headers and rejects any allocated non-empty SHT_RELA section precisely because a static executable's startup code applies its IRELATIVE records found through link-time symbols, so only the section headers can show there are none. Striding by e_shentsize hides that section, so parse returns no relocations and verifyArmElf certifies a static executable whose psABI section table declares an allocated IRELATIVE relocation into writable memory that the certified layout never accounts for.",
+  "novelty": "First witness of the section-header entry-size stride blind spot: parseShdrsAux strides by unvalidated e_shentsize instead of the fixed 64-byte Elf64_Shdr size (or rejecting e_shentsize != 64), so an allocated SHT_RELA section at the psABI stride is invisible to parseDynamic’s static-ET_EXEC IRELATIVE gate and to verifyArmElf. Distinct from the merged e_phentsize program-header stride (different table, loader stride, hidden PT_LOAD), the merged e_shstrndx disguised-RELA witness (name-table index, correct stride), and the open parseShdrsAux bounds frontier (no stride witness).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean parse/parseShdrsAux/parseDynamic",
+      "relationship": "Pinned parser under audit: parse rejects only e_shentsize < 64, parseShdrsAux strides by e_shentsize, and parseDynamic’s no-PT_DYNAMIC ET_EXEC gate scans the parsed shdrs for allocated SHT_RELA sections."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Arm/BinaryBridge.lean verifyArmElf/verifyArmElfBytes",
+      "relationship": "Pinned top-level validator that accepts the witness; it checks segment permissions, decoded code and hidden symbols but never re-checks e_shentsize or the section table at the fixed stride."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3240 (merged) elf64-phentsize-stride-hidden-load",
+      "relationship": "Closest stride precedent: unvalidated e_phentsize strides program headers and hides a writable PT_LOAD from the parser while the loader uses the fixed 56-byte stride. Different table (program vs section headers), different consumer (loader vs section-header gate) and different hidden object (PT_LOAD vs allocated SHT_RELA)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3287 (merged) elf64-static-disguised-rela-irelative",
+      "relationship": "Same static-ET_EXEC IRELATIVE gate, different disguise: SHF_ALLOC clear plus e_shstrndx out of range at the correct 64-byte stride. Here the section is allocated and correctly named at the psABI stride; only the parser’s e_shentsize stride skips it."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3791 (open) Elf64 parseShdrsAux exact frontier",
+      "relationship": "Characterizes when the section table parse succeeds (last entry in bounds, names dropped); it does not exhibit an e_shentsize-stride witness hiding a section from parseDynamic or verifyArmElf."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged, credited) x64-got-slot-omitted-from-gotsyms-unchecked",
+      "relationship": "Different root cause: a GOT slot omitted from spec.gotSyms is never resolved by verifyX64Elf. No GOT slot or spec omission here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3891 (open) x64-duplicate-copies-alt-encoding-blindspot",
+      "relationship": "Different root cause: literal-prefix filtering in x64FuncCopies misses an alternate-encoding second copy. No duplicate copy here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3908 (open) elf64-writable-dynstr-rela-rewrites-hidden-symbol-name",
+      "relationship": "Different root cause: writable DT_STRTAB plus R_X86_64_64 relocations rewrite a dynsym export name after the hidden-symbol check. No PT_DYNAMIC, dynsym or string table here."
+    }
+  ],
+  "research_direction": "Linked-ELF section-header certification bug-hunt at the verifyArmElf/Elf64.parse top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines parse (e_shentsize < 64 check), parseShdrsAux (strides by e_shentsize) and parseDynamic (static-ET_EXEC section-header IRELATIVE gate).",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 Policy v7 library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM AArch64 linked-ELF validator at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines verifyArmElf/verifyArmElfBytes, the top-level entry accepting the witness.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 Policy v7 library list (Bridge prefix)."
+      }
+    ],
+    "discovery_basis": "Read the pinned Elf64.lean parse/parseShdrsAux/parseDynamic and Arm BinaryBridge.lean verifyArmElf at leanVM@1dc254984ed1; noted parse only rejects e_shentsize < 64 while parseShdrsAux strides section headers by the unvalidated e_shentsize, and the static-ET_EXEC allocated-RELA gate scans only the parsed shdrs; constructed the 1280-byte ET_EXEC AArch64 witness with e_shentsize=128 hiding an allocated SHT_RELA IRELATIVE section at the fixed 64-byte stride and checked parse/verifyArmElf in Lean, with GNU readelf and llvm-readelf as runnable confirmation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-shentsize-stride-hides-rela-section.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-shentsize-stride-hides-rela-section.json --lean under Wave 2 Policy v7. Locally: import Bridge.Elf.Arm.BinaryBridge, wrap the artifact source in a namespace, compile with Lean 4.36.0 --trust=0 -DwarningAsError=true (exit 0, about 40 s; axioms propext, Classical.choice, Quot.sound only). Independently, GNU readelf -S on the 1280 witness bytes warns that e_shentsize is larger than an ELF section header and lists section 1 as an allocated RELA at the fixed 64-byte stride, while llvm-readelf rejects the file for invalid e_shentsize = 128."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the unvalidated e_shentsize section-header stride in the pinned Elf64 parser, constructed the 1280-byte ET_EXEC AArch64 witness whose allocated SHT_RELA IRELATIVE section at the psABI stride is skipped by the parser’s 128-byte stride, and proved parse/verifyArmElf acceptance with the parsed section types, empty relas and the hidden header/relocation fields fixed in the theorem."
+  },
+  "limitations": "One concrete shape (ET_EXEC AArch64, e_shentsize = 128, e_shnum = 3, one allocated SHT_RELA section holding a single R_AARCH64_IRELATIVE entry into an RW PT_LOAD, one-instruction ret code function). The theorem fixes parse/verifyArmElf acceptance, e_type/e_shentsize/e_shnum/e_shoff, the parsed section types [0, 1, 0], empty relas/dynsym, and the hidden section header and relocation fields at their psABI-stride file offsets. It does not formalize GNU readelf/llvm-readelf behaviour or a static startup applying the IRELATIVE record; those are the documented psABI fixed entry size, the parser’s own stated reason for the section-header gate, and local readelf evidence. The RW PT_LOAD shares file offset 0 with the R+X load (legal overlapping file ranges) to keep the witness small."
+}
