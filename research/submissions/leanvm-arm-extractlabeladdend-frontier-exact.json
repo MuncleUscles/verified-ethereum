@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM AArch64 extractArmLabelAddend exact frontier: wrapper-transparent label/addend forms, commuted and nested forms missed",
+  "claim": "Contribution.result (Lean 4.36.0, imports [Bridge.Elf.Arm.BinaryBridge] at pinned leanVM ce9d18fe) kernel-checks the exact acceptance frontier of the AArch64 .rodata-reference extractor that scanArmRefs uses to discover rodata addresses for discoverArmElfLayout/checkLinkedElfArm. With no hypotheses: (1) extractArmLabelAddend e = some (l,c) iff e is obtained from exactly one of .label l (c=0), .add (.label l) (.int64 d) (c=d.toInt), or .sub (.label l) (.int64 d) (c=-d.toInt) by wrapping in any finite sequence of .pg_hi21/.lo12 wrappers, which the extractor strips transparently; (2) the commuted forms .add/.sub (.int64 d) (.label l), under any such wrapper sequence, extract to none; (3) the nested form .add (.add (.label l) (.int64 d)) (.int64 d') and wrapper-inside-add forms .add (.pg_hi21/.lo12 (.label l)) (.int64 d) extract to none; (4) yet evalArmConst evaluates the commuted and nested forms to d + addr(l) and addr(l) + d + d' whenever lookup l = some addr. Hence rodata discovery sees a label reference exactly in the three wrapper-transparent shapes and silently drops commuted or nested label arithmetic that the matcher-side evaluator handles.",
+  "novelty": "Live checks 2026-12-21: GitHub search over all verified-ethereum PRs (open+closed+merged) for extractArmLabelAddend and 'arm label addend' returns zero; bricks index (795 live) matches zero for the symbol; research slug absent. The pinned library uses extractArmLabelAddend in scanArmRefs (ADRP-relax, ADD :lo12: and LDR rodata discovery) but states no theorem about which ConstExpr shapes it accepts. Closest work is on different declarations: the x86-64 extractX64LabelAddend frontier (closed #3787), AArch64 ConstExpr evaluation (closed #3763), and scanArmRefs rodata blind spots (open #3881); none characterizes extractArmLabelAddend acceptance.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3787 (closed): exact frontier of x86-64 ELF reference extraction (extractX64LabelAddend/extractRipAddrRef/extractGotAddrRef)",
+      "relationship": "x86-64 analogue on different declarations and a different ConstExpr type (gotSlot, no pg_hi21/lo12 wrappers). It does not mention extractArmLabelAddend; the AArch64 wrapper-transparency and commuted/nested blind spots proved here have no x86-64 counterpart in that result."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3881 (open): two AArch64 .rodata discovery blind spots in Bridge.Elf.Arm.BinaryBridge (scanArmRefs)",
+      "relationship": "Same module and consumer, different defect: scanArmRefs instruction-shape coverage. It does not characterize which ConstExpr label/addend shapes extractArmLabelAddend accepts; this result gives that exact iff and the commuted/nested forms it drops."
+    },
+    {
+      "reference": "pinned leanVM ce9d18fe Bridge/Elf/Arm/BinaryBridge.lean extractArmLabelAddend and scanArmRefs; Bridge/Elf/Binary/DecodeArm.lean evalArmConst",
+      "relationship": "Upstream defines and consumes the extractor and the evaluator but proves no acceptance characterization for the extractor and no contrast between the shapes it drops and the shapes evalArmConst evaluates. This proves exactly that missing frontier."
+    }
+  ],
+  "research_direction": "leanVM AArch64 linked-ELF bridge: exact rodata label/addend extraction frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "Linked-ELF layout bridge for AArch64 (BinaryBridge)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines extractArmLabelAddend and its consumer scanArmRefs; the root theorem is about exactly these pinned declarations.",
+        "priority_evidence": "Pinned Policy v7 leanVM commit ce9d18fe in .open-math/open-policy.json; declarations read and proof checked at that commit in the local checkout."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "Pure, total AArch64 32-bit machine-word decoder for Kraken (DecodeArm)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines evalArmConst, used in the root theorem to show the commuted/nested forms the extractor drops still evaluate.",
+        "priority_evidence": "Pinned Policy v7 leanVM commit ce9d18fe in .open-math/open-policy.json."
+      }
+    ],
+    "discovery_basis": "Defines extractArmLabelAddend and its consumer scanArmRefs; the root theorem is about exactly these pinned declarations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-extractlabeladdend-frontier-exact.json",
+    "reproduce": "Lean 4.36.0, imports ['Bridge.Elf.Arm.BinaryBridge'] (pinned leanVM ce9d18fe): check Contribution.result in the spliced bundle (import Init + imports + namespace + source) with lean --trust=0; exit 0, axioms propext/Quot.sound, no sorry/native_decide/bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1cCF32BeF7Dca3fA4446e51935f2070c478ffA8E",
+    "contributions": "Kernel-checked exact acceptance iff for AArch64 extractArmLabelAddend (wrapper-transparent label/addend shapes), commuted/nested/wrapper-inside-add blind spots, and evalArmConst contrast at pinned leanVM ce9d18fe.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "high",
+      "workflow": "ethpq five-track pipeline"
+    }
+  },
+  "limitations": "Exactly the pinned extractArmLabelAddend/evalArmConst definitions: scanArmRefs instruction-shape coverage and ADRP page arithmetic are upstream and not reclaimed."
+}
