@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 PT_LOAD lookup frontier: disjoint segments make first-match lookup unique and order-invariant iff size > 0",
+  "claim": "For the pinned Elf64 parser at leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, namespace NativeRustc.Binary.Elf64), first-match PT_LOAD lookup is well-defined exactly under the validator's own disjointness check plus a positive range size. If f.loadSegmentsDisjoint page = true with page > 0 and s > 0, then at most one load segment covers [v, v+s) file-backed (p.pVaddr <= v, v+s <= p.pVaddr+p.pFilesz, and the mapped file range inside f.bytes); f.findLoadSegment v s = some p iff p is that unique covering load segment, and = none iff no load segment covers the range. Consequently findLoadSegment, vaddrFlags, vaddrToSlice, isExecNonWritable and isReadOnly are all invariant under any permutation of f.phdrs: the first-match order dependence of the lookup is exactly killed by loadSegmentsDisjoint for positive-size ranges, which is the order in which verifyX64ElfBytes composes the disjointness check with the permission and slice lookups. Both hypotheses are sharp, by concrete Elf64.File witnesses: with disjointness holding, an empty range at the shared boundary 8192 of two adjacent PT_LOADs is covered by both, and reversing the program headers changes findLoadSegment 8192 0; without disjointness, two overlapping PT_LOADs with PF_R|PF_X versus PF_R|PF_W make isExecNonWritable 4096 8 flip when the headers are reversed. No self definitions occur in the statement: the covering predicate and the permuted file are let-bound once over the pinned declarations.",
+  "novelty": "First segment-lookup uniqueness/order-invariance classification for the pinned Elf64 validator surface on this track. Fresh GitHub search 2026-12-18: findLoadSegment 0 PRs, loadSegments 0, vaddrToSlice 0, Elf64 14 open PRs all on other root defects (phentsize stride, PT_INTERP, IRELATIVE width, string-table truncation, duplicate DT_FLAGS, extended e_shnum), distinguished in prior_art; the 2026-12-14 credited slug/brick snapshot has no Elf64/loadSegmentsDisjoint/findLoadSegment entry. This is not a readout of loadSegmentsDisjoint: the conclusion is the exact frontier (disjointness plus positive size) at which the first-match lookup used for code/rodata permission and slice checks becomes order-independent, with both boundary counterexamples. It is a different structural family from the eqKernel-masked WI frontier currently in judging on this track (multilinear openings versus ELF segment layout).",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR 3240 (open), Elf64.parse strides program headers by unvalidated e_phentsize=80: writable PT_LOAD hidden",
+      "relationship": "Parser stride defect hiding headers before any lookup. Here the headers are taken as parsed; the result classifies when first-match lookup over the parsed PT_LOAD list is unique and permutation-invariant, and where it is not."
+    },
+    {
+      "reference": "verified-ethereum PR 3300 (open), Elf64 verifier surface ignores PT_INTERP",
+      "relationship": "Missing interpreter check in the validator composition. No PT_INTERP claim here; the subject is the segment lookup semantics that the permission/slice checks rely on."
+    },
+    {
+      "reference": "verified-ethereum PR 3251 (open), Elf64.relaWidth whitelists IRELATIVE relocations",
+      "relationship": "Relocation width allow-list defect. Unrelated mechanism: no relocations are mentioned; uniqueness comes from page-rounded interval disjointness."
+    },
+    {
+      "reference": "verified-ethereum PR 3265 (open), Elf64.readCStrBytes DT_STRSZ truncation bypasses hiddenSyms checks",
+      "relationship": "String-table truncation aliasing. Different aliasing surface: here the only aliasing is the empty-range shared-boundary cover and overlapping-segment order flip, both exhibited as sharpness witnesses."
+    },
+    {
+      "reference": "verified-ethereum PR 3283 (open), Elf64 bindsNow duplicate DT_FLAGS last-wins",
+      "relationship": "Duplicate dynamic-entry order dependence. Here order dependence is in the PT_LOAD list itself, and the theorem proves disjointness plus positive size removes it for lookup/flags/slice, rather than exhibiting a loader mismatch."
+    },
+    {
+      "reference": "verified-ethereum PR 3228 (open), Elf64.parse hides the section table under extended e_shnum numbering",
+      "relationship": "Extended numbering parser gap. No section headers are used; the statement is over File.phdrs/loadSegments only."
+    }
+  ],
+  "research_direction": "Elf64 linked-binary validation: PT_LOAD layout, segment lookup and permission checks",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Reserve candidate designed 2026-12-18 for the verified-ethereum track (cap=1, local only, not submitted) as a new structural family distinct from the in-judging eqKernel WI frontier, following the 2026-12-17 spotlight on leanVM bug-hunt/LIMITATIONS territory (Elf.* is in the policy objective). Pinned definitions read verbatim from formal/Bridge/Elf/Binary/Elf64.lean at leanVM@1dc254984ed1: PT_LOAD/PF_X/PF_W/PF_R, sliceBytes, Ehdr/Phdr/Shdr/Sym/Rela/File, PAGE_SIZE, pageAlignDown/pageAlignUp, File.loadSegments, File.loadSegmentsDisjoint, File.findLoadSegment, File.vaddrToSlice, File.vaddrFlags, File.isExecNonWritable, File.isReadOnly. Dedup: 2026-12-14 slug/brick snapshot grep plus fresh GitHub PR search 2026-12-18 (findLoadSegment/loadSegments/vaddrToSlice 0 PRs)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-load-segment-lookup-frontier.json",
+    "reproduce": "Lean 4.36.0. Bundle imports Bridge.Elf.Binary.Elf64; artifact source has no import lines and the statement contains no self definitions (covering predicate and permuted file let-bound once). Local validation: identical proof body compiled against a verbatim replica of the pinned Elf64 definitions listed in provenance (lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound only); pinned-library compile is for hosted preflight, as pinned oleans are not available locally. Theorem Contribution.elf64_load_segment_lookup_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x69d3f440CA63A7fbf33dE925b9eF38C442329F12",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored the Elf64 PT_LOAD lookup frontier proof (disjointness bounds/pair extraction, covering-segment uniqueness, find characterization, permutation invariance of flags/slice/permission checks, and the two sharpness witnesses) and the submission record, with AI assistance; dedup searches run 2026-12-18."
+  },
+  "limitations": "This is an exact-frontier formal-verification result over the pinned Elf64 lookup definitions, not a concrete loader-exploitable bug witness: under the validator's own composition (disjointness checked before positive-size permission/slice lookups) the lookup is proved order-independent, and the counterexamples show exactly which hypotheses that safety rests on (empty ranges at shared boundaries and overlapping segments remain order-dependent). It says nothing about PT_INTERP, relocations, dynamic entries, or section headers. Local compile is against a verbatim replica of the pinned definitions; the pinned route (Bridge.Elf.Binary.Elf64 import visibility and unfolding of the pinned equation lemmas) still requires hosted preflight confirmation."
+}

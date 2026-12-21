@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeArm HINT NOP-space exact classification: only NOP accepted, branch-protection prologues (paciasp/bti/autiasp) cannot certify",
+  "claim": "At pinned leanVM 1dc254984ed1, NativeRustc.Binary.Arm.decodeArmWord accepts exactly one word of the AArch64 HINT space 0xD503201F+imm*32 (imm<=127, Arm ARM C6.2.186: 11010101000000110010+imm7+11111): the exact iff classification over all 128 encodings at any pc is acceptance iff imm=0 (NOP), every imm!=0 rejected. HINT is architecturally NOP-space, so no Kraken operation is missing; the decoder could soundly map the space to NOP but instead special-cases only the NOP word. Top-level consequence: correctly linked paciasp;ret (imm25), bti c;ret (imm34), autiasp;ret (imm29) and yield;ret (imm1) byte slices all return Except.error in matchArmProgram against the proved [nop;ret] Kraken program, while nop;ret matches with .ok (). Standard -mbranch-protection prologues therefore can never be certified against their linked bytes.",
+  "novelty": "New root: NOP-space exact-iff classification, not a missing-operation decode hole. Dedup 2026-12-20 in verified-ethereum: PACIASP 0, BTI c DecodeArm 0, HINT space 0, branch protection prologue 0, yield DecodeArm 0, D503201F 0. Neighbours are distinct families: #3719 ADC carry dispatch, #3663 sign-extending loads, #3723 widening multiply, #3733 load-literal; none covers the HINT imm7 space or branch-protection prologue certification.",
+  "prior_art": [
+    {
+      "reference": "Arm ARM DDI0487 C6.2.186 HINT (11010101000000110010+imm7+11111, NOP space)",
+      "relationship": "normative encoding space classified exactly"
+    },
+    {
+      "reference": "leanVM DecodeArm decodeArmWord/matchArmProgram at 1dc254984ed1",
+      "relationship": "pinned decoder anchored in the root statement; only NOP word special-cased"
+    },
+    {
+      "reference": "PR #3719 DecodeArm ADC carry family (open)",
+      "relationship": "different root: missing DP-register dispatch arm for a real operation family, not NOP-space"
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM/Kraken bug-hunting: decoder completeness at top-level matchArmProgram entry, branch-protection prologues",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM DecodeArm AArch64 decoder at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module; decodeArmWord and matchArmProgram are the anchored top-level declarations, the NOP-only special case is the defect site.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in verified-ethereum open-policy.json."
+      },
+      {
+        "reference": "https://support.arm.com/documentation/ddi0487/md/-Part-C-The-AArch64-Instruction-Set/-Chapter-C6-A64-Base-Instruction-Descriptions/-C6-2-Alphabetical-list-of-A64-base-instructions/-C6-2-186-HINT",
+        "title": "Arm ARM DDI0487 C6.2.186 HINT",
+        "authors": [
+          "Arm"
+        ],
+        "relationship": "Normative HINT encoding and NOP-space semantics.",
+        "priority_evidence": "Official Arm architecture reference manual."
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-20 (PACIASP/BTI c/HINT space/branch protection/yield/D503201F search in verified-ethereum: 0 hits). Read pinned DecodeArm NOP special case against Arm ARM HINT space. Local assembly compile: pinned AArch64 Syntax+Elf64+DecodeArm true files plus source, Lean 4.36.0 --trust=0 exit 0."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/decodearm-hint-nop-space-only-nop.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON with --lean; locally assembled.lean (pinned AArch64 Syntax+Elf64+DecodeArm true files + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the HINT NOP-space exact classification, built the quantified iff plus branch-protection prologue matcher witnesses, kernel-checked against pinned true files Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the 128-encoding exact iff and the four matchArmProgram prologue rejections with nop;ret contrast. That -mbranch-protection emits paciasp/bti/autiasp prologues and Arm ARM defines HINT as NOP-space is documented external fact stated in the claim, not formalized."
+}

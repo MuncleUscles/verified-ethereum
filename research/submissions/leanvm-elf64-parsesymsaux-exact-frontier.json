@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 parseSymsAux exact frontier: success iff the 24-byte symbol table fits, every field read at its psABI offset",
+  "claim": "Theorem Contribution.parseSymsAux_exact_frontier (Lean 4.36.0, import Bridge.Elf.Binary.Elf64 from pinned leanVM 1dc254984ed1). For every byte array, symbol-table file offset, string-table offset/size and count, the pinned Elf64.parseSymsAux (Bridge/Elf/Binary/Elf64.lean:349-372, the symbol-table reader behind collectSymtab and the PT_DYNAMIC .dynsym parse in parseDynamic) succeeds from index 0 with an empty accumulator if and only if count = 0 or secOff + count * 24 <= bs.size: no entry is ever read past the end of the file, and a table that fits is never rejected for a truncated field. On success the result has exactly count symbols, and symbol i (i < count) has nameBytes read by readCStrBytes at the st_name word at secOff + i*24, info/other/shndx read at +4/+5/+6, and value/size read as little-endian u64 at +8/+16, each defaulting to 0 only where the corresponding read is absent (which the success bound excludes). The bound is sharp at every entry: one byte short at the last entry's st_size makes the whole parse fail.",
+  "novelty": "New exact frontier for the pinned Elf64 symbol-table reader. Three-gate check 2026-12-19: research submissions/artifacts slug paths for this slug return 404; bricks index (709 indexed, verified-ethereum) matchedCount 0 for parseSymsAux; GitHub PR search in MuncleUscles/verified-ethereum for parseSymsAux returns 0. Nearest neighbours are the closed readCStrBytes/st_name truncation defects and the open findSym/findSymAt frontier, distinguished in prior_art; none states the parseSymsAux success bound or its per-entry field reads.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parseSymsAux (lines 349-372) and readU8/readU16LE/readU32LE/readU64LE/readCStrBytes (lines 127-188): six field reads per 24-byte Elf64_Sym entry, nameBytes via the string table. This candidate proves the exact success bound and every field's read offset."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3265 and #3476 (readCStrBytes DT_STRSZ truncation / st_name empties dynsym name)",
+      "relationship": "Closed defects about string-table truncation hiding exported names. They concern readCStrBytes bounds, not parseSymsAux success or the st_info/st_other/st_shndx/st_value/st_size reads."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3677 (File.findSym/findSymAt exact frontier)",
+      "relationship": "Open spec of symtab lookup over an already-parsed File. It does not characterize how parseSymsAux builds the symbol list or when it fails."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3325 (GLOB_DAT symbol index past .dynsym)",
+      "relationship": "Closed defect about relocation symIdx bounds against the parsed dynsym length. Different surface: relocation validation, not symbol-table parsing."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 binary parsing: symbol-table reader exact frontier.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge.Elf.Binary.Elf64, pinned 1dc254984ed1",
+        "relationship": "Pinned Elf64.parseSymsAux, Sym, readU8/readU16LE/readU32LE/readU64LE and readCStrBytes definitions that substantively determine the statement.",
+        "priority_evidence": "File read at pinned leanVM 1dc254984ed1; Elf64.parseSymsAux, Sym, readU8/readU16LE/readU32LE/readU64LE and readCStrBytes definitions used in the theorem statement.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Three-gate check 2026-12-19: research slug paths (submissions+artifacts) 404; GitHub PR search in MuncleUscles/verified-ethereum for parseSymsAux returns 0; bricks live 709 indexed matchedCount 0 for parseSymsAux. Nearest neighbours closed #3265/#3476 (readCStrBytes/st_name truncation), open #3677 (findSym/findSymAt), closed #3325 (GLOB_DAT symIdx), distinguished in prior_art. Replaced the occupied leanvm-memoryifany-counter-parity-frontier local candidate (open PR #3685 same theorem) after verified #3360 merit rejection released the cap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-parsesymsaux-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-elf64-parsesymsaux-exact-frontier.json against the pinned leanVM 1dc254984ed1 Bridge.Elf.Binary.Elf64 stack; locally verified with lean --trust=0 -DwarningAsError=true, #print axioms, leanexport+nanoda and pnp check (see candidate REPORT.md)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6C06A9ec18D1da05498d669C0394f37f418C132",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scanned pinned Spec/Security/Bridge entries against credited submissions, open and closed PRs and bricks, isolated the uncharacterized Elf64.parseSymsAux reader, proved its exact success bound and per-entry field reads with lean --trust=0 and nanoda, and assembled the local candidate with AI agent assistance."
+  },
+  "limitations": "The Sym.name string field is not characterized: it is derived from nameBytes by String.fromUTF8? with empty-string fallback (Elf64.lean:360-363), and all pinned lookups compare nameBytes. parseSymsAux is an internal reader; no claim is made that a reachable verifyX64Elf/verifyArmElf path misaccepts a binary because of it. The result isolates the reader's exact success bound and field offsets at the pin."
+}
