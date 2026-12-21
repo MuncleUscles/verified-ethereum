@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "namespace Contribution\n\n/-- Exact modulo frontier of Kraken's x86-64 `BitOffset.interp` at the\npinned Kraken commit, the offset computation behind `bt`/`bts`.\n\nFor every width, register, immediate expression, state and continuation,\na register offset is reduced modulo the operand width and an immediate\noffset is first truncated to 8 bits and then reduced modulo the width.\nThe reduced offset always lies below the width, and it equals the raw\nregister value exactly when that value already lies below the width, so\nout-of-range bit offsets wrap instead of faulting or saturating. -/\ntheorem kraken_x64_bitoffset_mod_frontier :\n    ∀ [Labels] {w : Width} (r : Reg w) (c : ConstExpr)\n      (p : Std.Rco Int64) (s : MachineData) (ret : Nat → Effects),\n      BitOffset.interp (BitOffset.reg r) s p ret =\n        ret ((s.regs.get r).toNat % w.bits) ∧\n      BitOffset.interp (BitOffset.imm (w := w) c) s p ret =\n        ret (((c.interp p).toBitVec.take 8).toNat % w.bits) ∧\n      (s.regs.get r).toNat % w.bits < w.bits ∧\n      ((s.regs.get r).toNat % w.bits = (s.regs.get r).toNat ↔\n        (s.regs.get r).toNat < w.bits) := by\n  intro _ w r c p s ret\n  have hpos : 0 < w.bits := by cases w <;> decide\n  refine ⟨rfl, rfl, Nat.mod_lt _ hpos, ⟨fun h => ?_, Nat.mod_eq_of_lt⟩⟩\n  have hlt := Nat.mod_lt (s.regs.get r).toNat hpos\n  omega\n\nend Contribution\n",
+  "theorem": "Contribution.kraken_x64_bitoffset_mod_frontier",
+  "dependencies": []
+}
