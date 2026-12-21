@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 prefetch/hint-NOP rejection: 0F18/0F0D/0F19/0F1D error while 0F1F multi-byte NOP matches (formal)",
+  "claim": "At leanVM@ce9d18fe2679 with Kraken@6930e39c, Bridge.Elf.Binary.DecodeX64 admits exactly one member of the 0x0F 0x18-0x0F 0x1F hint space, the canonical multi-byte NOP 0x0F 0x1F /0, and rejects every prefetch and reserved hint-NOP sibling. At 0x1000, 0F 18 00 is PREFETCHNTA [rax], 0F 18 08 is PREFETCHT0 [rax], 0F 18 18 is PREFETCHT2 [rax] and 0F 0D 00 is the 3DNow PREFETCH [rax]: cache hints with no architectural register, flag or memory effect, so a proved Kraken program spells each .nop 3, as it does the reserved hint NOPs 0F 19 00 and 0F 1D 00. Yet decodeX64Instr errors on all six with the unsupported-0x0F-opcode message, and matchX64Program therefore cannot certify a proved function whose linked bytes prefetch a hash table or carry a reserved hint NOP, even though the proved program already states the exact NOP semantics. The siblings do decode and match: 0F 1F 00 against .nop 3 returns [3] and 0F 1F 40 00 against .nop 4 returns [4]. The accepted hint frontier is the single 0x1F opcode; the whole prefetch family and every reserved hint NOP lie outside it.",
+  "novelty": "First kernel-checked witness that the prefetch family and reserved hint NOPs are outside DecodeX64's accepted frontier: authenticated search of verified-ethereum 2026-12-21 returns prefetch+DecodeX64 0 and hint+nop+DecodeX64 1 (our own #4062, the 0xF3 ENDBR/PAUSE prefix frontier, a different dispatch mechanism: legacy-prefix rejection before the 0x0F escape, no 0x0F 0x18 conjunct). Patch-grep of neighbours #4062/#3527 (NOP/SAL acceptance frontier)/#3912 (plain MOVS)/#3875 (Elf64 IBT)/#4073 (0x66 W16)/#4075 (MULX) finds prefetch 0, 0x18 0, 0x19 0 and 0x1d 0 in each; research tree (1,668 paths, not truncated) has no prefetch/hint-nop/0f18 slug. Distinct from #4062: that is the 0xF3 legacy-prefix dispatch rejecting ENDBR64/PAUSE; this is the 0x0F-escape opcode table admitting only 0x1F of the 0x18-0x1F hint space, so fixing one does not fix the other. Distinct from #3527: that classified NOP padding spellings the decoder accepts; the prefetch and reserved-hint spellings of the same NOP semantics are the missing side of that frontier. The witness covers both prefetch encodings (0x0F 0x18 /0,/1,/3 and 0x0F 0x0D /0) and both ends of the reserved hint-NOP range (0x19, 0x1D), with the accepted 0x1F siblings proved in the same statement.",
+  "prior_art": [
+    {
+      "reference": "leanVM@ce9d18fe2679 formal/Bridge/Elf/Binary/DecodeX64.lean, tryDecodeNop and decodeX64Instr 0x0F escape: https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned code under audit: tryDecodeNop recognizes only 0x90, 0x66 0x90 and [0x66][0x2E] 0x0F 0x1F /0, and the 0x0F escape table has no 0x18/0x19/0x1D/0x0D case, so every prefetch and reserved hint NOP falls through to the unsupported-opcode error."
+    },
+    {
+      "reference": "Intel PREFETCHh (0F 18 /0-/3), PREFETCH (0F 0D /0) and reserved hint NOPs 0F 19-0F 1D encodings; Kraken@6930e39c Kraken/X64/Syntax.lean Operation.nop",
+      "relationship": "Normative encodings and proved-program spelling: prefetch is a cache hint with no architectural effect and 0F 19-0F 1D are reserved hint NOPs; Kraken .nop n is the exact semantic counterpart the matcher is asked to certify."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4062 (DecodeX64 F3-hint ENDBR/PAUSE rejection, open, ours), PR #3527 (NOP/SAL acceptance frontier, closed), PR #3912 (plain MOVS rejection, open)",
+      "relationship": "Nearest prior results, disclosed: #4062 is the 0xF3 prefix frontier, #3527 accepted NOP spellings, #3912 string-operation completeness. None contains a prefetch or 0x0F 0x18-0x1D hint-NOP witness (patch grep prefetch/0x18/0x19/0x1d 0)."
+    }
+  ],
+  "research_direction": "DecodeX64 0x0F hint-space frontier completeness for prefetch and reserved hint-NOP forms at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM x86-64 decoder and instruction matcher",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: tryDecodeNop canonical NOP forms, decodeX64Instr 0x0F escape table, matchX64Program entry.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679781bd3e575182234dc4372b176ea (ve policy 89c69349, DecodeX64 family)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "Kraken x86-64 syntax: Operation.nop",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Proved-program spelling of hint NOPs and prefetch: .nop length, matched exactly by x64InstrMatches against decoded canonical NOPs.",
+        "priority_evidence": "Pinned Kraken revision 6930e39c710ac5e5307612e985f97520858023ab in ve policy libraries."
+      }
+    ],
+    "discovery_basis": "2026-12-21 ve reserve build after #3738 Elf64 kernel-timeout invalid (third): Elf64 family closed, kernel-light Decode/Spec only. Audited DecodeX64 0x0F escape against the hint space: tryDecodeNop admits only 0x1F of 0x18-0x1F, and the escape table has no prefetch (0x18, 0x0D) or reserved hint-NOP (0x19-0x1D) case, while the 0x1F siblings match their Kraken .nop spellings. Occupied angles checked and avoided: MOVSXD #4027, RCL/RCR symbolic #4017, BT imm #3752, W16 #4073, MULX #4075, plain MOVS #3912, ADCX/ADOX #3728, push-imm #3753, moffs #3755, Arm sign-ext loads #3663 merged, Arm ADC #3719, Arm hint #3888. Dedup 2026-12-21: search prefetch+DecodeX64 0, hint+nop 1 (own #4062 F3 frontier); patch-grep #4062/#3527/#3912/#3875/#4073/#4075 prefetch/0x18/0x19/0x1d all 0; research tree 1,668 paths no slug. Witness is six 3-byte instructions, kernel-light by rfl (local lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-prefetch-hint-nop-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-prefetch-hint-nop-rejection.json --lean against leanVM@ce9d18fe2679 (Bridge.Elf.Binary.DecodeX64, Kraken@6930e39c, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the 0x0F hint-space frontier in pinned DecodeX64 (only 0x1F admitted), verified prefetch and reserved hint-NOP encodings against the Kraken .nop spelling, and proved decode/match rejection for six hint forms with 0x1F sibling acceptance."
+  },
+  "limitations": "Completeness/frontier defect, not soundness: the decoder fails closed, so no wrong program is certified; the cost is that proved code containing a prefetch or reserved hint NOP cannot be verified against its linked bytes. Whether the pinned rustc build emits prefetch in the proved verifiers is not established here; the claim is the exact accepted frontier of the hint space at the supported matchX64Program entry. Adjacent to our open #4062 F3-hint frontier but a different dispatch mechanism (0x0F escape table vs legacy-prefix case); if the jury treats hint rejection as one root defect, this is the 0x0F half of it. Only [rax] ModRM forms are exhibited; other addressing modes reach the same unsupported-opcode error because the opcode byte is rejected before ModRM decoding."
+}
