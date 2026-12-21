@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 AVX unmapped-memory exact frontier: vector load/store unimplemented vs GP nonmem MMIO escape",
+  "claim": "At pinned Kraken 6930e39c, AvxOperation.interp/Operation.interp have an exact unmapped-memory frontier quantified over all Labels/MachineData/span and an address in rax whose 64-byte window does not wrap and which is unmapped at widths 8/16/64 (Mem.loadInt none): movups xmm1,[rax] requests read access on exactly [addr,addr+16) and then is unimplemented \"AVX nonmem load not supported\"; movups [rax],xmm1 requests write access on the same span and then is unimplemented \"AVX nonmem store not supported\"; vmovdqu32 zmm1,[rax] requests read access on exactly [addr,addr+64) and then the load unimplemented; by contrast mov rax,[rax] escapes to nonmem_load after read access on [addr,addr+8) and mov [rax],rbx escapes to nonmem_store after write access on [addr,addr+8). So code verified over Kraken X64 cannot perform vector accesses to unmapped or MMIO memory at any width, while GP accesses escape to MMIO effects: a defect/asymmetry boundary for device-driver and memcpy code over this semantics.",
+  "novelty": "New exact frontier: no prior entry classifies Kraken X64 AVX unmapped-memory behaviour. Dedup 2026-12-22 in verified-ethereum: AVX nonmem 0, slug 0, unmapped/mmio title only #4096 AArch64 mapped-iff. Neighbours distinct: #3524 AVX alignment fault iff, #3717 require_access wraparound splitting, #4093 Effects.All WP frontier; none gives the AVX unimplemented vs GP nonmem_load/nonmem_store dichotomy with exact spans at 16/64-byte widths.",
+  "prior_art": [
+    {
+      "reference": "Intel SDM Vol.1/2 MOVUPS/VMOVDQU32/MOV (vector and GP accesses to MMIO/unmapped memory raise device/page effects, not an unimplemented trap)",
+      "relationship": "normative semantics classified exactly"
+    },
+    {
+      "reference": "Kraken.X64.Semantics MachineData.loadAvx/storeAvx vs load/store at Kraken 6930e39c",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #4096 AArch64 load/store mapped-iff MMIO escape frontier",
+      "relationship": "different ISA; no AVX unimplemented dichotomy or x64 span classification"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken X64 semantics exact frontier: AVX unmapped-memory unimplemented vs GP MMIO escape boundary",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "Pinned upstream; Kraken.X64.Semantics AvxOperation.interp/Operation.interp and MachineData.loadAvx/storeAvx/load/store are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc254984ed1 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "x64 Operation/AvxOperation instruction surface scouted first was saturated (NOT #4188, vector moves #4326, SHA #4081/#4228/#4328, VPTERNLOGD #3290, VZEROUPPER #3529, VPSRLD/VPRORD #3928, ROL/ROR #4060, MUL/IMUL #3932, sseBinOp NaN #3771 merged), so a same-level new family was scouted in the memory-effect layer: dedup 2026-12-22 (AVX nonmem 0, slug 0; #4096/#3524/#3717/#4093 distinguished). Read pinned Kraken X64 Semantics loadAvx/storeAvx unimplemented branches vs load/store nonmem escapes. Local assembly compile: pinned Syntax+Semantics through AvxOperation.interp plus source, Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide; basic-tactic probe simp_all[defs] does not close the components."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-avx-unmapped-unimplemented-gp-mmio-escape-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the AVX unmapped unimplemented vs GP nonmem MMIO escape frontier, built the quantified 5-component classification with exact permission spans via a shared require_access span lemma, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the AvxOperation.interp/Operation.interp unmapped classification. Hardware/MMIO acceptance is documented external fact stated in the claim, not formalized. Local assembly stubs Directive/Executable/Mem with pin usage signatures."
+}
