@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 sub-word load/store extension frontier: W vs X LDRSB/LDRSH diverge iff the top bit is set, W and X STRB/STRH store identical bytes",
+  "claim": "One theorem, Contribution.result, over the pinned Kraken AArch64 semantics (kevaundray/kraken@6930e39c, Kraken.AArch64.Semantics, Operation.interp at Semantics.lean:508-545), for every [Labels], state s, range p and continuations next, jmp, with no definition of its own in the statement. Every case is stated for every addressing form through the pinned AddrExpr.interpLoad/interpStore and UnscaledAddrExpr.interpLoad/interpStore, so address computation, writeback and the SP-alignment gate are untouched. (1) LDRSB and LDURSB into X register r: the X-form is interpLoad (w := W8) with continuation writing signExtend 64 v to r, the W-form writes zeroExtend 64 (signExtend 32 v); for every byte v the two X values are equal iff v.msb = false (so they differ on exactly the 128 byte values 0x80..0xFF), the W-form's bits 32..63 are 0, and both agree on bits 0..31. (2) The same for LDRSH and LDURSH with halfwords (the two forms differ on exactly the 32768 values with bit 15 set). (3) STRB, STURB, STRH and STURH from W register x store the low 8 (16) bits of the full 64-bit register x, i.e. the W source and the X register give identical bytes, whatever the upper bits hold. (4) LDRB, LDURB, LDRH and LDURH write zeroExtend 64 v to the whole X register, and zeroExtend 64 v = signExtend 64 v iff v.msb = false, for bytes and halfwords. (5) LDRSW (address form) and LDURSW write signExtend 64 v of the loaded word; a 32-bit LDR from the same address writes zeroExtend 64 v, and the two agree iff bit 31 is clear. (6) LDRSB, LDRSH (both widths) and LDRB into XZR continue with the post-load state unchanged (the value is discarded); STRB and STRH from XZR store 0. Lean 4.36.0 in the verified-ethereum v7 image b90564f6, no sorry, axioms [propext, Classical.choice, Quot.sound].",
+  "novelty": "The leanVM AArch64 machine-code proofs trust Kraken's semantics, checked only by lockstep against the Unicorn emulator (formal/Proofs/lean_sig_asm/TCB.md, row 'Kraken semantics': 'no check runs the AArch64 code on AArch64 hardware'). No credited or open record states Kraken's sub-word load/store extension semantics. Only DecodeArm records touch these mnemonics (#3663 decoder rejection of sign-extending loads, #3421/#4087 :lo12: matching), and #4200 covers the LDP/STP/LDPSW pair transfers. The sharp points are exact: the W and X forms of LDRSB/LDRSH write different 64-bit values exactly when the loaded value's top bit is set (Arm ARM: the W-form sign-extends to 32 bits and the register write zero-extends to 64), the W-form leaves bits 32..63 zero, the sign- and zero-extending loads agree iff the top bit is clear, and the W-source byte/halfword stores read only the low bits of the 64-bit register, so W and X sources store identical bytes. Addressing modes (#4179, #4185) are left out on purpose.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean (pinned Kraken@6930e39c, kevaundray)",
+      "relationship": "Pinned upstream definitions (Operation.interp's LDRB..LDURSW and STRB..STURH cases, AddrExpr/UnscaledAddrExpr.interpLoad/interpStore, Reg64s.getRegOrZr/setRegOrZr) the theorem is stated over; imported, not copied."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum merged PR #3663 (DecodeArm sign-extending loads rejected) and #3421, open #4087 (DecodeArm :lo12: matching for STRB/STRH/LDRH)",
+      "relationship": "Decoder-side results about the same mnemonics; they do not state the Kraken semantics of the extension or the W/X divergence."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4200 (Kraken AArch64 LDP/STP/LDPSW pair-transfer exact frontier)",
+      "relationship": "Covers the pair transfers and LDPSW's sign extension; the single sub-word loads and stores here are not covered there."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PRs #4179 and #4185 (Kraken AArch64 unscaled and AddrExpr addressing frontiers)",
+      "relationship": "The addressing computations this theorem leaves abstract by stating every case through interpLoad/interpStore."
+    }
+  ],
+  "research_direction": "Exact frontiers of the pinned Kraken AArch64 semantics that leanVM's machine-code proofs trust (TCB.md, Kraken semantics: emulator lockstep only).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics: sub-word loads and stores",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned sub-word load/store semantics characterized.",
+        "priority_evidence": "Kraken@6930e39c pinned in verified-ethereum Policy v7 libraries."
+      }
+    ],
+    "discovery_basis": "Read Operation.interp's sub-word cases against the Arm ARM pseudocode (LDRSB/LDRSH sign-extend to the register width, the 32-bit write zero-extends). gh pr list --state all for LDRSB, LDRSH, LDRSW, 'sign extend load', STRB, STRH, LDRH (2026-12-21) found only DecodeArm records (#3663, #3421, #4087), #4200 (pairs) and #3810 (Elf signExtend helper)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-arm-subword-load-store-extension-exact.json",
+    "reproduce": "pnp check research/submissions/kraken-arm-subword-load-store-extension-exact.json --lean; imports Kraken.AArch64.Semantics at kevaundray/kraken@6930e39c, Lean 4.36.0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "filipm, with a Claude Opus subagent: statement and proof. Kraken semantics: kevaundray and Kraken contributors."
+  },
+  "limitations": "Operation level only, and every case is stated through interpLoad/interpStore: the theorem does not compute addresses, writeback, the SP-alignment fault, or what MachineData.load/store do with memory (no store-then-load round trip; see #3232 for Kraken's Mem round trip). The divergence counts (128 of 256, 32768 of 65536) follow from the msb iff and are not stated as cardinalities. LDRSW's literal-pool form and the LDR/STR full-width cases are not covered except the 32-bit LDR used for comparison. Relies on the pinned Kraken AArch64 semantics, whose evidence is emulator lockstep, not hardware."
+}
