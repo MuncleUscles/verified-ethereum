@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM DecodeX64 rejects Group 2 /6 SAL, the defined SHL synonym encoding (formal)",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, NativeRustc.Binary.X64.decodeX64Instr rejects the architecturally defined x86-64 Group 2 /6 SAL encodings D1 F0 (shl $1, %eax), C1 F0 01 (imm8 form) and 48 D1 F0 (REX.W form), while the /4 SHL spelling D1 E0 decodes to the Kraken shl instruction on eax with count 1 and length 2. mkShiftOp (formal/Bridge/Elf/Binary/DecodeX64.lean:201-212) claims to decode a Group 2 selector 0..7 and handles 0,1,2,3,4,5,7, but selector 6 falls through to none, so decodeX64Instr raises 'invalid shift grp2 sel=6'. Because matchX64Program decodes every linked instruction through decodeX64Instr, a proved Kraken shl program cannot be certified against a linked binary that uses the /6 spelling, in any Group 2 form.",
+  "novelty": "This is a concrete completeness defect inside an instruction group the decoder already supports, not a whole-family omission: the selector table is missing exactly the SAL alias of an operation it already decodes as SHL. Collision checks on 2026-12-21 found no open verified-ethereum claim on SAL, mkShiftOp, Group 2 or shift selectors (nearest DecodeX64 claims cover 66+REX.W, MOVSXD, XCHG, DIV/IDIV and ENDBR/PAUSE), and no open leanEthereum/leanVM PR or issue on this selector. The fix is one line (selector 6 maps to .shl), which makes the defect root precise and upstream-actionable.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/DecodeX64.lean:201-212,511-525",
+      "relationship": "Pinned mkShiftOp selector table and its Group 2 call site in decodeX64Instr; the theorem is stated directly over this pinned decoder."
+    },
+    {
+      "reference": "Intel 64 and IA-32 Architectures Software Developer's Manual, SAL/SHL instruction reference (Group 2: D0 /4 SHL, D0 /6 SAL, and the C0/C1/D1/D2/D3 forms)",
+      "relationship": "Normative encoding table: /6 SAL is a defined synonym encoding of SHL with identical operation and flags, not a reserved or invalid encoding."
+    }
+  ],
+  "research_direction": "leanVM machine-code decoder completeness: defined encodings of supported instructions must decode to the Kraken instruction they spell",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64.lean at the pinned commit",
+        "relationship": "Source of mkShiftOp and decodeX64Instr examined line by line; selector 6 is absent from the table its docstring describes as 0..7.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea is the live verified-ethereum policy pin for the Spec, Security and Bridge libraries.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Read the pinned DecodeX64.lean selector tables against the x86-64 Group 2 encoding map; verified D1 F0, C1 F0 01 and 48 D1 F0 disassemble as shl with objdump while the Lean table has no selector-6 arm. Searched all 635 open verified-ethereum PR titles and open leanEthereum/leanVM PRs/issues for SAL, mkShiftOp, Group 2 and shift-selector collisions; none found. Seed exemplars leanVM#1013, #1185, #1194, #1203 and #1187 are unrelated."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-sal-alias-rejected.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-sal-alias-rejected.json --lean. The theorem is a closed decide/rfl witness over three 2-3 byte inputs and the /4 sibling spelling."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the missing Group 2 /6 selector in the pinned decoder, verified the SAL encodings against the Intel encoding table and objdump, ran collision checks against open track claims and upstream work, and wrote the existential-witness Lean counterexample with the /4 sibling as the expected decode."
+  },
+  "limitations": "This is a decoder completeness defect, not a soundness break: no byte sequence is shown to decode to a wrong instruction, and rejecting a valid encoding fails closed. Significance therefore rests on the DecodeX64 completeness contract (matchX64Program certifying linked binaries 1-to-1 against proved Kraken programs) rather than on false acceptance. The theorem covers three representative /6 forms (D1, C1 imm8, REX.W D1); the remaining Group 2 opcodes share the same mkShiftOp call site. No local Lean was available, so kernel checking is by the hosted verifier."
+}
