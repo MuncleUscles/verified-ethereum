@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf accepts a writable+executable PT_LOAD (PF_R|PF_W|PF_X): W^X gap outside verified code",
+  "claim": "At leanVM@1dc254984ed1 the pinned x86-64 ELF validator verifyX64Elf accepts a 0x1010-byte ET_DYN carrying a second PT_LOAD segment at vaddr/offset 0x1000 with p_flags = 7 (PF_R|PF_W|PF_X), p_filesz = 0x10 and p_memsz = 0x1000, beside the verified R+X code load. The validator enforces W^X for the verified code (PF_X && !PF_W), for .rodata (PF_R && !PF_W) and for the stack (exactly one non-executable PT_GNU_STACK), and loadSegmentsDisjoint checks PT_LOAD bounds, page congruence and disjointness, but no check rejects a PT_LOAD that is both writable and executable. The kernel/dynamic loader therefore maps a full page that is simultaneously writable and executable, so unverified bytes can be written into it at runtime and executed, defeating the W^X posture the rest of the validator is built to guarantee. Kernel-checked witness: ET_DYN EM_X86_64, R+X PT_LOAD covering headers and a ret at 0x120 verified as the sole code function, PT_DYNAMIC with only DT_NULL, non-executable PT_GNU_STACK, plus the W+X PT_LOAD; verifyX64Elf returns .ok () and Elf64.parse returns the phdr with PF_W and PF_X both set. Decoder/validator nonconformance at the supported top-level entry point, not a verifier soundness break.",
+  "novelty": "Novelty check 2026-12-21: grep of the 854 research-branch submission slugs for wx/writable-exec/exec-writable returned 0 hits; gh search prs in MuncleUscles/verified-ethereum for 'writable executable PT_LOAD', 'PF_W PF_X' and 'verifyX64Elf writable' each returned no PRs. Nearest taken Elf topics are distinct mechanisms: PT_GNU_RELRO covering verified code (open PR #3793, mprotect strips PF_X), RELRO overspan, PT_TLS p_filesz>p_memsz (merged PR #3484), executable-stack via PT_GNU_STACK checks already in the validator, and GOT-slot writability/RELRO coverage. None covers a writable+executable PT_LOAD segment accepted beside verified code. Not a seed exemplar (#1013/#1185/#1194/#1203/#1187).",
+  "prior_art": [
+    {
+      "reference": "ELF gABI, Program Header: p_flags PF_R/PF_W/PF_X segment permissions; Linux kernel ELF loader maps PT_LOAD pages with the segment permissions",
+      "relationship": "Normative/loader semantics: a PT_LOAD with PF_W and PF_X set is mapped writable and executable, the exact combination W^X hardening forbids."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean (verifyX64ElfBytes) and formal/Bridge/Elf/Binary/Elf64.lean (loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly)",
+      "relationship": "Pinned code under audit: W^X is enforced for verified code, .rodata and stack, and PT_LOAD bounds/disjointness are checked, but no check rejects PF_W && PF_X on a load segment."
+    },
+    {
+      "reference": "verified-ethereum PR #3793 (PT_GNU_RELRO covering verified code) and PR #3484 (PT_TLS p_filesz > p_memsz)",
+      "relationship": "Closest prior Elf validator gaps; different segment type and mechanism (RELRO mprotect stripping PF_X, TLS template overflow), neither covers writable+executable PT_LOAD acceptance."
+    }
+  ],
+  "research_direction": "Decoder/malformed-payload bug-hunt at the verifyX64Elf top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64.lean and X64 BinaryBridge.lean at leanVM@1dc254984ed1, enumerated the W^X checks (code PF_X && !PF_W, rodata PF_R && !PF_W, non-executable PT_GNU_STACK, RELRO-protected GOT) and found no rejection of a PF_W|PF_X PT_LOAD; loadSegmentsDisjoint checks only bounds, congruence and disjointness. Searched the 854 research slugs and verified-ethereum PRs for writable+executable PT_LOAD on 2026-12-21 (0 hits; the originally prepared Kraken cinc/cset candidate was dropped the same day because PR #3586 had merged and PR #3923 was open on it). Built the 0x1010-byte witness and verified acceptance by kernel reduction locally on Lean 4.36.0 (decide +kernel)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-writable-executable-pt-load.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/verifyx64elf-writable-executable-pt-load.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.X64.BinaryBridge)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x692805aA827C81Ce247416222D5609A1f825dE92",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing W^X check on PT_LOAD segments in the pinned validator, constructed the writable+executable-load witness ELF and spec/layout, and proved acceptance by kernel reduction with Muse assistance.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Bounded impact: this is a hardening/W^X nonconformance in the ELF validator, not a soundness break of the leanVM verifier; exploiting the writable+executable page still requires a runtime write primitive or attacker-controlled data landing in that segment. The witness verifies a single ret function through the supported verifyX64Elf entry point; the same missing check exists in the AArch64 validator (verifyArmElfBytes shares Elf64.loadSegmentsDisjoint), noted but not separately witnessed. Fix direction: reject any PT_LOAD with PF_W && PF_X in Elf64.parse or in verifyX64ElfBytes/verifyArmElfBytes."
+}
