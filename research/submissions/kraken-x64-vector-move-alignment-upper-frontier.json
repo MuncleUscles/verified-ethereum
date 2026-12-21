@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 vector-move alignment and upper-bits frontier: aligned moves fault iff unaligned, legacy preserves, VEX clears",
+  "claim": "For pinned Kraken@6930e39c x86-64 AvxOperation.interp at every AvxWidth, register-to-register vector moves split exactly by encoding family: legacy MOVUPS/MOVAPS/MOVDQA write through setAvxLegacyReg, so the destination 512-bit register becomes old.replaceLow val (bits at or above the operand width preserved), while VEX/EVEX VMOVUPS/VMOVDQU32/VMOVDQA32 write through setAvxReg, so it becomes val.zeroExtend 512 (those bits cleared). The two results agree iff the old destination already has no bits at or above the operand width, old = (old.take w.bits).zeroExtend 512; with zmm0 = 1 <<< 511, MOVUPS xmm0, xmm0 and VMOVUPS xmm0, xmm0 provably differ. For memory operands the aligned forms MOVAPS/MOVDQA/VMOVDQA32 fault with Effects.gp_unaligned addr w.bytes iff isAligned w.bytes addr = false, both for a memory source and for a memory destination, where addr is the zero-extended AddrExpr.interp effective address; the unaligned forms MOVUPS/VMOVUPS/VMOVDQU32 never produce a gp_unaligned effect on either side. No self definitions occur in the statement: old, val and addr are let-bound once over pinned get512/get/AddrExpr.interp.",
+  "novelty": "First vector-move family frontier on this track. Fresh GitHub search 2026-12-21 (repo:MuncleUscles/verified-ethereum, per_page=5): vector_move_alignment_upper_frontier 0 PRs; 'movaps movdqa vmovdqa32' 0; 'movups vmovups vmovdqu32' 0; movaps alone 1 closed PR (#3524, generic AVX alignment-fault/access-span for loadAvx/storeAvx, not the move operations or the legacy/VEX upper-bits dichotomy); movdqu 2 closed PRs (SHA-256 unaligned-operand defect, grouped with paddd/pshufb). Credited slug snapshot and bricks index have no movaps/movdqa/vmovups/movups entry. The content is the exact two-sided classification: alignment fault iff for the three aligned moves on both memory sides, never-fault for the unaligned moves, and the legacy-preserve versus VEX-clear equality iff with a sharp bit-511 witness, not a census or readout of one instruction.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR 3524 (closed), Kraken x86-64 AVX alignment fault exact: gp_unaligned iff checkAlign and width does not divide address",
+      "relationship": "Generic loadAvx/storeAvx checkAlign gate and access span. Here the subject is the seven vector-move operations themselves: which moves pass checkAlign on source and destination, the never-fault unaligned forms, and the legacy/VEX upper-bits equality iff."
+    },
+    {
+      "reference": "verified-ethereum PR 4315 (open), Kraken x86-64 VPADDD exact frontier: EVEX upper bits cleared, legacy PADDD preserves, unaligned source faults",
+      "relationship": "Packed-add PADDD/VPADDD only, with a destination read. Here pure moves with no arithmetic and no destination read: MOVUPS/MOVAPS/MOVDQA versus VMOVUPS/VMOVDQU32/VMOVDQA32, alignment iff on both memory sides."
+    },
+    {
+      "reference": "verified-ethereum PR 4042 (closed), Kraken RegZmms.set vs setLegacy exact dichotomy iff",
+      "relationship": "Register-file write functions in isolation. Here those writes are reached through AvxOperation.interp move semantics, combined with the memory alignment fault classification and an operation-level sharp witness."
+    },
+    {
+      "reference": "verified-ethereum PR 4228 (closed), Kraken SHA-256 instructions fault on unaligned memory operands, grouped with paddd/pshufb, not movdqu",
+      "relationship": "SHA-256 operand alignment defect. Here MOVDQA/MOVAPS/VMOVDQA32 alignment is architectural and classified iff, and unaligned moves are proved never to fault; no SHA claim."
+    }
+  ],
+  "research_direction": "Kraken x86-64 AVX/SSE vector moves: alignment fault gate and legacy/VEX upper-bits dichotomy",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Built 2026-12-21 as a verified-ethereum reserve (cap=2 after elf64 #3593 credited; ADR/ADRP #4233 in judging). Pin confirmed against live .open-math/open-policy.json (policy v7) 2026-12-21: Kraken@6930e39c710ac5e5307612e985f97520858023ab, leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea. Pinned definitions read verbatim from Kraken/X64/Syntax.lean (Width, AvxWidth, RegMm, Reg64, AvxReg, ConstExpr, AddrExpr, AddressSize, AvxRegOrMem, AvxOperation move constructors) and Kraken/X64/Semantics.lean (BitVec.take/drop/replaceLow, Reg64s.get64, RegZmms get512/set512/get/set/setLegacy, MachineData, Effects, require_access, isAligned, loadAvx/storeAvx, Labels, ConstExpr.interp, AddrExpr.interp, AvxRegOrMem.interp, setAvxReg/setAvxLegacyReg, setAvx/setAvxLegacy, AvxOperation.interp move arms) at that pin. Import Kraken.X64.Semantics is a public import of the Kraken root module Kraken.lean and inside the Kraken lib globs Kraken.*. Dedup searches run 2026-12-21, recorded in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-vector-move-alignment-upper-frontier.json",
+    "reproduce": "Lean 4.36.0. Bundle imports Kraken.X64.Semantics (public import of Kraken root module; Kraken lib globs Kraken.*); artifact source has no import lines and the statement contains no self definitions (old/val/addr let-bound once over pinned declarations). Local validation: identical proof body compiled against a replica of the pinned vector-move-path definitions (lean --trust=0 exit 0, axioms propext/Quot.sound only); pinned-library compile is for hosted preflight, as pinned oleans are not available locally. Theorem Contribution.vector_move_alignment_upper_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x69d3f440CA63A7fbf33dE925b9eF38C442329F12",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored the Kraken x86-64 vector-move alignment/upper-bits frontier proof (legacy replaceLow versus VEX zeroExtend equality iff, aligned-move gp_unaligned iff on memory source and destination, unaligned-move never-fault, bit-511 sharpness witness) and the submission record, with AI assistance; dedup searches run 2026-12-21."
+  },
+  "limitations": "Model-level classification at every AvxWidth: legacy MOVAPS/MOVDQA at ymm/zmm and VMOVDQU32 at xmm are AvxOperation model forms; architectural encodings restrict legacy moves to xmm, VMOVUPS to xmm/ymm (zmm is EVEX), and VMOVDQU32/VMOVDQA32 to zmm. The alignment iff is about the gp_unaligned effect only; aligned accesses proceed to require_read_access/require_write_access spans, whose contents are not classified here. Memory-to-memory moves (both operands .mem) are not claimed. MOVDQU register form and VMOVDQU are omitted for statement size; they follow the legacy and VEX rows respectively but are not asserted."
+}
