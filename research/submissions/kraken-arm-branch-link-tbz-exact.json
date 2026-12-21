@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 branch frontier: BLR X30 jumps to the old X30, TBZ/TBNZ exact complements, W/X bit agreement and out-of-range bit, BL/BR/RET/B.cond targets",
+  "claim": "One theorem, Contribution.result, over the pinned Kraken AArch64 semantics (kevaundray/kraken@6930e39c, Kraken.AArch64.Semantics, Operation.interp at Semantics.lean:891-933, ConstExpr.evalBranchTarget at 242), for every [Labels], state s, range p and continuations next, jmp, with no definition of its own in the statement. (1) BLR reads its target before it links: for every X register r, BLR r is jmp (Int64.ofBitVec (old r)) from s with X30 set to p.upper.toBitVec and nothing else changed. In particular `blr x30` jumps to the OLD x30 and ends with x30 = return address, with status and memory unchanged, and the jump target equals the final x30 iff the old x30 already held the return address. BLR XZR jumps to 0 and still links. (2) TBZ and TBNZ are exact complements: for every width, register, bit and target, TBZ jumps iff the tested bit is 0 and otherwise continues with the state unchanged, TBNZ is the reverse, and TBZ r bit t is literally TBNZ r bit t with its two continuations swapped. (3) For bit < 32 the W-form tests the same bit as the X-form of the same register, so the W32 and W64 TBZ (and TBNZ) transitions coincide; for every bit at or above the register width (32 for the W-form, 64 for the X-form; a form the parser's checkTbzBitPosition rejects) the tested bit reads 0, so TBZ always jumps and TBNZ always falls through; XZR likewise. (4) BL t is jmp (t.evalBranchTarget p) from s with X30 = p.upper.toBitVec: the target does not depend on the state. (5) BR and RET jump to Int64.ofBitVec of the register's exact 64 bits and leave the state (X30 included) unchanged; for XZR the register reads 0. (6) B jumps to evalBranchTarget; B.cond selects on cond.interp of the status flags only. (7) Every non-immediate ConstExpr target is absolute (= interp p), while an immediate is pc-relative: .int64 (label l) and .label l give the same target iff p.lower = 0. Lean 4.36.0 in the verified-ethereum v7 image b90564f6, no sorry, axioms [propext, Classical.choice, Quot.sound].",
+  "novelty": "The leanVM AArch64 machine-code proofs trust Kraken's semantics, checked only by lockstep against the Unicorn emulator (formal/Proofs/lean_sig_asm/TCB.md, row 'Kraken semantics': 'no check runs the AArch64 code on AArch64 hardware'). No credited or open record states Kraken's branch-and-link semantics exactly. The sharp points are: the BLR self-reference (read-before-link, matching the Arm ARM's BLR pseudocode, where target = X[n] is read before X[30] is written), with the exact condition under which target and final link register agree; the TBZ/TBNZ duality as an equation between the two transitions; the W/X bit agreement below 32; and the model edge that an out-of-range bit always reads 0, so a TBZ the parser would reject is an unconditional branch in the semantics. CBZ/CBNZ (open #4193) and the undefined-label behaviour (#4054) are left out on purpose.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean (pinned Kraken@6930e39c, kevaundray)",
+      "relationship": "Pinned upstream definitions (Operation.interp's B, B_cond, BL, BLR, BR, RET, TBZ, TBNZ cases, ConstExpr.evalBranchTarget, Reg64s.getRegOrZr/setRegOrZr) the theorem is stated over; imported, not copied."
+    },
+    {
+      "reference": "leanVM@ce9d18fe formal/Proofs/elf/Elf/Arm/Sym/Sound/Branch.lean (ok_TBZ, ok_TBNZ, ok_BL, ok_RET)",
+      "relationship": "Upstream proves its symbolic executor sound against these Kraken cases; it does not state the BLR self-reference, the TBZ/TBNZ duality, the W/X bit agreement or the out-of-range bit."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4193 (Kraken AArch64 CBZ/CBNZ exact frontier)",
+      "relationship": "Same style for the compare-and-branch pair, and it states the two evalBranchTarget arms (int64 relative, label absolute). CBZ/CBNZ are not covered here; part (7) here adds only the iff that an immediate equal to a label value reaches the label target exactly when p.lower = 0."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited #3886 (x86 PUSH RSP self-reference) and open #4095 (AArch64 CLZ/CLS/RBIT exact frontier)",
+      "relationship": "Other Kraken instruction frontiers; #3886 is the x86 analogue of a register read before its own update. Neither covers AArch64 branches."
+    }
+  ],
+  "research_direction": "Exact frontiers of the pinned Kraken AArch64 semantics that leanVM's machine-code proofs trust (TCB.md, Kraken semantics: emulator lockstep only).",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics: branch instructions",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned branch semantics characterized.",
+        "priority_evidence": "Kraken@6930e39c pinned in verified-ethereum Policy v7 libraries."
+      }
+    ],
+    "discovery_basis": "Read Operation.interp's branch cases against the Arm ARM pseudocode and the parser's checkTbzBitPosition. gh pr list --state all for TBZ, TBNZ, BLR, 'branch link', RET, B_cond (2026-12-21) found only #4193 (CBZ/CBNZ), #3409 (DecodeArm TBZ width defect, a different component) and Elf caller-scanner PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-arm-branch-link-tbz-exact.json",
+    "reproduce": "pnp check research/submissions/kraken-arm-branch-link-tbz-exact.json --lean; imports Kraken.AArch64.Semantics at kevaundray/kraken@6930e39c, Lean 4.36.0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "filipm, with a Claude Opus subagent: statement and proof. Kraken semantics: kevaundray and Kraken contributors."
+  },
+  "limitations": "Operation level only: Instr.interp's require_exec_access and the program-counter bookkeeping around it are not restated. Branch targets are Int64 values as Kraken computes them; no translation fault, alignment check or tagged-address behaviour is modelled (Kraken has none). CBZ/CBNZ, the parser's range checks on offsets, and the value of an undefined label (#4054) are not covered. The out-of-range TBZ bit is a semantics-level fact about a form the pinned parser rejects, not a reachable defect. Relies on the pinned Kraken AArch64 semantics, whose evidence is emulator lockstep, not hardware."
+}
