@@ -1,0 +1,56 @@
+{
+  "attribution": {
+    "contributions": "Original universal entrypoint-invariance proof for the pinned AArch64 Bridge validator: for every spec, layout, entry-hint list, ADRP-relax flag, and pair of byte arrays parsing to the same Elf64.File except for a changed ehdr.eEntry, verifyArmElf, discoverArmElfLayout, and checkLinkedElfArm return exactly the same results.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f"
+  },
+  "claim": "The pinned AArch64 linked-ELF entry points verifyArmElf, discoverArmElfLayout, and checkLinkedElfArm are exactly invariant under changing only the ELF header entry point. For every ArmElfSpec, ArmElfLayout, entry-hint list, ADRP-relax flag, byte arrays b₁ and b₂, parsed Elf64.File f, and e ≠ f.ehdr.eEntry, if Elf64.parse b₁ = .ok f and Elf64.parse b₂ = .ok { f with ehdr := { f.ehdr with eEntry := e } }, then verifyArmElf spec b₁ lay relax = verifyArmElf spec b₂ lay relax, discoverArmElfLayout spec b₁ hints relax = discoverArmElfLayout spec b₂ hints relax, and checkLinkedElfArm spec b₁ hints relax = checkLinkedElfArm spec b₂ hints relax. Thus none of the three top-level AArch64 Bridge entry points can distinguish, reject, or confine execution based on e_entry: acceptance, discovered layout, and the combined linked-ELF check are unchanged by an entry-point-only change in the parsed file. This is a soundness boundary for the validator surface, not merely a parser-field observation, because the equality is proved at the verify/discover/check entry points used to accept and lay out linked AArch64 ELFs.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/ve-arm-elf-entry-invariance.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent Lean checker on the artifact bundle; locally verified against pinned Bridge.Elf.Arm.BinaryBridge with Lean 4.36.0 lean --trust=0 exit 0, axioms exactly propext, Classical.choice, Quot.sound, no sorry/native_decide/bv_decide and no concrete ByteArray literal."
+  },
+  "kind": "lemma",
+  "limitations": "Conditional universal invariance: the hypotheses are that the two byte arrays parse successfully to Elf64.File values differing only in ehdr.eEntry. The theorem does not by itself construct a patched byte array for an arbitrary accepted ELF, prove that downstream code outside these three Bridge entry points ignores e_entry, or say anything about the x86-64 validator, duplicate-copy gates, caller gates, PT_INTERP, or dynamic-loader initializer entries.",
+  "novelty": "First universal three-entrypoint e_entry invariance theorem for the AArch64 Bridge validator. Prior own concrete-witness submissions #3777 and #4112 were proof-invalid before any merit decision and concerned one 192-byte ET_EXEC file accepted by verifyArmElf with entry outside a verified NOP; this submission is not that concrete witness and instead proves exact invariance for all specs, layouts, hints, relax flags, and parsed files differing only in eEntry across verifyArmElf, discoverArmElfLayout, and checkLinkedElfArm. Open #4303 classifies verifyArmElf acceptance structurally but does not state entry-point invariance or cover discover/checkLinked equality. The x86-64 analogue #3667 is a different validator/spec/decoder. No open or merged PR found for ve_arm_elf_entry_invariance, checkLinkedElfArm entry invariance, or discoverArmElfLayout entry invariance.",
+  "prior_art": [
+    {
+      "reference": "Own PR #4112 and predecessor #3777: concrete verifyArmElf e_entry witness, proof-invalid",
+      "relationship": "Same root defect area but a single concrete 192-byte ET_EXEC witness for verifyArmElf only; both were proof-invalid (#4112 lean4lean kernel deterministic timeout) and never merit-judged or credited. This submission proves the universal parsed-file invariance across verify, discover, and checkLinked entry points with no concrete ByteArray literal."
+    },
+    {
+      "reference": "Open PR #4303 Exact acceptance boundary of verifyArmElf",
+      "relationship": "Classifies verifyArmElf acceptance via structuralOk, verifyArmElfBytes, label uniqueness, and Elf64 byte gates. It does not state e_entry invariance and does not cover discoverArmElfLayout or checkLinkedElfArm equality under an entry-only change."
+    },
+    {
+      "reference": "Open PR #3667 verifyX64Elf ignores e_entry (x86-64)",
+      "relationship": "Closest cross-architecture analogue on the x86-64 validator with X64ElfSpec, GOT symbols, and the x64 decoder. This is the AArch64 ArmElfSpec/Bridge path and includes discovery plus combined linked check, not only verification."
+    },
+    {
+      "reference": "Open PR #4131 Five AArch64 GOT caller-gate defects in armCallersOf",
+      "relationship": "Caller-edge/GOT gate defects in the same BinaryBridge module. This theorem is about the ELF header entry point being invisible to verify/discover/checkLinked, not about caller discovery or GOT slots."
+    },
+    {
+      "reference": "Open PR #3720 Arm duplicate gate scans pre-relocation bytes",
+      "relationship": "Duplicate copies of a verified Arm function created by relocation. This invariance has no relocation or second-copy hypothesis; the changed field is ehdr.eEntry only."
+    },
+    {
+      "reference": "Open PR #3568 Elf64 verifier surface ignores PT_INTERP",
+      "relationship": "Interpreter segment ignored by an Elf64 surface. This result concerns the direct entry point field and the three AArch64 Bridge entry points, not PT_INTERP handling."
+    },
+    {
+      "reference": "Open PR #3402 Elf64.parse ignores DT_INIT/DT_FINI/PREINIT_ARRAY",
+      "relationship": "Loader-called initializer entries in PT_DYNAMIC. This theorem is about ehdr.eEntry invariance at verify/discover/checkLinked and does not claim dynamic initializer behavior."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Bridge/Elf/Arm/BinaryBridge.lean at the pinned Wave2 surface: verifyArmElfBytes checks parse, eMachine, loadSegmentsDisjoint, hasNonExecStack, hiddenSyms, codeFns and rodataSecs; discoverArmElfLayout scans symbols/refs and calls verifyArmElf; checkLinkedElfArm composes discovery and verification. None of these entry-point bodies reads ehdr.eEntry. Formalized the resulting exact invariance for parsed files differing only in eEntry, avoiding the concrete 192-byte ByteArray rfl that timed out in lean4lean for #4112."
+  },
+  "research_direction": "leanVM Bridge AArch64 linked-ELF validator soundness: entry-point confinement for verifyArmElf",
+  "schema_version": 3,
+  "title": "leanVM AArch64 ELF entry invariance: verify/discover/checkLinked ignore e_entry exactly (formal)"
+}
