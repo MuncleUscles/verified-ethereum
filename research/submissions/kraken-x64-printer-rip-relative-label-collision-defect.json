@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x64 printer RIP-relative label collision: bare label displacement and label-minus-next-instruction print identically in AT&T and Intel syntax",
+  "claim": "Contribution.result, imports [\"Kraken.X64.PrintATT\"] (pinned kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab). There are two distinct one-instruction Kraken x64 programs p and q, both `lea` into rax from a RIP-based address with no index, whose displacements differ: p uses the bare label \"foo\" as the displacement from rip, while q uses sub (label \"foo\") after_current_instruction, the label relative to the address after the instruction, which is the form the parser produces for `foo(%rip)`. Nevertheless Kraken.X64.toATT p = Kraken.X64.toATT q (both `lea foo(%rip), %rax`), and the Intel-syntax Directive printing also agrees on p and q (both `lea rax, QWORD PTR [rip+foo]`). So neither printer distinguishes a bare-label RIP displacement from the RIP-relative form, and re-parsing the printed text recovers only q. The root statement is existential over upstream baseline symbols only, with no self definitions and no match/if-let in the statement.",
+  "novelty": "First x64 printer collision witness on this track. The nearest neighbour is open #3802, a Kraken AArch64 printer defect where immConst prints a bare label as `#sym`, which its parser rejects; that is a different architecture, module (Kraken/AArch64/Print.lean) and failure mode (unparseable output). Here the x64 AT&T and Intel printers both emit parseable text that denotes a different displacement than the program printed: ATT.addr unwraps sub e after_current_instruction under base rip to const e and prints a bare label displacement identically, erasing the after_current_instruction distinction. Dedup 2026-12-20: research submissions/artifacts contents for this slug returned 404; GitHub search in MuncleUscles/verified-ethereum for PrintATT, toATT, PrintIntel, printer rip and after_current_instruction printer each returned 0; kraken printer returned open #3802 (AArch64) and, on recheck 2026-12-21, open #3825 (x64 PrintATT negative label-offset sign, a different mechanism: add/sub second operands printed unflipped, not a RIP-relative displacement collision). No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3802",
+      "relationship": "Open Kraken AArch64 printer round-trip defect: Print.immConst prints a bare label as `#sym`, which the AArch64 parser rejects. Nearest neighbour and main family-overlap risk. The present witness is x64 (Kraken/X64/PrintATT.lean and PrintIntel.lean), and the failure is a silent collision between two distinct displacements printing to the same parseable text, not unparseable output. No theorem of #3802 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3825",
+      "relationship": "Open Kraken x64 PrintATT negative label-offset sign defect: ATT.const prints add/sub second operands without flipping the sign (sym+-1), so parser-produced programs fail to re-parse. Same printer file but a different mechanism and witness class (constant-offset sign in ATT.const) from the present RIP-relative displacement collision (ATT.addr/AddrExpr.toStr unwrapping sub label after_current_instruction under base rip, colliding in both AT&T and Intel syntax). No theorem of #3825 is used."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/PrintATT.lean",
+      "relationship": "Pinned upstream definitions anchored at: Kraken.X64.toATT, ATT.addr and ATT.const, with the header's stated intended property parse (toATT p) = .ok p for parser-produced programs; the Intel side is AddrExpr.toStr in Kraken/X64/PrintIntel.lean at the same pin. Upstream unwraps sub e after_current_instruction under base rip when printing; the bare-label collision witness is this work."
+    }
+  ],
+  "research_direction": "Kraken x64 printer bug-hunt: AT&T/Intel printing of RIP-relative displacements and the stated parse/print round-trip property.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/PrintATT.lean",
+        "title": "Kraken x64 AT&T printer: toATT, ATT.addr, stated round-trip property",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the RIP-relative label collision witness is original here.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over pinned Kraken.X64.PrintATT/PrintIntel. Read ATT.addr/const and AddrExpr.toStr: under base rip, sub e after_current_instruction is unwrapped to e, while a bare label displacement prints the same, so the two distinct AddrExpr values collide in both dialects. Dedup 2026-12-20 against research contents (slug 404) and GitHub PR search as recorded in novelty; avoided in-judging VE #3789, the jury-rejected ElfWitness/flatSecsOk family, and open #3802's AArch64 printer defect."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-printer-rip-relative-label-collision-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Kraken.X64.PrintATT\"] at pinned Kraken@6930e39c in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned Kraken.Attribute/Layout/X64.Syntax/X64.PrintIntel/X64.PrintATT module chain, exit 0; axioms propext and Quot.sound only; no sorry/native_decide/bv_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse constructed the two-program RIP-relative label collision witness and formalized the AT&T/Intel printer identification against pinned Kraken.X64.PrintATT/PrintIntel; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The bare-label RIP displacement program p is not itself produced by the parser for `foo(%rip)` (the parser produces q's sub-after form), so a jury may discount p as outside the parser image that the PrintATT header's round-trip property quantifies over, or treat the collision as a corollary of open #3802's AArch64 printer family. The theorem does not prove downstream verifier acceptance; it proves both x64 printers identify two distinct displacements, so printed text cannot recover p. Hosted checker run still required before any submission."
+}
