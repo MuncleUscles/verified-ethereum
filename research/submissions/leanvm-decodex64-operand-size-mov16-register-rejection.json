@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 operand-size rejection: 66-prefixed mov16/add16 register encodings error while sibling mov m16 decodes",
+  "claim": "Concrete decoder completeness defect in the pinned x86-64 ELF bridge (leanVM@ce9d18fe, Bridge.Elf.Binary.DecodeX64). The operand-size prefix 0x66 branch of decodeX64Instr accepts only MOV m16, r16 (66 89 /r) and MOV m16, imm16 (66 C7 /0) with a memory destination, and errors on every other 16-bit operand-size encoding, although Kraken's Operation at Width.W16 expresses them. Kernel-checked witnesses: 66 89 D8 (mov ax, bx), 66 8B C3 (mov ax, bx, other direction), 66 C7 C0 34 12 (mov ax, 0x1234), 66 01 D8 (add ax, bx) and 66 B8 34 12 (mov ax, 0x1234) all decode to Except.error (toOption = none), while the sibling memory form 66 89 18 (mov [rax], bx) decodes to Except.ok (.regular .W64 .W16 (.mov (.mem [rax]) (.reg bx)), 3). Consequently the top-level matcher matchX64Program rejects the linked bytes 66 89 D8 against a proved one-instruction program .regular .W64 .W16 (.mov ax bx), while accepting 66 89 18 against the proved mov [rax], bx program with sizes [3]. A proved 16-bit register program therefore cannot be certified against its own linked bytes.",
+  "novelty": "This is a new root defect, not a helper classification or acceptance taxonomy: decodeX64Instr's 0x66 branch whitelists only memory-destination MOV m16 forms and explicitly errors 'register destination of the 16-bit mov', so valid 16-bit register encodings that Kraken W16 operations express cannot be matched by matchX64Program. GitHub search API open+closed found no mov16/operand-size claim (mov16 0, 'mov r16' 0, decodeX64Instr 11 total, matchX64Program 9 total); the closest DecodeX64 work is rejection of MOVSXD/push-imm/pop r/m/mov moffs/BT-imm8/string ops, the ADCX/ADOX mandatory-prefix rejection #3728 (different opcodes, prefix is part of the opcode there, not operand-size selection), the SETcc soundness defect #3614, and the closed NOP-padding frontier #3527. Credited ledger has no mov16 or operand-size slug among 774; bricks query for mov16 operand-size matched 0 of 732. Root statement is anchored on pinned Bridge decodeX64Instr/matchX64Program and Kraken Instr/Operation W16 constructors, with no self-made definitions.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3728 (open): DecodeX64 refuses the mandatory 66/F3 prefixes of ADCX and ADOX",
+      "relationship": "Closest prefix work, but there 66/F3 are mandatory opcode prefixes of ADCX/ADOX; this claim is 0x66 as operand-size selection for ordinary mov/add, register destinations included. Different root and witnesses."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3714 (open) MOVSXD, #3753 (open) push imm, #3754 (open) pop r/m, #3755 (open) mov moffs, #3752 (open) BT/BTS imm8, #3727 (open) string ops",
+      "relationship": "DecodeX64 rejection/completeness defects for other opcode families; none states the 0x66 operand-size whitelist or any mov16/add16 register encoding."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3614 (open): DecodeX64 SETcc defect, 0F 94 C8 certifies as sete al",
+      "relationship": "Soundness defect in the opposite direction (accepted bytes decoded to a different instruction); no operand-size content."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3527 (closed): x64 decoder NOP-padding acceptance frontier, rejects 2E/double-66 forms",
+      "relationship": "Characterizes canonical NOP padding forms including 66-prefixed NOPs; it does not state the 66 89/C7 register-destination restriction or W16 mov/add rejection."
+    },
+    {
+      "reference": "Credited bricks pr-3391 (DecodeX64 jcc hex label) and pr-3356 (decodeX64Instr relative target resolution)",
+      "relationship": "Credited DecodeX64 work on branch target representation; no 16-bit operand-size decoding content."
+    },
+    {
+      "reference": "Bridge/Elf/Binary/DecodeX64.lean and Kraken X64 Syntax at the pinned commits",
+      "relationship": "DecodeX64 documents rejecting the 0x66 prefix but for mov m16 forms and Kraken Operation W16 expresses mov/add register forms; neither states the defect witness."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4062 (open) DecodeX64 F3-hint rejection and #3912 (open) plain MOVS rejection",
+      "relationship": "Newer DecodeX64 rejection defects for F3 hint opcodes and string-move opcodes; neither states the 0x66 operand-size whitelist or mov16/add16 register encodings."
+    }
+  ],
+  "research_direction": "leanVM Bridge x86-64 ELF decoder completeness: operand-size prefix 0x66 whitelist rejects W16 register encodings at decodeX64Instr/matchX64Program",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Triple dedup 2026-12-20: GitHub search API open+closed in MuncleUscles/verified-ethereum: mov16 total 0, '16-bit mov register' 0, 'mov r16' 0, 'W16 mov decoder' 0, 'operand-size mov register destination' 0, decodeX64Instr total 11, matchX64Program total 9; closest are open #3714 MOVSXD, #3753 push-imm, #3754 pop r/m, #3755 mov moffs, #3752 BT/BTS imm8, #3727 string ops, #3728 ADCX/ADOX mandatory 66/F3 prefixes, #3614 SETcc soundness defect, closed #3527 NOP-padding frontier. Credited ledger research branch: 774 submission slugs, mov16 0, operand-size 0, decodex64 1 (jcc hex-label collision), x64 4 unrelated. Bricks live index 732: query 'mov16 operand-size 16-bit mov register' matched 0, symbol mov16 matched 0, symbol decodeX64Instr matched 3 (jcc hex label, relative target, ELF64 verification), symbol matchX64Program matched 1 (jcc hex label). Local verification: built Bridge.Elf.Binary.DecodeX64 from pinned leanVM formal clone with Kraken@6930e39c dependency, compiled artifact source with only the spec import header added in a temporary copy, Lean 4.36.0 exit 0, #print axioms Contribution.result = propext, Classical.choice, Quot.sound; artifact source has no import lines and no sorry/decide/native_decide/bv_decide. Recheck 2026-12-21 08:46 CST before submit: search API org-wide mov16 total 0; repo decodeX64Instr open newest #4119 mkAluOp/#4094 decodeCond/#4062 F3-hint/#4046 rel-label/#4027 MOVSXD/#3912 MOVS, none 0x66 operand-size mov16; Bridge/Elf/Binary/DecodeX64.lean byte-identical at leanVM ce9d18fe (da044c0f pin) vs 1dc25498 local compile pin (sha256 03e1c11b...), Kraken@6930e39c unchanged; proof source no import/sorry/decide/getD."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-operand-size-mov16-register-rejection.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-operand-size-mov16-register-rejection.json --lean. Locally verified with Lean 4.36.0; #print axioms Contribution.result gives propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAF070ddA24c646Ba2C56317490Ab49BcBE52bd7E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Found the 0x66-branch whitelist restriction by auditing DecodeX64 against the x86-64 operand-size encodings and Kraken's W16 operations, selected concrete register-destination mov16/add16 witnesses plus the accepted memory sibling, proved decoder and matchX64Program behaviour by kernel reduction, ran triple dedup, and prepared the submission record. Assistance: Muse Spark agent (Muse harness)."
+  },
+  "limitations": "The theorem gives concrete kernel-checked witnesses for the 0x66 operand-size family (register-destination mov16 in both directions, mov16 imm16 in both opcode forms, add16) and the resulting matchX64Program rejection, with the accepted memory-destination sibling as control; it does not formalize the Intel SDM or Kraken's operational semantics, does not enumerate every 66-prefixed encoding, and does not propose or verify a decoder fix. The normative point is the standard x86-64 encoding rule stated in the claim: 0x66 selects 16-bit operand size for these opcodes, register destinations included."
+}
