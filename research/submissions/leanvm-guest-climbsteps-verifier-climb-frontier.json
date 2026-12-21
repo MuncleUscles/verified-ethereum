@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM guest climbSteps = verifier Compile.climb exact frontier: step indices, siblings, split and cap root (formal)",
+  "claim": "Over leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, one theorem gives the exact frontier of LeanVM.Guest.Prover.climbSteps, the climb whose steps and root levelHints writes into the guest's merkle_caps / merkle_cap_active hints (root at cap index 1), against LeanVM.Protocol.Compile.climb, the climb the verifier uses to authenticate a Merkle opening. For every index, node and path: (1) exactly one step is emitted per path level; (2) the step indices in order are index / 2^k for k = 0..length-1; (3) the siblings in order are the path itself; (4) the root is exactly Id.run (Compile.climb (fun s => pure (keccakF1600 s)) node index path), the verifier's climb over Keccak-f[1600]; (5) any split path = p ++ q splits the steps at p and continues the climb from index / 2^|p| at the root of p, with the same final root; (6) the node recorded at step k is the root of climbing the first k levels. So the hints the guest pushes and the opening the verifier accepts describe one and the same climb: no step added, dropped, reordered or re-indexed, and the cap root the guest writes is the root the verifier reaches. Formally, writing steps for (climbSteps index node path).1 and root for (climbSteps index node path).2: steps.length = path.length; steps.map Prod.fst = (List.range path.length).map (fun k => index / 2^k); steps.map (fun st => st.2.2) = path; root = Id.run (Compile.climb (fun s => pure (keccakF1600 s)) node index path); for every p q with p ++ q = path, climbSteps index node path = ((climbSteps index node p).1 ++ (climbSteps (index / 2^p.length) (climbSteps index node p).2 q).1, (climbSteps (index / 2^p.length) (climbSteps index node p).2 q).2); and for every k < path.length, steps[k].2.1 = (climbSteps index node (path.take k)).2. Each clause is proved by induction on the path (the split clause by induction on the prefix), generalizing index and node; the index sequence uses Nat.div_div_eq_div_mul to identify (index / 2) / 2^k with index / 2^(k+1), and the root clause unfolds keccak256 to the verifier's keccak256With over the pure Keccak-f[1600] permutation, so the two recursions agree step for step including the parity-dependent left/right digest order at every level.",
+  "novelty": "First exact frontier for Guest.Prover.climbSteps and its bridge to the verifier's Compile.climb: step count, index sequence index / 2^k, sibling sequence, node-at-step-k as the prefix root, append-split of steps and climb, and root equality with the verifier climb over Keccak-f[1600], in one root theorem. Dedup 2026-12-21: code search climbSteps in MuncleUscles/verified-ethereum 0 hits; 0 of 895 research-branch submission slugs and 0 of 300 open PR titles mention climbSteps. Neighbouring climb results cover other functions (HashSig.climb, LeanDA merkleRoot bridge) and do not state this guest/verifier conformance.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum research slug leanvm-climb-leanda-merkle-root-bridge",
+      "relationship": "Bridges a LeanDA climb to its merkleRoot; different function and statement. This result is about Guest.Prover.climbSteps hint generation versus Compile.climb verifier authentication, including the emitted step list, which that bridge does not mention."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research slugs leanvm-hashsig-climb-*",
+      "relationship": "HashSig chain climb append/split facts for signature schemes; no guest Merkle hints, no Compile.climb, no step-index frontier."
+    }
+  ],
+  "research_direction": "leanVM guest/verifier Merkle opening conformance: climbSteps hints versus Compile.climb authentication",
+  "provenance": {
+    "discovery_basis": "Wave 2 pin leanVM@1dc254984ed1; climbSteps at formal/Spec/Guest/Prover.lean:354, consumed by levelHints (root written at cap index 1, steps into merkle_caps/merkle_cap_active); Compile.climb at formal/Spec/Verifier/Transcript.lean:288; keccak256 = Id.run (keccak256With (pure o keccakF1600)) at formal/Spec/Keccak.lean:156-157. Novelty dedup 2026-12-21 as in the novelty field. Proof logic compiled locally against an abstract stub of identical recursion shape with Lean 4.36.0 (exit 0, no sorry); each of the six root clauses was also tested against fixed tactics (rfl/decide/simp/omega/trivial) on the stub and none closed, so the statement is not fixed-tactic trivial.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Prover.lean",
+        "title": "leanVM Spec.Guest.Prover (pinned 1dc25498)",
+        "relationship": "Pinned definition of climbSteps and its consumer levelHints, imported unchanged.",
+        "priority_evidence": "climbSteps recursion at Prover.lean:354-360; levelHints climbs at :408-409.",
+        "authors": [
+          "leanEthereum"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Transcript.lean",
+        "title": "leanVM Spec.Verifier.Transcript (pinned 1dc25498)",
+        "relationship": "Pinned definition of Compile.climb, the verifier opening climb, imported unchanged.",
+        "priority_evidence": "climb recursion at Transcript.lean:288-293.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-guest-climbsteps-verifier-climb-frontier.json",
+    "reproduce": "With pnp tools at protocol commit da044c0f7b80e61da5d03305fd5391083ab82a94 and OPEN_MATH_PROBLEM_DIR at the verified-ethereum main-branch config, run: pnp check research/submissions/leanvm-guest-climbsteps-verifier-climb-frontier.json --lean. Proof logic was also compiled locally against stub definitions of the same recursion shape with Lean 4.36.0, exit 0, no sorry/admit/native_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Candidate hunt, novelty checks, proof drafting and assembly by Muse Spark (Meta AI) in the Muse harness, for wrflow's GenLayer Portal ethpq session authorized 2026-12-21. No other model or external route contributed to this artifact.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x04e4c90b952bfb87a53ce52ef0e0f04eebc0a058"
+  },
+  "limitations": "The frontier is about the climb itself: step emission, indices, siblings, prefix roots, split behaviour and root equality with the verifier climb. It does not characterize levelHints' cap array layout, pathTie/openedQueries ordering, or which openings a query set produces, and it assumes nothing about path length versus tree depth."
+}
