@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects Group 3 TEST alias /1 (F6/F7): exact selector frontier, matchX64Program cannot certify alias bytes",
+  "claim": "DecodeX64Grp3TestAlias.result classifies the pinned leanVM@ce9d18fe2679 x86-64 decoder NativeRustc.Binary.X64.decodeX64Instr (Bridge/Elf/Binary/DecodeX64.lean) on Group 3 byte form F6, with no candidate definition in the statement. For every byte array, offset, pc and successfully decoded ModRM operand m at off+1, the selector m.regField &&& 7 decides acceptance exactly: selectors 1, 6 and 7 are errors; selector 0 with a readable imm8 decodes to Operation.test m.rm (imm imm) with length pos-off; selectors 2,3,4,5 decode to a W8 operation on m.rm ending at m.nextOff. Selector 1 is the defect: in x86-64 F6 /1 and F7 /1 are alias encodings of TEST r/m, imm (verified locally with objdump: f6 c8 01, f7 c8 01 00 00 00 and 48 f7 c8 01 00 00 00 all disassemble as test $0x1), but the decoder's Group 3 match handles only /0 test, /2 not, /3 neg, /4 mul, /5 imul1 and rejects /1 as unsupported grp3 sel=1. Concrete witnesses: F6 C8 01, F7 C8 01 00 00 00 and 48 F7 C8 01 00 00 00 all error, while matchX64Program certifies the canonical F6 C0 01 encoding of test al,1 with size [3] and rejects the alias bytes F6 C8 01 for the same proved program. Selectors 6/7 (DIV/IDIV, no Kraken operation) are included only to close the selector frontier; the new completeness defect is /1, whose TEST operation the decoder already represents via /0.",
+  "novelty": "Checked 2026-12-21: slug absent from research branch (submissions and artifacts paths 404); GitHub PR search in MuncleUscles/verified-ethereum for 'grp3 sel DecodeX64', 'F6 C8 test al', 'unsupported grp3' and 'DecodeX64 F6 /1 test alias' returns 0; 'decodeX64Instr test imm' returns only closed #3752 (BT/BTS imm8), 'DecodeX64 test alias' only closed #3608 (const-matcher aliasing). Nearest neighbours are other decoder-coverage defects in different groups/forms (SAL /6, BT/BTS imm8, MOVSXD 0x63); none states the Group 3 selector frontier or the TEST /1 alias rejection.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4254",
+      "relationship": "Open PR: DecodeX64 rejects Group 2 /6 SAL alias of SHL. Different group and operation; this record is Group 3 TEST /1 with the full F6 selector frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
+      "relationship": "Closed PR: DecodeX64 rejects BT/BTS imm8 (0F BA /4,/5). Different opcode family; no Group 3 selector classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4028",
+      "relationship": "Closed PR: DecodeX64 cannot decode MOVSXD (0x63). Different missing form; TEST is already represented via /0 here, only its /1 alias is rejected."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4017",
+      "relationship": "Merged PR: RCL/RCR symbolic shift-count rejected by matchX64Program. Matcher defect for rotates; this record is a decoder rejection of a TEST alias encoding."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 Group 3 selector frontier and TEST alias completeness at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, decodeModRM, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "Pinned Kraken X64 Syntax (Instr, Operation.test)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned AST types appearing in the statement.",
+        "priority_evidence": "Pinned in ve Wave2 policy Kraken@6930e39c710a."
+      }
+    ],
+    "discovery_basis": "Reading the Group 3 branch of decodeX64Instr: its selector match covers 0,2,3,4,5 and rejects the rest, but x86-64 executes /1 as the TEST alias (objdump-verified), so alias-encoded TEST bytes that a proved test program should certify are rejected by decodeX64Instr and matchX64Program."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-grp3-test-alias-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-grp3-test-alias-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned Kraken@6930e39c and leanVM@ce9d18fe DecodeX64 chain under Lean 4.36.0 --trust=0 (exit 0, standard axioms)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Completeness defect, not soundness: assemblers emit canonical /0, so the gap bites alias-encoded, hand-written or otherwise non-canonical linked bytes rather than ordinary compiler output. The general frontier is stated for the F6 byte form given a successfully decoded ModRM; F7 and REX.W F7 alias rejection are concrete witnesses. Selectors 6/7 are DIV/IDIV with no Kraken operation and are not claimed as defects."
+}
