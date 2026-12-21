@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 EVEX VPADDD exact frontier: packed dword lanes, EVEX upper-clear vs legacy PADDD preserve, unaligned memory asymmetry",
+  "claim": "At pinned Kraken 6930e39c, AvxOperation.interp VPADDD/PADDD has an exact frontier quantified over all Labels/MachineData/span and an address in rax not divisible by 16: vpaddd zmm1,zmm2,zmm3 adds each of the 16 dword lanes with no inter-lane carry, preserving status and data memory; vpaddd xmm1,xmm2,xmm3 clears bits 128..511 of zmm1 while legacy paddd xmm1,xmm3 preserves them exactly, both adding the low 4 lanes; aliased vpaddd zmm1,zmm2,zmm1 reads the old zmm1 as second source; legacy paddd xmm1,[rax] faults gp_unaligned at the unaligned address, while legacy paddd [rax],xmm3 proceeds to a read-access check on its unaligned memory destination. This matches Intel SDM Vol.2 VPADDD/PADDD: packed doubleword addition with no flags affected, EVEX forms zero destination bits above the operation width while legacy SSE forms preserve them, and it pins the source-vs-destination alignment asymmetry of the legacy form that code verified over Kraken X64 relies on.",
+  "novelty": "New exact frontier: no prior entry classifies the Kraken X64 VPADDD transition. Dedup 2026-12-21 in verified-ethereum: vpaddd title 0, slug 0, VPADDD upper/alignment 0. Neighbours distinct: #3490 merged packedBinOp helper lane frontier (no transition/width/alignment); #3524 closed generic AVX checkAlign fault iff (no VPADDD transition or upper-clear dichotomy); #4228 closed legacy unaligned-source fault defect grouping (no exact frontier, no destination asymmetry).",
+  "prior_art": [
+    {
+      "reference": "Intel SDM Vol.2 VPADDD/PADDD (packed doubleword addition, flags unaffected, EVEX zeroing above operation width, legacy SSE alignment)",
+      "relationship": "normative semantics classified exactly"
+    },
+    {
+      "reference": "Kraken.X64.Semantics AvxOperation.interp vpaddd/paddd arms at Kraken 6930e39c, RegZmms.set vs setLegacy",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #3490 packedBinOp exact lane frontier (merged)",
+      "relationship": "helper-level lane law only; no instruction transition, upper-clear or alignment classification"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken X64 semantics exact frontier: EVEX VPADDD packed lanes, upper-clear and legacy alignment boundaries",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "Pinned upstream; Kraken.X64.Semantics AvxOperation.interp vpaddd/paddd arms are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc254984ed1 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "CMOVcc/SETcc scouted first was already taken (#3573 merged CMOVcc W32 upper-clear, #4258 SETcc), so a same-level new family was scouted: dedup 2026-12-21 (vpaddd title 0, slug 0; #3490/#3524/#4228 distinguished). Read pinned Kraken X64 Semantics vpaddd/paddd arms, RegZmms.set/setLegacy and loadAvx checkAlign against Intel SDM VPADDD/PADDD. Local assembly compile: pinned Syntax+Semantics through AvxOperation.interp plus source, Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide; basic-tactic probe does not close the lane component."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-vpaddd-evex-upper-clear-legacy-paddd-alignment-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the VPADDD EVEX upper-clear vs legacy PADDD preserve/alignment-asymmetry frontier, built the quantified 4-component classification with a shared packed-lane induction lemma, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the AvxOperation.interp VPADDD/PADDD classification. Intel SDM wording is documented external fact stated in the claim, not formalized. Local assembly stubs Directive/Executable/Mem with pin usage signatures."
+}
