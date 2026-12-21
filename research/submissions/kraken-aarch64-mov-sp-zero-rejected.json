@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 mov-to-SP zero defect: mov sp, #0 and mov wsp, #0 rejected while mov sp, #1 accepted",
+  "claim": "At Kraken@6930e39c, elabMovImm sends a concrete mov Rd, #imm to evalMovImm (Kraken/AArch64/Parser/Elab.lean:1431-1444). evalMovImm takes the single MOVZ/MOVN path only when the destination is not SP (the (false, some ...) pattern on r.isSp); for sp/wsp destinations it falls through to requiring checkLogicalImmediate, the ARM bitmask-immediate validator, which rejects 0 because a bitmask immediate is a non-empty rotated run of ones. The kernel-checked frontier is exact at both widths: tryMovzOrMovn accepts 0 as MOVZ #0 at W64 and W32 (so mov x0, #0 and mov w0, #0 elaborate), checkLogicalImmediate rejects 0 with 'invalid logical immediate: 0x0' at both widths, and checkLogicalImmediate accepts 1 at both widths (so mov sp, #1 and mov wsp, #1 elaborate through the ORR-immediate path). Hence mov sp, #0 and mov wsp, #0 throw, although zeroing SP is encodable in one instruction as ADD sp, xzr, #0 (the ADD_e form whose destination and first source are RegOrSp, which Kraken itself models), and assemblers accept mov sp, #0. The SP branch of evalMovImm has no zero case, so the most basic SP immediate move is the one value it cannot produce.",
+  "novelty": "Searches of MuncleUscles/verified-ethereum for evalMovImm, mov sp, and tryMovzOrMovn returned no SP-zero claim (the mov-immediate census #3976 covers MOVZ/MOVN acceptance for general registers and does not treat the SP fall-through), and the research tree (1800 paths) has no mov-sp record. Nearest neighbours are different roots: #3718 (credited) is checkLiteralPoolImmediate rejecting unsigned W32 pool patterns, #4049 was checkArithmeticImmediate rejecting shifted arithmetic immediates, and #3574 is checkLogicalImmediate masking W32 values. This defect is in evalMovImm's destination dispatch: SP destinations skip the MOVZ path and inherit the bitmask validator's exclusion of zero. Fixing any neighbour does not add the missing SP zero case.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Parser/Elab.lean:1431-1444 (evalMovImm), 257-262 (checkLogicalImmediate), 400-406 (tryMovzOrMovn)",
+      "relationship": "The pinned dispatch and validators: SP destinations are excluded from the MOVZ/MOVN path and must pass checkLogicalImmediate, which rejects 0."
+    },
+    {
+      "reference": "Arm AArch64 ADD (immediate) with Rd/Rn = SP, and the MOV-to-SP assembler alias",
+      "relationship": "Normative contract: ADD sp, xzr, #0 is a legal single encoding that zeroes SP, and assemblers accept mov sp, #0 as that move; zero is not a bitmask immediate, so an ORR-immediate-only SP path cannot express it."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3976, Kraken AArch64 mov immediate MOVZ/MOVN acceptance census (closed unmerged)",
+      "relationship": "Nearest neighbour: counts MOVZ/MOVN-producible values for general registers; it does not cover evalMovImm's SP fall-through to the bitmask validator."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3718 (credited), literal-pool unsigned32 defect; PR #4049, arithmetic shifted-immediate defect (rejected)",
+      "relationship": "Other Kraken AArch64 parser-validator completeness defects in different validators; neither touches mov-to-SP dispatch."
+    }
+  ],
+  "research_direction": "Bug-hunting in the Kraken AArch64 assembly parser at the pinned Policy v7 stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken AArch64 parser elaborator",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; evalMovImm, checkLogicalImmediate and tryMovzOrMovn were read at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Read the pinned Kraken AArch64 parser elaborator directly, traced mov Rd, #imm through elabMovImm into evalMovImm's SP dispatch, and tested the zero frontier locally on Lean 4.36.0 against a locally built Kraken closure at the pinned commit. Searched verified-ethereum PRs and research records for evalMovImm, mov sp and tryMovzOrMovn before writing the bundle; no duplicate was found."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-mov-sp-zero-rejected.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-mov-sp-zero-rejected.json --lean against Kraken@6930e39c (Kraken.AArch64.Parser.Elab). Locally the B_hash-wrapped source compiles on Lean 4.36.0 and depends only on [propext, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the missing zero case in evalMovImm's SP dispatch, isolated the exact accept/reject frontier at both widths, and proved it by kernel reduction. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "The theorem pins the two validators evalMovImm dispatches between; it does not elaborate a full assembly program through the TermElabM parser, and it claims a completeness defect only: no accepted program changes meaning, but mov sp, #0 and mov wsp, #0 cannot be written. Other SP immediates that are neither bitmask immediates nor arithmetic immediates remain legitimately unproducible by one instruction and are not claimed."
+}
