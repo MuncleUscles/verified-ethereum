@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 PrintATT prints negative label offsets unflipped (sym+-1 / sym--1): parser-produced programs fail to re-parse",
+  "claim": "Pinned Kraken@6930e39c X64 AT&T printer breaks its documented round-trip contract `parse (toATT p) = .ok p` for parser-produced programs (Kraken/X64/PrintATT.lean:8-11). The parser grammar admits only `ident + num`, `ident - num`, `ident - ident` constant expressions, and the elaborator stores the written offset via Int64.ofNatNoOverflow (only v < UInt64.size required), so a written offset in [2^63, 2^64) is stored as a negative Int64 by design (64-bit assembler arithmetic; the PrintATTTests corpus already round-trips movabsq $0xFFFFFFFFFFFFFFFF and movq $sym+8). But Kraken.X64.ATT.const prints .add a b as const a ++ \"+\" ++ const b (and .sub likewise) without flipping the sign of a negative second operand, unlike Parser/Delab.lean which flips both. Kernel-checked witnesses, each written in the parser's own prog embedding so membership in the parser image is by construction: movq $sym+18446744073709551615, %rax prints as \"movq $sym+-1, %rax\" and movq sym+18446744073709551615(%rax), %rcx prints as \"movq sym+-1(%rax), %rcx\" -- both rejected on re-parse (expected numeral after the sign); .quad sym-18446744073709551615 prints \".quad sym--1\", which re-parses only by silently dropping the offset to .quad sym. Controls: movq $sym+8, %rax prints unchanged and the bare movq $18446744073709551615, %rax prints \"movq $-1, %rax\", which re-parses -- the wrap is intended, only the add/sub sign combination is broken. A general conjunct pins ATT.const (.add/.sub (.label s) (.int64 i)) = s ++ \"+\"/\"-\" ++ toString i for every label s and offset i, so the exact frontier is add/sub with int64 i < 0, i.e. written offset in [2^63, 2^64). Fix: flip the sign in ATT.const as the delaborator does (Int64.minValue prints sym - 9223372036854775808, which the grammar plus wrap recovers exactly).",
+  "novelty": "Live checks 2026-12-20: research tree (1578 entries) has no printatt/toatt/negative-offset slug; PR search PrintATT and toATT both return 0 in MuncleUscles/verified-ethereum. Nearest neighbours are open #3802 and #3808, disclosed below; neither covers the X64 ATT printer's add/sub sign handling. The witness is a concrete parser-image existential at the top-level toATT entry point with the exact frontier (second operand int64 i < 0) and positive controls, under Policy v7 bug-hunt priority.",
+  "prior_art": [
+    {
+      "reference": "open PR #3802 (AArch64 immConst adds # to bare label)",
+      "relationship": "Different architecture, file and mechanism: #3802 is the AArch64 printer's immConst prefixing a bare label with # (Kraken/AArch64/Print.lean). This result is the X64 AT&T printer (Kraken/X64/PrintATT.lean) failing to flip the sign of a negative add/sub offset in ATT.const, printing sym+-1/sym--1 that the X64 grammar rejects. Distinct root defect and fix site; no shared witness."
+    },
+    {
+      "reference": "open PR #3808 (SyntaxAffixed pipe encoding collision)",
+      "relationship": "Unrelated: affix-syntax encoding collision in Kraken/SyntaxAffixed.lean; no printer, offset or round-trip component."
+    },
+    {
+      "reference": "Kraken/X64/Parser/Delab.lean (pinned, lines 143-188)",
+      "relationship": "The delaborator already flips negative add/sub offsets (sym - n / sym + n); the AT&T printer is the one surface that does not, which is the defect. Cited as the fix template, not prior art for the bug."
+    }
+  ],
+  "research_direction": "Kraken X64 parser/printer round-trip soundness (Policy v7 bug-hunt)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/PrintATT.lean",
+        "title": "Kraken X64 AT&T printer (pinned 6930e39c)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned source under audit: documents the parse (toATT p) = .ok p round-trip contract (lines 8-11) and defines ATT.const, whose add/sub cases print the second operand without flipping a negative sign (lines 24-29).",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab is the Policy v7 Kraken pin in the verified-ethereum open-policy libraries table."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Delab.lean",
+        "title": "Kraken X64 parser delaborator (pinned 6930e39c)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned contrast/fix template: the delaborator flips negative add/sub offsets (lines 143-188), showing the intended sign handling that ATT.const omits.",
+        "priority_evidence": "Same pinned commit 6930e39c710ac5e5307612e985f97520858023ab as the Policy v7 Kraken library pin."
+      }
+    ],
+    "discovery_basis": "Read pinned PrintATT contract and ATT.const: add/sub print the second operand verbatim; grammar only accepts ident +/- num; elaborator wraps offsets >= 2^63 to negative Int64 via ofNatNoOverflow; Delab flips the sign, PrintATT does not. Witnesses elaborated via the prog embedding and re-parse rejection confirmed locally against pinned Kraken@6930e39c (Meta.parse: expected numeral for sym+-1 forms; sym--1 silently truncates to .quad sym). Live dedup 2026-12-20 all zero."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-printatt-negative-offset-sign.json",
+    "reproduce": "Check Contribution.result in the version 2 bundle with the Lean 4.36 verifier; the bundle imports [\"Kraken.X64.Parser\", \"Kraken.X64.PrintATT\"] (pinned Kraken prefix) and the checker assembles imports, so the source carries no import line. The root statement references only pinned Kraken.X64.toATT / Kraken.X64.ATT.const / ConstExpr and core types (no local definitions). All conjuncts are proved by rfl. Axioms: propext only (locally verified with lean --trust=0 against pinned Kraken@6930e39c)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29eAe6A438731eb728a2fCD28930bCAf90aCb496",
+    "contributions": "AI-assisted derivation, Lean proof and kernel verification.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The theorem proves the printed text of parser-produced programs; re-parse rejection itself is grammar evidence (ident +/- num only) plus local Meta.parse confirmation, since parse is opaque IO/Meta and cannot appear in the statement. Offsets >= 2^63 are uncommon in compiler output but are inside the parser's accepted domain by design (ofNatNoOverflow, 64-bit arithmetic comment, corpus unsigned-max test), so they are inside the documented round-trip contract, not outside the parser image. Merit family note: #3802 is the AArch64 printer # prefix defect; this is the distinct X64 ATT.const sign-flip omission."
+}
