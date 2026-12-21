@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken SHA-256 instructions fault on unaligned memory operands hardware accepts: grouped with paddd/pshufb, not movdqu (formal)",
+  "claim": "At Kraken@6930e39c710a, AvxOperation.interp evaluates the memory source of sha256msg1, sha256msg2 and sha256rnds2 with checkAlign := true, so with rax = 0x1001 each of sha256msg1 (%rax),%xmm1 / sha256msg2 (%rax),%xmm1 / sha256rnds2 (%rax),%xmm1 evaluates, for every position and continuation, to exactly .gp_unaligned 0x1001 16, identically to the legacy-SSE controls paddd (%rax),%xmm1 and pshufb (%rax),%xmm1, while movdqu (%rax),%xmm1 does not fault and sha256msg1 at the aligned boundary rax = 0x1000 does not fault. Hardware accepts the unaligned SHA operands (verified locally on SHA-NI at aligned+1: SHA trio and movdqu complete, paddd and pshufb segfault), so Kraken groups the SHA trio with the alignment-requiring legacy SSE instructions instead of with movdqu, and in the omni-semantics the gp_unaligned effect is False, making unaligned-buffer SHA routines unprovable. Fix: drop checkAlign := true from the three SHA source evaluations.",
+  "novelty": "Anti-duplicate 2026-12-21 all-state search (sha256 unaligned / sha256rnds2 / sha256msg / checkAlign / loadAvx / gp_unaligned / unaligned): only closed #3842 (same defect root, isolated verification stopped pre-merit on an untrusted _private MachineData.load match splitter from its split proof step, no merit verdict, no open successor), closed #3524 (loadAvx/storeAvx primitive frontier with checkAlign as a parameter, merit-rejected; it never says which instructions should pass true), merged #3431 (SHA-NI routine correctness, necessarily aligned/register operands), and open #4002 (SHA msg1/msg2 fiber/lane formulas, register-level, no memory alignment). Research tree has no sha256-unaligned slug. This is an independent splitter-free rebuild at AvxOperation.interp with pshufb control and aligned-boundary clause, not a resubmission of the #3842 bundle.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3842",
+      "relationship": "Closed 2026-12-21 without merit verdict: isolated verification stopped on untrusted declaration _private Candidate MachineData.load match_1 splitter. Same defect root disclosed; this rebuild avoids the split tactic that generated the splitter, states at AvxOperation.interp without the parser embedding, and adds pshufb control plus aligned boundary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3524",
+      "relationship": "Closed merit-rejected primitive frontier: gp_unaligned iff checkAlign and width does not divide address. Quantifies over the flag, does not identify the SHA call sites passing the wrong flag."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3431",
+      "relationship": "Merged SHA-NI block routine correctness; exercises aligned/register operands only, so the unaligned fault is invisible there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4002",
+      "relationship": "Open SHA-NI msg1/msg2 fiber and lane formulas; register-level input-output, no memory operand or alignment fault."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/X64/Semantics.lean AvxOperation.interp sha256rnds2/sha256msg1/sha256msg2 checkAlign := true; MachineData.loadAvx .gp_unaligned; legacy SSE alignment comment",
+      "relationship": "Pinned code under discussion."
+    }
+  ],
+  "research_direction": "Semantic fidelity bug-hunting at the Kraken x86-64 instruction boundary: valid encodable instructions whose modelled faults diverge from hardware.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited pinned Kraken X64 Semantics checkAlign call sites against hardware behaviour; SHA trio are the only checkAlign := true call sites whose Intel exception class is unaligned-tolerant (movaps/subps/addps/movdqa/paddd/pshufb/pshufd/palignr/pblendw/vmovdqa32 all require alignment, confirmed for paddd/pshufb/palignr/pblendw by local segfault witness). Closed #3842 disclosed as same-root prior attempt stopped pre-merit on a proof-generated splitter."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-sha256-unaligned-operand-fault.json",
+    "reproduce": "pnp check the submission for the static bundle check, then hosted preflight and signed-claim worker verification (isolated Lean image is the compile gate). Hardware witness run locally 2026-12-21 on SHA-NI x86-64: inline asm at buffer+1, sha256msg1/sha256msg2/sha256rnds2/movdqu exit 0, paddd/pshufb/palignr/pblendw SIGSEGV (139). Source also compiled clean locally against the pinned Kraken Semantics import chain on Lean 4.36.0 with axioms [propext, Classical.choice, Quot.sound] and a proof term containing no _private/splitter/MachineData.load reference; hosted isolated verification remains authoritative."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit of checkAlign call sites, hardware witness, root-cause diagnosis of #3842 splitter failure, splitter-free rebuild with controls and aligned boundary, anti-duplicate sweep, bundle assembly and submission by the contributor's agent."
+  },
+  "limitations": "Concrete witness at rax = 0x1001/0x1000 for the three SHA instructions with (%rax) source; the same checkAlign flag applies to every misaligned address and addressing form by the loadAvx definition, but the theorem states the concrete boundary pair rather than a universally quantified address law. Normative hardware claim rests on Intel's unaligned-tolerant exception class for SHA extensions plus the local SHA-NI witness, not on a kernel-checked hardware model. Same defect root as closed #3842 (pre-merit proof failure, disclosed); a jury could discount rebuilds of a known root, mitigated by the new controls/boundary and the proof without case-splitting. Local compile was against the pinned Kraken source chain, not the isolated verifier image; hosted worker is the gate."
+}
