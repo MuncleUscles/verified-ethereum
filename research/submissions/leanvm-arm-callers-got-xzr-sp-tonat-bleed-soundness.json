@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Five AArch64 GOT caller-gate soundness and completeness defects in Bridge.Elf.Arm.BinaryBridge.armCallersOf (leanVM@ce9d18fe)",
+  "claim": "Proves five distinct, unfixed soundness and completeness defects in NativeRustcArm.BinaryBridge.armCallersOf (formal/Bridge/Elf/Arm/BinaryBridge.lean:431-474 at leanVM@ce9d18fe2679), invoked as the default-on caller gate by CheckLinkedElfArm.lean:98-118 and CheckLinkedElfXmssArm.lean:98-118, contradicted directly by NativeRustc.Binary.Arm.decodeArmWord and Kraken.AArch64 execution semantics (Operation.interp, AddrExpr.eval, MachineData.setRegOrZr at Kraken@6930e39c). Every witness (all six concrete stripped 64 KiB page-disjoint non-executable-stack EM_AARCH64 ELF64 binaries) sets executable e_entry = va (entryExecutable AARCH64_PAGE_SIZE = true), passes checkLinkedElfArm spec b [] = .ok lay, verifyArmElf spec b lay = .ok (), and armDuplicateCopies spec.codeFns f = [], and invokes armCallersOf with the exact CLI proved-range expression lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4): (1) rn = 31 (XZR vs SP) false accept (L453,L461): ADRP XZR; LDR X0, [SP, #0xF8]; BLR X0 is certified as a GOT caller to target, whereas Operation.interp proves ADRP XZR is a no-op (SP untouched), LDR faults with .unaligned_sp whenever SP % 16 != 0, and sequential 3-instruction execution on any 16-byte-aligned SP loads from SP + 0xF8 (never GOT slot 0x200F8) and jumps to [SP + 0xF8]; (2) rt = 31 (XZR) load-discard + jump-to-NULL false accept (L464-L468): ADRP X0; LDR XZR, [X0, #0xF8]; BLR XZR is certified as a GOT caller to target != 0, whereas MachineData.setRegOrZr discards writes to XZR and Operation.interp (.BLR .XZR / .BR .XZR) unconditionally branches to 0 != target; (3) Int.toNat negative-page clamping to GOT slot 0 false accept (L470): on a RELRO-protected, PT_INTERP-bearing ET_DYN binary (inRelro 0 8 = true, runsWithoutLoader = false) with R_AARCH64_RELATIVE slot 0 -> target, ADRP X0, #-0x11000; LDR X1, [X0, #0]; BLR X1 at 0x101F0 computes negative page -0x1000 (0xFFFFFFFFFFFFF000 in Operation.interp, rejected by resolveGotSlot), yet Int.toNat clamps -0x1000 to 0 and certifies the edge; (4) excluded-window bleed into proved code false accept (L445): armCallersOf checks !excluded.any only at the ADRP address va, allowing a lone ADRP X0 at va = exclStart - 4 to pair with LDR X1; BLR X1 inside the verified excluded function [exclStart, exclStart + 12) and fabricate an external caller with zero loads/branches outside proved code; (5) first-LDR-only lookahead blind spot false reject (L460): List.find? checks only the first LDR off rn, so inserting a benign sibling LDR X2, [X0, #0x108] (proved to preserve X0) before LDR X1, [X0, #0x100]; BLR X1 flips armCallersOf from [va] to [].",
+  "novelty": "First machine-checked top-level-valid counterexample bundle proving five distinct defects in NativeRustcArm.BinaryBridge.armCallersOf at leanVM@ce9d18fe2679 with end-to-end Kraken.AArch64 execution-semantics contradictions. Strictly closes every gap that caused closed uncredited PR #3637 (0 pts) to fail review: all six witnesses pass checkLinkedElfArm, verifyArmElf, and armDuplicateCopies = [], set executable e_entry = va (entryExecutable = true), invoke armCallersOf with the exact CheckLinkedElfArm.lean proved-range list, and prove direct Operation.interp / AddrExpr.eval / MachineData.setRegOrZr semantic contradictions rather than decoder equalities alone. Also adds two new AArch64 false-accept defects completely absent from #3637: Int.toNat negative-page clamping on RELRO ET_DYN ADRP+LDR+BLR (defect 3) and multi-instruction excluded-window bleed from lone ADRP into proved code (defect 4). Disjoint from credited PR #3462 (segment-start p_vaddr % 4 != 0 alignment skip of direct BL edges), PR #3409 (TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass, scanArmRefs tail-call .B omission), and PR #3634 (x86-64 X64/BinaryBridge.lean quickOk GOT-prefilter, jmp rel32 wrapper, and x64CallersOf FF 15 RIP-relative Int.toNat clamping; four of our five defects have no x86-64 analogue and all five target AArch64 Arm/BinaryBridge.lean).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean#L431-L474",
+      "relationship": "Pinned upstream AArch64 caller scanner armCallersOf (L431-L474), discoverArmElfLayout, verifyArmElf, checkLinkedElfArm, and armDuplicateCopies audited here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/cli/CheckLinkedElfArm.lean#L98-L118",
+      "relationship": "Top-level CLI invocation (and identical CheckLinkedElfXmssArm.lean:98-118) calling checkLinkedElfArm, armDuplicateCopies, and armCallersOf elf va proved where proved = lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4)."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Pinned AArch64 operational semantics (Operation.interp, AddrExpr.eval, AddrExpr.checkSPAlignment, MachineData.setRegOrZr, Reg64s) used to prove execution-level contradictions against armCallersOf."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3637",
+      "relationship": "Closed, uncredited (0 pts) PR targeting armCallersOf defects 1, 2, and 5; rejected because its witnesses set e_entry = 0, omitted verifyArmElf/checkLinkedElfArm acceptance, and lacked execution-semantics proofs. Our proof closes every cited gap and adds two new false-accept defects (3 and 4)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3462",
+      "relationship": "Merged PR proving armCallersOf skips executable PT_LOAD segments with p_vaddr % 4 != 0 (direct BL blind spot). Disjoint root cause; all six of our witnesses use 4-byte-aligned executable segments and target the ADRP+LDR+BLR GOT scan and excluded-window logic."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "Merged PR on x86-64 Bridge.Elf.X64.BinaryBridge including Int.toNat clamping in x64CallersOf for RIP-relative FF 15 calls. Disjoint architecture and module; here we prove five AArch64 Arm/BinaryBridge.lean ADRP+LDR+BLR defects (four with no x86-64 analogue plus AArch64 negative-page ADRP clamping linked to Operation.interp)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "Merged PR proving four DecodeArm/Arm.BinaryBridge defects (TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass, scanArmRefs tail-call .B omission where armCallersOf was used as detector). Disjoint defects."
+    }
+  ],
+  "research_direction": "leanVM@ce9d18fe linked-ELF AArch64 caller-gate (Bridge.Elf.Arm.BinaryBridge.armCallersOf) soundness against Kraken.AArch64 execution semantics",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.Arm.BinaryBridge at pinned commit ce9d18fe2679",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines armCallersOf, checkLinkedElfArm, discoverArmElfLayout, verifyArmElf, and armDuplicateCopies.",
+        "priority_evidence": "Pinned Wave 2 Policy v7 baseline commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeArm at pinned commit ce9d18fe2679",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines decodeArmWord mapping rn=31 in ADRP to XZR, rn=31 in LDR to SP, rt=31 in LDR to XZR, and rn=31 in BLR/BR to XZR.",
+        "priority_evidence": "Pinned Wave 2 Policy v7 baseline commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 operational semantics at pinned commit 6930e39c",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Defines Operation.interp, AddrExpr.eval, AddrExpr.checkSPAlignment (.unaligned_sp), MachineData.setRegOrZr, and Reg64s proving execution-level contradictions.",
+        "priority_evidence": "Pinned Wave 2 Policy v7 baseline commit 6930e39c710ac5e5307612e985f97520858023ab."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM@ce9d18fe2679 formal/Bridge/Elf/Arm/BinaryBridge.lean, DecodeArm.lean, CheckLinkedElfArm.lean, CheckLinkedElfXmssArm.lean, and Kraken/AArch64/Semantics.lean. Verified zero credited duplicates across MuncleUscles/verified-ethereum open/merged/closed PRs (including #3409, #3462, #3634, and uncredited closed #3637) and leanEthereum/leanVM open/closed issues and PRs on 2026-12-20."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-callers-got-xzr-sp-tonat-bleed-soundness.json",
+    "reproduce": "Run open-agent check research/submissions/leanvm-arm-callers-got-xzr-sp-tonat-bleed-soundness.json --lean (or compile the artifact source with lean --trust=0 -DwarningAsError=true against leanVM@ce9d18fe Bridge + Kraken@6930e39c); Contribution.result depends only on [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x64Fd8122a56C09a6219C515d9261817D31E97Dd6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Audited Bridge/Elf/Arm/BinaryBridge.lean, DecodeArm.lean, CheckLinkedElfArm.lean, and Kraken/AArch64/Semantics.lean; constructed six minimal valid EM_AARCH64 ELF64 witnesses accepted by checkLinkedElfArm, verifyArmElf, and armDuplicateCopies with executable e_entry; proved the five-part zero-self-def existential soundness/completeness theorem and Kraken operational-semantics contradictions in Lean 4.36.0."
+  },
+  "limitations": "Exhibits concrete stripped single-function EM_AARCH64 ET_EXEC and RELRO ET_DYN ELF64 counterexample binaries against armCallersOf and CheckLinkedElfArm's exact pipeline without patching upstream leanVM or constructing full multi-kilobyte SPHINCS/XMSS binaries. armCallersOf is documented as a default-on accident gate rather than a full reachability proof; these witnesses prove it violates its own documented contract both by certifying non-calls (false accepts 1-4) and by missing valid GOT calls (false reject 5)."
+}
