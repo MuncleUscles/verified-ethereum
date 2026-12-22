@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The prover executor's memory never exceeds maxCells, for any successful run and any advice",
+  "research_direction": "Whether a prover run can be driven past the executor's committed cell count, and what in the executor prevents it.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, the prover executor never lets its memory claim more cells than it committed to. `loop_le`: for any context, any fuel and any start state with `s.mem.used ≤ maxCells`, every successful `loop C n s = .ok s'` ends with `s'.mem.used ≤ maxCells`. It holds for ANY successful run, with no reference to an ISA execution, a memory image or an honest prover: an adversarial advice stream cannot push `used` past the bound. The proof reduces the whole executor to its guards. `Mem.ensure` is the only place `used` ever moves (`setCell_used`, `merge_used`, `join_used`, and `put_used`, which pins a successful write to exactly `max used (c+1)`, and `link_used` to `max used (max a b + 1)`), so every case comes down to the cell being in range: `cellAt_lt` for a named address, `runAt_add_le` for a run - note the base alone is NOT below `maxCells` when the length is zero, since `runAt base off 0` accepts `base + off = maxCells`, which is harmless only because `putRun b []` writes nothing - `log_lt` and `logOr_lt` for the logarithm table, `derefCell_lt` for a `DEREF`, `bitsBase_add_le` for a hint's run, and the allocator's own `maxCells < next` test in `allocate_le`. On that base `runHint_le` covers all fifteen hint kinds, `runOp_le` all six instructions - the `MUL` back-solve, which writes an operand cell, and the `DEREF` `link`, which raises `used` to cover two cells at once, included - and `step_le` and `loop_le` carry it over the hint fold and the fuel.",
+  "novelty": "`Spec/Prover/Execute.lean` carries no theorem at all, and the bound this establishes is assumed as a hypothesis by a dozen pinned results that consume the executor: `Prover/ExecuteSound.lean`'s `final_image (hwf : m.WF) (h2 : 2 ≤ m.used) (hu : m.used ≤ maxCells)`, `Guest/Mode/InvDefs.lean`'s `Chain.back (hwf) (hu : m.used ≤ maxCells)` and the `PostAt`/`RetAll` chains at lines 105 and 245, `Guest/Mode/SoundHint.lean` at lines 146, 215, 250 and 252, and `Guest/Mode/Sem.lean` at 970 and 1004. Nothing discharges it. The soundness-side invariant `St.Good` (`Prover/ExecuteHint.lean`) is `mem.WF` and `dl.Ok` only, and `Mem.WF` says that every non-free cell is below `used`, which is the opposite direction: it bounds cells by `used`, not `used` by `maxCells`. Stated plainly, the completeness development does carry this bound: `Prover/ExecuteCompleteMem.lean`'s `Core` has a `used : m.used ≤ maxCells` field, with per-operation lemmas `Agree.ensure`, `Agree.put`, `Agree.putRun` and `Agree.link`, and `loop_complete` propagates `Fine`, which contains it. But each of those lemmas takes the in-range cell as a hypothesis from its caller, and they apply only along a run reconstructed from an ISA execution against a memory image. Neither they nor anything else derives the bound from the executor's own guards, which is what makes it hold for an arbitrary successful run and therefore against an adversarial prover.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Prover/Execute.lean",
+      "relationship": "Defines `maxCells`, `cellAt`, `runAt`, `Mem.ensure`, `Mem.put`, `Mem.link`, `putRun`, `allocate`, `runHint`, `runOp`, `step` and `loop`. Contains no theorem; its header comment asserts that every read or write is checked below `maxCells`."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/lean_vm/LeanVM/Prover/ExecuteSound.lean:183, formal/Proofs/lean_vm/LeanVM/Guest/Mode/InvDefs.lean:345, formal/Proofs/lean_vm/LeanVM/Guest/Mode/SoundHint.lean:146",
+      "relationship": "Named consumers. Each takes `used ≤ maxCells` as a hypothesis of the memory or state it is given, and none discharges it."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/lean_vm/LeanVM/Prover/ExecuteCompleteMem.lean, formal/Proofs/lean_vm/LeanVM/Prover/ExecuteComplete.lean:158",
+      "relationship": "The nearest prior art, stated plainly: `Core` carries the same bound as a field and `Agree.ensure`/`.put`/`.putRun`/`.link` preserve it, with `loop_complete` propagating `Fine`. Those lemmas receive the in-range cell from their caller and apply only to a run reconstructed from an ISA execution against a memory image, so they say nothing about an arbitrary successful run."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/lean_vm/LeanVM/Prover/ExecuteHint.lean:216",
+      "relationship": "`runHint_follows` is the hint-level invariant upstream. It tracks `St.Good` - `mem.WF` and `dl.Ok` - and memory monotonicity, never a bound on `used`."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Swept the pinned Spec tree for definitions whose docstrings assert a property no theorem states, found Execute.lean's header claim that every access is checked below maxCells, then screened for the bound by definition name across the whole Proofs tree - which turned up a dozen theorems assuming it and none proving it - before building the guard lemmas up to the fuel induction."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-prover-memory-stays-within-maxcells.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7). Theorem loop_le over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the screen, the proof and the pre-filing gates."
+  },
+  "limitations": "A bound on `used`, not a well-formedness or a soundness result: nothing here is said about `Mem.WF`, about the values written, about the logarithm table's own invariants, or about `Ctx.of` and the assembly around the loop. The start state's bound is a hypothesis, discharged for a real run only where the initial memory is `Mem.empty` or otherwise known to fit. A failing run is outside the statement, which speaks only of `.ok`. The zero-length run noted in the claim is a real sharp edge in `runAt`, harmless here but load-bearing for anyone who wants a bound on a run's base alone."
+}
