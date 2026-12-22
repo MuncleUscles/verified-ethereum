@@ -1,0 +1,46 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Read the Kraken x86-64 parser's AVX elaboration arms and mkAvxInstr at the pin, isolated the missing 128-bit restriction on legacy SSE/SHA mnemonics against the encodable XMM and VEX/EVEX controls, and proved the wide execution in every machine state by rfl, with witnesses pinned to the parser prog embedding.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken@6930e39c, the legacy SSE mnemonics (movups/movaps/addps/subps/movdqu/movdqa/paddd/pshufb) and SHA mnemonics (sha256msg1/sha256msg2/sha256rnds2) are elaborated by elabInstr with the operation width taken entirely from the register operands: mkAvxInstr accepts whatever AvxWidth the operands determine and no arm checks that a legacy non-VEX mnemonic is used at 128-bit width. So movups %ymm0, %ymm1, addps %zmm0, %zmm1 and sha256msg1 %ymm0, %ymm1 all parse at operation widths W256, W512 and W256. None has an x86-64 encoding: legacy SSE and SHA instructions are 128-bit only, the wide forms exist only under VEX/EVEX mnemonics (vmovups, vaddps), and SHA has no wide form at all; GNU as --64 rejects all three witnesses with \"operand size mismatch\", while accepting movups %xmm0, %xmm1, vmovups %ymm0, %ymm1 and vmovups %zmm0, %zmm1. The semantics executes the unencodable forms at the wide width in every machine state: the move copies all 256 bits, the add performs packed single-precision addition over all 512 bits, and the SHA message-schedule step writes its 128-bit result into the low half of the 256-bit destination. Witnesses and controls are pinned to the parser prog embedding by rfl.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-legacy-sse-wide-registers.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the parse pin and every execution clause are rfl on AvxOperation.interp applied to the stated operations."
+  },
+  "kind": "lemma",
+  "limitations": "The statement covers the exhibited movups/addps/sha256msg1 wide witnesses and their XMM/VEX/EVEX controls. It does not characterize other legacy mnemonics or widths, nor whether rustc's pinned assembly currently emits these forms.",
+  "novelty": "No open or credited verified-ethereum work states the legacy SSE/SHA mnemonic width acceptance in Kraken's x86-64 parser. The nearest open work, #4543, covers legacy MOVDQU with xmm16-xmm31 register numbers at 128-bit width, a register-number escape; it does not cover the operation-width escape of using legacy mnemonics with YMM/ZMM operands. Prior parser-acceptance work covers unencodable operand widths for general-purpose instructions, operand forms and memory destinations; none of them is the missing 128-bit restriction on legacy vector mnemonics, which each operand individually satisfies as a well-formed vector register.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4543",
+      "relationship": "Open piece on legacy MOVDQU with xmm16-xmm31 register numbers at 128-bit width; it does not cover legacy mnemonics used at YMM/ZMM operation width."
+    },
+    {
+      "reference": "Kraken/X64/Parser/Elab.lean at 6930e39c, elabInstr AVX arms and mkAvxInstr",
+      "relationship": "The elaboration path whose missing 128-bit restriction on legacy mnemonics the theorem exhibits."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken x86-64 parser AVX elaboration against the legacy SSE/SHA encoding widths, and checked the exhibited assembly forms parse to wide operations while GNU as --64 rejects them. Searched open and credited verified-ethereum work for legacy SSE YMM/ZMM parser statements; none was present. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.X64.Semantics and Kraken.X64.Parser built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "relationship": "x86-64 parser imported directly; code and license remain upstream's.",
+        "title": "Kraken x86-64 parser (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 parser: legacy SSE/SHA mnemonics accept YMM/ZMM operands",
+  "schema_version": 3,
+  "title": "Kraken x86-64 parser accepts legacy SSE/SHA mnemonics at YMM/ZMM width: movups/addps/sha256msg1 execute wide (formal)"
+}
