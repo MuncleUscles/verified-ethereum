@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 bitfield alias exact frontier: ubfx/sbfx/bfxil and ubfiz/sbfiz/bfi encoding, parser bounds iff, field semantics at both widths (formal)",
+  "claim": "At Kraken@6930e39c, the six AArch64 bitfield alias mnemonics are pinned exactly, at both operand widths. The parser elaborates the extract aliases ubfx/sbfx/bfxil to UBFM/SBFM/BFM with immr = lsb and imms = lsb + width - 1, and the insert aliases ubfiz/sbfiz/bfi with immr = (w.bits - lsb) % w.bits and imms = width - 1 (elabBitfieldImms in Kraken/AArch64/Parser/Elab.lean); eight witnesses, including the full-width boundary ubfx w0, w1, #0, #32 and bfi w0, w1, #0, #32, are pinned inside the proof to the parser's own prog embedding by rfl. Contribution.result first proves the parser acceptance condition itself: checkBitfieldBounds succeeds iff lsb < w.bits, 0 < width and lsb + width <= w.bits, so the hypotheses are exactly what the parser admits, neither stronger nor weaker. Under exactly those bounds it then pins the semantics Operation.interp runs (evalUBFM/evalSBFM/evalBFM) in closed form for all six aliases: ubfx zero-extends the width-bit field at lsb, sbfx sign-extends it from source bit lsb + width - 1, bfxil replaces only the low width destination bits and preserves the rest of the destination; ubfiz places the low width source bits at lsb over a zero background, sbfiz sign-extends above the inserted field from source bit width - 1 with zero below it, and bfi replaces exactly the destination field [lsb, lsb + width), preserving every destination bit outside it. The lsb = 0 boundary, where the insert encoding wraps immr to 0 and coincides with the extract encoding, and the lsb + width = w.bits boundary, where the field touches the top bit, are both included.",
+  "novelty": "Searches of MuncleUscles/verified-ethereum for ubfx+sbfx+bfi, sbfx+ubfx, sbfiz+ubfiz, bitfield alias and elabBitfieldImms returned no claim for the alias forms, and no bitfield-alias slug is on the research branch. Nearest credited neighbours are disclosed and are different steps: kraken-aarch64-sbfm-bit-exact-dichotomy and the evalBFM exact frontier classify the raw (immr, imms) semantics of SBFM/BFM, including the SXTB/SXTH/SXTW special cases, but never the (lsb, width) alias encoding transformation, the parser bounds iff, or the UBFM alias forms; the extended-register frontier covers UXTB/SXTB-style extension operands, not bitfield mnemonics. The new step here is the alias layer itself: the exact (lsb, width) -> (immr, imms) transformation for all six mnemonics pinned to the parser embedding, acceptance iff checkBitfieldBounds, and the resulting field semantics in (lsb, width) terms, including destination preservation for bfxil/bfi and the lsb = 0 encoding coincidence.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Parser/Elab.lean elabBitfieldOp/elabBitfieldImms/checkBitfieldBounds and Kraken/AArch64/Semantics.lean evalUBFM/evalSBFM/evalBFM/maskOfLen",
+      "relationship": "The pinned parser encoding transformation and bounds check, and the semantics functions Operation.interp uses for UBFM/SBFM/BFM, classified here in alias (lsb, width) terms."
+    },
+    {
+      "reference": "ARM Architecture Reference Manual: UBFX/SBFX/BFXIL and UBFIZ/SBFIZ/BFI are aliases of UBFM/SBFM/BFM with immr/imms derived from lsb and width, valid iff lsb + width <= register width",
+      "relationship": "Normative contract: the alias encodings and bounds the parser implements and this result pins."
+    },
+    {
+      "reference": "Credited kraken-aarch64-sbfm-bit-exact-dichotomy and evalBFM exact frontier records on the verified-ethereum research branch",
+      "relationship": "Nearest credited neighbours, distinguished in novelty: raw (immr, imms) semantics dichotomies without the alias encoding layer or parser bounds iff."
+    }
+  ],
+  "research_direction": "Exact frontier classification of the Kraken AArch64 bitfield alias layer at the pinned Policy v7 stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken AArch64 parser and semantics",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; AArch64 Parser/Elab and Semantics were read at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Read elabBitfieldImms and checkBitfieldBounds against evalUBFM/evalSBFM/evalBFM, searched verified-ethereum for alias-form claims (none), pinned eight witnesses in the parser embedding on Lean 4.36.0, and proved the bounds iff plus six field equations by unfolding with the encoding arithmetic discharged by omega."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-bitfield-alias-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-bitfield-alias-exact-frontier.json --lean against Kraken@6930e39c (Kraken.AArch64.Semantics, Kraken.AArch64.Parser). Locally the B_test- and B_hash-wrapped source compiles on Lean 4.36.0 with no custom definitions and depends only on [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the unclaimed alias layer over the credited raw SBFM/BFM dichotomies, pinned the six mnemonics to the parser embedding, and proved the bounds iff and field semantics. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "The semantics equations are stated for evalUBFM/evalSBFM/evalBFM, the functions Operation.interp applies for UBFM/SBFM/BFM, rather than as whole-machine Effects equations; register writeback, XZR destination dropping and W32 zero-extension of the destination register are the generic setRegOrZr behaviour and are not restated. Raw (immr, imms) forms outside the alias encodings are the already-credited dichotomy territory and are deliberately excluded."
+}
