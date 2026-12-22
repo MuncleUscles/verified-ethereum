@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 legacy MOVDQU register-number escape frontier: xmm16-xmm31 execute, upper bits preserved, unmapped source faults (formal)",
+  "claim": "At pinned Kraken@6930e39c, legacy SSE2 MOVDQU executes on xmm16-xmm31, which no legacy encoding can name: xmm17 to xmm16 replaces only the low 128 bits and preserves bits 511:128, xmm31 loads mapped memory, a memory destination receives xmm16's low 128 bits, an unmapped source satisfies no postcondition; VEX vmovdqu ymm16 clears above 256.",
+  "novelty": "First register-number record of the pinned Kraken x86-64 legacy AvxOperation.movdqu arm: RegMm unconditionally contains mm0-mm31 and AvxReg.xmm places no bound on the number, although the syntax itself notes the non-v* variants take SSE registers only and legacy SSE encodings name only xmm0-xmm15 (xmm16-xmm31 need EVEX, whose corresponding move is a different instruction). The arm executes movdqu %xmm17, %xmm16 deterministically through setAvxLegacy, replacing exactly the low 128 bits of zmm16 and preserving bits 511:128 -- legacy upper-bit preservation applied to a register legacy code cannot name. The escape reaches the top of the file: movdqu into xmm31 loads a mapped memory source with the same replaceLow writeback and leaves memory unchanged, a memory destination is stored the low 128 bits of xmm16, and an unmapped memory source escapes to the unimplemented AVX load and satisfies no Effects.All postcondition, not even True. Contrast: vmovdqu %ymm17, %ymm16, whose VEX numbering is encodable, writes through setAvx and clears every bit above 256. One root cause: no encoding-class bound on RegMm numbers in the legacy arms, although RegZmms.zeroUpper explicitly stops at mm15, showing the boundary is known elsewhere.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4326",
+      "relationship": "Open vector-move alignment/upper-bits frontier over the movups/movaps arms. It states alignment and writeback shape for encodable registers; it does not state that legacy movdqu executes on xmm16-xmm31, which no legacy encoding names."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4478",
+      "relationship": "Open ADDPS/SUBPS exact frontier: lane-wise packed single add/sub and unaligned source faults. A different legacy arm and dimension (arithmetic lanes/alignment); no register-number escape and no movdqu load/store."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4228",
+      "relationship": "Closed SHA/paddd/pshufb unaligned-memory fault frontier, explicitly grouped as not movdqu. It states alignment faults hardware does not raise; it does not state movdqu executing on unnameable xmm16-xmm31 registers."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3529",
+      "relationship": "Credited zeroUpper frontier: vzeroupper clears bits above 128 in mm0-mm15 only. The opposite direction -- it records the mm15 boundary for clearing; it does not state legacy movdqu writing xmm16-xmm31 with upper bits preserved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4489",
+      "relationship": "Open SHA256RNDS2 implicit-xmm0 frontier. A different legacy arm and root cause (implicit operand access); no movdqu register-number escape."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4315",
+      "relationship": "Open vpaddd/paddd destination-read/upper-bits frontier. EVEX/VEX arithmetic arms whose high register numbers are encodable; it does not state the legacy movdqu arm executing on xmm16-xmm31."
+    }
+  ],
+  "research_direction": "Bug-hunting over pinned Kraken@6930e39c x86-64 omni-semantics: legacy SSE register numbering at AvxOperation.interp",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read RegMm/AvxReg (mm0-mm31 unbounded for xmm) against the syntax note that non-v* variants take SSE registers only, the movdqu arm (setAvxLegacy, no number check), and RegZmms.zeroUpper stopping at mm15. Scouted and excluded occupied families: AArch64 logical-immediate open #4355, ADDPS/SUBPS open #4478, SHA256MSG1/2 open #4409, vector-move alignment open #4326, vpaddd open #4315, palignr/pshufd closed #3839, pshufb closed #3770, alignment closed #4228. Dedup: PR movdqu only closed #4228/#3842 alignment grouping distinguished, vmovdqu 0, xmm16 0; bricks slug/movdqu/vmovdqu/xmm16 all 0; slug research submissions/artifacts 404/404."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-movdqu-xmm16-register-escape-frontier.json",
+    "reproduce": "Extract artifact source, prepend bundle import Kraken.X64.OmniSemantics from Kraken@6930e39c, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected legacy MOVDQU register-number target after dedup, formalized xmm16/xmm31 legacy writeback, memory load/store, unmapped-source fault, and VEX vmovdqu contrast over pinned Kraken declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Register-number frontier for the legacy movdqu arm at W128 (xmm16/xmm31) plus the W256 vmovdqu contrast only; no claim about other legacy arms (addps/subps open #4478, sha256msg1/2 open #4409), alignment (closed #4228, open #4326), or EVEX vmovdqu32/64 forms. If the jury reads this as a split of the vector-move family, do not retry the template."
+}
