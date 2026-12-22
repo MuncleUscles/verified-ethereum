@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf certifies code under PT_GNU_RELRO: loader mprotect strips PF_X from verified entry",
+  "claim": "At pinned leanVM ce9d18fe2679 there is a 513-byte ET_DYN x86-64 ELF with PT_INTERP and PT_DYNAMIC (DT_NULL only) that NativeRustcX64.BinaryBridge.verifyX64Elf accepts (.ok ()) for a one-function spec whose verified ret sits at the entry point 0x200 in an RX PT_LOAD, with loadSegmentsDisjoint, hasNonExecStack, entryExecutable and isExecNonWritable 0x200 1 all true and runsWithoutLoader false. Its sole PT_GNU_RELRO is [0, 0x1000), covering the entire verified code page, and the validator's own Elf64.File.inRelro 0x200 1 = true. Neither verifyX64ElfBytes nor verifyArmElfBytes ever checks PT_GNU_RELRO overlap with verified code: inRelro is only consulted for writable GOT slots in resolveGotSlot. After relocation the dynamic loader (glibc/musl) mprotects the RELRO range PROT_READ, stripping PF_X from the certified entry page, so the verified function faults on first execution: the validator certifies an ELF whose proved code cannot run. This is an accepts-wrong runtime-permission divergence, not an over-rejection: rejection would be safe, acceptance is the defect.",
+  "novelty": "Duplicate check 2026-12-23: slug grep over 984 upstream/research submissions (only RELRO neighbours elf64-relro-overspan-unmapped-page and leanvm-elf64-inrelro-nat-overflow-bypasses-relro, both about GOT-slot RELRO validity, neither about RELRO covering verified code); open-PR title grep for RELRO (only #4575, an inRelro iff characterization for GOT slots, no verifyX64Elf acceptance witness); authenticated gh search prs for 'PT_GNU_RELRO code', 'inRelro code', 'RELRO mprotect code' (no hits); leanEthereum/leanVM search RELRO (only #1231 e_phentsize/wrapping RELRO fix, different root). Disclosure: PR #3520 attempted this root defect on 2026-12-18 and closed with a proof/bundle failure before merit review, 0 points, no credited slug; this is a fresh working proof at the current pin with the entryExecutable/runsWithoutLoader/inRelro juxtaposition made explicit in the statement.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM formal/Bridge/Elf/X64/BinaryBridge.lean verifyX64ElfBytes at ce9d18fe2679781bd3e575182234dc4372b176ea",
+      "relationship": "Top-level validator whose code-section checks (isExecNonWritable, noRelasInRange, matchX64Program) never consult PT_GNU_RELRO; inRelro is reached only via resolveGotSlot for gotSyms."
+    },
+    {
+      "reference": "Merged elf64-relro-overspan-unmapped-page (inRelro certifies GOT slot loader dies protecting)",
+      "relationship": "Closest credited neighbour: same loader-mprotect contract in inRelro's docstring, different root (RELRO range overspans unmapped page vs RELRO covering verified code page here)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3520 (closed, proof failure, 0 points) and open PR #4575 (inRelro exact frontier)",
+      "relationship": "#3520 is the prior failed attempt at this defect, disclosed; #4575 characterizes inRelro for GOT slots and does not state verifyX64Elf acceptance over RELRO-covered code."
+    }
+  ],
+  "research_direction": "Loader runtime-permission divergence in leanVM Bridge ELF certification",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM x86-64 BinaryBridge verifyX64Elf",
+        "relationship": "Pinned validator entry point referenced directly in the root statement (Bridge root), together with Elf64.parse/inRelro/isExecNonWritable.",
+        "priority_evidence": "File read at pinned commit ce9d18fe2679 on 2026-12-23; code loop checks alignment, isExecNonWritable, noRelasInRange and matchX64Program only.",
+        "authors": [
+          "leanEthereum"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64 parser, inRelro, resolveGotSlot",
+        "relationship": "inRelro docstring states it matches glibc/musl loader mprotect behaviour; that contract is what the witness violates for code pages.",
+        "priority_evidence": "File read at pinned commit ce9d18fe2679 on 2026-12-23; inRelro called only from resolveGotSlot writable-slot branch.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Static reading of pinned verifyX64ElfBytes/verifyArmElfBytes (no RELRO-vs-code check in either) plus duplicate search over 984 slugs, open PRs and authenticated gh search on 2026-12-23. Witness ELF built byte-exact (513 B, readelf-checked phdrs), proof compiled locally against pinned Bridge oleans (Lean 4.36.0), axioms propext/Classical.choice/Quot.sound only. Spec/Security and decoder-misdecode surfaces were audited first and found saturated/duplicated, which is why this loader-divergence defect was selected over another over-rejection frontier."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-relro-covers-verified-code.json",
+    "reproduce": "Run pnp format on both JSON files, then pnp check research/submissions/leanvm-x64-relro-covers-verified-code.json; hosted Lean verification runs after the signed claim is submitted. Locally the source checks against leanVM formal/Bridge at ce9d18fe2679 with lake env lean (import Bridge.Elf.X64.BinaryBridge)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdc8cc999d10c688d8143b827ca4ff5d43c65df4a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Muse harness) audited Spec/Security and both decoders for a stronger soundness candidate, rejected duplicated/weak candidates (GOT-slot RO PR #3323, BT/BTS ZF already in credited exact-frontier slug, external-label wildcard PRs #4502/#4689), selected this RELRO-over-code loader divergence, built the byte-exact ELF witness and Lean proof, and wrote this record. No upstream issue/PR was opened, per track red-line rule."
+  },
+  "limitations": "Crafted ELF: no current proved leanVM function is shown to ship with RELRO over its code page, and the loader mprotect behaviour is the external glibc/musl contract that inRelro's own docstring claims to match, not a Lean-modeled transition. The witness is x86-64 only in the statement (the same missing check exists in verifyArmElfBytes, but the two BinaryBridge modules cannot be imported together due to Kraken name clashes). Significance is that of a validator accepts-wrong defect at a top-level entry point, not a forgery of a signature proof."
+}
