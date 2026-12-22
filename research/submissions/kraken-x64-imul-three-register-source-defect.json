@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "contributions": "Original defect witness and proof. Compared the Kraken three-operand imul grammar and elaborator against the Intel IMUL encoding forms and exhibited the unencodable three-register form executing in the semantics.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xf1b7897e211EAfAaf05365e700aC367af0d0Ee15"
+  },
+  "claim": "At the pinned Kraken commit, the x86-64 parser accepts the three-operand assembly form `imul %rax, %rbx, %rcx` and the semantics executes it as rcx := rbx * rax. The grammar (Kraken/X64/Parser/Syntax.lean, three-operand imul syntax) takes a general x64_operand as the first operand, and the elaborator (Kraken/X64/Parser/Elab.lean, three-operand imul arm) elaborates it with elabOperand and no immediate check, building Operation.imul (some rcx) rbx (.regOrMem (.reg rax)); Operation.imul's second source is a general Operand, and Operation.interp multiplies the two sources and stores to the distinct destination. No x86-64 encoding has this form: three-operand IMUL is 69 /r id or 6B /r ib with an imm32/imm8 third operand, and two-operand IMUL 0F AF /r makes the destination register a source (48 0F AF CB is imul rcx, rbx, a different instruction). The witness state rax = 6, rbx = -7 executes to rcx = -42 = 0xffffffffffffffd6 with CF = OF = false and SF/ZF/AF/PF undefined.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-imul-three-register-source-defect.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check ImulThreeRegDefect.imul_three_reg_witness; Operation.interp is evaluated on the concrete three-register imul operation and witness state."
+  },
+  "kind": "lemma",
+  "limitations": "The kernel-checked part is the semantics execution of the exact AST the parser/elaborator produces for `imul %rax, %rbx, %rcx`; parser acceptance itself is shown by the cited grammar and elaborator code (the parser entry is opaque/implemented_by, so it cannot be kernel-evaluated). The witness uses W64 registers rax/rbx/rcx only. Intel APX adds a future EVEX-encoded new-destination IMUL with different syntax and encoding; that is not the baseline ISA form Kraken's AT&T parser models here.",
+  "novelty": "Novelty check 2026-12-22: GitHub code search in MuncleUscles/verified-ethereum for `imul` returned 1 hit; PR search for `imul` returned 6 hits (#4498 open byte imulb two/three-operand, #4515 open IMUL memory destination, #4408 open AVX incidental, #4102 closed DecodeX64 imul immediate matcher, #3932 merged MUL/IMUL flag frontier, #3883 merged rodata scan incidental); PR search `Kraken imul three operand register` returned 1 hit (#3932). None claims the three-operand register-source form: #4498 is the byte-width form and #4515 is the memory-destination form, distinct root defects from the missing immediate check on the three-operand source.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4498",
+      "relationship": "Open: Kraken parser accepts byte imulb two/three-operand forms; a width escape, not the W64 three-register source form claimed here."
+    },
+    {
+      "reference": "verified-ethereum #4515",
+      "relationship": "Open: Kraken IMUL memory-destination form escape; destination form, not the third-operand source form claimed here."
+    },
+    {
+      "reference": "verified-ethereum #3932",
+      "relationship": "Merged MUL/IMUL flag frontier for encodable forms; no parser form escape."
+    },
+    {
+      "reference": "Kraken/X64/Parser/Syntax.lean and Parser/Elab.lean at 6930e39c, three-operand imul",
+      "relationship": "The exact grammar (general x64_operand first) and elaborator arm (elabOperand with no immediate check) that accept the witness form."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken X64 parser grammar and elaborator three-operand imul arm and compared the accepted operand shapes with the Intel IMUL encoding forms (69 /r id, 6B /r ib, 0F AF /r). Searched open and credited verified-ethereum work for imul parser/semantics form escapes; the three-register source form was absent. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.X64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "relationship": "Parser/elaborator and semantics imported and evaluated directly on the concrete witness; code and license remain upstream's.",
+        "title": "Kraken X64 parser and semantics (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 parser soundness: unencodable instruction forms accepted and executed",
+  "schema_version": 3,
+  "title": "Kraken x86-64 parser accepts three-register imul %rax, %rbx, %rcx: unencodable form executes rcx := rbx * rax (formal)"
+}
