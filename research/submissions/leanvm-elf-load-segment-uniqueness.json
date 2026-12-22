@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "A passing disjointness check makes the ELF address-to-segment mapping unique, and W^X hold of every covering segment",
+  "research_direction": "Whether the leanVM ELF bridges' segment lookup can be fooled by a second PT_LOAD that maps the same virtual range, once the disjointness check passes.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, once `File.loadSegmentsDisjoint page = true` holds for any positive page size, the address-to-segment mapping the x86-64 and AArch64 ELF bridges rely on is unambiguous, and the W^X check they run cannot be satisfied by one segment while another segment also maps the same bytes. `findLoadSegment_eq_of_disjoint` is the general statement: for ANY `p` in `f.loadSegments` whose file-backed range covers `[vaddr, vaddr + size)` with `size` positive, `f.findLoadSegment vaddr size = some p` - so the `List.find?` inside it returns the only covering segment, not merely the first one in program-header order. `isExecNonWritable_of_covering` is the consequence the bridges need: when `f.isExecNonWritable vaddr size` passes, EVERY covering `PT_LOAD` carries `PF_X` and lacks `PF_W`, so no second mapping of the same range can be writable. Supporting results: `filesz_le_memsz_of_disjoint` and `pair_disjoint_of_disjoint`, which turn the check's index-pair form into a usable statement about two members, and `alignDown_le` / `le_alignUp` for the page rounding.",
+  "novelty": "`File.vaddrToSlice` carries the docstring \"the exact bytes mapped at [vaddr, vaddr + size) from the unique covering PT_LOAD\", and `File.findLoadSegment` is a `List.find?`, which returns the first match. The pinned tree proves nothing about that uniqueness: `Bridge/Elf/Binary/Elf64.lean` holds no theorem at all, and the `Proofs` and `Security` trees mention these definitions only in concrete-witness tests (`Proofs/elf/Elf/X64/BinaryTest.lean:212` `loadSegmentsDisjoint_rejects_same_page`, `Proofs/elf/Elf/Arm/BinaryTest.lean:161`) and in fuzzing CLIs. The credited research artifact `ve-x64-elf-byte-execution-soundness` has the nearest result, `coverSub`: under `loadSegmentsDisjoint` with the default 4096-byte page, the segment found for a range is also found for its sub-ranges. That form starts from a successful `findLoadSegment` and cannot be used to rule out a second covering segment; the general form proved here starts from an arbitrary covering member, is page-generic so it covers the Arm bridge's page size as well as the x64 bridge's, and yields the W^X consequence directly. The argument turns the check's index-pair condition into an overlap contradiction: a covering segment's page-rounded range contains `vaddr`, which needs `pFilesz ≤ pMemsz` from the same check, so two covering segments would have meeting ranges unless their indices agree.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Defines `loadSegmentsDisjoint`, `findLoadSegment`, `vaddrToSlice`, `vaddrFlags` and `isExecNonWritable`, and asserts the uniqueness in `vaddrToSlice`'s docstring. The module contains no theorem."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum: research/artifacts/ve-x64-elf-byte-execution-soundness.json",
+      "relationship": "Credited. Extracts ELF file invariants under `loadSegmentsDisjoint`, including non-writable executable code slices, and proves `coverSub`: the segment found for a range is found for its sub-ranges. Its uniqueness argument appears only inside that proof's `some q` case and only for the default page size; it states no general uniqueness and no statement about an arbitrary covering segment."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/elf/Elf/X64/BinaryTest.lean:212, formal/Proofs/elf/Elf/Arm/BinaryTest.lean:161",
+      "relationship": "Concrete witnesses that the check rejects two segments on one page. No general consequence of a passing check."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened the pinned Bridge tree for definitions whose docstrings assert a property no theorem states, by definition name rather than module name, then screened the research branch by subject - PT_LOAD mapping, W^X and loader page overlap - and read the nearest credited artifact's segment section in full before filing."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-load-segment-uniqueness.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7). Theorem isExecNonWritable_of_covering over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the screen, the proof and the pre-filing gates."
+  },
+  "limitations": "About the mapping and the flags, not about the bytes: `vaddrToSlice`'s own value is not characterized here, and nothing is said about `PT_GNU_RELRO`, the dynamic relocations or the symbol tables. The positive-size hypothesis cannot be dropped - an empty range is covered by every segment whose start it falls on - and neither can the positive page size. The disjointness check is assumed, not proved, of any particular binary."
+}
