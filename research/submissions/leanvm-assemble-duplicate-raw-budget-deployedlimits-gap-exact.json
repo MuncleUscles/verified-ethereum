@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM aggregate budget exact frontier: duplicate raw signatures weigh once in assemble, 12501 copies pass the gate DeployedLimits rejects (formal)",
+  "claim": "For the pinned leanVM aggregation entry point (LeanVM.Aggregate.assemble, leanVM@ce9d18fe, Spec/Aggregate.lean) and the completeness statement's deployed limits (LeanVM.Guest.DeployedLimits, Security/GuestCompleteness.lean), the node size budget is weighed two different ways, exactly, with no hypotheses. assemble deduplicates the raw leanXMSS and leanSPHINCS signature lists with sortDedup before weighing the node against nodeBudget (200000), while DeployedLimits.withinBudget weighs the witness's raw signature lists as they stand, duplicates included, although its documentation says the budget is the one aggregate enforces. (1) sortDedup never lengthens a list and collapses any nonempty constant list to its single element, so the assemble gate is monotone in, and blind to, raw duplication: the gap is unbounded, not a boundary accident. (2) 12501 copies of one leanXMSS signature (16 each) pass the assemble budget gate -- the call proceeds past it and fails only on the requested-claim coverage check, returning the not-covered error rather than the budget error -- while the corresponding witness violates DeployedLimits (16 * 12501 = 200016 > 200000). (3) 2001 copies of one leanSPHINCS signature (100 each) likewise pass the gate and violate DeployedLimits (100 * 2001 = 200100 > 200000). (4) The gate does bite where no deduplication applies: 25 children (8200 each, 205000 > 200000) are rejected by assemble with the size-budget error. So the completeness statement's budget scope is strictly narrower than the top-level aggregate entry point's actual gate on duplicate raw signatures.",
+  "novelty": "Dedup 2026-12-22: GitHub full-text PR search in MuncleUscles/verified-ethereum (all scopes, including closed) returns total 0 for 'nodeWeight dedup', 'assemble weight sortDedup' and 'signed twice weighs'; 'DeployedLimits duplicate' returns total 3, all closed (#3955 DeployedLimits.withinBudget exact fiber, #3257 LIMITATIONS honest batching hints / AggregateProof completeness, #3960 peak weight ordered signature trees); 'withinBudget' returns total 2 (closed #3955, open #4474 assemble-success-implies-limits, which states the success direction and child cap, not the duplicate-weighing gap or error precedence proved here); 'duplicate signatures budget aggregate' returns total 3, all closed (#3257, #3962, #3960). Local clone updated to origin/research c873de1 (919 merged submissions): no merged result states the assemble-versus-DeployedLimits duplicate-weighing gap. Nearest results treat different mechanisms: open #3845 is the standalone sortDedup exact frontier (sortDedup total 9) without the budget gate or DeployedLimits; closed #3955 classifies the withinBudget fiber alone, without assemble's deduplication; open #3289 covers an older assemble gate / child cap, not duplicate raw weighing. The root statement quantifies the pinned assemble and DeployedLimits themselves, so deleting any anchor deletes the conclusion. Family switch: the Kraken x64 exact-frontier family (merged #3926, merit-rejected #4188, in-judging #4194, proof-invalid #4425) is jury-fatigued, so this reserve moves to the leanVM top-level aggregate entry point.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3845 sortDedup exact frontier",
+      "relationship": "Open standalone classification of sortDedup. It does not state the assemble budget gate, the duplicate raw-signature weighing, or the DeployedLimits mismatch proved here; sortDedup collapse is used here only as the mechanism inside assemble."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3955 DeployedLimits.withinBudget exact fiber",
+      "relationship": "Closed fiber classification of withinBudget alone. It does not compare against assemble's deduplicated weighing or exhibit inputs that pass the assemble gate while violating DeployedLimits."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3257 LIMITATIONS honest batching hints / AggregateProof completeness",
+      "relationship": "Closed completeness-scope result. Different mechanism: batching hints, not duplicate raw-signature budget weighing."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3960 peak weight ordered signature trees",
+      "relationship": "Closed peak-weight result over ordered signature trees. Different quantity: tree peak weight, not the assemble gate versus DeployedLimits duplicate counting."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3962 duplicate signatures budget aggregate (search hit)",
+      "relationship": "Closed result surfaced by the duplicate-signatures budget search. It does not state the exact 12501/2001-copy witnesses or the assemble error-precedence frontier proved here."
+    }
+  ],
+  "research_direction": "Exact frontier of the pinned leanVM aggregate budget gate versus the completeness statement's DeployedLimits on duplicate raw signatures",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "leanVM@ce9d18fe formal/Spec/Aggregate.lean defines assemble: it applies sortDedup to the raw leanXMSS and leanSPHINCS lists before the nodeWeight <= nodeBudget check, so a claim signed many times weighs once (as the Rust aggregation in crates/aggregation/src/node.rs documents). formal/Security/GuestCompleteness.lean defines DeployedLimits.withinBudget weighing witness.xmssSignatures.length and witness.sphincsSignatures.length directly, duplicates included, documented as the budget aggregate enforces. The exact gap formalized here is a property of those pinned definitions.",
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "relationship": "Pinned upstream definitions (LeanVM.Aggregate.assemble, sortDedup, published, LeanVM.Node.nodeWeight, nodeBudget, LeanVM.Guest.DeployedLimits) whose budget-weighing mismatch is proved.",
+        "title": "leanVM formal Spec/Aggregate and Security/GuestCompleteness"
+      }
+    ],
+    "discovery_basis": "Chosen after the Kraken x64 exact-frontier family showed jury fatigue (INC merged #3926, logic merit-rejected #4188, ADD/SUB #4194 and CALL/JMP/JCC #4425 in judging) and the saturated leanVM families were excluded by dedup (keccakLayerPoint, keccakClaims windows, placedBytes, freshPoint, guestAdvice, grindTries, decodeExecution, forsNode, pullTabA/pushTabA, bytesCells, publishedDaRoot, honestClaim, openWith, NodeRelation, DecodeX64/DecodeArm/Elf64): auditing the pinned aggregate entry point against the completeness statement found that assemble deduplicates raw signatures before weighing while DeployedLimits weighs them raw. Proof written from scratch: sortDedup length monotonicity and constant-list collapse by induction on the pinned dedup and mergeSort permutation facts, then the two threshold witnesses (12501 leanXMSS, 2001 leanSPHINCS) pushed through assemble's check order to the coverage error, the DeployedLimits violations by arithmetic, and the 25-children budget rejection as control. Verified locally with lean --trust=0 on Lean 4.36.0 against a faithful pinned transcription, including the assembled namespace form; axioms propext and Quot.sound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assemble-duplicate-raw-budget-deployedlimits-gap-exact.json",
+    "reproduce": "Extract the artifact source (imports Spec.Aggregate, Security.GuestCompleteness) and run the pinned Lean 4.36.0: lean --trust=0 Budget.lean exits 0; #print axioms Contribution.result reports propext and Quot.sound. Then run pnp check research/submissions/leanvm-assemble-duplicate-raw-budget-deployedlimits-gap-exact.json for the static bundle check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b46395482D22F5CDAF0E033D561BD9883F7eeef",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement selection, proof and local verification by the contributor's agent (Muse Spark, Meta AI) on Lean 4.36.0 over pinned leanVM Spec.Aggregate and Security.GuestCompleteness."
+  },
+  "limitations": "Exact budget-weighing mismatch between the pinned assemble gate and DeployedLimits on duplicate raw signatures, witnessed by error precedence past the gate. It does not prove a complete aggregate success, guest proving success, or a soundness break; the witnesses use a requested uncovered claim so the call stops at the coverage check after the budget gate."
+}
