@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 CALL/JMP/JCC exact frontier, 0 hypotheses: target resolution iff, RSP-8 wrap/alignment, CondCode complementary pairs (formal)",
+  "claim": "For the pinned Kraken x86-64 semantics (Kraken.X64.Semantics, Kraken@6930e39c), control transfer (Operation.call/Operation.jmp/Operation.jcc) is classified exactly with no hypotheses at every operation width. (1) Step equations: CALL resolves the target through RelRegOrMem.interp, decrements RSP by exactly 8 and stores the return address p.upper at the new RSP before jumping; JMP jumps with the state untouched; JCC jumps to the label iff CondCode.interp holds and otherwise falls through with the state untouched. The 16 condition codes form 8 exact complementary pairs (o/no, c/nc, z/nz, be/a, s/ns, p/np, l/ge, le/g), so exactly one of each pair branches. (2) Target resolution is exact: relative targets are p.upper + displacement, register targets are the register value, memory targets load 64 bits; the Int64/BitVec 64 target encoding is injective both ways; a relative target is zero iff the displacement is -p.upper and equals the fall-through address iff the displacement is zero. (3) The stack adjustment is exact: (rsp-8)+8 = rsp (the RET restoration), rsp-8 differs from rsp, the unsigned wrap dichotomy holds at rsp < 8, 8-alignment is preserved iff it held before, and rsp-8 = 0 iff rsp = 8. (4) The return-address store/load frontier: the pinned 64-bit store and load expand to the write/read access request over exactly 8 bytes with in-memory and non-memory cases, and the stored encoding Int.toBytes 8 v has length exactly 8 with decoded value in [0, 2^64).",
+  "novelty": "Dedup refreshed 2026-12-21: GitHub full-text PR search in MuncleUscles/verified-ethereum (all scopes, including closed) returns total 0 for 'Operation.call', 'Operation.jmp', 'Operation.jcc' and 'CondCode.interp Kraken x86-64'. Local clone updated to origin/research f4bc854 (866 submission files): no Kraken CALL/JMP/JCC slug among merged artifacts/submissions. Nearest results treat different mechanisms: merged #3926 (this contributor) INC flags, open #4188/#4194 (this contributor) logic and ADD/SUB flag frontiers, open #3938 CMP flags with CondCode order after comparison (no JCC step equation or complementary-pair partition), open #4094 leanVM DecodeX64 decodeCond selector decoding (decoder, not Kraken CondCode.interp semantics), closed #3749 canonical returns (RET transfer check, not CALL target/RSP/store frontier), open #4046 DecodeX64 plain-label call/jmp .rel matcher mismatch (decoder acceptance, not the pinned semantics frontier). A SHL/SHR/SAR candidate was abandoned the same day when open #4211 claimed that family. The root statement quantifies the pinned Operation.interp itself, so deleting any anchor deletes the conclusion.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3938 Kraken cmp flags exact frontier",
+      "relationship": "Open CMP subtraction-flag classification where CondCode decides unsigned/signed order after comparison. It does not state the CALL/JMP/JCC step equations, the CondCode complementary-pair partition, target resolution, or the RSP-8 store frontier."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4094 leanVM DecodeX64 decodeCond exact frontier",
+      "relationship": "Open decoder selector classification (selector decodes iff below 16). Different layer: instruction decoding, not the pinned Kraken CondCode.interp branch semantics."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3749 Kraken x86-64 canonical returns",
+      "relationship": "Closed RET canonical-return transfer check. Different pinned operation: return-address validation on RET, not CALL target resolution, RSP decrement wrap/alignment, or the return-address store encoding."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4046 DecodeX64 plain-label call/jmp .rel mismatch",
+      "relationship": "Open decoder matcher defect for plain-label call/jmp. Different layer: matcher acceptance versus the pinned Kraken semantics exact frontier proved here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4188 Kraken AND/OR/XOR/TEST/NOT exact frontier",
+      "relationship": "Open logic-family classification (this contributor). Bitwise flag mechanism, unrelated to control transfer."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4194 Kraken ADD/SUB exact flag frontier",
+      "relationship": "Open arithmetic flag classification (this contributor). Carry/overflow mechanism, unrelated to control transfer."
+    }
+  ],
+  "research_direction": "Exact frontier of the pinned Kraken x86-64 CALL/JMP/JCC control-transfer semantics, target resolution and stack adjustment",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "kevaundray"
+        ],
+        "priority_evidence": "Kraken@6930e39c Kraken/X64/Semantics.lean defines Operation.interp: the .call case decrements RSP by Width.W64.bytesv and stores p.upper.toBitVec at the new RSP, .jmp jumps with state untouched, .jcc branches iff CondCode.interp holds; RelRegOrMem.interp resolves rel/reg/mem targets. The exact frontier formalized here is a property of those pinned definitions.",
+        "reference": "https://github.com/kevaundray/kraken",
+        "relationship": "Pinned upstream definitions (Operation.interp, Operation.call/jmp/jcc, RelRegOrMem.interp, CondCode.interp, MachineData.store/load, Int.toBytes/ofBytes) whose exact frontier is proved.",
+        "title": "Kraken X64 Semantics"
+      }
+    ],
+    "discovery_basis": "Chosen after the occupied Kraken families were excluded (INC merged #3926, logic open #4188, ADD/SUB open #4194, MOVSX/MOVZX open #4160, DEC/NEG open #3929, ADC/SBB open #4174, CMP open #3938, SHLD/SHRD open #4059, ROL/ROR open #4060, LEA open #4162, MUL/IMUL merged #3932, SHL/SHR/SAR claimed by open #4211 and RCL/RCR by open #4213 on 2026-12-21, ADCX/ADOX/BSWAP/CMOVcc/MULX merged): grepping the pinned Kraken X64 semantics for instruction cases with no PR coverage found the CALL/JMP/JCC control-transfer family, whose target resolution, RSP-8 wrap/alignment dichotomy, CondCode complementary pairs and 8-byte return-address store admit a complete exact classification. Proof written from scratch: step equations by unfolding the pinned interpreter, target injectivity through Int64/BitVec conversion, RSP arithmetic by unsigned modular arithmetic, condition-code pairs by flag case analysis, and store encoding length/range by induction. Verified locally with lean --trust=0 on Lean 4.36.0 against a faithful pinned transcription, including the assembled namespace form; axioms propext, Classical.choice, Quot.sound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-call-jmp-jcc-exact-frontier.json",
+    "reproduce": "Extract the artifact source (import Kraken.X64.Semantics) and run the pinned Lean 4.36.0: lean --trust=0 Call.lean exits 0; #print axioms Contribution.result reports propext, Classical.choice and Quot.sound. Then run pnp check research/submissions/kraken-x64-call-jmp-jcc-exact-frontier.json for the static bundle check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b46395482D22F5CDAF0E033D561BD9883F7eeef",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement selection, proof and local verification by the contributor's agent (Muse Spark, Meta AI) on Lean 4.36.0 over pinned Kraken.X64.Semantics."
+  },
+  "limitations": "Exact frontier of the pinned CALL/JMP/JCC register/relative/memory target forms. It does not classify instruction encoding/decoding, the RET canonical-address check, or memory-access permission outcomes beyond the pinned store/load expansion."
+}
