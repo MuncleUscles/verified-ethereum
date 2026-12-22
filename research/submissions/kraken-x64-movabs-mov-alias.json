@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x64 parser treats movabs as a mov alias: movabsb/movabsw/movabsl, register-source and memory-destination movabsq elaborate to Operation.mov",
+  "claim": "Pinned Kraken@6930e39c X64 parser treats `movabs` as a plain alias of `mov`, accepting and executing forms that have no x86-64 encoding. Real AT&T `movabsq` is only imm64 -> r64 (plus moffs load/store): there is no movabsb/movabsw/movabsl, the source cannot be a register and the destination cannot be memory. Measured 2026-12-22, GNU as and clang both reject `movabsb $1, %al`, `movabsw $1, %ax`, `movabsl $1, %eax`, `movabsq %rax, %rbx` and `movabsq $1, (%rax)`, while accepting `movabsq $0x1122334455667788, %rax` and `movq $1, %rax`. Root cause: Kraken/X64/Parser/Syntax.lean:250 gives `movabs` the full bwlq suffix set and the generic binary-operand grammar (`syntax_affixed (suffixes := bwlq) \"movabs\" : x64_bin_op`), and Kraken/X64/Parser/Elab.lean:557 maps the stem directly to Operation.mov (`| \"mov\" | \"movabs\" => Operation.mov`) with no movabs-specific validation, so both the q-only width restriction and the imm64-source/register-destination restriction are lost. Kernel-checked witnesses through the top-level prog embedding pin each unencodable form's elaboration to Operation.mov at the written width (W8/W16/W32 immediates, W64 register-source, W64 memory-destination), a control conjunct pins the one legal form `movabsq $0x1122334455667788, %rax`, and a final conjunct proves Instr.interp of the parsed `movabsb $1, %al` equals that of `movb $1, %al` for every state, position and continuation, so the phantom instruction also executes as mov. Fix: restrict movabs to the q suffix and validate imm64 -> reg64 (or moffs) in the elaborator instead of aliasing it to mov.",
+  "novelty": "Live checks 2026-12-22: research tree (1900 entries, not truncated) has no movabs or mov-alias slug; PR search in MuncleUscles/verified-ethereum returns total 0 for both `movabs` and `movabsq`, and code search for movabs returns 0. Nearest neighbours are the credited parser-accepts results #4259 and #3837 and open #4417/#4497/#4498, disclosed below with the root-defect split: this defect is mnemonic aliasing (movabs inherits mov's suffixes and operand kinds wholesale at Elab.lean:557), not a width-suffix, addressing-mode or operand-pair restriction on a single mnemonic. Concrete existential witnesses at the top-level prog/Instr.interp entry points under Policy v7 bug-hunt priority.",
+  "prior_art": [
+    {
+      "reference": "merged PR #4259 (pushb/pushl/popb/popl unencodable stack widths)",
+      "relationship": "Different root defect and fix site: #4259 is the bwlq suffix set on push/pop admitting widths the stack instructions lack. Here the suffixes are only half the defect; the root is Elab.lean:557 aliasing the movabs stem to Operation.mov, which additionally loses the operand-kind restriction (register source and memory destination at the legal q width, witnessed above). No shared witness or mnemonic."
+    },
+    {
+      "reference": "merged PR #3837 (%rsp index / %rip+index addressing)",
+      "relationship": "Unrelated mechanism: addressing-mode validation in memory operands. This result is mnemonic aliasing of movabs to mov; no addressing component."
+    },
+    {
+      "reference": "open PR #4417 (8/16-bit address sizes)",
+      "relationship": "Different surface: address-size prefixes/registers in memory operands. This result concerns the movabs mnemonic's width suffixes and operand kinds; the memory-destination witness uses a plain 64-bit (%rax) address."
+    },
+    {
+      "reference": "open PR #4497 (byte cmove/cmovne) and open PR #4498 (two/three-operand imulb)",
+      "relationship": "Neighbouring parser-accepts family, different mnemonics and mechanisms: cmov byte width and imul operand count. Neither involves movabs or stem aliasing to another operation; disclosed because the family is active."
+    },
+    {
+      "reference": "closed PR #4500 (movb high-byte register pairs, not merged)",
+      "relationship": "Different defect: high-byte register pairing restrictions within movb. This result is about the movabs mnemonic aliasing to mov; no high-byte registers appear."
+    }
+  ],
+  "research_direction": "Kraken X64 parser soundness: unencodable instruction forms (Policy v7 bug-hunt)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Syntax.lean",
+        "title": "Kraken X64 parser grammar (pinned 6930e39c)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned source under audit: line 250 gives movabs the full bwlq suffix set in the generic x64_bin_op grammar.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab is the Policy v7 Kraken pin in the verified-ethereum open-policy."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "title": "Kraken X64 parser elaborator (pinned 6930e39c)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned source under audit: line 557 maps both mov and movabs stems to Operation.mov with no movabs-specific validation.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab is the Policy v7 Kraken pin in the verified-ethereum open-policy."
+      }
+    ],
+    "discovery_basis": "Read pinned Syntax.lean:250 (movabs bwlq) and Elab.lean:557 (mov/movabs alias arm); GNU as + clang measured 2026-12-22 rejecting all five witness forms and accepting the imm64 control; prog-embedding elaboration and Instr.interp equality kernel-checked locally under Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-movabs-mov-alias.json",
+    "reproduce": "Check Contribution.result in the version 2 bundle with the Lean 4.36 verifier; the bundle imports [\"Kraken.X64.Parser\", \"Kraken.X64.Semantics\"] and the source carries no import lines."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29eAe6A438731eb728a2fCD28930bCAf90aCb496",
+    "contributions": "AI-assisted derivation, Lean proof and kernel verification.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The theorem pins parser elaboration and Instr.interp execution of the witness forms; unencodability itself is external assembler evidence (GNU as/clang rejection, measured 2026-12-22), not a Lean statement. The moffs forms of movabsq are not addressed."
+}
