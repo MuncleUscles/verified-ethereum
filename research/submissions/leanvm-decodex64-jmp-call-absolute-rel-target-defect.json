@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 PC-relative defect: jmp/call decode to absolute .rel (.int64 target) that Kraken semantics re-adds nextPc to",
+  "claim": "At the pinned leanVM ce9d18fe2679 (DecodeX64.lean byte-identical to 1dc254984ed1) and Kraken 6930e39c, NativeRustc.Binary.X64.decodeX64Instr decodes call rel32 (0xE8), jmp rel32 (0xE9) and jmp rel8 (0xEB) to .rel (.int64 target) where target is the absolute address pc + len + rel. But Kraken's RelRegOrMem.interp treats a .rel constant as a displacement and returns p.upper + c.interp p, the address after the instruction plus the constant; that is why proved programs write the target as .rel (.sub (.label tgt) .after_current_instruction), interpreting to nextPc + (tgt - nextPc) = tgt. Concrete witnesses at pc = 0x1000, kernel-checked: the self-jump EB FE and the self-call E8 FB FF FF FF both decode to a .rel target of .int64 0x1000, and matchX64Program certifies both byte strings (.ok [2] and .ok [5]) against the proved programs that jump/call to the label loop at 0x1000 under the complete label table. Yet interpreting either decoded target under Kraken semantics, for every Labels and AddressSize instance, machine state and continuation, adds the next pc again: the jmp target lands at 0x2002 and the call target at 0x2005, not at 0x1000. The decoded instruction the linked-ELF matcher certifies is therefore not the proved instruction: decoder output and Kraken semantics disagree on every direct jmp/call target, by exactly nextPc.",
+  "novelty": "Checked 2026-12-20 against all 811 credited submission slugs on research and 616 open PR titles: no slug or title states the DecodeX64 jmp/call absolute-versus-relative target defect (searches for pc-relative, absolute target, rel target, jmp/call target). Closest credited work is leanvm-decodearm-pc-relative-absolute-target-defect, the AArch64 decoder (DecodeArm.decodeArmWord / matchArmProgram against Kraken AArch64 evalBranchTarget) - a different decoder, instruction encoding and Kraken semantics module; this claim is the x86-64 decoder (DecodeX64.decodeX64Instr / matchX64Program against Kraken X64 RelRegOrMem.interp), covering both jmp and call, which the ARM claim does not state. Credited leanvm-decodex64-jcc-hex-label-collision covers the jcc hex-label equality shortcut only, not jmp/call .rel targets. Open DecodeX64 PRs are rejection/frontier claims (MOVS, moffs, pop r/m, push imm, BT/BTS imm8, ADCX/ADOX prefixes, string ops, MOVSXD, decodeReg width) - none states this defect. The author's credited PR #3305 (guest claim cells), merit-rejected PR #3546 (layout byteWindows/wordOf) and queued PR #3799 (Elf64 DT_AUDIT/DT_DEPAUDIT/DT_AUXILIARY/DT_FILTER) are disjoint modules and statements.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned decodeX64Instr/matchX64Program definitions the theorem is stated over; the 0xE8/0xE9/0xEB cases return .rel (.int64 (pc + len + rel)), an absolute target in a displacement field."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned Kraken X64 semantics: RelRegOrMem.interp returns p.upper + c.interp p for .rel c, so the decoded absolute target is displaced by nextPc again."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodearm-pc-relative-absolute-target-defect.json",
+      "relationship": "Credited AArch64 analogue (DecodeArm B/ADR absolute .int64 targets); closest prior art, different decoder, encoding and Kraken semantics module, and it does not cover x86-64 jmp/call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodex64-jcc-hex-label-collision.json",
+      "relationship": "Credited DecodeX64 jcc hex-label collision via the matcher equality shortcut; covers conditional jumps only, not the jmp/call .rel target representation."
+    }
+  ],
+  "research_direction": "Wave 2 DecodeX64/Kraken soundness: decoded direct-branch targets must mean what Kraken semantics says.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read pinned DecodeX64.decodeX64Instr: the 0xE8 call, 0xE9 jmp rel32 and 0xEB jmp rel8 cases compute target := pc + len + rel and return .call/.jmp (.rel (.int64 target)), while targetMatches strips a .sub _ .after_current_instruction from the expected program's target before comparing, showing the expected form is a displacement. Checked Kraken X64 RelRegOrMem.interp at the pinned 6930e39c: .rel c interprets to p.upper + c.interp p. Built the minimal self-jump (EB FE) and self-call (E8 FB FF FF FF) witnesses at pc 0x1000, kernel-checked decode output, matchX64Program certification against the label programs, and the interp equations landing at 0x2002/0x2005 for all Labels/AddressSize instances. Verified DecodeX64.lean is byte-identical between leanVM 1dc254984ed1 and the live policy pin ce9d18fe2679 (same git blob), and searched 811 credited slugs + 616 open PR titles on 2026-12-20 for pc-relative/absolute/rel-target terms.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM DecodeX64: decodeX64Instr, targetMatches, matchX64Program",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned decoder/matcher definitions the theorem is stated over.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea, the live Wave 2 Policy v7 leanVM pin on 2026-12-20; DecodeX64.lean blob identical to 1dc254984ed1."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics: ConstExpr.interp, RelRegOrMem.interp",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned semantics the decoded target is interpreted under.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab, the Wave 2 Policy v7 Kraken pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-jmp-call-absolute-rel-target-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-jmp-call-absolute-rel-target-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Author (Patlot2b, with AI assistance from Muse) identified the absolute-versus-relative .rel target mismatch in DecodeX64, constructed the self-jump/self-call witnesses, proved decode, matcher certification and the Kraken interp displacement, and prepared the submission record."
+  },
+  "limitations": "The witness is at the decodeX64Instr/matchX64Program surface verifyX64ElfBytes applies to a linked function slice, with the label table complete for the witness programs; it does not exhibit a full spec/layout ELF pair. The defect is representational: the matcher compares the expected displacement form correctly after stripping .sub _ .after_current_instruction, so certification of a proved program against its bytes still succeeds - what is wrong is that the decoded instruction itself, read under Kraken's semantics, jumps/calls to nextPc + target instead of target, so decoded output cannot be substituted for the proved instruction. The credited AArch64 analogue is a different decoder and semantics module; if the jury treats the two architectures' PC-relative representation defects as one root defect, this could be judged a fragment of it."
+}
