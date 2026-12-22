@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts movzx %eax, %rax: unencodable 32-to-64 zero-extension executes in the semantics (formal)",
+  "claim": "At Kraken@6930e39c, the x86-64 AT&T parser accepts movzx %eax, %rax: the unsuffixed widening-move elaborator (withOperandWidthUnderCurrent in Kraken/X64/Parser/Elab.lean) validates only that the source width is narrower than the destination width, admitting all six narrower pairs. The (32,64) pair has no encoding -- there is no MOVZX r64, r/m32, a 32-bit mov already zero-extends, and the suffixed grammar's ext_z affixes (bw/bl/bq/wl/wq) already omit lq -- and GNU as --64 rejects the witness with \"operand size mismatch for `movzx'\", while accepting the other five pairs and movsx %eax, %rax. Contribution.result pins all six movzx pairs plus the movsx control to the parser's own prog embedding by rfl, proves Operation.interp executes the unencodable form in every state, span and continuations for every W64 destination and W32 source operand (register or memory) by zero-extending the source value to 64 bits, and classifies the written values exactly: the image of zeroExtend from BitVec 32 is precisely the words below 2^32, the low 32 bits recover the source, and the extension is injective. Source: https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+  "novelty": "First record that Kraken's unsuffixed movzx accepts the unencodable (W32,W64) pair. Dedup 2026-12-22: GitHub PR search in verified-ethereum for movzx+parser, movzx+unencodable, movzlq and movzx %eax all 0 hits; the only movzx frontier is #4160 (semantics width-square classification, no parser acceptance); novelty.db (built 2026-12-20, all five tracks) has 0 movzx rows; leanEthereum/leanVM and kevaundray/kraken issue/PR search for movzx 0 hits. Top-level parser-entry defect with a concrete witness under the policy Kraken bug-hunt priority, not a helper classification: the suffixed grammar already excludes this pair (no movzlq), only the unsuffixed register form bypasses it.",
+  "research_direction": "Kraken x86-64 parser bug-hunt: unencodable MOVZX 32-to-64 accepted and executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Incremental ve scout 2026-12-22 after #4351 DecodeArm merit rejection: remote main open.json/open-policy.json unchanged (protocol da044c0f, leanVM@ce9d18fe2679, Kraken@6930e39c); audited Kraken X64 parser suffix sets and elabInstr arms against x86-64 encodings, excluding today's open parser-acceptance family (push/pop widths, byte cmov, imul forms, AVX memory destinations, movabs alias, restricted widths). The unsuffixed movzx arm's narrower-than check admits (W32,W64), the one pair the suffixed ext_z grammar omits; GNU as --64 rejects the witness and accepts all controls. Parser acceptance pinned by rfl against pinned Kraken@6930e39c raw sources compiled locally; no PR opened by the scout."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-movzx-r64-r32-unencodable-parser-defect.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-movzx-r64-r32-unencodable-parser-defect.json --lean. Selected theorem Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xCF56067f4884E9F716c057C94437fC817377B69a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and proved the Kraken x86-64 parser acceptance of unencodable movzx r64, r32 and its exact execution/value frontier."
+  },
+  "limitations": "Register-source witness pinned in the parser embedding; the execution equation covers every W64 destination and W32 source operand including memory sources, but no memory-source assembly text is pinned. Encodability is stated against the x86-64 ISA / GNU as --64, not formalized inside Lean.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4160",
+      "relationship": "Closed MOVSX/MOVZX semantics extension frontier over the whole width square (agreement/preservation/injectivity), imports Semantics only. It does not state that the parser accepts movzx %eax, %rax or that this pair is unencodable; here the defect is parser acceptance, pinned by rfl, with the execution equation for the (W32,W64) pair."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4259",
+      "relationship": "Merged parser-accepts-unencodable push/pop widths. Same family, different root cause: bwlq suffixes on stack mnemonics. Here the suffixed grammar is already correct (ext_z has no lq); the unsuffixed movzx elaboration bypasses it with a narrower-than-only check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4497",
+      "relationship": "Open byte cmovcc acceptance via operand-width inference. Different mnemonic and mechanism: cmov suffixes are wlq but inference admits W8. Here movzx inference admits exactly the one narrower pair with no encoding."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+      "relationship": "Pinned elaborator (withOperandWidthUnderCurrent, movsx/movzx arms), Syntax.lean ext_z affixes and Semantics.lean Operation.interp movzx arm: the definitions the theorem is stated over, imported unchanged as Kraken.X64.Semantics and Kraken.X64.Parser."
+    }
+  ]
+}
