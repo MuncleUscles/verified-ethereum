@@ -1,0 +1,47 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 divmod exact frontier: UDIV/SDIV then MSUB recovers the unique remainder, zero divisor and INT_MIN/-1 are the exact exceptions",
+  "claim": "At Kraken@6930e39c, Contribution.result classifies the two-instruction divmod idiom in which Operation.interp first divides X0 by X1 into X2 (UDIV or SDIV at 64-bit width) and then executes MSUB X3, X2, X1, X0, for arbitrary Labels, machine state, continuation and jump handler with X0 = a and X1 = b. If b = 0, both the unsigned and signed compositions finish in exactly the original state with X2 = 0 and X3 = a: the remainder register recovers the whole dividend. If b is nonzero, the unsigned composition finishes with X2 = a / b and X3 = a - (a / b) * b, the remainder satisfies (a - (a / b) * b).toNat < b.toNat and a.toNat = (a / b).toNat * b.toNat + (a - (a / b) * b).toNat, and this pair is unique: any q, r with a.toNat = q.toNat * b.toNat + r.toNat and r.toNat < b.toNat equal a / b and a - (a / b) * b respectively. The signed composition finishes with X2 = a.sdiv b and X3 = a - a.sdiv b * b = a.srem b; at the single overflow point a = 0x8000000000000000, b = 0xFFFFFFFFFFFFFFFF the quotient wraps to a itself and the remainder is 0, and away from that point (a.sdiv b).toInt = a.toInt.tdiv b.toInt, the remainder's toInt is a.toInt.tmod b.toInt with natAbs strictly below b.toInt.natAbs, and (a.sdiv b).toInt * b.toInt + (a - a.sdiv b * b).toInt = a.toInt. Thus the MSUB step exactly recovers the unique Euclidean/truncating remainder of the preceding division, with the zero divisor and INT_MIN/-1 as the only exceptional frontiers.",
+  "novelty": "The new step is the compositional divmod frontier, not another single-instruction classification: it proves that following UDIV/SDIV by MSUB X3, X2, X1, X0 recovers exactly the unique remainder (unsigned uniqueness for every q, r pair; signed remainder equal to a.srem b with truncating tdiv/tmod values and the product identity), and it pins the two exact exceptions, zero divisor (quotient 0, remainder the whole dividend) and INT_MIN/-1 (quotient wraps to the dividend, remainder 0). This differs from closed #3827, which classifies SDIV/UDIV alone (zero divisor, INT_MIN/-1 wrap, truncating/Euclidean quotient) without the MSUB remainder recovery or uniqueness, and from closed #4113, which classifies MADD/MSUB alone (pair conservation, wrap, equality roots) without composing MSUB after a division or identifying the recovered remainder. No credited record, bricks entry, or open/merged verified-ethereum PR found mentions this composition (searched divmod, UDIV MSUB remainder, SDIV, MSUB and AArch64 division terms on 2026-12-22).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3827",
+      "relationship": "Closest neighbour, closed: Kraken AArch64 SDIV/UDIV single-instruction exact frontier (zero divisor gives 0, INT_MIN/-1 wraps, otherwise truncating/Euclidean quotient). It does not compose the division with MSUB, does not recover or uniquely characterize the remainder register, and does not prove the signed remainder equals a.srem b."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4113",
+      "relationship": "Kraken AArch64 MADD/MSUB single-instruction exact frontier (pair conservation, signed/unsigned wrap, equality roots). It does not feed a preceding UDIV/SDIV quotient into MSUB and does not identify the result as the unique division remainder or its zero-divisor/overflow exceptions."
+    }
+  ],
+  "research_direction": "Kraken AArch64 operational semantics (Operation.interp) UDIV/SDIV followed by MSUB divmod remainder-recovery composition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM@ce9d18fe with Kraken@6930e39c (Kraken.AArch64.Semantics Operation.interp UDIV/SDIV/MSUB, Reg64s.getRegOrZr/setRegOrZr)",
+        "authors": [
+          "leanVM contributors",
+          "Kraken contributors"
+        ],
+        "relationship": "Baseline definitions under classification: UDIV/SDIV write the quotient (0 on zero divisor) to the destination register; MSUB writes src3 - src1 * src2, so feeding the quotient register back as src1 recovers the division remainder in the destination.",
+        "priority_evidence": "Pinned verified-ethereum baseline leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea with Kraken@6930e39c."
+      }
+    ],
+    "discovery_basis": "Read Kraken AArch64 Semantics UDIV/SDIV/MSUB cases at the pinned baseline; composed each division into X2 with MSUB X3, X2, X1, X0; proved the composition by simp unfolding plus Nat div/mod uniqueness and Int tdiv/tmod bmod arithmetic; searched credited slugs, bricks and GitHub PRs for divmod, UDIV/SDIV+MSUB and remainder neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-divmod-msub-exact-frontier.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves by simp unfolding Operation.interp/MachineData.setRegOrZr for the two compositions, Nat div/mod for unsigned uniqueness, and Int tdiv/tmod bmod arithmetic for the signed remainder, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Candidate selection, dedup searches and Lean proof produced by the owner's Muse agent; the classified definitions are the pinned Kraken@6930e39c AArch64 semantics in the leanVM@ce9d18fe baseline.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "64-bit width only, fixed register allocation X0 dividend, X1 divisor, X2 quotient, X3 remainder, concrete instruction spans; other widths and register allocations follow the same argument but are not stated. The signed tdiv/tmod identification excludes the single INT_MIN/-1 overflow point, which is classified separately."
+}
