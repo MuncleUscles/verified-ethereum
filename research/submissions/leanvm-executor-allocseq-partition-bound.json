@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM executor allocations partition the heap: sequence faults iff total exceeds cap, intervals disjoint below maxCells",
+  "claim": "Over leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48 (formal/Statement/Prover/Execute.lean L62 maxCells=2^28, L423-L432 allocate: base=nextFree, outOfMemory iff maxCells<base+size, nextFree:=base+size; allocation hints L445-L470 funnel into allocate), iterating the allocate reservation step over a list of sizes from start<=cap, written as a List.foldl in the statement: (1) the sequence faults iff cap<start+sizes.sum, so exact fit succeeds and no prefix faults when the total fits; (2) on success one base per size is recorded, final nextFree=start+sizes.sum<=cap, every reserved interval [bases[i],bases[i]+sizes[i]) lies in [start,final), and earlier intervals end at or before later bases, so intervals are pairwise disjoint and tile [start,final) in order; (3) at cap=2^28=maxCells from 0, fault iff total size exceeds 2^28; (4) zero-size allocations at the cap succeed and alias the same base, matching allocate at size=0, nextFree=maxCells.",
+  "novelty": "Checked live 2026-12-20, draft only. GitHub issue/PR search in MuncleUscles/verified-ethereum: 'allocSeq', 'allocation partition', 'nextFree disjoint', 'successive allocations', 'allocator partition maxCells' all 0 hits. Research tree at upstream/research (832 submission slugs): no alloc slug. All 636 open PR titles swept: no allocation-partition title. Closest neighbours state a single allocate step only: closed #3995/#1210/#1225 (allocate fault precedence, maxCells boundary, nextFree bump, dyn/arm/frames funnel) and open #3984 (witness hints); none states the multi-allocation invariant: total-size fault frontier, final=start+sum, interval containment and pairwise disjointness of successive reservations. Re-sweep immediately before any PR.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L62-L66",
+      "relationship": "Pinned maxCells=2^28 and maxSteps definitions; cap in the theorem is instantiated at maxCells."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L423-L432",
+      "relationship": "Pinned allocate: base=nextFree, outOfMemory iff maxCells<base+size, base pointer written, nextFree advanced by size. The theorem iterates exactly this reservation step."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L445-L470",
+      "relationship": "Allocation hints alloc/allocDyn/allocArm/allocFrames, each funneling into allocate with its size, so the sequence invariant covers successive allocation hints."
+    }
+  ],
+  "research_direction": "leanVM executor resource invariant: successive allocate reservations partition the heap below maxCells.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Single-allocate exactness is already claimed (closed #3995/#1210); the sequence-level partition invariant was found by reading allocate/nextFree in Execute.lean and sweeping issue/PR search, research slugs and open PR titles for any multi-allocation statement, finding none.",
+    "sources": [
+      {
+        "title": "Pinned leanVM executor allocate and maxCells",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Execute.lean#L423-L432",
+        "relationship": "Supplies the reservation step iterated in the theorem and the maxCells cap.",
+        "priority_evidence": "Pinned commit b813e6792f81be77b6b6bef8baae539a0426fe48 predates this draft and defines allocate/maxCells."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-allocseq-partition-bound.json",
+    "reproduce": "Draft only; no PR opened. Static bundle check on a temp copy with pnp tools (protocol pin 6789310bef685a028fe1d16211f234aecf466297 in ve-config .open-math/open.json): copy the two JSON files to research/submissions/leanvm-executor-allocseq-partition-bound.json and research/artifacts/leanvm-executor-allocseq-partition-bound.json in a temp tree and run pnp check on the submission with OPEN_MATH_PROBLEM_DIR set to the ve-config checkout. Hosted Lean verification not run; re-run novelty sweep before any PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark-1.3"
+    },
+    "contributions": "Scouted, drafted and assembled by Muse Spark (Meta AI) from the pinned upstream executor definitions, after a live novelty sweep of issue/PR search, research slugs and open PR titles, reading neighbouring single-allocate records to avoid re-claiming their clauses. Definitions transcribed self-contained (Mathlib.Tactic only, no Statement.* imports); statement inlines the allocation iteration as a List.foldl. No third-party proof text reused.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xb848E0135C77d14d74BCD6B8b1552B36df79A124"
+  },
+  "limitations": "Reservation arithmetic only: this models allocate's nextFree/cap step, not the memory write of the base pointer g^base, Dlog grow/note, pointer-cell resolution or conflict faults, which single-allocate records already pin. It assumes start<=cap (the executor invariant nextFree<=maxCells) and that sizes are the already-resolved hint sizes; it does not prove the full run maintains nextFree<=maxCells across non-allocation steps. Draft only: static pnp check on a temp copy, hosted Lean verification not run."
+}
