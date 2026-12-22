@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeArm"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n\n/-!\n# DecodeArm ADRP matcher: an external label masks every decoded page\n\n`armInstrMatches` (`Bridge.Elf.Binary.DecodeArm`) checks a decoded\nAArch64 instruction against the expected Kraken instruction.  For an\nexpected `ADRP d (label l)` it evaluates `pg_hi21 (label l)` under the\nlabel table; when the label is absent from the table the evaluation is\n`none` and the check falls back to `armConstIsExternal allowExt`,\nwhich for a bare label is exactly `allowExt l`.  Hence, whenever the\ncaller allows the label as external, the decoded page operand is\ncompletely unconstrained: every `Int64` page matches.  The matcher's\nsoundness for such an instruction therefore rests entirely on the\ncaller's `allowExt` predicate (documented as strict, for dead panic\nstubs), not on any comparison with the decoded bytes' page value.\n-/\n\nnamespace DecodeArmAdrpExternal\n\nopen NativeRustc.Binary.Arm\n\ntheorem result (d : RegOrZr .W64) (l : Label) (pc : Nat)\n    (lookup : Label → Option Nat) (allowExt : Label → Bool)\n    (hl : lookup l = none) (ha : allowExt l = true) (page : Int64) :\n    armInstrMatches ⟨.W64, .ADRP d (.label l)⟩ ⟨.W64, .ADRP d (.int64 page)⟩\n      pc lookup allowExt = true := by\n  unfold armInstrMatches\n  split\n  · rfl\n  · simp [evalArmConst, armConstIsExternal, hl, ha]\n    cases d with\n    | low r w => cases r with\n      | reg x => cases x <;> decide\n      | XZR => decide\n\nend DecodeArmAdrpExternal\n",
+  "theorem": "DecodeArmAdrpExternal.result",
+  "dependencies": []
+}

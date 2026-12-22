@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm ADRP matcher: an external label absent from the lookup table masks every decoded page value",
+  "claim": "For every destination register, label, program counter, label table and external-label predicate, if the label is absent from the table and the predicate allows it, then armInstrMatches accepts an expected ADRP of that label against a decoded ADRP carrying any Int64 page value whatsoever. The decoded page operand is completely unconstrained in this regime; matcher soundness rests entirely on the caller's allowExt predicate.",
+  "novelty": "Credited DecodeArm matcher pieces characterize the rejection side (symbolic forms the matcher refuses). This is the acceptance side: with the label missing from lookup, evalArmConst of pg_hi21(label) is none and checkExpr falls back to armConstIsExternal, so allowExt alone decides and every decoded page matches. No credited or open piece states this external-label masking for ADRP.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #3370, #3663",
+      "relationship": "Credited DecodeArm matcher gaps on the rejection side leave open whether an allowed external label constrains the decoded operand at all; it does not, for any page value."
+    },
+    {
+      "reference": "leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "armInstrMatches checkExpr falls back to armConstIsExternal when evalArmConst is none, and armConstIsExternal of a bare label is exactly allowExt of that label."
+    }
+  ],
+  "research_direction": "leanVM DecodeArm matcher soundness: external-label masking in ADRP page checking",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean#L608-L680",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream definition anchor. evalArmConst, armConstIsExternal and armInstrMatches whose external-label fallback the root theorem evaluates for ADRP.",
+        "priority_evidence": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean#L608-L680"
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean#L109-L150",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream caller anchor. verifyArmElfBytes and verifyArmElf reach matchArmProgram, whose per-instruction check is armInstrMatches with the spec allowExt predicate.",
+        "priority_evidence": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean#L109-L150"
+      }
+    ],
+    "discovery_basis": "Derived from pinned source declarations. Compared credited and open titles for armInstrMatches and allowExt, including closed #4087 on the rejection side and open #4370 on the x86-64 addrMatches external gate. No submission proof was reused."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-adrp-external-label-masking.json",
+    "reproduce": "Check DecodeArmAdrpExternal.result with the listed imports under Lean 4.36.0. Compiled locally against the pinned Bridge project; axioms are propext and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original statement and proof. An ADRP whose label is absent from the lookup table and allowed as external matches every decoded page value, by the checkExpr fallback to armConstIsExternal."
+  },
+  "limitations": "The masking regime requires the caller to allow the label via allowExt, documented as strict for dead panic stubs; the theorem does not exhibit a deployed spec whose allowExt admits a live ADRP label. It isolates exactly where matcher soundness then rests."
+}
