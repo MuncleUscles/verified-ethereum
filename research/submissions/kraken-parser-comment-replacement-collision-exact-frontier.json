@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken Parser comment replacement collision: replaceLineComments is non-injective, no recovery, exact frontier (formal)",
+  "claim": "Bug-hunt over pinned Kraken@6930e39c Kraken.Parser (replaceLineComments, isAsmIdent), the shared assembly preprocessing run by the public elaborators on the whole input before parsing: Kraken/X64/Parser/Elab.lean:934 runs replaceLineComments \"#\" before elabCategory x64_prog, and Kraken/AArch64/Parser/Elab.lean:1695 runs replaceLineComments \"//\" inside replaceAArch64Comments before elabCategory aarch64_prog. replaceLineComments splits each line on the marker and replaces the FIRST marker occurrence with the Lean comment marker \"--\", preserving later occurrences. Kernel-checked exact frontier, zero extra hypotheses beyond the stated split decompositions: (1) a single-line input splitting on the marker as code :: after :: rest is rewritten to code ++ \"--\" ++ marker.intercalate (after :: rest); (2) a marker-free single line survives unchanged; (3) collision: a single-line input splitting as [code, after] and the distinct marker-free input code ++ \"--\" ++ after have the same preprocessing output, so (4) no recovery function recover : String -> String -> String inverts replaceLineComments on both; a marker inside a Lean antiquotation term string literal (e.g. \"a#b\" in an x64 const antiquotation) is rewritten identically, changing the term the elaborator sees and making it indistinguishable from the \"--\" form; (5) non-idempotence frontier for \"#\": a line with two markers a/b/c rewrites to a ++ \"--\" ++ b ++ \"#\" ++ c and a second pass to a ++ \"--\" ++ b ++ \"--\" ++ c, provably different by length; (6) isAsmIdent exact acceptance: true iff the string is nonempty, first character alphabetic/'_'/'.', remaining characters alphanumeric/'_'/'.', so dot-led identifiers (labels such as .LBB0_1, even '.' followed by digits) are accepted and empty or digit-led strings are rejected. Fix direction: make the replacement injective (preserve/escape the original marker) or reject marker occurrences inside antiquotation string literals before preprocessing.",
+  "novelty": "First Kraken.Parser submission in this track: GitHub PR/issue search in MuncleUscles/verified-ethereum for replaceLineComments, isAsmIdent, asmIdent, Kraken.Parser, Parser.lean and lineComments returned zero items on 2026-12-22 (checked twice the same day), and none of the 933 merged submission filenames mention parser/comment/ident themes. The adjacent stripDirectives defect in the same file is already claimed by open PR #3471 (data-word directive dropping); this submission does not touch stripDirectives and the root defect (comment-marker replacement collision) is distinct. Upstream Kraken/Parser.lean defines both functions with no injectivity, collision, recovery or acceptance-frontier theorem.",
+  "prior_art": [
+    {
+      "reference": "Kraken upstream Kraken/Parser.lean: replaceLineComments, stripDirectives, isAsmIdent, asmIdentToken (kevaundray/kraken@6930e39c); call sites Kraken/X64/Parser/Elab.lean:934 and Kraken/AArch64/Parser/Elab.lean:1695",
+      "relationship": "Definitions and the two elaborator call sites only; no collision, non-injectivity, no-recovery, idempotence or acceptance characterization upstream. This submission proves the exact rewrite frontier and the resulting collision."
+    },
+    {
+      "reference": "Open PR #3471 in MuncleUscles/verified-ethereum: kraken-stripdirectives-drops-data-words milestone",
+      "relationship": "Same Kraken/Parser.lean preprocessing family but a different function and root defect (stripDirectives deleting modeled .short/.long/.quad data-word lines). This submission is about replaceLineComments/isAsmIdent and does not overlap its statement."
+    },
+    {
+      "reference": "Merged submission kraken-syntaxaffixed-pipe-collision-no-recovery-exact-frontier in this track",
+      "relationship": "Different Kraken module (SyntaxAffixed keyword-kind encoding) and different defect; only the no-recovery proof shape is analogous. No statement overlap."
+    }
+  ],
+  "research_direction": "Kraken assembly preprocessing soundness: comment-marker replacement injectivity and identifier acceptance frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Pinned Kraken@6930e39c Kraken/Parser.lean read directly, with both elaborator call sites (X64/Parser/Elab.lean:934, AArch64/Parser/Elab.lean:1695). Collision scans 2026-12-22 (twice, same day): GitHub PR/issue search in MuncleUscles/verified-ethereum for replaceLineComments/isAsmIdent/asmIdent/Kraken.Parser/Parser.lean/lineComments returned zero items; merged submission filenames (933) contain no parser/comment/ident theme; adjacent open parser PRs cover immediates, alignment, operand widths and address sizes, not comment/identifier preprocessing. Changelog checked: no verified-ethereum pin or rule change since 2026-12-18, Kraken pin 6930e39c confirmed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-parser-comment-replacement-collision-exact-frontier.json",
+    "reproduce": "lean 4.36.0 --trust=0 -DwarningAsError=true on the bundle source with import Kraken.Parser against Kraken.Parser built module-scoped from Kraken@6930e39c: exit 0, axioms propext/Classical.choice/Quot.sound only. leanexport of the assembled candidate (21 MB) passed all six serialized-proof checkers locally: leanchecker, leanchecker-paranoid, lean4lean, nanoda_bin, con-leche, con-ron. Source contains no import lines; imports are listed only in the bundle imports array."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03799f7f0536222Cbbad2C861135a46553e3601f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Original Lean formalization and proof of the Kraken.Parser comment-replacement collision: exact single-line rewrite frontier for replaceLineComments, marker-free survival, the collision with the distinct marker-free \"--\" input, impossibility of any recovery function, the two-marker non-idempotence frontier for \"#\", and the exact isAsmIdent acceptance characterization including dot-led acceptance and empty/digit-led rejection, with both elaborator call sites identified."
+  },
+  "limitations": "Statements use String.splitOn decomposition hypotheses rather than concrete literal inputs because legacy String.splitOn is well-founded recursion (splitOnAux) that does not kernel-reduce on concrete strings, so decide/rfl witnesses over literals get stuck; the hypotheses name the exact split instead. Reachability of a meaning-changing marker is through antiquotation term string literals and marker-bearing lines generally; in ordinary assembly text '#' and '//' are comment introducers, so the practical impact is preprocessing non-injectivity/no-recovery rather than a soundness break in assembled code. isAsmIdent is internally consistent with asmIdentToken's character classes; its part is an acceptance characterization, not a defect, and no equivalence with the asmIdentToken parser combinator is proved. Multi-line inputs are covered only through the single-line frontier applied per line decomposition, not a whole-file iff."
+}
