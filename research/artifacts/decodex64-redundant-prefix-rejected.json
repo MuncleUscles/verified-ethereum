@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "namespace DecodeX64RedundantPrefix\n\nopen NativeRustc.Binary.X64 NativeRustc.Binary.Elf64\n\ntheorem result :\n    (∀ (bs : ByteArray) (off pc : Nat) (b c : UInt8),\n      readU8 bs off = some b → readU8 bs (off + 1) = some c →\n      ((b = 0x48 ∧ c = 0x48) ∨ (b = 0x48 ∧ c = 0x66) ∨ (b = 0x48 ∧ c = 0xF3) ∨\n        (b = 0x66 ∧ c = 0x66) ∨ (b = 0xF3 ∧ c = 0xF3)) →\n      ∃ msg, decodeX64Instr bs off pc = .error msg) ∧\n    (∀ ll lg : Label → Option Nat,\n      matchX64Program ⟨#[0x48, 0x89, 0xD8]⟩ 0\n        [.instr (.regular .W64 .W64\n          (.mov (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rbx .W64)))))]\n        ll lg = .ok [3] ∧\n      ∃ msg, matchX64Program ⟨#[0x48, 0x48, 0x89, 0xD8]⟩ 0\n        [.instr (.regular .W64 .W64\n          (.mov (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rbx .W64)))))]\n        ll lg = .error msg) ∧\n    (∀ ll lg : Label → Option Nat,\n      matchX64Program ⟨#[0xF3, 0x48, 0xA5]⟩ 0\n        [.instr (.regular .W64 .W64 (.movs true))] ll lg = .ok [3] ∧\n      ∃ msg, matchX64Program ⟨#[0x48, 0xF3, 0xA5]⟩ 0\n        [.instr (.regular .W64 .W64 (.movs true))] ll lg = .error msg) := by\n  refine ⟨?_, fun ll lg => ⟨rfl, ⟨_, rfl⟩⟩, fun ll lg => ⟨rfl, ⟨_, rfl⟩⟩⟩\n  intro bs off pc b c h1 h2 hbc\n  rcases hbc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>\n    simp [decodeX64Instr, tryDecodeNop, parseRex, h1, h2] <;> exact ⟨_, rfl⟩\n\nend DecodeX64RedundantPrefix\n",
+  "theorem": "DecodeX64RedundantPrefix.result",
+  "dependencies": []
+}

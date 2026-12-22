@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects redundant/legacy-after-REX prefixes: exact frontier, matchX64Program cannot certify prefix-padded bytes",
+  "claim": "DecodeX64RedundantPrefix.result classifies the pinned leanVM@ce9d18fe2679 x86-64 decoder NativeRustc.Binary.X64.decodeX64Instr (Bridge/Elf/Binary/DecodeX64.lean) on redundant and legacy-after-REX prefix pairs, with no candidate definition in the statement. For every byte array, offset and pc, if the first two bytes are (0x48,0x48), (0x48,0x66), (0x48,0xF3), (0x66,0x66) or (0xF3,0xF3), decoding is an error. In x86-64 these prefix bytes execute as the following instruction with the redundant prefix ignored (verified locally with objdump: 48 48 89 d8 = mov %rbx,%rax, 48 66 89 d8 = mov %bx,%ax, 48 f3 a5 = rep movsl, 66 66 89 d8 = mov %bx,%ax, f3 f3 a5 = rep movsl), because only the last REX byte before the opcode is effective and duplicate legacy prefixes from the same group are ignored. The decoder instead accepts only the canonical orders [66|F3] [REX] opcode and [REX] opcode: a second 0x48/0x66/0xF3 byte is treated as the opcode and falls through to unsupported-opcode, and a doubled 0x66/0xF3 is rejected in the 16-bit/rep prefix branches. Consequence at the supported entry point, for all label/GOT tables: matchX64Program certifies the canonical 48 89 D8 encoding of mov rax,rbx with size [3] and the canonical F3 48 A5 encoding of rep movsq with size [3], but errors on the prefix-padded 48 48 89 D8 and 48 F3 A5 byte strings for the same proved programs, so prefix-padded linked code (redundant REX/66 padding is emitted for alignment and hotpatching) cannot be certified even though it executes as the proved instruction.",
+  "novelty": "Checked 2026-12-22: slug absent from research branch (submissions and artifacts paths 404); GitHub PR search in MuncleUscles/verified-ethereum for 'redundant prefix DecodeX64', 'double REX prefix', 'legacy prefix after REX', 'prefix order DecodeX64' and 'multiple REX DecodeX64' returns no same-target PR (nearest hits are the closed 66+REX.W operand-size record #4219 and the NOP-padding frontier #3527). No open PR states the redundant/legacy-after-REX prefix-pair rejection frontier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4219",
+      "relationship": "Closed PR: DecodeX64 rejects the single 66+REX.W operand-size prefix pair. Different defect: that pair changes operand size; this record is redundant/duplicate prefixes and legacy prefixes after a REX byte, which x86-64 ignores."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4122",
+      "relationship": "Closed PR: 66-prefixed mov16/ALU16 operand-size rejection. Single 0x66 prefix forms; this record is prefix pairs (48 48, 48 66, 48 F3, 66 66, F3 F3) at any following opcode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3527",
+      "relationship": "Closed PR: NOP padding acceptance frontier (checkNopPadding/tryDecodeNop forms). Padding bytes that are NOPs; this record is redundant prefixes before a real opcode, rejected by decodeX64Instr/matchX64Program."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4017",
+      "relationship": "Merged PR: RCL/RCR symbolic shift-count rejected by matchX64Program. Matcher completeness defect for rotates; this record is a decoder prefix-order rejection."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 prefix-order frontier and redundant-prefix completeness at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, parseRex, tryDecodeNop, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "Pinned Kraken X64 Syntax (Instr, Operation.mov, Operation.movs)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned AST types appearing in the statement.",
+        "priority_evidence": "Pinned in ve Wave2 policy Kraken@6930e39c710a."
+      }
+    ],
+    "discovery_basis": "Reading the prefix handling of decodeX64Instr: it special-cases a leading 0x66 or 0xF3 (each optionally followed by one REX) and otherwise parses at most one REX before the opcode, so a redundant second prefix byte is read as the opcode and rejected, although x86-64 ignores redundant prefixes (objdump-verified) and the following instruction is already represented in Kraken."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-redundant-prefix-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-redundant-prefix-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned Kraken@6930e39c and leanVM@ce9d18fe DecodeX64 chain under Lean 4.36.0 --trust=0 (exit 0, standard axioms, no private splitter constants in the proof term)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Completeness defect, not soundness: assemblers normally emit canonical prefix order, so the gap bites prefix-padded, hand-written or hotpatched linked bytes rather than ordinary compiler output. The general frontier is stated for the five prefix pairs (48 48, 48 66, 48 F3, 66 66, F3 F3) at any offset/pc and any following bytes; other redundant-prefix combinations (segment/LOCK/branch-hint groups) are not claimed."
+}
