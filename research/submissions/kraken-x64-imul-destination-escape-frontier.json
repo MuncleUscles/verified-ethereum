@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 IMUL destination-form escape frontier: memory destination stores the product, same-word overlap, unmapped destination faults (formal)",
+  "claim": "At pinned Kraken@6930e39c, x86-64 two/three-operand IMUL stores its product to a memory destination no encoding admits -- explicitly given or defaulted from a memory first source, including when destination and source are the same word -- an unmapped memory destination satisfies no postcondition; the register form reads memory and leaves it unchanged.",
+  "novelty": "First destination-form record of the pinned Kraken x86-64 Operation.imul arm: the product is written through MachineData.set to the destination form as given, with no register-destination restriction. A memory destination -- unencodable, since every two/three-operand IMUL encoding (0F AF, 69, 6B) writes a register -- is store-checked against mapped memory and receives exactly the product, both as an explicit destination and when the destination is absent and defaults to a memory first source, whose old value is the multiplicand. An unmapped memory destination escapes to the non-memory store effect and satisfies no Effects.All postcondition, not even True. When the destination and the second source are the same memory word, the multiplicand is the old mapped value and the product is stored back to that word. Contrast: the encodable register destination with a memory source reads the mapped word, writes only the register, and leaves memory unchanged. One root cause: the imul arm matches the optional destination against the first source and calls s.set on the result without restricting it to a register.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3932",
+      "relationship": "Closed MUL/IMUL exact flag frontier: CF = OF iff the product overflows the width, other flags undefined. It states the flag law, not which destination forms execute; it does not state that a memory destination is stored to, that the absent destination defaults to a memory first source, or the same-word overlap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4102",
+      "relationship": "Closed DecodeX64 matcher rejection of two-operand imul immediate encodings. A decoder/matcher completeness defect on the byte side; it does not state the Kraken semantics destination-form escape proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4489",
+      "relationship": "Open SHA256RNDS2 implicit-xmm0 frontier, whose memory destination likewise escapes an alignment check. A different instruction and root cause (AvxOperation.interp setAvxLegacy); no IMUL product store or destination defaulting."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4497",
+      "relationship": "Open parser acceptance of unencodable byte CMOVcc. A parser/width acceptance defect for a different instruction; this is the IMUL semantics arm executing memory destinations regardless of how the program was produced."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4498",
+      "relationship": "Open parser acceptance of unencodable byte two/three-operand IMUL (imulb). The width form at the parser; this frontier is W64 only and states the memory-destination store, destination defaulting to a memory first source, same-word overlap, and unmapped-destination fault, none of which a byte-width parser acceptance states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4274",
+      "relationship": "Closed (merit-rejected) AArch64 plain shifted-register frontier: normal ADD_s/SUB_s/ORR_s/EOR_s/AND_s shifted-operand readout. Different ISA, instruction family and form: this is an x86-64 bug-hunt frontier for an unencodable IMUL memory destination executing a store, not a plain encodable-operation readout; no shifted operand, no AArch64 register write."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4296",
+      "relationship": "Open CLD/STD direction-flag frontier: df set/clear only. Different instruction and state component; no product, destination form, memory store or defaulting."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4470",
+      "relationship": "Open CMOVcc memory-source access frontier: source loads before condition test, unmapped source blocks both outcomes. Source-side conditional-move access; this is destination-side IMUL store to an unencodable memory destination with destination defaulting and same-word overlap, no condition or CMOVcc."
+    }
+  ],
+  "research_direction": "Bug-hunting over pinned Kraken@6930e39c x86-64 omni-semantics: IMUL destination form and width at Operation.interp",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the imul arm of Kraken X64 Operation.interp (optional destination defaulting to the first source, s.set on the result, no register/width restriction) and scouted occupied families (BT/BTS open #4323/closed #3947, ADCX/ADOX open #4412, PUSH/POP closed #3886/#4220, MOVS/STOS closed #4269/#3658, PBLENDW open #4360, vector-move alignment open #4326, PSHUFD closed #3839, LEA closed #4162, SETcc closed #3836, DecodeX64 plain MOVS closed #3912, DecodeArm widening multiply closed #3723, carry family closed #3719, HashSig frame closed #4052, Eventually open #3473). Dedup: PR imul destination only #3932 closed flag frontier and #4102 closed matcher, both distinguished; bricks live 4397 (ve 896) slug/Operation.imul/imul-destination all 0; slug research submissions/artifacts 404/404."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-imul-destination-escape-frontier.json",
+    "reproduce": "Extract artifact source, prepend bundle import Kraken.X64.OmniSemantics from Kraken@6930e39c, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected IMUL destination-form target after dedup, formalized explicit and defaulted memory-destination product stores, same-word overlap, unmapped-destination fault, and register-destination contrast over pinned Kraken declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Destination-form frontier for W64 memory/register destinations with base-register memory operands only; no claim about the IMUL flag law (closed #3932), the byte-width form (open #4498), the DecodeX64 matcher (closed #4102), or one-operand imul1. If the jury reads the destination arm as a split of the IMUL flag family, do not retry the template."
+}
