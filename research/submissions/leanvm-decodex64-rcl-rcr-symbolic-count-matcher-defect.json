@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 matcher has no RCL/RCR arm: symbolic-count rotate-through-carry never matches decoded bytes while SHL sibling certifies",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.DecodeX64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean). Defect at the supported matcher entries NativeRustc.Binary.X64.x64InstrMatches and matchX64Program: x64InstrMatches resolves a symbolic shift count via shiftMatches/constMatches for shl/shr/sar/rol/ror/shld/shrd but has no rcl or rcr arm, so at every pc a proved Kraken rcl/rcr rax with symbolic count label \"c\" (resolving to 1) does not match the decoded rcl/rcr rax, imm8 1, although the sibling shl with the same symbolic count matches. The linked bytes 48 D1 D0 decode to exactly rcl rax, 1, yet matchX64Program rejects them for the proved rcl program at every pc, while it certifies the shl program against 48 D1 E0 with sizes [3].",
+  "novelty": "First formal witness on this track that the pinned DecodeX64 matcher omits the rcl/rcr arms, so symbolic-count rotate-through-carry programs cannot be certified against their linked bytes although every other shift/rotate form resolves symbolic counts through shiftMatches. Neighbouring results cover decoder rejection families (Group 3 TEST alias, SAL alias, DIV/IDIV, MOVSXD), the ARM matcher symbolic-lo12 asymmetry, and addrMatches/decodeModRM exact frontiers; none is the x64 rcl/rcr matcher omission. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned upstream definitions anchored at: x64InstrMatches (shift arms for shl/shr/sar/rol/ror/shld/shrd via shiftMatches, no rcl/rcr arm), decodeX64Instr Group 2 arm, and matchX64Program in formal/Bridge/Elf/Binary/DecodeX64.lean. The symbolic-count rcl/rcr witnesses and the matchX64Program consequence are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4370",
+      "relationship": "Open: DecodeX64 addrMatches exact frontier (RIP label/GOT displacement). Same matcher file, different component: address displacement matching, not shift-count matching or the missing rcl/rcr arms. No theorem of #4370 is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 matcher bug-hunt: x64InstrMatches shift/rotate arm completeness vs Kraken Operation constructors.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64: x64InstrMatches, shiftMatches, decodeX64Instr, matchX64Program",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the rcl/rcr symbolic-count matcher witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/DecodeX64.lean: compared x64InstrMatches arms against Kraken Operation constructors; rcl/rcr are decoded by the Group 2 arm but have no matcher arm, unlike shl/shr/sar/rol/ror/shld/shrd. Dedup 2026-12-22: GitHub search repo:MuncleUscles/verified-ethereum for x64instrmatches rcl and decodex64 rcl matcher returned 0; all 610 open verified-ethereum PR titles scanned (no rcl/rcr matcher; nearest open #4370 addrMatches, #4366 Group 3 TEST alias); research submissions+artifacts for this slug both 404. Avoided dead families: STOS/CLD/STD (#3727), push-imm (#3753), pop r/m (#3754), BT/BTS imm (#3752), ADCX/ADOX (#3728), MULX (#4075), XCHG (#4009), plain MOVS (#3912), operand-size 66 (#4122), ARM lo12 matcher (#3421/#4087), DT_INIT_ARRAY/DT_NEEDED (#3238/#3365)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-rcl-rcr-symbolic-count-matcher-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.DecodeX64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned chain Kraken.Attribute/Layout/ToBytes/Mem/X64.Syntax + Bridge.Elf.Binary.Elf64/DecodeX64 built from pinned sources (Kraken@6930e39c, leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the missing rcl/rcr arms in the pinned DecodeX64 matcher and formalized the symbolic-count rcl/rcr, sibling shl, decoder and matchX64Program witnesses; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "A proved rcl/rcr program whose count is already the literal imm8 int64 form matches by the equality fast path; the defect bites when the count is a symbolic ConstExpr (label or arithmetic over labels) that shiftMatches would resolve for every other shift/rotate form. The theorem proves matcher/program rejection at every pc and sibling shl certification; it does not prove a linked sphincs_verify binary contains a symbolic-count rcl. Hosted checker still required."
+}
