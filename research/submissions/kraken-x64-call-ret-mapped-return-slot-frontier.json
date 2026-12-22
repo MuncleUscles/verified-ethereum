@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 CALL;RET exact frontier: mapped return slot restores RSP and returns to p.upper, unmapped slot escapes to nonmem_store",
+  "claim": "At Kraken@6930e39c, Contribution.result classifies the two-instruction composition in which Operation.interp executes call rax (64-bit address size, call span upper endpoint 0x1005) and the jump handler immediately executes ret at the callee entry. For arbitrary Labels, machine state, continuation and jump handler, any non-wrapping return-slot address a with a.toNat + 8 <= UInt64.size, and RSP = a + 8, the mapped/unmapped status of the 8-byte slot at a is the exact frontier. If Mem.loadInt s.dmem a.toBitVec 8 = some v for some v, the composition requires write access then read access to [a, a+8) and jumps to 0x1005 in exactly the original state with only dmem changed by storing 0x1005 at a: RSP is restored to a + 8, every other register, the flags, DF and ZMM state are unchanged, and the arbitrary call target in RAX does not affect the return. If instead Mem.loadInt s.dmem a.toBitVec 8 = none, the composition requires write access to [a, a+8) and escapes to Effects.nonmem_store s.dmem a.toBitVec 0x1005, whose continuation runs ret with RSP = a and the replacement memory supplied by the nonmem handler. Thus a mapped return slot is exactly the condition under which Kraken's CALL;RET pair is a state-restoring return to the call span's upper endpoint rather than a nonmem escape.",
+  "novelty": "The new step is the compositional CALL;RET frontier, not another single-instruction classification: it proves that the return-slot mappedness dichotomy decides between exact state restoration (RSP and all non-memory state restored, return to p.upper, call target invisible) and the nonmem_store escape with its ret continuation. This differs from open #4248, which classifies single control transfers (jcc iff CondCode, jmp/call relative to p.upper, call RSP movement) without composing call with ret or classifying the mapped return slot; from #3749, which checks canonical return encodings and transfers VerifyCorrect results rather than Kraken CALL;RET semantics; and from merged #3886, the PUSH/POP RSP register self-reference frontier, which involves no call/ret composition or return-address slot. No credited record, bricks entry, or open/merged verified-ethereum PR found mentions this composition (searched call ret identity/composition/rsp and return-address stack terms on 2026-12-22).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4248",
+      "relationship": "Closest neighbour, open: Kraken x86-64 single control-transfer exact frontier (jcc label iff CondCode, jmp/call relative to p.upper, call RSP movement). It does not compose call with ret, does not classify mapped versus unmapped return slots, and does not prove state restoration on return."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3749",
+      "relationship": "Kraken x86-64 canonical returns: exact 48/57-bit check and transfer of leanSPHINCS and leanXMSS VerifyCorrect. That is return-encoding/correctness transfer, not the operational CALL;RET composition or its nonmem_store frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3886",
+      "relationship": "Merged Kraken X64 PUSH/POP RSP register self-reference exact frontier. Stack-pointer self-reference for register destinations only; no call, no ret, no return-address slot and no mappedness dichotomy."
+    }
+  ],
+  "research_direction": "Kraken x86-64 operational semantics (Operation.interp) call/ret composition and return-slot mappedness frontier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM@ce9d18fe with Kraken@6930e39c (Kraken.X64.Semantics Operation.interp call/ret, MachineData.store/load, Mem.loadInt/storeInt)",
+        "authors": [
+          "leanVM contributors",
+          "Kraken contributors"
+        ],
+        "relationship": "Baseline definitions under classification: call decrements RSP and stores p.upper at the new RSP; ret loads at RSP, increments RSP and jumps to the loaded word; unmapped stores escape to Effects.nonmem_store.",
+        "priority_evidence": "Pinned verified-ethereum baseline leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea with Kraken@6930e39c."
+      }
+    ],
+    "discovery_basis": "Read Kraken X64 Semantics call/ret cases and MachineData.store/load at the pinned baseline; composed call rax with a jump handler that immediately runs ret; proved the mapped branch by a loadInt-after-storeInt roundtrip at an arbitrary non-wrapping slot address and the unmapped branch by unfolding to nonmem_store; searched credited slugs, bricks and GitHub PRs for call/ret composition neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-call-ret-mapped-return-slot-frontier.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves by simp unfolding Operation.interp/MachineData.store/load plus a byte-wise loadInt/storeInt roundtrip, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Candidate selection, dedup searches and Lean proof produced by the owner's Muse agent; the classified definitions are the pinned upstream baseline cited above.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Register-indirect call rax at 64-bit address size with concrete call-span upper endpoint 0x1005 and concrete ret span; the jump handler is assumed to run ret immediately at callee entry, so no callee body is classified. The slot address a is non-wrapping (a.toNat + 8 <= UInt64.size) and RSP = a + 8; wrapping stack slots and other call target forms are not classified, although the proved return is independent of the RAX target value."
+}
