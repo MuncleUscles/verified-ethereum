@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf accepts unchecked PT_GNU_EH_FRAME: unwind CFI for verified frame never inspected",
+  "claim": "At leanVM@1dc254984ed1 the pinned x86-64 ELF validator verifyX64Elf accepts a 1024-byte ET_DYN carrying a PT_GNU_EH_FRAME segment (type 0x6474e550, offset/vaddr 0x300, filesz/memsz 0x40) whose eh_frame_hdr, CIE and FDE describe unwinding through the verified function at 0x120, without inspecting the segment or its contents at all. Elf64.parse defines no constant for the type, and verifyX64ElfBytes filters program headers only for PT_LOAD, PT_DYNAMIC, PT_GNU_STACK and PT_GNU_RELRO (the last via resolveGotSlot), so no check bounds, locates or reads the unwind table. The DWARF unwinder (libgcc _Unwind, locating the segment via dl_iterate_phdr) instead interprets exactly this CFI program on panic or exception through the verified frame, restoring callee-saved registers and the return address from stack slots the CFI names, and calling any personality routine the CIE names. A crafted eh_frame therefore redirects control flow out of a verified function on the panic path while every byte, rodata and GOT check passes; the ingestion side drops rustc's .cfi directives, so nothing in the bridge ever compares the linked unwind metadata against the proved program.",
+  "novelty": "Novelty check 2026-12-22: gh search code for PT_GNU_EH_FRAME and for eh_frame in MuncleUscles/verified-ethereum both returned 0 hits; gh search prs in verified-ethereum for PT_GNU_EH_FRAME, eh_frame, PT_GNU_SFRAME, sframe, PT_ARM_EXIDX, exidx and memtag each returned no PRs; grep of the 964 research-branch submission slugs and 300 open PR titles for eh.frame/unwind returned 0 hits; upstream leanEthereum/leanVM PR/issue search for eh_frame returned only the ELF-bridge feature PR #984, no defect report. Nearest taken Elf topics are other segment/dynamic surfaces (PT_TLS filesz>memsz, PT_PHDR, PT_INTERP open, PT_GNU_PROPERTY IBT, DT_NEEDED/AUDIT/INIT/FINI, RELRO coverage); none covers DWARF unwind metadata or the panic-path control flow it governs.",
+  "prior_art": [
+    {
+      "reference": "ELF gABI / LSB: PT_GNU_EH_FRAME segment holds the .eh_frame_hdr header (version, eh_frame_ptr, fde_count, binary-search table) for the DWARF exception-unwind tables",
+      "relationship": "Normative contract: this segment is the locator the unwinder uses to find the FDE covering a PC; the pinned parser/validator never reads it."
+    },
+    {
+      "reference": "DWARF CFI (CIE/FDE, DW_CFA_def_cfa, DW_CFA_offset, personality routine) and libgcc _Unwind / dl_iterate_phdr PT_GNU_EH_FRAME lookup",
+      "relationship": "Loader/unwinder semantics: on panic or exception through a frame, the CFI program determines CFA, restored registers and the return address, and the CIE personality routine is called; crafted CFI redirects control flow independently of the verified instruction bytes."
+    },
+    {
+      "reference": "Pinned Bridge Elf64.lean and X64 BinaryBridge.lean at leanVM@1dc254984ed1 (segment constants PT_LOAD/PT_DYNAMIC/PT_INTERP/PT_GNU_STACK/PT_GNU_RELRO only)",
+      "relationship": "The checked surface: code bytes, rodata, GOT slots, stack and RELRO are validated, unwind metadata is absent from the model, and RustcIngest drops .cfi directives from the proved program."
+    }
+  ],
+  "research_direction": "Decoder/malformed-payload bug-hunt at the verifyX64Elf top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64.lean and X64 BinaryBridge.lean at leanVM@1dc254984ed1, enumerated which program-header types get sanity checks (PT_LOAD bounds/disjointness, PT_DYNAMIC parsing, PT_GNU_STACK, PT_GNU_RELRO via resolveGotSlot, PT_INTERP via runsWithoutLoader) and found PT_GNU_EH_FRAME entirely unchecked with no constant defined; compared against ELF gABI segment semantics and libgcc unwinder behavior; searched open/merged verified-ethereum PRs, research slugs, upstream leanVM PRs/issues and code search for eh_frame (all 0 defect hits). Witness compiled locally with Lean 4.36 decide+kernel against the pinned Bridge build before submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-pt-gnu-eh-frame-unchecked-unwind.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/verifyx64elf-pt-gnu-eh-frame-unchecked-unwind.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.X64.BinaryBridge)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x692805aA827C81Ce247416222D5609A1f825dE92",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the unchecked PT_GNU_EH_FRAME segment in the pinned validator, constructed the eh_frame_hdr/CIE/FDE witness ELF and spec/layout, and proved acceptance by kernel reduction with Muse assistance.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Bounded impact: the gap is on the panic/exception path only; normal execution of the verified function is unaffected, and a binary with no PT_GNU_EH_FRAME or with linker-generated unwind tables matching its frames behaves as proved. It is a validator-coverage nonconformance, not a soundness break of the leanVM verifier or of Kraken semantics. The witness spec verifies a single ret function, the supported verifyX64Elf entry-point shape, with a benign standard CFI program (def_cfa rsp+8, return address at CFA-8); acceptance is independent of the CFI contents because they are never read. The same missing check exists in the AArch64 validator (verifyArmElfBytes, where PT_ARM_EXIDX is the analogous unwind locator), noted but not separately witnessed."
+}
