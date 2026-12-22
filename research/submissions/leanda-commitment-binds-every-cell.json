@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA cell openings: the commitment binds every cell up to a Keccak-256 collision",
+  "research_direction": "formal/LIMITATIONS.md closure: the LeanDA encoding and cell openings, which the pinned tree leaves without a Lean specification.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `leanDa_commitCells_binds_every_cell_or_hashes_a_real_collision` gives the LeanDA commitment the cell-opening specification that `formal/LIMITATIONS.md` records as missing. For every permutation pi, every row count r at most `maxRows`, and every two cell families `cells cells' : Fin (r * cellsPerRow) -> Cell`, if `commitCells pi cells = commitCells pi cells'` then either the families agree at every position, or the two computations hash two different byte strings to one digest. The colliding pair is exhibited rather than asserted: each side is a string its own commitment hashes at the same position as the other, and the statement names which position - a cell's bytes `cellBytes (paddedCell cells i j)`, a node of row i's blob tree, a node of the row tree, or the outer input of the root against `countDigest r`. The weaker shape, a disjunct `exists a b, a != b and keccakOver pi a = keccakOver pi b` over unconstrained strings, is true by counting alone, since `keccakOver pi` maps infinitely many byte strings onto 32-byte digests, so it would hold of any commitment whatsoever and say nothing about this one; the statement here is false for a commitment that loses a cell. Equivalently: the committed root is an opening-sound commitment to all 128 r cells at once, binding each exactly as far as its own Keccak inputs are collision free, which is the guarantee the guest's membership test assumes of it. The proof also settles the encoding half of the same limitation, that a cell is determined by the bytes the commitment hashes: `cellBytes` is injective, through injectivity of `Symbol.toBytes` and of the eight-byte little-endian lane encoding.",
+  "novelty": "`formal/LIMITATIONS.md` states the gap: LeanDA is specified here only by \"its commitment and its membership test: its encoding and its cell openings have no Lean specification\". Searched the pinned tree for what is proved about the commitment: `Common/LeanDa/Commitment.lean` proves only that the codeword-indexed and cell-indexed commitments agree and the row-padding equalities beneath it, `Common/LeanDa/WithHashBridge.lean` proves the bridge to the hash-parameterised form and injectivity of `Digest256.toBytes`, and `Security/` proves nothing about `commitCells`, `blobRoot`, `merkleRoot` or `cellBytes`. No file states that the root determines the cells, in any form, nor that the cell byte encoding is injective. The new steps are: the depth-indexed binding of `merkleRoot`, proved by induction on the depth, which returns the position `(e, k)` where the two trees' own node preimages differ while their digests agree, carried up through `nd pi (e+1) f k = nd pi e (up pi f) k` so the witness stays written in the pinned constants of the caller's own leaf function; the reduction of a position `p` to the padded coordinates `(p / cellsPerRow, p % cellsPerRow)`, which carries leaf-level agreement back to `cells p = cells' p`; and injectivity of the cell byte encoding from the lane readback lemma. The witness-carrying shape is the point of the result: it is what separates a binding theorem from the vacuous disjunct that counting already proves.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/LIMITATIONS.md",
+      "relationship": "The limitation this closes, in the repository's own words: LeanDA is covered here only by its commitment and its membership test, and its encoding and cell openings have no Lean specification. This result supplies the opening guarantee for the commitment as pinned, without changing it."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Schemes/LeanDa.lean",
+      "relationship": "The definitions the statement is about: commitCells, blobRoot, merkleRoot, keccakOver, cellBytes, paddedCell, cellPosition, Symbol.toBytes, maxRows and cellsPerRow. The module defines them and proves nothing."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/common/Common/LeanDa",
+      "relationship": "What is already proved about the commitment: Commitment.lean relates the codeword and cell forms, WithHashBridge.lean bridges to the hash-parameterised form and proves Digest256.toBytes injective, which this proof uses for the sixty-four-byte split of a node's two children. Neither file states any binding or collision property."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/common/Common/Lanes.lean",
+      "relationship": "Supplies bytesLane_wordBytes_append and wordBytes_len, from which the lane encoding is inverted; the injectivity of Symbol.toBytes and cellBytes is proved here from them, not assumed."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read LIMITATIONS.md against what the pinned Proofs tree actually proves, item by item, and took the LeanDA item because its two named gaps, the encoding and the cell openings, are both reachable from definitions that need no cargo-generated guest sources. Checked first that no collision-or-equality statement over commitCells, blobRoot, merkleRoot or cellBytes exists anywhere in Proofs/common, Security or Bridge; the only nearby lemma is Digest256.toBytes injectivity. The row-count bound r <= maxRows is necessary rather than cosmetic: the commitment hashes only the first maxRows padded rows, so cells beyond them are genuinely unconstrained by the root."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-commitment-binds-every-cell.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7, six proof checkers). Theorem leanDa_commitCells_binds_every_cell_or_keccak_collides over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the survey of what the pinned tree proves about the commitment, the depth-indexed Merkle binding argument with collision extraction, and the Lean proof."
+  },
+  "limitations": "This is binding for the commitment as pinned, not security of LeanDA: it says nothing about the membership test accepting only codewords, about the Reed-Solomon encoding being correct, or about sampling. The collision disjunct is over the permutation the caller supplies, so for the deployed Keccak-f[1600] it is the usual collision assumption, unproved here. Positions in rows beyond maxRows are outside the statement because the commitment does not hash them, and the result is about whole cell families rather than a single opened cell with a path, since the pinned scheme defines no path format to verify."
+}
