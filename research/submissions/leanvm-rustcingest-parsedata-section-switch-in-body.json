@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData drops a section switch inside a data item body (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems collects a data label body as the lines after the label up to its .size line, Ingest.parseData gives the contents that body gives, and ingestScheme calls parseData on the body collected for every referenced data label and uses the result as that label rodata contents. parseData matches a .section directive inside the body and does nothing with it, wherever it appears. The theorem gives a concrete body, .byte 1 then .section .data then .byte 2, with the x86-64 data size .byte to 1. It ingests as Except.ok #[Datum.bytes #[1, 2]], so both bytes land in the one item. The plain contrast body .byte 1 then .byte 2 ingests as the same Except.ok #[Datum.bytes #[1, 2]], and the theorem proves the two bodies differ. In assembler layout the witness second byte belongs to the .data section the switch names, not to the rodata item the label names, and a .size line after the switch still closes the body dataItems collects. The generated Kraken rodata therefore silently contains a byte from another section and the item has the wrong size, instead of the switch being represented or rejected. A fix would reject a .section directive after contents have started, or stop body collection at a section switch.",
+  "novelty": "Novelty check on 2026-12-22 against fresh upstream/research 923e55c: no submission or artifact file for this slug, and grep of research/submissions for parseData returns only leanvm-rustcingest-splitaddend-exact-frontier, which classifies splitAddend for instruction lines, and rustc-ingest-block-starts-exact-frontier, which classifies blockStarts. GitHub code search in MuncleUscles/verified-ethereum for parseData returns 0 hits. Open verified-ethereum PR search for parseData returns #4630, unescaped quote in .ascii and .asciz accepted, #4123, duplicate data label overwrite in dataItems, and #4621, parseData swallowing a data word addend into the label; search for section switch returns no open PR. None covers parseData dropping a .section switch inside a data item body and ingesting the following byte into the same rodata item, which is the defect proved here with a three line witness body and a plain contrast body.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the data directive parser imported by the artifact. Its match arm for .p2align, .type, .section and the empty directive returns pure () regardless of position, so a section switch after contents have started is dropped and following directives still ingest into the same item."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L181",
+      "relationship": "Pinned Ingest.dataItems: a data label body is the lines after the label up to its .size line, so a .section line before that .size line is part of the body parseData receives."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L576-L585",
+      "relationship": "Pinned ingestScheme rodata closure: it calls parseData on each referenced data label body and uses the result as that label rodata contents, so a byte after a dropped section switch lands in the generated rodata item."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L183-L197",
+      "relationship": "Pinned Ingest.dataAlignment: section lines are meaningful boundaries when scanning the lines before a data label, which stops at the section line; parseData has no counterpart boundary inside the body."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata section fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose .section arm drops a section switch inside a body; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level scheme ingestion entry point that feeds data item bodies to parseData and uses the results as rodata.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.RustcIngest.Core source at leanVM@ce9d18fe2679, including dataItems, dataAlignment, parseData and ingestScheme. Noted that dataAlignment treats a section line as a boundary before a label while parseData drops a .section directive inside a body and keeps ingesting following directives into the same item. Checked novelty on 2026-12-22 against fresh research 923e55c, GitHub code search and open PRs as recorded in the novelty field. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge.RustcIngest.Core source, with axioms propext, Classical.choice and Quot.sound only, no sorry and no native_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-section-switch-in-body.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-section-switch-in-body.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The witness and contrast bodies are visible in the theorem statement; evaluating Ingest.parseData on them with .byte mapped to 1 gives the same Datum array stated for both."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the dropped .section arm in the pinned Ingest.parseData and its dataItems and ingestScheme call sites, contrasted it with the section boundary in dataAlignment, constructed the three line witness body and the plain contrast body, checked novelty against fresh research, GitHub code search and open PRs on 2026-12-22, and compiled the kernel checked step rewrite proof locally against the pinned Bridge.RustcIngest.Core with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete section switch body and its plain contrast; it does not characterize every directive a data body can contain. Current committed rustc assembly spells referenced rodata bodies without a section switch before the .size line, so no committed scheme is shown to ingest a wrong section byte today; a debug label body without a .size line does cross section lines in dataItems collection, showing body collection itself has no section boundary. The defect is that a body shape dataItems collects and parseData explicitly accepts produces rodata contents that include a byte the assembler places in another section, instead of the switch being represented or rejected in parseData."
+}
