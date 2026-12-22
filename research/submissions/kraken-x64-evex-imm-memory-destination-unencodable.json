@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts memory destination for EVEX vpternlogd/vprord/vpsrld: unencodable forms load/store memory",
+  "claim": "At Kraken@6930e39c, the x86-64 AT&T parser accepts a memory operand in a register-only position for the EVEX immediate operations: vpternlogd $0, %xmm0, %xmm1, (%rax) (memory destination), vpternlogd $0, %xmm0, (%rax), %xmm1 (memory second source), vprord $1, %xmm0, (%rax) and vpsrld $1, %xmm0, (%rax) (memory destinations) all parse as 128-bit AVX instructions. The vpternlogd arm and the x64_avx_imm_op arm of elabInstr (Kraken/X64/Parser/Elab.lean) elaborate every vector operand with elabAvxRegOrMem and never restrict the destination, or the vpternlogd second source, to a register; the destination type is AvxDst := AvxRegOrMem. None of the four forms has an x86-64 encoding: VPTERNLOGD takes an XMM register destination, an XMM register second source and an XMM/m128 third source, and VPRORD/VPSRLD take an XMM register destination and an XMM/m128 source, so the memory operand can only be the last source. GNU as --64 rejects all four witnesses with operand size mismatch, while accepting the controls vpternlogd $0, (%rax), %xmm1, %xmm2, vprord $1, (%rax), %xmm0 and vpsrld $1, (%rax), %xmm0. Contribution.result proves the semantics executes the unencodable forms as memory operations in every machine state, span and continuation: vpternlogd with a memory destination loads the destination, combines it with the two register sources via BitVec.ternaryLogic and stores the result back; with a memory second source it loads that source; vprord/vpsrld store the lane-rotated/shifted source to the destination address. The witnesses and controls are pinned inside the proof to the parser's own prog embedding by rfl, so the operations are exactly what the parser produces for that assembly text. A proved Kraken program can thus use EVEX immediate operations no x86-64 binary can encode; the fix is to restrict the destination (and the vpternlogd second source) to a register in elabInstr.",
+  "novelty": "Fresh dedup 2026-12-22: merged research submissions (962 slugs) contain no evex/vpternlogd/vprord/vpsrld slug; open PR titles (597) contain no vpternlogd/evex title and only #4537 for vprord/vpsrld (count frontier, register form); GitHub search for this slug returns 0 and for vpternlogd memory destination only #4486 (operand evaluation order). The nearest work is disclosed: open #4559 (SSE immediate pshufd/palignr/pblendw memory destination, x64_avx_imm_op arm at legacy SSE mnemonics), open #4544 (paddd/vpaddd memory destination, x64_avx_op/vpaddd arms) and credited #4259 (push/pop unencodable widths). None states the EVEX immediate mnemonics vpternlogd/vprord/vpsrld, the vpternlogd memory second source, or their load-combine-store execution; the vpternlogd arm is a separate elabInstr arm from both neighbours.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4559",
+      "relationship": "Open SSE immediate memory-destination result for pshufd/palignr/pblendw through the x64_avx_imm_op arm. This is the EVEX immediate group vpternlogd/vprord/vpsrld, including the vpternlogd memory second source, which #4559 does not state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4544",
+      "relationship": "Open paddd/vpaddd memory-destination result through the AVX two/three-operand arms. The EVEX immediate operations and their immediate operand are a different elabInstr surface, not covered there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4259",
+      "relationship": "Credited push/pop unencodable-width parser defect, the precedent shape: parser prog embedding pinned by rfl plus execution in every state. Different mnemonic family, operand kind and root validation gap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4537",
+      "relationship": "Open VPRORD/VPSRLD count frontier for the register form. It does not state parser acceptance of a memory destination or its store execution."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunt: EVEX immediate operations accept memory operands in register-only positions and execute as memory operations.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Live pin check 2026-12-22: protocol da044c0f, policy sha256 89c69349, leanVM ce9d18fe, Kraken 6930e39c (config-verified .open-math byte-identical to live main). Parser acceptance probed locally against pinned Kraken source with the prog embedding; GNU as --64 rejects the four witnesses and accepts the three controls. Dedup: merged submissions 962 slugs, open PR titles 597, GitHub search slug 0; nearest #4559/#4544/#4259/#4537 disclosed. Pinned sources: https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean ; https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean"
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-evex-imm-memory-destination-unencodable.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-evex-imm-memory-destination-unencodable.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x84E033762a0386dF7F2434aA27ad071Bb03ba708",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Target selection after the #4355 exact-semantics rejection, parser-acceptance probing against pinned Kraken, GNU assembler control checks, dedup, statement design and the Lean proof (parser prog embedding pinned by rfl; execution equation by delta AvxOperation.interp and rfl; no simp/unfold of upstream definitions, no own definitions in the root statement)."
+  },
+  "limitations": "Only the 128-bit witnesses are proved; the same elabInstr arms accept the memory forms at other AVX widths, which is not claimed here. The defect is parser acceptance plus semantics execution of unencodable forms; no claim is made about DecodeX64, which is a separate byte decoder. Neighbouring memory-destination results #4559 and #4544 are disclosed and not reproved."
+}
