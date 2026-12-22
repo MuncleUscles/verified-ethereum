@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact leanVM executor Mem.put write-once frontier: success iff unwritten or equal, exact conflict fault, class-sibling propagation",
+  "claim": "Over the pinned leanVM@ce9d18fe declarations LeanVM.Prover.Exec.Mem.put, Mem.get, Mem, Cell and Fault (Spec.Prover.Execute), for every executor memory m, cell c and value v, with no hypotheses: the write-once write m.put c v succeeds if and only if the cell is unwritten or already holds v (m.get c = none or m.get c = some v); it fails with exactly the fault Fault.conflict c w v if and only if the cell holds a different value w; on success the written cell and every class sibling read v and used is exactly max m.used (c+1), with the single sharp exception of a class index past the value array (m.cells[c]? = some (.cls k) with m.vals.size <= k), where the write returns ok but is silently dropped and the cell still reads none; and every cell that is neither c nor a class sibling of c is preserved exactly.",
+  "novelty": "First exact write-once frontier of the executor memory write Mem.put as a two-way success/failure dichotomy over arbitrary memories with zero hypotheses. Prior work covers putRun bulk-write splitting, reordering of linked writes, state-complexity bounds and segment/paged-memory constructions; none characterizes exactly when a single put succeeds, which fault it raises, how the value propagates to class siblings, or the silent-drop boundary when a class index lies past the value array. That boundary is a genuine sharp edge of the pinned definition: put returns ok while writing nothing, so any caller relying on ok-implies-written needs exactly the vals.size side condition this frontier isolates. This is the completeness-critical contract of the executor's write-once memory (the DEREF/put path in runOp), not a readout: literal, class-valued, class-unwritten and free/absent cells each contribute a distinct case, and the conflict fault is exact in both directions.",
+  "prior_art": [
+    {
+      "reference": "leanVM executor putRun split (closed pr-1780, pr-2604, pr-2811)",
+      "relationship": "Bulk putRun run-splitting behaviour; does not state the single-cell Mem.put success/conflict dichotomy or class-sibling propagation."
+    },
+    {
+      "reference": "leanVM executor reordering linked writes (closed pr-4338)",
+      "relationship": "Reordering of writes through linked cells; no exact success iff, fault characterization, or silent-drop boundary."
+    },
+    {
+      "reference": "leanVM executor memory state-complexity bounds (closed pr-2396)",
+      "relationship": "Size/complexity bounds for executor memory state; different statement."
+    },
+    {
+      "reference": "leanVM executor segment merge / paged memory (open pr-4432, pr-4541)",
+      "relationship": "Segment and paging constructions over executor memory; no write-once frontier for Mem.put."
+    },
+    {
+      "reference": "leanvm-executor-mem-link-value-preservation-exact-frontier (in judging pr-4369)",
+      "relationship": "Sibling result for Mem.link value preservation under an invariant; this is Mem.put with zero hypotheses, a different operation and statement."
+    },
+    {
+      "reference": "leanvm-dapick-exact-slot-classification (credited 150, pr-3512)",
+      "relationship": "DA digest slot pick in the guest prover; different function and statement."
+    }
+  ],
+  "research_direction": "leanVM executor write-once memory: exact Mem.put success/conflict frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Prior-art search 2026-12-22: credited ledger, open+merged PR search; nearest distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-mem-put-write-once-exact-frontier.json",
+    "reproduce": "Bundle imports Spec.Prover.Execute; theorem Contribution.result, zero hypotheses. Locally verified Lean 4.36.0 lean --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8904c297421c32d38B3035061a5aC55d69a866ca",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact frontier statement and proof for the pinned executor Mem.put: success iff unwritten or equal, exact conflict fault iff different value, class-sibling propagation and preservation, used coverage, and the silent-drop boundary for class indices past the value array, with zero hypotheses."
+  },
+  "limitations": "Statement is over the pinned Spec.Prover.Execute Mem.put/Mem.get only, for arbitrary memories; it does not characterize which memories are reachable from Mem.empty through runOp, where the class-index-past-vals case may be unreachable, nor the Rust executor. Mirror-verified locally against the pinned definitions with the field types E and K abstracted to Nat (put/get/ensure/setCell use no field operation); the isolated verifier shape (imports, namespace, statement size) still needs the main session's pnp check at packaging."
+}
