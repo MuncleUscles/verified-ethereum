@@ -1,0 +1,66 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Read parseDynamic at the pin branch by branch, isolated the deciding input of each check, and proved the 19-clause taxonomy with universal quantification over the inputs each check does not read and concrete entry bytes for the tag clauses.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM ce9d18fe2679, Bridge.Elf.Binary.Elf64.parseDynamic is the authoritative reader of an ELF64 image's dynamic segment: the loader trusts its result for the symbol table and the relocation list, so which malformed shapes it rejects, and in which order, is part of the verified loader's contract. This theorem pins the whole first-failure taxonomy of parseDynamic in check order, with the exact error string at every branch and the accepting shapes included. For ET_DYN: a missing PT_DYNAMIC segment is an error for every byte array and every section-header list; multiple PT_DYNAMIC segments are an error for every byte array and section list; a PT_DYNAMIC whose p_filesz differs from p_memsz is an error for every byte array and section list; a PT_DYNAMIC whose p_offset disagrees with the PT_LOAD mapping of its p_vaddr is rejected; and a PT_DYNAMIC size that is not a multiple of the 16-byte dynamic-entry size is rejected. A dynamic segment holding only DT_NULL is accepted with empty symbol and relocation lists. Inside the entries, each forbidden or unsupported tag is rejected with its exact error: DT_TEXTREL, DF_TEXTREL set in DT_FLAGS, DT_REL, DT_RELR, a non-RELA DT_PLTREL type, a DT_RELAENT other than 24, a DT_SYMENT other than 24, a positive DT_RELASZ with no DT_RELA, and a positive DT_PLTRELSZ with no DT_PLTREL naming DT_RELA. For a static ET_EXEC with no PT_DYNAMIC: with no program or section headers it is accepted with empty lists for every byte array; a writable PT_LOAD with no section headers is rejected for every byte array; an SHT_REL section is rejected as unsupported relocation section type 9 for every byte array; and a non-empty allocatable SHT_RELA .rela.dyn section is rejected for every byte array. The universal clauses quantify over exactly the inputs each check does not read, so the taxonomy states which input decides each outcome, not only that one witness fails.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-parsedynamic-first-failure-taxonomy.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; universal clauses reduce by unfolding parseDynamic, entry clauses by rfl on the concrete bytes."
+  },
+  "kind": "lemma",
+  "limitations": "The taxonomy is stated for the exhibited header shapes: ET_DYN and ET_EXEC headers with the stated program headers, a 4096-byte load segment at 65536, dynamic segments of 24, 32 and 48 bytes, and single-entry or two-entry dynamic tables for the tag clauses. The universal clauses cover every byte array and section list where the deciding check does not read them, but the entry-level clauses use concrete entry bytes, so they do not characterize arbitrary entry orderings, duplicate-tag overwriting, entries after DT_NULL, or truncated final entries. The theorem also does not state that the accepted empty result is the correct loader outcome for a real static binary, nor anything about symbol resolution, GOT binding, or relocation application after parseDynamic returns. Error strings are pinned exactly as the pinned source spells them; a future rename of an error message would falsify the corresponding clause without changing loader behaviour.",
+  "novelty": "No open or credited work states the first-failure taxonomy of parseDynamic as one whole. The nearest closed work on this reader covers different mechanisms: duplicate DT_RELA/DT_RELASZ tags silently overwriting earlier values and forbidden tags dropped after DT_NULL, and the exact frontier for reading dynamic entries up to a fully readable first DT_NULL. Neither states the segment-level checks that run before any entry is read (missing, multiple, filesz/memsz mismatch, offset-versus-load-mapping disagreement, non-multiple-of-16 size), the static ET_EXEC branch (writable PT_LOAD, SHT_REL, non-empty .rela.dyn without PT_DYNAMIC), or the per-tag rejection set with exact errors. Open Elf64 work nearby is about other loader stages: a .dynsym export naming unbound bytes, DT_DEBUG ignored by the parser, DT_TLSDESC_PLT ignored by lazy binding, and a RELATIVE relocation resolving into an executable slot. Those are defects or frontiers of symbol resolution and relocation application; this theorem is the acceptance contract of the dynamic-segment reader itself, which every later stage consumes. Packaging the whole check order in one statement is the point: a loader audit needs to know which malformed shape is caught first and which shapes are accepted, and a single-tag statement would leave the order, and therefore the reachable error for a multiply-malformed image, unspecified.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4077",
+      "relationship": "Closed piece: parseDynamic silently overwrites duplicate DT_RELA/DT_RELASZ tags and drops forbidden tags after DT_NULL. It covers duplicate and post-terminator entry handling, not the segment-level checks, the static ET_EXEC branch, or the per-tag rejection taxonomy stated here."
+    },
+    {
+      "reference": "verified-ethereum #3620",
+      "relationship": "Closed piece: the exact frontier for reading Elf64 dynamic entries, success iff a fully readable first DT_NULL lies inside the segment. It characterizes entry readability, not which segment shapes and tags are rejected with which error, nor the accepting static shapes."
+    },
+    {
+      "reference": "verified-ethereum #3902",
+      "relationship": "Open piece: verifyX64Elf accepts a .dynsym export naming unbound bytes next to the verified return. That is a symbol-binding defect after parsing; it does not state parseDynamic's acceptance contract."
+    },
+    {
+      "reference": "verified-ethereum #3585",
+      "relationship": "Open piece: Elf64.parse ignores DT_DEBUG, so a loader r_debug write overwrites a RELRO slot. A single ignored tag with a write consequence, distinct from the whole first-failure taxonomy and its check order."
+    },
+    {
+      "reference": "verified-ethereum #3826",
+      "relationship": "Open piece: DT_TLSDESC_PLT is ignored and a lazy TLSDESC stub points at unverified executable bytes. That concerns TLS descriptor binding, not dynamic-segment acceptance."
+    },
+    {
+      "reference": "verified-ethereum #3323",
+      "relationship": "Open piece: a RELATIVE relocation into an executable PT_LOAD slot resolves to a concrete value. Relocation application, downstream of the reader taxonomy proved here."
+    },
+    {
+      "reference": "Bridge/Elf/Binary/Elf64.lean at ce9d18fe2679, parseDynamic",
+      "relationship": "The pinned reader whose check order, exact errors and accepting shapes the theorem pins; code and license remain upstream's."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64 dynamic-segment reader against its callers in the loader, enumerated its checks in execution order, and searched open and credited work for a parseDynamic taxonomy statement; only duplicate-tag, entry-frontier and downstream binding results were present. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679 is the leanVM pin in the current Policy v7 objective; Bridge.Elf.Binary.Elf64 built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/ethereum/leanVM/blob/ce9d18fe2679/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Elf64 reader imported directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 binary reader (pinned ce9d18fe2679)"
+      }
+    ]
+  },
+  "research_direction": "Elf64 parseDynamic: whole first-failure taxonomy in check order",
+  "schema_version": 3,
+  "title": "Elf64 parseDynamic first-failure taxonomy: segment checks, static branch, tag rejections (formal)"
+}
