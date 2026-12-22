@@ -1,0 +1,56 @@
+{
+  "attribution": {
+    "contributions": "Original exact AVX imm8 aliasing frontier for the pinned Kraken x86-64 parser/semantics: all six AVX immediate operations (pshufd, palignr, pblendw, vprord, vpsrld, vpternlogd) interpret an immediate only through its low byte, with parser witnesses $256..$261 pinned by rfl against encodable $0..$5 controls.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f"
+  },
+  "claim": "Kraken's x86-64 AVX immediate instructions accept immediates outside the encodable imm8 range and silently alias them modulo 256. The parser elaborates the immediate of pshufd, palignr, pblendw, vprord, vpsrld and vpternlogd as a general ConstExpr with no range check, so pshufd $256, %xmm1, %xmm2, palignr $257, %xmm1, %xmm2, pblendw $258, %xmm1, %xmm2, vprord $259, %zmm1, %zmm2, vpsrld $260, %zmm1, %zmm2 and vpternlogd $261, %zmm1, %zmm2, %zmm3 all parse as ordinary instructions (pinned in the proof by rfl against the parser's prog embedding, with $0..$5 controls), although GNU as --64 rejects every one of them and accepts the controls, since each mnemonic encodes an imm8 only. The kernel-checked theorem is the exact frontier for all six operations at once: for every Labels, AddressSize, MachineData, instruction span, continuation, and immediates i j : Int64 with i.toBitVec.take 8 = j.toBitVec.take 8, AvxOperation.interp of each of the six operations with immediate .int64 i equals its interpretation with .int64 j. Hence $256 executes exactly as $0, $257 as $1, etc.: a proved Kraken program can carry an immediate no x86-64 assembler will emit, silently meaning a different instruction.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-avx-imm8-truncation.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent Lean checker on the artifact bundle; locally verified against pinned Kraken.X64.Semantics and Kraken.X64.Parser with Lean lean --trust=0 exit 0, axioms exactly propext, Classical.choice, Quot.sound, no sorry/native_decide/bv_decide. GNU as --64 rejects the six $256..$261 witnesses and accepts the $0..$5 controls."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem characterizes the semantics' dependence on the immediate (low byte only) for the six AVX immediate operations at the stated register operands and widths, and the proof pins the parser's acceptance of $256..$261 against $0..$5 controls. It does not claim anything about general-purpose immediates, shift counts, bit-test offsets, memory destinations, or other operand positions, and it does not by itself change the parser; the fix (range-check to [0,255] or an imm8 type) is identified but not implemented.",
+  "novelty": "First AVX imm8 range/truncation result for Kraken x86-64: the exact low-byte aliasing frontier for all six AVX immediate operations together, with out-of-range parser witnesses. Prior AVX parser work concerns memory destinations (#4544 paddd/vpaddd, #4559 pshufd/palignr/pblendw, closed #4593 EVEX forms), wide legacy mnemonics (#4560) and xmm16-xmm31 (#4543), not immediate range. ShiftCountExpr truncation (#4549) is the general-purpose shift count, a different operand type and elaborator path. The addq imm64 defect (closed #3948) is the general-purpose imm32 field. VPRORD/VPSRLD count frontier (#4537) and VPTERNLOGD ternaryLogic (#3290) characterize the in-range imm8 semantics, not parser acceptance outside [0,255]. No open or merged PR found for AVX imm8 truncation, pshufd $256, or vpternlogd immediate range.",
+  "prior_art": [
+    {
+      "reference": "Open PR #4544 Kraken x86-64 parser accepts memory destination for paddd/vpaddd",
+      "relationship": "Same AVX parser surface but the destination operand position (AvxDst = AvxRegOrMem). This result is the immediate operand: no range check on imm8 and low-byte aliasing in the semantics for the six immediate operations."
+    },
+    {
+      "reference": "Open PR #4559 Kraken x86-64 parser accepts memory destination for pshufd/palignr/pblendw",
+      "relationship": "Three of the same mnemonics, but again the memory-destination defect. Here the destinations are ordinary registers and the defect is the out-of-range immediate $256..$258 executing as $0..$2."
+    },
+    {
+      "reference": "Closed PR #4593 parser accepts memory destination for EVEX vpternlogd/vprord/vpsrld",
+      "relationship": "The EVEX mnemonics' destination position. This submission covers their immediate position together with the three legacy SSE immediate operations, as one exact aliasing frontier."
+    },
+    {
+      "reference": "Open PR #4549 Exact Kraken x86-64 ShiftCountExpr truncation frontier",
+      "relationship": "General-purpose shift counts (cl/imm8) read through the low byte. AVX immediates go through elabImm into a ConstExpr field of AvxOperation and are truncated in AvxOperation.interp; different type, elaborator and instruction family."
+    },
+    {
+      "reference": "Closed PR #3948 Kraken x64 defect: addq imm64 4294967296 accepted",
+      "relationship": "General-purpose arithmetic imm32 field accepting a 64-bit immediate. This is the AVX imm8 field across six vector operations, with aliasing modulo 256 rather than sign-extended imm32 truncation."
+    },
+    {
+      "reference": "Open PR #4537 Kraken x86-64 VPRORD/VPSRLD count frontier",
+      "relationship": "In-range count semantics: rotate aliases mod 32, shift saturates at 32. It does not address parser acceptance of immediates above 255 or their low-byte aliasing before the count is read."
+    },
+    {
+      "reference": "Closed PR #3290 Kraken VPTERNLOGD ternaryLogic exact frontier",
+      "relationship": "The truth-table semantics of the in-range imm8. This result is that immediates outside [0,255] parse at all and alias to their low byte, for vpternlogd and the other five AVX immediate operations."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Kraken/X64/Parser/Elab.lean (elabImm returns a general ConstExpr with no range check; AVX immediate arms pass it through) and Kraken/X64/Semantics.lean (AvxOperation.interp reads (imm.interp p).toBitVec.take 8 for pshufd/palignr/pblendw/vprord/vpsrld/vpternlogd) at the pinned Kraken. Checked GNU as --64 rejects $256..$261 witnesses and accepts $0..$5 controls, then formalized the exact low-byte aliasing frontier for all six operations with parser witnesses pinned by rfl."
+  },
+  "research_direction": "leanVM Kraken x86-64 parser/semantics soundness: AVX imm8 encoding frontier",
+  "schema_version": 3,
+  "title": "Kraken x86-64 parser accepts out-of-range AVX imm8: six operations alias mod 256 (formal)"
+}
