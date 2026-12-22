@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM LeanDA short-row commitment threshold: crate and model commitments of a zero row agree iff its length reaches one cell (formal)",
+  "claim": "LeanDa.commitCodewordsWithHash is the crate-form LeanDA commitment (Common.LeanDa.WithHash at pinned leanVM@ce9d18fe2679): listCell slices a row into cells and hashes each truncated slice, so a short row's cells are hashed at their truncated byte length. LeanDa.commitCellsWithHash over cellsOfRows is the model form: cellsOfRows zero-pads every missing symbol, so every zero row, of any length, is the zero matrix. Upstream commitCodewords_eq_commitCells (Common.LeanDa.Commitment) proves the two commitments equal when every row has length exactly 2^logM and there are at most maxRows rows, but says nothing outside that envelope. This bundle proves the exact threshold where the two formulations part on zero rows, over upstream baseline symbols only (zero candidate definitions in the root statement): there is a hash H such that for every n, the crate commitment of a single zero row of length n equals the model commitment of cellsOfRows of that row if and only if cellSymbols <= n. Below one full cell the crate hashes a truncated first cell (16*min(128,n) bytes) and the commitments differ; at or above one cell they agree, even though the row is still far shorter than the 2^logM codeword length upstream requires. The same witness separates the empty row's blob root from paddingBlobRootWithHash, while the full zero codeword's crate commitment equals the model commitment of the empty row, so the model aliases empty and full zero rows that the crate form distinguishes below the threshold. The witness hash copies the first 32 input bytes and tags byte 1 with the input length over 256, so pairing digests preserves the left digest through both Merkle layers and the truncated-cell length is read off the root exactly.",
+  "novelty": "Novelty checked 2026-12-22 against the full verified-ethereum corpus (4,409 PRs to #4421, title+body, open and merged). Thematic searches: listCell, listBlobRootWithHash, listCellDigestWithHash, commitCellsWithHash, paddingBlobRootWithHash and commitCodewords_eq_commitCells return 0 PRs; commitCodewordsWithHash returns only #3330 (merged), the row-count capacity defect where a 33rd row is invisible for every hash -- a different axis (number of rows past maxRows, for all H) from this row-length threshold (one row, exact iff at cellSymbols). Nearest neighbours are model-side: #3256 (merged) and #3911 (closed) show BlobMatrix.build accepts malformed/short rows whose model commitment aliases the zero codeword, and #1096 (closed) characterizes cellsOfRows truncation/zero-padding fibers; none of them evaluates the crate form commitCodewordsWithHash on a short row, proves it does not alias below one cell, or states the exact length threshold where crate and model commitments agree. Upstream proves only the sufficient direction inside the full-length envelope.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3330",
+      "relationship": "Merged: commitCodewordsWithHash capacity defect, the 33rd row is invisible for every hash and only the first 32 rows bind. Row-count truncation past maxRows for all H; it does not evaluate a short row, the truncated-cell hashing, or any row-length threshold against the model commitment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3256",
+      "relationship": "Merged: BlobMatrix.build and Aggregate.assemble accept malformed/non-codeword blob rows, aliasing model commitments and violating NodeRelation. A missing row-length check on the model side; it does not compute the crate-form commitment of a short row or prove crate/model divergence below one cell."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3911",
+      "relationship": "Closed (superseded relay): BlobMatrix.build accepts an empty row that commits like the genuine zero codeword in the model and publishedDaRoot emits its root. Model-side aliasing only; the crate form listBlobRootWithHash/commitCodewordsWithHash of the empty row is not evaluated and no threshold is stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1096",
+      "relationship": "Closed: cellsOfRows truncates rows at symbol 2^14 and zero-pads short rows, with exact recovery and fibers. A characterization of the model packing map alone; no crate-form commitment, no hash witness, and no crate-versus-model agreement threshold."
+    }
+  ],
+  "research_direction": "Exact short-row threshold where LeanDA crate and model commitments diverge.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/common/Common/LeanDa/WithHash.lean",
+        "title": "leanVM Common.LeanDa.WithHash (pinned Wave 2, leanVM@ce9d18fe2679)",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Upstream module defining listCell, listBlobRootWithHash, paddingBlobRootWithHash and commitCodewordsWithHash (the crate-form commitment) over Spec.Schemes.LeanDa cellsOfRows/commitCellsWithHash; the companion Common.LeanDa.Commitment proves commitCodewords_eq_commitCells only inside the full-length, at-most-maxRows envelope whose sharpness threshold is proved here.",
+        "priority_evidence": "Pinned in verified-ethereum Wave 2 Policy v7 (open-policy.json: leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea Spec/Security/Bridge + Common/Fast/Elf/RustcIngest, Kraken@6930e39c; intake targetRoots include Common and Spec)."
+      }
+    ],
+    "discovery_basis": "Refill hunt after PR #4181 (LeanDa.bitAt representation frontier) was terminally merit/novelty-rejected 2026-12-22, freeing the verified-ethereum slot; the candidate must be a substantively different theme, not routine representation facts, not the Common.Prob corollaries (#3992), the credited Rpm.Pr algebra (#3436), or FieldBridge (#3682). A held backup candidate (short-row sharpness, existential witness only) was rechecked against the fresh corpus (4,409 PRs to #4421) and strengthened before submission: the routine truncated-cell length clause was dropped and replaced by the exact iff threshold at cellSymbols for zero rows, which requires tracking a length-tagging witness hash through both Merkle layers (cell tree and blob-root tree) and computing both commitments in closed form. The root statement uses only upstream baseline symbols (canonical statement 2555/32768 bytes, 0 appended candidate definitions); a local replication of the intake triviality probe closed 0 of 1 parts with the fixed tactics (omega/simp/decide/rfl/tauto)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-leanda-short-row-commitment-threshold-frontier.json",
+    "reproduce": "Lean 4.36.0, pinned Mathlib (fc4f59e577fe) and leanVM@ce9d18fe2679 Common.LeanDa.WithHash (Wave 2 Policy v7): check the artifact source with the bundle imports (Common.LeanDa.WithHash, Mathlib.Tactic.Linarith, Mathlib.Tactic.Ring) using lean --trust=0 -DwarningAsError=true; it exits 0 in about 7 seconds locally and #print axioms ShortRowFrontier.result reports only propext, Classical.choice, Quot.sound. Root statement references only upstream LeanDa.commitCodewordsWithHash, LeanDa.commitCellsWithHash, LeanDa.cellsOfRows, LeanDa.listBlobRootWithHash, LeanDa.paddingBlobRootWithHash, LeanDa.cellSymbols, LeanDa.logM, LeanDa.Symbol and Common.DigestBytes plus stdlib (no candidate-defined declarations; canonical statement 2555/32768 bytes, 0 appended defs; intake triviality probe replicated locally: 0/1 parts closed). Static check: pnp check research/submissions/leanvm-leanda-short-row-commitment-threshold-frontier.json with OPEN_MATH_PROBLEM_DIR set to a verified-ethereum main checkout."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD29C8D9A14baa2139C81fdBc5f458874302858C1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "muse"
+    },
+    "contributions": "Novelty corpus check, theorem statement, Lean proof, canonical/triviality probe replication and submission record drafted by Muse Spark (Meta AI) for Rahadian1702. No third-party code or text reused beyond the cited upstream WithHash definitions."
+  },
+  "limitations": "The threshold is proved for zero rows under one explicit witness hash, not for arbitrary rows or every hash: for a general short row the crate/model agreement depends on the row's symbols and on H, and no claim is made that the deployed Keccak-256 instantiation separates any particular short row (that would need a collision-style argument). What is proved is that the two commitment formulations are different functions outside the upstream envelope, with the exact agreement threshold at one cell on zero rows, so the row-length hypothesis of commitCodewords_eq_commitCells cannot be dropped or weakened below cellSymbols in general. No deployed-impact or soundness claim is made; BlobMatrix.build's own row-length check is the separate, already-credited #3256 defect."
+}
