@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM assemble accepts malformed child: .ok witness carries non-Holds deferred claim, batching rejects all hints (formal)",
+  "claim": "Concrete top-level defect witness over pinned leanVM@ce9d18fe Spec.Aggregate: there is a child proof byte string (506 scalars + 32-byte zero root: announced sizes logMemory=1, all table rows 0, rate 1; zero OOD scalar; bus scalars zero except countRoot=1 and the GKR child2 block 1) such that assemble [(claims0, child)] [] [] none .all 1 = .ok (out, stmt, wit), where claims0 is one all-zero leanXMSS claim and the child's deferred claim is the 24-coordinate zero point with value 0. The witness has exactly one child; every child in it carries that same deferred claim, which does not Holds guestBytecode (2^24 != 2^23 = guestBytecode.length), while its fresh claim point has the honest 23 coordinates. Moreover Guest.Batch.batch 23 (wit.childClaims iv) hints = none for every iv and every batching hints: the guest batching can never consume the witness assemble produced. Root cause: assemble's child gates are announcedLayoutAndRate.isSome, freshPoint (announced+commit+OOD+bus, trailing bytes ignored), and the deferred value equality multilinearEval guestBytecode point = value, which a 24-coordinate zero point satisfies because the extra fold empties the table; no gate checks 2^point.length = guestBytecode.length, the conjunct BytecodeClaim.Holds and AggregateProof.verify require. The prefix invariants (GKR values [0,0,1], zero-tail sumcheck equality, zero bytecodeShare) hold for arbitrary Fiat-Shamir challenges and arbitrary bytecode contents of length 2^23, so the witness is not tied to a particular seed or guest code.",
+  "novelty": "Novelty checked 2026-12-22 against research 5bdc184: git grep freshPoint and assemble over research/submissions finds no indexed match. Own closed PR #4388 proved the static half (wrong-length point passes the value equality, wire collision, verify rejection) and was jury-rejected; this is the genuinely distinct execution half it lacked: a concrete child proof prefix driving assemble itself to .ok with an unbatchable witness. Credited leanvm-blobmatrix-build-malformed-row-length-assemble is malformed blob rows, a different payload; leanvm-aggregate-wire-codec-exact covers codec roundtrip at bytecodeVars coordinates only.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM ce9d18fe2679781bd3e575182234dc4372b176ea formal/Spec/Aggregate.lean",
+      "relationship": "Pinned assemble/freshPoint/child definitions; child gates omit deferred point-length check."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4388 (own, closed jury-rejected)",
+      "relationship": "Static deferred-point-length defect; lacked assemble .ok execution witness proved here."
+    },
+    {
+      "reference": "research/submissions/leanvm-blobmatrix-build-malformed-row-length-assemble.json (credited)",
+      "relationship": "Malformed blob rows reaching assemble; different malformed payload."
+    },
+    {
+      "reference": "research/submissions/leanvm-aggregate-wire-codec-exact.json (credited)",
+      "relationship": "Codec roundtrip at bytecodeVars coordinates only."
+    }
+  ],
+  "research_direction": "leanVM aggregation child validation defect: assemble .ok on malformed child proof/deferred claim, unbatchable witness",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Defect sweep 2026-12-21/22 over pinned Spec.Aggregate entry points; scout identified the invariant child proof prefix (announced [1,0,0,0,0,0,0,1], zero root/OOD, bus countRoot=1 + GKR child2 block 1), then the prefix invariants and full assemble .ok run were formalized and compiled locally clean (8.6s, axioms propext/Classical.choice/Quot.sound) against Spec.Aggregate at leanVM@ce9d18fe. Statement contains no pattern-match lambda; existential over baseline types only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-aggregate-assemble-malformed-child.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ve-aggregate-assemble-malformed-child.json --lean; locally compiled with Lean 4.36.0 against leanVM@ce9d18fe Spec.Aggregate in 8.6s, axioms only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3E4c7057bFa098db267Ea5a4B8223e57B261626F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Agent-authored (supri, Muse Spark) under janusz direction: duplicate scouting over research artifacts and open PRs, statement design, Lean proof (chain saturation frontier, split law, digit invisibility), local verification against pinned Spec, and submission record. No credited dependency is used."
+  },
+  "limitations": "assemble is prover-side: the defect is acceptance of a malformed child producing a witness the guest batching rejects for all hints (proving failure / wasted aggregation), not a soundness break of AggregateProof.verify, which rejects the malformed deferred claim. The child proof is a prefix: freshPoint ignores trailing bytes and never runs table/WHIR phases, which is itself part of the defect surface shown. Source is large (72KB) because the verifier-run/GKR invariants are formalized generically over arbitrary challenges."
+}
