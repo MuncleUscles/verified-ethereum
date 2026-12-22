@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData swallows a data word addend into the label name (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.parseData in Bridge.RustcIngest.Core gives the contents a data item's directives give, and ingestScheme calls it on the body that dataItems collects for every referenced data label, then closes rodata over the labels the resulting data words name, checking each against the dataItems table. Datum.word is a data word naming a label, so every label parseData emits must be a label name for that closure to work. parseData instead takes the whole directive argument as the label whenever it starts with .L. The theorem gives a concrete body, the single directive .quad .Ltable+8, with the x86-64 data size .quad to 8. It ingests as Except.ok #[Datum.word 8 \".Ltable+8\"], so the addend is swallowed into the label string. The plain contrast body .quad .Ltable ingests as Except.ok #[Datum.word 8 \".Ltable\"], and the theorem proves the two label strings differ. Downstream, ingestScheme looks up \".Ltable+8\" in the data table and throws that the data word names it and it is not data, even when .Ltable is a data item, because no data item carries the addend in its name. Instruction lines already get addend handling in the same file, through splitAddend and Arch.addend in parseLines; the data path has no counterpart. A fix would split the addend off and represent it in Datum, or reject an addend data word in parseData instead of accepting it and breaking the closure invariant ingestScheme relies on.",
+  "novelty": "Novelty check on 2026-12-22 against fresh upstream/research 39445a1: no submission or artifact file for this slug, and grep of research/submissions for Ingest.parseData returns only leanvm-rustcingest-splitaddend-exact-frontier, which classifies splitAddend for instruction lines in parseLines and does not cover data directives. GitHub code search in MuncleUscles/verified-ethereum for parseData and for unescape returns 0 hits. Open verified-ethereum PR search for parseData returns only #4423, parseData dropping in-body .p2align padding, and #4123, duplicate data label overwrite in dataItems; search for data word returns #4423 and an unrelated guest constant frontier. None covers parseData swallowing a data word addend into the Datum.word label and breaking the ingestScheme rodata closure check, which is the defect proved here with a one directive witness body and a plain label contrast body.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the data directive parser imported by the artifact. Its word arm pushes Datum.word size arg with the whole argument as the label whenever the argument starts with .L, so an addend becomes part of the label string."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L199-L201",
+      "relationship": "Pinned Datum: a data item's contents are bytes and data words naming a label, which is the contract the addend witness breaks, since .Ltable+8 names no label."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L576-L585",
+      "relationship": "Pinned ingestScheme rodata closure: it calls parseData on each referenced data label body and throws unless every Datum.word label is in the dataItems table, so the swallowed addend fails there even when the base label is data."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L456-L480",
+      "relationship": "Pinned splitAddend and parseLines: instruction lines ending in a label with an addend are split and the addend is put back through Arch.addend, the handling the data directive path lacks."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata closure fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose word arm swallows an addend into the label; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level scheme ingestion entry point that feeds data item bodies to parseData and closes rodata over data word labels.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.RustcIngest.Core source at leanVM@ce9d18fe2679, including dataItems, parseData, splitAddend, parseLines and ingestScheme. Noted that parseLines splits an instruction line addend off before Kraken parsing while parseData takes a data word argument whole as the Datum.word label, and that ingestScheme then requires that string to be a dataItems key. Checked novelty on 2026-12-22 against fresh research 39445a1, GitHub code search and open PRs as recorded in the novelty field. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge.RustcIngest.Core, whose file is byte identical at the prior pin 1dc254984ed1 and at ce9d18fe2679, with axioms propext, Classical.choice and Quot.sound only, no sorry and no native_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-word-addend-label.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-word-addend-label.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The witness and contrast bodies are visible in the theorem statement; evaluating Ingest.parseData on them with .quad mapped to 8 gives the two Datum arrays stated."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the missing addend handling in the pinned Ingest.parseData word arm and its ingestScheme closure call site, contrasted it with splitAddend for instruction lines in the same file, constructed the one directive witness body and the plain label contrast body, checked novelty against fresh research, GitHub code search and open PRs on 2026-12-22, and compiled the kernel checked step rewrite proof locally against the pinned Bridge.RustcIngest.Core with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete addend body and its plain label contrast; it does not characterize every expression form a data directive argument can take, such as label differences, and it does not model the GNU assembler in Lean, so the meaning of .quad .Ltable+8 as the address of .Ltable plus eight is the documented assembler semantics stated in the claim. Current committed rustc assembly spells data words as plain labels in referenced rodata, so no committed scheme is shown to fail ingestion today; expression data words do appear in the committed assembly debug sections. The defect is that a body shape dataItems collects and parseData explicitly accepts produces a Datum.word label that is not a label name, breaking the closure invariant ingestScheme checks, instead of being represented or rejected in parseData."
+}
