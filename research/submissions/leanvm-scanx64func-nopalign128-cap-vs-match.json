@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM scanX64Func slice cap truncates .align 128 NOP padding: matcher accepts .align128/ret at 16, discovery scan rejects (formal)",
+  "claim": "Concrete existential bug witness at pinned leanVM ce9d18fe2679. The proved x86-64 function .align 128; ret (Kraken directives regular W64 (nopalign 128 none), regular W64 ret) at the 16-byte-aligned virtual address 16 has exact instruction sizes [112, 1]: 112 NOP bytes 0x90, then 0xC3, 113 bytes total, in an executable PT_LOAD segment (pType 1, pFlags 5, pOffset 0, pVaddr 16, pFilesz = pMemsz = 113). matchX64Program, the matcher verifyX64ElfBytes runs on a function's slice, accepts these bytes at 16 with sizes [112, 1]. scanX64Func, the discovery scan discoverX64ElfLayout runs for every located function (hence the top-level checkLinkedElfX64 entry, even with a correct entry hint), rejects the same function at the same address: it caps its slice at prog.length * 16 + 64 = 2 * 16 + 64 = 96 bytes, truncating the 112-byte NOP alignment padding, so checkNopPadding fails on the truncated slice although the full 113-byte function decodes and matches. The cap budgets 16 bytes per directive plus 64, which a single .p2align 7 loop alignment in a two-directive function already exceeds; such a function is undiscoverable by checkLinkedElfX64 while being exactly matchable by the verifier matcher. Root statement uses only pinned baseline symbols (File, Program, scanX64Func, matchX64Program) with no self-definitions and no match/if-let.",
+  "novelty": "Live three-gate check 2026-12-22: (1) credited-ledger slug check: research/submissions and research/artifacts for this slug both HTTP 404 on MuncleUscles/verified-ethereum research branch. (2) Local bricks/novelty_index.py queries 'scanX64Func', 'checkLinkedElfX64 nopalign scan cap' and 'scanX64Func nopalign cap matchX64Program' all 0 hits. (3) GitHub issue search on MuncleUscles/verified-ethereum: 'scanX64Func cap' total 0, 'checkLinkedElfX64 nopalign' total 0, 'discoverX64ElfLayout align' total 0, 'nopalign 128' only unrelated #128; core-function searches scanX64Func (10 hits) and matchX64Program (31 hits) were read for substance: nearest are #3883 (scanX64Func .rodata discovery blind spots across five RIP-relative opcodes), #3812/#3496 (x64DuplicateCopies blind to GOT tail-call copies) and #3705 (duplicate copy whose nopalign pads zero bytes at its placement); none states the prog.length*16+64 slice-cap truncation or a scan-versus-matcher divergence on alignment padding. Upstream leanEthereum/leanVM search: scanX64Func and nopalign hit only closed feature PRs #984/#990, no open issue or PR on the cap; seed exemplars #1013/#1185/#1194/#1203/#1187 are unrelated topics.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3883",
+      "relationship": "Closed: two x86-64 .rodata discovery blind spots in scanX64Func across five read-only RIP-relative opcodes. Same scan function, different root defect: missing rodata reference extraction, not the slice-length cap truncating alignment padding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3812",
+      "relationship": "Open: x64DuplicateCopies blind to a GOT tail-call second copy. Duplicate-copy gate, not discovery scan slice truncation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3705",
+      "relationship": "Closed: x64DuplicateCopies misses a second copy whose nopalign loop alignment pads zero bytes at its placement. Zero-length padding placement in the duplicate gate, not a 112-byte padding truncated by the scan cap."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/984",
+      "relationship": "Closed upstream feature PR introducing linked-ELF verification; no cap defect stated. Seed exemplars #1013/#1185/#1194/#1203/#1187 checked and unrelated."
+    }
+  ],
+  "research_direction": "leanVM Bridge x86-64 linked-ELF discovery: scanX64Func slice cap versus matchX64Program acceptance on NOP alignment padding.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read pinned Bridge.Elf.X64.BinaryBridge scanX64Func (cap := min maxAvail (prog.length * 16 + 64)) against Bridge.Elf.Binary.DecodeX64 matchX64Program/checkNopPadding at leanVM ce9d18fe2679; a nopalign directive's padding is bounded by its alignment, not by 16 bytes, so .align128/ret at 16 (sizes [112,1], 113 bytes) exceeds the 96-byte scan slice while matching exactly. Three-gate novelty evidence recorded in candidate NOTES (slug 404s, novelty_index 0 hits, GitHub core-function searches read and distinguished, upstream leanVM search only closed #984/#990). Proof is a concrete decide witness compiled against the real pinned Bridge library locally (lake env lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound); triviality probes grind per conjunct and grind/simp_all[defs] on the full root all fail, 0/2 fallen.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.X64.BinaryBridge at the pinned commit",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream source of scanX64Func, discoverX64ElfLayout and checkLinkedElfX64; imported unchanged.",
+        "priority_evidence": "Present at pinned leanVM commit ce9d18fe2679 in the verified-ethereum policy before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeX64 at the pinned commit",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream source of matchX64Program and checkNopPadding; reached through the BinaryBridge import.",
+        "priority_evidence": "Present at pinned leanVM commit ce9d18fe2679 in the verified-ethereum policy before this contribution."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-scanx64func-nopalign128-cap-vs-match.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-scanx64func-nopalign128-cap-vs-match.json --lean. Selected theorem VEScanCap.result; single import Bridge.Elf.X64.BinaryBridge. Locally compiled against the real pinned Bridge library: lake env lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa23AAd0a82562643fB28738AFdF2dDF0Af602bBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "zvuhonftuz contributes the Lean formalization and proof (model Muse Spark 1.3, harness Muse).",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "The root theorem states the divergence at the scan/matcher pair (scanX64Func rejects, matchX64Program accepts the same bytes, program and address) rather than packaging a full ELF through verifyX64Elf/checkLinkedElfX64, because kernel decide on the full validator exceeds local memory (structuralOk NatTree evaluation); reachability is by the pinned call graph: discoverX64ElfLayout's scanKnown calls scanX64Func for every hinted or symtab-located function and propagates its error, so checkLinkedElfX64 rejects such a function even with a correct entry hint, while verifyX64ElfBytes accepts a function exactly when matchX64Program accepts its slice with the layout sizes. The witness File carries the executable PT_LOAD segment and header fields the scan reads; it is not claimed to be the parse of a complete on-disk ELF. Alignment 128 (.p2align 7) in a two-directive function is the smallest power-of-two alignment exceeding the cap at this program length; larger programs raise the cap linearly, so the defect bites short functions with large loop alignment. Proof uses decide/rfl on the two halves with maxRecDepth 4000 set options; no sorry/native_decide/bv_decide/maxHeartbeats."
+}
