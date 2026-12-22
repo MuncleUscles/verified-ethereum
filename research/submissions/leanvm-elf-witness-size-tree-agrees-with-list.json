@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The ELF witness's instruction-size tree agrees with its list",
+  "research_direction": "The leanVM ELF witness's data structures: whether the O(log N) instruction-size lookup tree returns what the list it was built from holds.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `get_ofList` proves that the balanced radix-2 tree the ELF witness builds for instruction-size lookup is faithful to the list it was built from: for any list of at most `2 ^ 16` entries and any index in range, `(NatTree.ofList xs).get n = xs.getD n 1`. `NatTree` exists for exactly one purpose, stated in its own docstring - O(log N) kernel instruction-size lookup, supporting up to `2 ^ 16` directives - and the pinned tree proves nothing about it. The consumer is `X64ElfLayout.flatLayout`, which sets `instrSize := fun i => max 1 (tree.get i)` over `NatTree.ofList (flattenDirSizes secs)`; every instruction address in the flattened layout is a running sum of those sizes, so a single index where the tree disagreed with the list would put every later directive at the wrong address. With this theorem, reasoning about the layout may use the list and forget the tree. The bound `2 ^ 16` is the one the definition imposes: `ofList` is `ofListAux 16`, so the proof carries the halving bound down sixteen levels of the one-pass even/odd split.",
+  "novelty": "`NatTree`, `splitEvenOdd`, `allDistinct`, `instrSizeList`, `flatOffsetOf` and seven more definitions of `Bridge/Elf/ElfWitness.lean` are named nowhere in the pinned `Proofs` or `Security` trees; that was checked against an index of every identifier those trees mention, not a grep for the module. No rival submission mentions `NatTree`; the credited result in this area, `ve-x64-elf-byte-execution-soundness`, is about byte execution and the relocation and segment checks, not the witness's data structures. The work is the index bijection: entry `n` of the tree descends by the bits of `n`, while entry `n` of the list is reached by the even/odd split, so the induction has to carry `n` as `(n % 2, n / 2)` through sixteen levels together with each half's length bound. `splitEvenOdd_getD` and `splitEvenOdd_length` are the two facts that make that go through, and neither is upstream.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Bridge/Elf/ElfWitness.lean",
+      "relationship": "Defines `NatTree`, `NatTree.ofList`, `NatTree.get` and `splitEvenOdd`, and states the lookup purpose and the 2^16 capacity in docstrings. It proves neither."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Bridge/Elf/X64ElfLayout.lean",
+      "relationship": "`flatLayout` consumes the tree as `instrSize := fun i => max 1 (tree.get i)`; its addresses are running sums of those sizes, which is what makes faithfulness load-bearing."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research branch",
+      "relationship": "No artifact or submission mentions `NatTree`. The credited ELF result, `ve-x64-elf-byte-execution-soundness`, covers byte execution and the relocation and segment checks."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Built an index of every identifier the pinned Proofs and Security trees mention, then listed the definitions of each Bridge module that the index never names. `Bridge/Elf/ElfWitness.lean` came back with twelve such definitions, `NatTree` among them, and `NatTree` is the one with a named consumer whose correctness depends on it."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-witness-size-tree-agrees-with-list.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7). Theorem get_ofList over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the module screen, the proof and the pre-filing gates."
+  },
+  "limitations": "Faithfulness at indices in range only. Past `2 ^ 16` entries the fixed fuel of `ofList` makes the tree lose entries, and this does not prove that the capacity is tight, nor does it say anything about an out-of-range index, where `get` returns the tree's default and the list's `getD` returns 1. The `flatLayout` corollary is one rewrite away but is not stated here, and nothing is claimed about the rest of the ELF witness - `allDistinct`, `flatOffsetOf` and the relocation checks are untouched."
+}
