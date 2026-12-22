@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 VPRORD/VPSRLD count frontier: rotate count aliases mod 32, shift count saturates to zero lanes at 32 (formal)",
+  "claim": "For the pinned Kraken x86-64 AVX semantics (Kraken.X64.Semantics, Kraken@6930e39c), the EVEX dword rotate/shift instructions AvxOperation.vprord and .vpsrld with register destination and source are classified exactly at every AVX width 128/256/512 and every imm8 count. The count is the low 8 bits of the immediate, hence at most 255. VPRORD rotates each 32-bit lane right by count mod 32, so immediates whose counts agree mod 32 are indistinguishable. VPSRLD shifts each lane right by the unmasked count when count < 32 and produces constant zero lanes for every count >= 32, so all counts 32..255 collapse to one behaviour. The two count treatments are therefore asymmetric: periodic aliasing for rotate, saturation for shift.",
+  "novelty": "Dedup 2026-12-22: GitHub code search in MuncleUscles/verified-ethereum for vpsrld, vprord, vmovIn and sha256msg1 each returns 0 hits; no merged submission slug mentions vprord or vpsrld; open PR search for vprord/vpsrld returns only #4408 (AVX unmapped-memory frontier), which does not classify register-form count semantics. This is the first exact frontier for the pinned vprord/vpsrld count handling.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4408",
+      "relationship": "Open neighbour: AVX unmapped memory exact frontier for movups/vmovdqu32 and GP mov MMIO effects. Memory-access behaviour; this bundle classifies register-form vprord/vpsrld count semantics, disjoint instructions and mechanism."
+    }
+  ],
+  "research_direction": "Exact frontier of the pinned Kraken x86-64 EVEX dword rotate/shift count semantics (machine-code TCB)",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken X64 Semantics",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned upstream definitions (AvxOperation.interp, BitVec.mapLanes) whose exact count frontier is proved.",
+        "priority_evidence": "Kraken@6930e39c710ac5e5307612e985f97520858023ab, Kraken/X64/Semantics.lean AvxOperation.vprord/.vpsrld, BitVec.mapLanes."
+      }
+    ],
+    "discovery_basis": "Chosen 2026-12-22 for ethpq session 2 after session 1 (PR #3947 BT/BTS) merged and credited. Dedup: code search vpsrld/vprord 0 hits, merged slug scan clean, open PR search only #4408 memory frontier. Proof written from scratch and verified locally with Lean 4.36.0 against the actual pinned Kraken checkout (lake build Kraken.X64.Semantics, then lake env lean); axioms propext, Classical.choice, Quot.sound only, no sorry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-vprord-vpsrld-count-frontier.json",
+    "reproduce": "Extract the artifact source, prepend import Kraken.X64.Semantics from Kraken@6930e39c, compile with Lean 4.36.0; Contribution.result depends only on propext, Classical.choice and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa2b7143826c8F3dea83CA61D621855b9876038E6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Muse (Muse Spark) selected the untouched pinned AvxOperation.vprord/.vpsrld semantics after dedup, stated the exact count-aliasing versus count-saturation frontier over upstream symbols only, wrote the complete Lean proof, and verified it locally with Lean 4.36.0 against the pinned Kraken checkout (no sorry) before formatting and checking with the pinned pnp tools (da044c0f)."
+  },
+  "limitations": "Exact frontier of the pinned register-destination/register-source vprord/vpsrld semantics only. It does not classify memory destination/source forms, instruction encoding/decoding, masking/write-masking (absent in the pinned model), or the legacy SSE/AVX shift forms, which Kraken does not define. Lane contents are stated through the pinned BitVec.mapLanes/rotateRight/shift operations, not expanded bit by bit."
+}
