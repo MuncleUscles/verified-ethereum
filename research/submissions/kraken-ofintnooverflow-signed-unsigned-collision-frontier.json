@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken ForLean ofIntNoOverflow signed/unsigned collision defect: admitted range is the union [-2^63,2^64), exact fiber and no recovery (formal)",
+  "claim": "Bug-hunt over pinned Kraken@6930e39c Kraken.ForLean (Int64.ofIntNoOverflow, used by Kraken.AArch64.Parser.Elab evalImm64, documented there as evaluating an immediate as Int64 checking the 64-bit range, and by Kraken.X64.Parser.Elab for negative constants; Int64.ofNatNoOverflow is the unsigned sibling). ofIntNoOverflow is documented as converting a signed Int into Int64 enforcing 64-bit signed/unsigned range, but its guard Int64.minValue.toInt <= v && v < UInt64.size admits the union [-2^63, 2^64): 2^64+2^63 distinct inputs into 2^64 Int64 values, so overflow is not excluded and the conversion is not injective on its own accepted domain. Kernel-checked for every monad m with Lean.MonadError m, zero extra hypotheses: (1) value formula on the whole admitted union: ofIntNoOverflow v = pure (Int64.ofInt v) for -2^63 <= v < 2^64; (2) collision family: for -2^63 <= v < 0, ofIntNoOverflow (v+2^64) = ofIntNoOverflow v with v+2^64 distinct and in [0,2^64), e.g. -1 and 2^64-1 both elaborate to the same Int64 through evalImm64; (3) sign flip on the unsigned half: for 2^63 <= v < 2^64 the result's toInt is v-2^64 < 0, not v; (4) exact signed recovery on [-2^63,2^63): toInt of the result is v; (5) exact fiber classification on the admitted union: Int64.ofInt v = Int64.ofInt w iff v=w or the two differ by exactly 2^64 (both directions, with the shifted pair giving equal ofIntNoOverflow actions and distinct inputs); (6) unsigned sibling agreement: ofNatNoOverflow n = pure (Int64.ofInt n) and ofIntNoOverflow (n:Int) = ofNatNoOverflow n for n < 2^64, so the unsigned admission is exactly the Nat path double-counting the negative signed representatives; (7) no recovery function exists: there is no recover : Int64 -> Int with recover (Int64.ofInt v) = v on the whole admitted union. Fix direction: restrict ofIntNoOverflow to the signed range v < 2^63 (keeping ofNatNoOverflow for the unsigned range), or rename/document it as a modulo-2^64 union conversion so callers such as evalImm64 do not rely on a 64-bit range check that admits 1.5x too many values.",
+  "novelty": "First ForLean/ofIntNoOverflow submission in this track: GitHub PR search in MuncleUscles/verified-ethereum for ofIntNoOverflow, evalImm64 and ForLean returns 0 open and 0 merged (2026-12-22); ofNatNoOverflow appears only in open #4257 (PrintATT negative label offsets, different file and mechanism, where the unsigned wrap is noted as by design for the Nat path). Upstream Kraken/ForLean.lean defines ofIntNoOverflow/ofNatNoOverflow with no injectivity, collision, fiber or recovery theorem.",
+  "prior_art": [
+    {
+      "reference": "Kraken upstream Kraken/ForLean.lean: Int64.ofIntNoOverflow / ofNatNoOverflow (kevaundray/kraken@6930e39c), callers Kraken/AArch64/Parser/Elab.lean evalImm64 and Kraken/X64/Parser/Elab.lean negative constants",
+      "relationship": "Definitions and the documented 64-bit range check only; no collision, sign-flip, exact fiber or no-recovery result upstream. This submission proves the guard admits the signed/unsigned union and classifies its fibers exactly."
+    },
+    {
+      "reference": "Open #4257 Kraken X64 PrintATT negative label offsets",
+      "relationship": "Different defect (printer sign handling); it mentions ofNatNoOverflow wrapping written offsets in [2^63,2^64) by design on the Nat path. This submission is about ofIntNoOverflow additionally admitting the negative signed representatives of the same bit patterns, which no caller documents."
+    },
+    {
+      "reference": "Own prior verified-ethereum submissions #3292 (Kraken Nat.toBytes, credited) and #3808 (Kraken SyntaxAffixed pipe collision, credited)",
+      "relationship": "Different Kraken modules (ToBytes codec, SyntaxAffixed keyword encoding) and different defects; no overlap with ForLean integer conversion range checking."
+    }
+  ],
+  "research_direction": "Kraken parser immediate conversion soundness: Int64 range-check guard admitting the signed/unsigned union",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Pinned Kraken@6930e39c Kraken/ForLean.lean read directly: ofIntNoOverflow guard is Int64.minValue.toInt <= v && v < UInt64.size, i.e. [-2^63,2^64); callers evalImm64 (AArch64 Parser Elab, documented as checking the 64-bit range) and X64 negative-constant elaboration. Collision scan 2026-12-22 (GitHub search, MuncleUscles/verified-ethereum): ofIntNoOverflow/evalImm64/ForLean 0 open and 0 merged; ofNatNoOverflow only open #4257 (PrintATT, distinct); Int64 collision near neighbours #4257/#3810 are printer/signExtend families, distinct."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-ofintnooverflow-signed-unsigned-collision-frontier.json",
+    "reproduce": "lean 4.36.0 --trust=0 -DwarningAsError=true on stub-assembled form (Int64.ofIntNoOverflow/ofNatNoOverflow definitions copied verbatim from pinned Kraken/ForLean.lean + source): exit 0, axioms propext/Classical.choice/Quot.sound only; leanexport of the stub form (43 MB, 5905 declarations, the Lean.MonadError/MessageData closure of the anchored definition) passes leanchecker, leanchecker-paranoid, nanoda_bin, con-leche and con-ron locally (the local lean4lean binary rejects every 4.36 olean header including the toolchain's own, so it could not be run locally). Source contains no import lines; imports are listed only in the bundle imports array. No concrete string computation (the error-message interpolation is never evaluated: every statement is about the pure value on the admitted range)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE53B6A9E9e37AcF32Fe49De1a9bed1A4cc9Da973",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean formalization and proof of the Kraken ForLean ofIntNoOverflow signed/unsigned union defect: value formula on the admitted union, the v / v+2^64 collision family, sign flip on the unsigned half, exact signed recovery, exact fiber classification in both directions, agreement with ofNatNoOverflow on the unsigned range, and impossibility of any recovery function on the admitted domain, with evalImm64 identified as the affected caller."
+  },
+  "limitations": "The statements quantify over an arbitrary monad with Lean.MonadError (the function's own generality), so acceptance is expressed as equality with pure (Int64.ofInt v) on the admitted range rather than as an Except-style success predicate, and the out-of-range error branch is not characterized. Whether accepting both signed and unsigned representatives is convenient assembler behaviour is a design question; the defect claimed is that a function named and documented as a no-overflow 64-bit range check admits 2^64+2^63 inputs, is non-injective on its accepted domain, and admits no recovery, none of which is documented at the definition or at evalImm64."
+}
