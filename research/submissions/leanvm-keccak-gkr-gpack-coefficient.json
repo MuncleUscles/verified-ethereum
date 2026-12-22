@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The Keccak prover's packed byte-table reads compute the coefficient they are documented to compute",
+  "research_direction": "The pinned prover's unproved table machinery: whether Spec/Prover's byte-table reads really compute the coefficients the Keccak GKR layer sends.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `leanVm_keccakGkr_gPack_coefficient_eq_weighted_bit_sum` proves that the Keccak GKR prover's packed byte-table scheme computes the coefficient its own documentation claims. For every weight array w, every embedded mask array S and every coefficient index c below 47, the c-th entry of `gPack (weightTabs w) S` equals `sum over j < 1600 of (if bit c of chiProduct (S_j, S_{j+1}, S_{j+2}) then w_j else 0)`. The left side is two hundred reads of eight-weight byte tables, each read indexed by a byte that packs the c-th bits of eight of chi's products; the right side is the plain weighted sum over all 1,600 positions. `Spec/Prover/KeccakLayer.lean` states that identity for `gPack` in prose - \"coefficient c is the sum over j of w_j times bit c of chi's product at j, eight positions per read of the weights' byte tables\" - and nothing in the pinned tree proves it. Since `gCoeffs` sums these entries against `eqTable point`, the result fixes the meaning of every coefficient the prover sends for G at a Keccak layer. Three facts carry it: a pack of n bits is below 2 ^ n and returns bit t as the t-th bit packed, for every t below n; a byte-table entry at index b is the sum of the eight weights selected by the bits of b; and a sum over two hundred blocks of eight is the sum over the 1,600 positions.",
+  "novelty": "`Spec.Prover.KeccakTables` and `Spec.Prover.KeccakLayer` are imported by none of the 940 accepted artifacts on this track, and `Proofs/` contains no theorem about `packBits`, `byteSums`, `weightTabs`, `wordDot` or `gPack`: the prover's table machinery is unproved, while the verifier side has been worked over heavily. `Common/` supplies no lemma for `sumRange` either, so this development proves `sumRange n f = sum over Finset.range n` first. The substantive new steps are the two `packBits` facts - the bound by induction on the pack width, and bit recovery, where the high bit of the partial pack is shown absent from the lower pack by `Nat.testBit_eq_false_of_lt` - and the block reindexing `sum over q < m of sum over t < k of g (k q + t) = sum over j < k m of g j`, which turns two hundred eight-wide reads into one 1,600-term sum. Neither the identity nor any weaker form of it appears upstream.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Prover/KeccakLayer.lean",
+      "relationship": "Defines `weightTabs` and `gPack`, and states the identity proved here in its docstring; it proves nothing. `gCoeffs`, in the same file, is the consumer that sums these coefficients against `eqTable`."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Prover/KeccakTables.lean",
+      "relationship": "Defines `packBits`, `byteSums`, `wordDot` and `laneTabs`, the table machinery whose two facts this proof establishes; the module has no proofs and no proof file."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Prover/Mle.lean",
+      "relationship": "Defines `sumRange`, the fold this proof relates to a `Finset.range` sum so that Mathlib's sum lemmas apply; no such lemma exists in the pinned tree."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/LIMITATIONS.md",
+      "relationship": "Records that soundness does not depend on the honest prover and that completeness assumes the node's witness. This result is neither of those: it is an internal correctness identity for the table scheme, and it leaves both open."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened all 36 pinned `Spec` modules against the `imports` of every accepted artifact on this track: four are imported by nobody, and three of those are the prover (`Spec.Prover.KeccakTables`, `Spec.Prover.KeccakLayer`, `Spec.Prover.Prove`). Read the unmined tables module and took its own docstring claim as the target, then checked that `Proofs/` proves nothing about any definition in it. The bound `c < 47` is necessary rather than cosmetic: `gPack` returns 47 entries, so above that index the read is the default zero while the weighted sum is not."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-gkr-gpack-coefficient.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7, six proof checkers). Theorem leanVm_keccakGkr_gPack_coefficient_eq_weighted_bit_sum over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the module screen that found the unmined prover tables, the proof design, and the Lean proof."
+  },
+  "limitations": "This is the table scheme's internal correctness, not the prover's. It says nothing about whether the weights `w` or the embedded masks `S` are the right ones for a Keccak layer, nothing about `gCoeffs`'s sum against `eqTable`, and nothing about completeness: that an honest prover can always build the batching hints is still open, as `LIMITATIONS.md` records. It also leaves the sibling identity for `wordDot` and `laneTabs`, the lane-wise table reads used elsewhere in the prover, unproved."
+}
