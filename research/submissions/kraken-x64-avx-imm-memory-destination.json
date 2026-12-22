@@ -1,0 +1,66 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Read the Kraken x86-64 parser's x64_avx_imm_op elaboration arm and AvxDst type at the pin, isolated the missing destination-register restriction against the encodable register-destination controls, and proved the memory store / load-combine-store execution in every machine state by rfl, with witnesses pinned to the parser prog embedding.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken@6930e39c, the x86-64 parser elaborates the SSE immediate mnemonics pshufd, palignr and pblendw through the x64_avx_imm_op arm of elabInstr, which elaborates both vector operands with elabAvxRegOrMem and never restricts the destination to a register; the destination type is AvxDst := AvxRegOrMem. So pshufd $0, %xmm0, (%rax), palignr $0, %xmm0, (%rax) and pblendw $0, %xmm0, (%rax) all parse as 128-bit instructions with a memory destination. None has an x86-64 encoding: PSHUFD (66 0F 70), PALIGNR (66 0F 3A 0C) and PBLENDW (66 0F 3A 0E) take an XMM register destination and an XMM/m128 source, so the memory operand can only be the source; GNU as --64 rejects all three witnesses with an operand-size mismatch while accepting the register-destination controls pshufd $0, %xmm0, %xmm1 and its palignr/pblendw siblings. The semantics executes the unencodable forms as memory operations in every machine state: pshufd stores the shuffled source to the destination address, and palignr/pblendw load the destination from memory, combine it with the source, and store the result back, so a Kraken program can be written, parsed, executed in the semantics and proved about while no assembler will emit it. Witnesses and controls are pinned to the parser prog embedding by rfl, so the operations are the ones the parser actually produces for the assembly text, not hand-built syntax trees. The fix is to restrict the destination of the non-move AVX immediate operations to a register in elabInstr, and ultimately in the AvxOperation destination type.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-avx-imm-memory-destination.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the parse pin and every execution clause are rfl on AvxOperation.interp applied to the stated operations."
+  },
+  "kind": "lemma",
+  "limitations": "The statement covers the exhibited pshufd/palignr/pblendw memory-destination witnesses at 128-bit width, with immediate 0 and destination (%rax), and their register-destination controls. It does not characterize other AVX mnemonics' destination handling, other immediates, addressing modes or widths, nor whether rustc's pinned assembly currently emits these forms; the claim is about what the parser and semantics accept, which is the surface a verified program is proved against. It also does not prove that the corresponding VEX forms (vpshufd and siblings) share the defect, and it does not propose the upstream fix beyond naming the missing restriction. The assembler rejection is reported as external encoding evidence, not formalized; the formal content is the parse pin and the execution equations.",
+  "novelty": "No open or credited verified-ethereum work states the memory-destination acceptance for the SSE immediate operations pshufd/palignr/pblendw. The nearest open work, #4544, covers a memory destination for the arithmetic paddd/vpaddd forms elaborated by different parser arms (x64_avx_op and the vpaddd arm); the x64_avx_imm_op arm and its three immediate mnemonics are a distinct elaboration path with no destination check, and the immediate operand changes the semantics: pshufd is a pure store of a shuffled source, while palignr and pblendw are load-combine-store operations whose loaded value is selected by the immediate, a shape no arithmetic memory-destination piece states. Prior parser-acceptance work covers unencodable widths, operand forms and register classes, none of them an SSE immediate instruction storing to memory. The statement is deliberately a concrete existential defect witness rather than a general classification: the three mnemonics are the whole x64_avx_imm_op arm, so exhibiting all three with their register-destination controls and the execution consequence in every machine state is the complete family, not a sample of it; a larger conjunction would only restate the same missing check. That is why the small statement is the right shape here, and the prose carries the encoding evidence (the three opcode maps, the assembler rejection and the accepted controls) that a classification statement would otherwise have to encode.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4544",
+      "relationship": "Open piece on a memory destination for paddd/vpaddd, elaborated by the x64_avx_op and vpaddd parser arms with read-modify-write arithmetic semantics; it does not cover the x64_avx_imm_op arm, the immediate operand, or pshufd/palignr/pblendw."
+    },
+    {
+      "reference": "verified-ethereum #4543",
+      "relationship": "Open piece on legacy MOVDQU with xmm16-xmm31 register numbers at 128-bit width, a register-number escape in a move mnemonic; it does not cover a memory destination or any immediate operation."
+    },
+    {
+      "reference": "verified-ethereum #4259",
+      "relationship": "Credited piece on the parser accepting pushb/pushl/popb/popl, unencodable stack widths whose execution moves RSP by 1/4 bytes; a general-purpose stack-width escape, not a vector destination-kind escape, and its consequence is a stack-pointer move rather than a memory store."
+    },
+    {
+      "reference": "verified-ethereum #4314",
+      "relationship": "Credited DecodeArm CCMP defect: the register form is rejected while unallocated bits are accepted as a register compare; a byte-decoder defect on AArch64, whereas this is an assembly-text parser defect on x86-64 with the opposite polarity (acceptance of an unencodable form)."
+    },
+    {
+      "reference": "verified-ethereum #4366",
+      "relationship": "Credited piece on DecodeX64 rejecting the Group 3 TEST /1 alias at every pc and width while the /0 sibling decodes; again a byte-decoder rejection, not parser acceptance, and no memory destination is involved."
+    },
+    {
+      "reference": "Kraken/X64/Parser/Elab.lean and Kraken/X64/Syntax.lean at 6930e39c, elabInstr x64_avx_imm_op arm and AvxDst",
+      "relationship": "The elaboration arm and destination type whose missing register restriction the theorem exhibits; upstream states no restriction and no test covers a memory destination for these mnemonics."
+    },
+    {
+      "reference": "Intel SDM PSHUFD/PALIGNR/PBLENDW encoding entries (66 0F 70, 66 0F 3A 0C, 66 0F 3A 0E) and GNU as --64",
+      "relationship": "The normative encodings take an XMM register destination and an XMM/m128 source; the assembler rejects the three witnesses and accepts the register-destination controls, which is the external evidence that the accepted forms are unencodable."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken x86-64 parser elaboration arms for AVX instructions against the AvxOperation destination type, and checked the exhibited assembly forms parse to memory-destination operations while GNU as --64 rejects them. Searched open and credited verified-ethereum work for pshufd/palignr/pblendw memory destination statements; none was present. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.X64.Semantics and Kraken.X64.Parser built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "relationship": "x86-64 parser imported directly; code and license remain upstream's.",
+        "title": "Kraken x86-64 parser (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 parser: SSE immediate operations accept a memory destination",
+  "schema_version": 3,
+  "title": "Kraken parser accepts memory destination for pshufd/palignr/pblendw (formal)"
+}
