@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects REP RET (F3 C3) and RET imm16 (C2): proved Kraken ret program fails against linked bytes while bare C3 certifies",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.DecodeX64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean). Defect at the supported matcher entry NativeRustc.Binary.X64.matchX64Program (decoder decodeX64Instr): Intel SDM Vol.2 RET defines C3 RET, C2 iw RET imm16 (pop return address, then RSP += imm16), and F3 C3 REP RET, whose semantics are exactly RET (REP is a branch hint emitted by GCC/LLVM for AMD targets). The pinned decoder accepts only bare C3: its F3 arm admits only REP MOVS A4/A5, so F3 C3 errors as a disallowed prefix, and C2 falls through to unsupported-opcode. Hence at every pc and every imm16 matchX64Program rejects linked bytes F3 C3 and C2 a b for a proved one-instruction Kraken ret program, while certifying the same program against C3 with sizes [1].",
+  "novelty": "First formal witness on this track that the pinned DecodeX64 decoder/matcher rejects the RET encoding forms F3 C3 (REP RET, semantically exactly the Kraken ret it certifies as C3) and C2 iw (RET imm16), so a proved ret program cannot be certified against compiler-emitted rep-ret bytes. Neighbouring results cover Group 3 TEST alias (credited), SAL alias, DIV/IDIV, MOVSXD, plain/rep MOVS, STOS/CLD/STD and the rcl/rcr matcher omission; none is the RET prefix/imm16 form. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned upstream definitions anchored at: decodeX64Instr F3 arm (only A4/A5 admitted), RET C3 arm, unsupported-opcode fallthrough for C2, and matchX64Program in formal/Bridge/Elf/Binary/DecodeX64.lean. The REP RET / RET imm16 witnesses and the matchX64Program consequence are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3912",
+      "relationship": "Closed: plain MOVS rejection (movsb/movsw/movsl/movsq and rep movsw error while rep movsb/movsq decode). Same F3-prefix decoder arm, different instruction family: string moves, not RET forms. No theorem of #3912 is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 decoder bug-hunt: RET encoding-form completeness (REP prefix, imm16) vs Kraken ret.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64: decodeX64Instr, matchX64Program",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the REP RET / RET imm16 witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/DecodeX64.lean: audited prefix arms (66/F3) and one-byte opcodes against Kraken Operation constructors; ret is decoded only as bare C3, F3 C3 dies in the F3 arm and C2 in the unsupported fallthrough. Dedup 2026-12-22: GitHub search repo:MuncleUscles/verified-ethereum for ret imm16, c2 ret decode, f3c3 each total 0; rep ret search only false-positive #3912 (plain MOVS); all 607 open verified-ethereum PR titles scanned (no rep-ret/ret-imm16; nearest ret hits #4433 align fill, #3902 verifyX64Elf name); research submissions+artifacts for this slug both 404. Avoided credited Group3 TEST alias, in-judging rcl/rcr matcher, and dead families STOS/CLD/STD, push-imm, pop r/m, BT/BTS imm, ADCX/ADOX, MULX, XCHG, plain MOVS, operand-size 66, MOVSXD, moffs, hint-NOP/ENDBR/PAUSE, DIV/IDIV."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-rep-ret-imm16-rejection-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.DecodeX64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned chain Kraken.Attribute/Layout/X64.Syntax + Bridge.Elf.Binary.Elf64/DecodeX64 built from pinned sources (Kraken@6930e39c, leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the missing REP RET and RET imm16 forms in the pinned DecodeX64 decoder and formalized the F3 C3, C2 imm16 and sibling C3 matchX64Program witnesses; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "REP RET is emitted only under AMD-oriented tuning (GCC/LLVM branch-hint ret) and RET imm16 only for callee-cleanup conventions; the Kraken ret operation also cannot represent the imm16 stack adjustment, so the C2 conjunct is decoder incompleteness for a valid RET form rather than a same-semantics mismatch, unlike F3 C3 which is exactly ret. The decoder header documents F3 rejection outside REP MOVS, so a jury may weigh documented scope. Hosted checker still required."
+}

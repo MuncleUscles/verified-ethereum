@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "/-\n  leanVM DecodeX64 REP RET / RET imm16 rejection defect.\n\n  Anchored at the pinned Wave-2 matcher entry\n  `NativeRustc.Binary.X64.matchX64Program`, with the decoder\n  `NativeRustc.Binary.X64.decodeX64Instr`\n  (imports [\"Bridge.Elf.Binary.DecodeX64\"],\n  leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2).\n\n  Intel SDM Vol. 2, RET: C3 is RET, C2 iw is RET imm16 (pop the\n  return address, then add imm16 to RSP), and F3 C3 is REP RET,\n  whose semantics are exactly RET (the REP prefix is a branch\n  hint, emitted by GCC/LLVM for AMD targets).  The pinned decoder\n  accepts only the bare C3 form: its F3 arm admits only the REP\n  string moves A4/A5, so F3 C3 errors as a disallowed prefix, and\n  C2 falls through to the unsupported-opcode error.  Consequently\n  `matchX64Program` rejects the linked bytes F3 C3 and C2 08 00\n  for a proved one-instruction Kraken ret program at every pc\n  and every imm16,\n  while it certifies the same program against C3 with sizes [1].\n  The root statement quantifies over the pc and uses upstream\n  baseline symbols only (no self definitions, no match/if-let in\n  the statement).\n-/\n\nnamespace Contribution\n\nopen NativeRustc.Binary.X64\n\ntheorem result : ∀ (p : Nat) (a b : UInt8),\n    (∃ m : String, matchX64Program ⟨#[0xF3, 0xC3]⟩ p\n      [.instr (.regular .W64 .W64 .ret)]\n      (fun _ => none) (fun _ => none) = .error m) ∧\n    (∃ m : String, matchX64Program ⟨#[0xC2, a, b]⟩ p\n      [.instr (.regular .W64 .W64 .ret)]\n      (fun _ => none) (fun _ => none) = .error m) ∧\n    matchX64Program ⟨#[0xC3]⟩ p\n      [.instr (.regular .W64 .W64 .ret)]\n      (fun _ => none) (fun _ => none) = .ok [1] := by\n  intro p a b\n  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, rfl⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
