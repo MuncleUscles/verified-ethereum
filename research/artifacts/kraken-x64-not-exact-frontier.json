@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "namespace Contribution\n\ntheorem result [Labels] [AddressSize] {w : Width} (r : Reg w)\n    (p : Std.Rco Int64) (s : MachineData)\n    (next : MachineData → Effects)\n    (jmp : Int64 → MachineData → Effects) :\n    Operation.interp (.not (.reg r)) p s next jmp =\n        next (s.setReg r (~~~ s.regs.get r)) ∧\n      (s.setReg r (~~~ s.regs.get r)).status = s.status ∧\n      (~~~ s.regs.get r).toNat = 2 ^ w.bits - 1 - (s.regs.get r).toNat ∧\n      ~~~ (~~~ s.regs.get r) = s.regs.get r ∧\n      (~~~ s.regs.get r = 0 ↔ (s.regs.get r).toNat = 2 ^ w.bits - 1) ∧\n      ~~~ s.regs.get r ≠ s.regs.get r := by\n  have hlt : (s.regs.get r).toNat < 2 ^ w.bits := (s.regs.get r).isLt\n  have hpos : 0 < 2 ^ w.bits := Nat.pow_pos (by decide)\n  have hnot : (~~~ s.regs.get r).toNat = 2 ^ w.bits - 1 - (s.regs.get r).toNat := by\n    rw [BitVec.toNat_not]\n  refine ⟨?_, rfl, hnot, BitVec.not_not, ?_, ?_⟩\n  · simp [Operation.interp, RegOrMem.interp, MachineData.set]\n  · constructor\n    · intro h\n      have hz : (~~~ s.regs.get r).toNat = 0 := by rw [h]; rfl\n      omega\n    · intro h\n      apply BitVec.eq_of_toNat_eq\n      rw [hnot, h]\n      simp\n  · intro h\n    have he : (~~~ s.regs.get r).toNat = (s.regs.get r).toNat := by rw [h]\n    rw [hnot] at he\n    have hn : 1 ≤ w.bits := by cases w <;> decide\n    have hev : ∃ k, 2 ^ w.bits = 2 * k :=\n      ⟨2 ^ (w.bits - 1), by rw [← Nat.pow_succ']; congr 1; omega⟩\n    omega\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
