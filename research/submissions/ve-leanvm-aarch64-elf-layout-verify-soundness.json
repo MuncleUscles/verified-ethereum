@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM AArch64 ELF acceptance, file-backed sections and table preservation across memcpy and memset",
+  "claim": "Contribution.result characterizes verifyArmElfBytes for every ArmElfSpec, byte array, layout and ADRP relaxation setting. Acceptance is equivalent to a successful parse with the following checks. The machine field equals EM_AARCH64. The file passes loadSegmentsDisjoint at AARCH64_PAGE_SIZE, hasNonExecStack and notExportedInDynsym for every hidden name. Each zipped code range uses four bytes per counted instruction and passes isExecNonWritable and noRelasInRange. Its slice passes matchArmProgram with the layout lookup, external label policy and chosen setting. Each zipped data range passes isReadOnly and noRelasInRange. Its slice contains exactly the expected bytes.\n\nGiven byte acceptance, the parsed file retains the input bytes. For each load, file size is at most memory size and the memory end is below 2^64. Distinct load records have disjoint memory intervals. Every sorted section lies within the file-backed part of a non-writable load and its slice equals the in-bounds extract of the original array at the translated offset. Every optional byte lookup in that section is invariant across any finite chain of data memories linked by calls satisfying both the precondition and postcondition of Memcpy or Memset, each destination contained in the memory interval of a writable load of this file. With structuralOk, every specified table at its resolved host label has exactly the specified file slice and its BytesAt predicate holds after such a chain iff it held before.\n\nverifyArmElf accepts iff structuralOk and verifyArmElfBytes both succeed. Structural success alone gives both address list lengths, pairwise ordered non-overlap and strict end bounds below 2^64 for sorted sections, distinct flat label keys, Placed for each function and resolution of each table label to its layout address.\n\nFor either contract with both conditions, even without an ELF, lookups outside the natural destination interval agree, mappedness agrees everywhere and bytesOf agrees on every apart non-wrapping range. Copy transfers the original source lookups and preserves them. Fill writes the low byte of X1. For NoWrap ranges the theorem identifies InRange with natural interval membership, proves shortening and gives exact offset addresses and preservation of NoWrap and Apart for subranges starting inside. Apart is symmetric and survives shortening both lengths.",
+  "novelty": "The upstream placement theorem uses structuralOk. Earlier AArch64 permission work extracts necessary span checks. This proof also reconstructs successful traversal from the per-entry conditions and traces sorted sections back to the input array. It connects those static checks to a separate memory question: can a sequence of contract calls change the bytes at a resolved table label? The proof separates each writable destination from the covering non-writable load using the page checks, including destinations in the memory tail beyond file data. Induction threads only data memory, so registers and the chosen load can vary. Preservation uses equality of optional reads, including unmapped bytes, rather than just equality of the zero-defaulted byte lists.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Defines both validators. ArmElfLayout.structuralOk_layout supplies placement and label resolution. The new proof uses the byte traversal as well as this layout result."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Provides parse, loadSegmentsDisjoint, flag checks and virtual slices. The proof derives memory interval separation and the original file extract from these definitions."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/Spec/Mem.lean",
+      "relationship": "Defines the two contracts, NoWrap, Apart and bytesOf. The frame proof derives exact mappedness and composes calls over data memory."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/SphincsAsm/Statement/BinaryArm.lean",
+      "relationship": "The leanSPHINCS specification lists the shared memory routines and read-only tables. It is one intended instance of the universal ArmElfSpec theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/XmssAsm/Statement/BinaryArm.lean",
+      "relationship": "The leanXMSS specification uses the same validator and memory routines with its own function and table lists. The theorem is independent of wrapper selection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/c1a464c2f9f42ed5cf2c4616d5157be16037ebcc/research/artifacts/ve-kraken-aarch64-allperm.json",
+      "relationship": "The earlier Lean result derives necessary permission and relocation checks for instruction spans and tables. Here the byte criterion is bidirectional and the frame result follows finite chains of memory contracts rather than symbolic instruction steps."
+    }
+  ],
+  "research_direction": "Linked binary conformance for the native leanXMSS and leanSPHINCS verification bridge",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The distinction between structural placement and byte checks in BinaryBridge motivated a direct characterization of the pinned validator and its consequences for framed data memory."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-leanvm-aarch64-elf-layout-verify-soundness.json",
+    "reproduce": "Run pnp check research/submissions/ve-leanvm-aarch64-elf-layout-verify-soundness.json --lean with the pinned verified-ethereum image to check Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean formalization, proof and verification with AI assistance."
+  },
+  "limitations": "The byte criterion uses the pinned parser and matcher, not an independent instruction semantics or loader model. Without structuralOk the traversals cover only zipped pairs. Placement and label resolution come from the existing structural theorem. The contract postconditions already require destination BytesAt, SameOutside and Saved. The proof uses these facts together with the preconditions, not execution of the routines from preconditions alone. The chain requires a writable load containing each destination. It relates data memories, not instruction traces, and does not assume or establish initial table mapping. The addresses are the layout virtual addresses. No load bias, signature verdict or hardware behavior is proved."
+}
