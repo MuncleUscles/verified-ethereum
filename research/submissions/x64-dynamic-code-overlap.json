@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf certifies code that is exactly PT_DYNAMIC: DT_DEBUG word inside verified function (formal)",
+  "claim": "Over leanVM@ce9d18fe2679 (Bridge.Elf.X64.BinaryBridge), the top-level validator verifyX64Elf returns .ok () on a 352-byte ET_DYN PIE with PT_INTERP whose single verified function at 0x120 is byte-for-byte the PT_DYNAMIC segment [288,320): entries (DT_DEBUG=21, 0x90909090909090C3) and DT_NULL, decoding with sizes [5,2,2,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2]. Elf64.parse accepts the image with empty relocations and dynEntries [(21, 0x90909090909090C3)], the code range lies in the RX PT_LOAD, and noRelasInRange passes because the loader's DT_DEBUG write has no relocation record. verifyX64ElfBytes checks code ranges for PF_X && !PF_W and relocation overlap but never excludes overlap with PT_DYNAMIC, although File.resolveGotSlot rejects GOT slots overlapping PT_DYNAMIC precisely because glibc's loader writes there with no relocation record, DT_DEBUG for one. The DT_DEBUG value field [296,304) lies inside the certified code, so the certified bytes are the loader-written dynamic segment itself.",
+  "novelty": "GitHub searches in MuncleUscles/verified-ethereum on 2026-12-23: code search 'verifyX64Elf PT_DYNAMIC' 0 hits; pull-request searches 'PT_DYNAMIC overlap', 'code overlaps PT_DYNAMIC' and 'DT_DEBUG code' returned no covering submission (only the distinct RELATIVE-rela-into-RX-slot #3323). Nearest neighbours are distinct root causes: #3585 (open, DT_DEBUG write overwriting a resolveGotSlot-certified GOT slot, not a verified code range), #3405 (merged, RELATIVE rela into DT_PLTGOT) and #4377/#4696 (open, RELRO-over-code mprotect). No prior submission shows verifyX64Elf acceptance with the verified code range overlapping PT_DYNAMIC. Locally the proof compiles in about 12s and kernel-replays (leanchecker) in about 14s, axioms only propext, Classical.choice, Quot.sound. The dated search is evidence of track novelty, not a claim that all related literature has been exhausted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream verifyX64Elf/verifyX64ElfBytes: code ranges are checked for alignment, PF_X && !PF_W and noRelasInRange, with no PT_DYNAMIC-overlap exclusion. The artifact imports these definitions directly and proves acceptance on the witness image."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned upstream Elf64.parse, File.dynEntries and File.resolveGotSlot, whose docstring states PT_DYNAMIC is written by glibc's loader with no relocation record, DT_DEBUG for one, and rejects GOT slots overlapping it. The witness shows the same exclusion missing for verified code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3585",
+      "relationship": "Open submission on the DT_DEBUG write overwriting a resolveGotSlot-certified GOT slot. Distinct target and entry point: here the loader-written word lies inside a verifyX64Elf-certified code function, and GOT slots already have the overlap check that code ranges lack."
+    }
+  ],
+  "research_direction": "Pinned leanVM x86-64 linked-ELF validation: loader-written ranges versus verified code.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies verifyX64ElfBytes in formal/Bridge/Elf/X64/BinaryBridge.lean and Elf64.parse/File.resolveGotSlot in formal/Bridge/Elf/Binary/Elf64.lean, the latter documenting that glibc's loader writes PT_DYNAMIC with no relocation record, DT_DEBUG for one.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly on a concrete 352-byte ET_DYN image, proving parse acceptance, the exact phdr table, dynEntries and verifyX64Elf = .ok () with the code range equal to the PT_DYNAMIC segment.",
+        "title": "Pinned leanVM x86-64 BinaryBridge validator and Elf64 parser"
+      }
+    ],
+    "discovery_basis": "Prior-art search on 2026-12-23: GitHub code search 'verifyX64Elf PT_DYNAMIC' in MuncleUscles/verified-ethereum returned 0 hits; pull-request searches 'PT_DYNAMIC overlap', 'code overlaps PT_DYNAMIC', 'DT_DEBUG code', 'overlapping PT_DYNAMIC', 'dynamic segment overlap' and 'rodata PT_DYNAMIC' returned no covering submission. Nearest neighbours #3585 (DT_DEBUG vs certified GOT slot), #3405 (RELATIVE rela into DT_PLTGOT) and #4377/#4696 (RELRO over code) are distinct root causes. Upstream leanVM is pinned at ce9d18fe2679781bd3e575182234dc4372b176ea by Policy v7."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-dynamic-code-overlap.json",
+    "reproduce": "Run pnp check research/submissions/x64-dynamic-code-overlap.json for the static bundle check, and the hosted Lean verification after the signed claim; locally the proof was checked with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at leanVM@ce9d18fe2679 (compile about 12s, leanchecker kernel replay about 14s), depending only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect identification, witness construction, Lean proof, novelty search, local verification and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "The witness is a synthetic 352-byte ET_DYN image proved through Elf64.parse and the top-level verifyX64Elf entry point; it does not exhibit a rustc-linked binary whose proved entry program overlaps PT_DYNAMIC, and the same missing exclusion in verifyArmElfBytes is noted but not formalized here. The claim is the validator inconsistency: GOT slots are rejected for overlapping the loader-written PT_DYNAMIC while verified code ranges are not, so certified bytes can be the dynamic segment the loader writes with no relocation record."
+}
