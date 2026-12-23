@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 cannot certify Kraken CLD/STD/STOS/non-REP MOVS: decoder rejects FC/FD/AA/AB/A4/A5 and REP STOS at every pc while REP MOVS decodes and matches",
+  "claim": "For every pc, address/operand width and label/GOT table, decodeX64Instr rejects the CLD (0xFC), STD (0xFD), STOS (0xAA/0xAB), non-REP MOVS (0xA4/0xA5) and REP STOS (0xF3 0xAA/0xAB) encodings, including REX-prefixed CLD/STD, so matchX64Program and scanX64Layout error on proved Kraken programs containing .cld, .std, .stos true or .movs false. The matcher equality shortcut accepts these operand-free instructions against themselves, so the obstruction is purely that the decoder never produces them; the sibling REP MOVS encodings 0xF3 0xA4, 0xF3 0xA5 and 0xF3 0x48 0xA5 decode to .movs true and match.",
+  "novelty": "Credited #4296 characterizes only the Kraken semantics of CLD/STD (direction-flag frontier) and never the Bridge decoder; credited #4366 and #4017 are decoder/matcher completeness gaps for other instruction families (Group 3 TEST /1 alias, RCL/RCR symbolic counts). No credited or open piece states that the string/flag family CLD/STD/STOS/non-REP MOVS is unwired in decodeX64Instr while REP MOVS is wired, nor that matchX64Program therefore cannot certify proved programs using them at any width or table.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4296",
+      "relationship": "Credited Kraken CLD/STD direction-flag semantics frontier; it does not mention decodeX64Instr, matchX64Program or encodings, so it leaves open whether linked CLD/STD bytes can be certified. They cannot."
+    },
+    {
+      "reference": "verified-ethereum #4366, #4017",
+      "relationship": "Credited DecodeX64 completeness gaps of the same shape for unrelated families (TEST /1 alias rejection, RCL/RCR symbolic-count matcher rejection); neither covers the string/flag operations or the REP MOVS sibling contrast."
+    },
+    {
+      "reference": "leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "decodeX64Instr handles only REP MOVS (0xF3 0xA4/0xA5) among string operations and has no CLD/STD/STOS arm; matchX64Program and scanX64Layout propagate its error."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 decoder completeness: string and direction-flag operations",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean#L258-L598",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream definition anchor. decodeX64Instr, whose only string-operation arm is REP MOVS and which has no CLD/STD/STOS or non-REP MOVS arm, and matchX64Program/scanX64Layout which propagate its rejection.",
+        "priority_evidence": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean#L258-L598"
+      },
+      {
+        "reference": "https://github.com/AeneasVerif/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream definition anchor. Kraken Operation constructors .cld, .std, .movs and .stos whose encodings the decoder rejects, at the pinned Kraken commit.",
+        "priority_evidence": "https://github.com/AeneasVerif/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean"
+      }
+    ],
+    "discovery_basis": "Derived from pinned source declarations. Compared credited and open titles and statements for stos, movs, cld, std and the FC/FD/AA/AB/A4/A5 encodings in the 2026-12-23 corpus; nearest are credited #4296 (semantics only), #4366 and #4017 (other families). No submission proof was reused."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-string-flag-ops-uncertifiable.json",
+    "reproduce": "Check DecodeX64StringFlagOps.result with the listed imports under Lean 4.36.0. Compiled locally against the pinned Bridge project; axioms are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original statement and proof. The Bridge x86-64 decoder rejects every CLD/STD/STOS/non-REP MOVS encoding while accepting REP MOVS, so proved Kraken programs using the former cannot be certified against linked bytes."
+  },
+  "limitations": "This is a decoder completeness defect, not a soundness hole: no wrong program is certified. It shows matchX64Program/scanX64Layout cannot certify proved programs containing .cld, .std, .stos or .movs false; whether deployed rustc output for the proved functions currently emits these encodings is not exhibited."
+}
