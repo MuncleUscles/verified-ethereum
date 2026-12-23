@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark"
+    },
+    "contributions": "Agent screened the pinned Kraken x86-64 parser/semantics surface against credited bricks and all open PRs, found the scalar shift/bit-test imm8 overflow aliasing defect, and proved parser acceptance plus exact aliasing execution in Lean.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x06db93BD4f9aBc4cEDfC0C67A037B70Bc0A0768D"
+  },
+  "claim": "At Kraken@6930e39c, Kraken's x86-64 parser accepts out-of-range scalar shift/bit-test imm8 counts that no x86-64 encoding can hold: shlq $256, %rax, rolq $256, %rax, shldq $256, %rbx, %rax and btq $256, %rax all elaborate (pinned to the parser's own prog embedding in the proof), although the Group 2, SHLD and BT encodings carry the count/offset in a single imm8 byte. The semantics executes them by silent aliasing: ShiftCountExpr.interp and BitOffset.interp keep only the low byte of the constant, so in every machine state the 256 shift/rotate/double-shift forms write the destination back unchanged with flags untouched (the zero-count path), the 256 bit test reads bit 0, and the masked counts of the 257 and 511 forms are exactly 1 and 63.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-shift-bt-imm8-overflow-alias.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on this submission, or comment Open-Mathematics-Check on the PR for hosted preflight. Locally the assembled bundle (import Init + import Kraken.X64.Semantics + import Kraken.X64.Parser + namespace + artifact source) compiles with lean --trust=0 (exit 0) against Kraken@6930e39c, and #print axioms Contribution.result gives exactly propext, Classical.choice, Quot.sound. No sorry/native_decide/bv_decide; artifact source contains no import lines; proof uses only rw/show/decide/rfl (no simp/split on unfolded upstream matches)."
+  },
+  "kind": "lemma",
+  "limitations": "This is a parser/semantics defect witness for the scalar shift, rotate, double-shift and bit-test imm8 fields at the pinned Kraken commit. It does not claim the AVX imm8 operations (open #4602), the DecodeX64 binary decoder's handling of encoded imm8 counts, or any other immediate field; the fix direction is a parser range check on these immediates.",
+  "novelty": "Triple check 2026-12-23: (1) credited bricks (ethpq.org/bricks.json generatedAt 2026-12-23T04:59:39Z, 972 verified-ethereum bricks): 'shift count' 0 hits, interpMasked only #4060 (rol/ror undefined-OF frontier at in-range counts), imm8 only #4476 (DecodeX64 PUSH imm8 decoder gap), BitOffset only #3947 (register bit-test frontier). (2) GitHub all-states search repo:MuncleUscles/verified-ethereum: 'shlq $256' 0, 'parser shift 256' 0 relevant, 'imm8 alias shift' 0 relevant, 'Kraken parser shift count imm8' 0, 'Kraken parser bt immediate' only #3752 (DecodeX64 rejects BT/BTS imm8 encodings, the decoder direction), 'Kraken parser out-of-range immediate' only #4602 (AVX imm8 operations, a different grammar and semantics path) and #4209; all 605 open PR titles paged and scanned, none on scalar shift/bit-test imm8 overflow. Slug absent from research branch (404 for both files, rechecked 2026-12-23). (3) Closest priors are #4497 (parser accepts byte cmovcc, credited), #4602 (AVX imm8 alias, open) and #4060 (rol/ror count frontier); none covers the scalar Group 2 / SHLD / BT imm8 count/offset fields, their parser acceptance above 255, or the low-byte aliasing execution at 256/257/511.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum#4497 Kraken x86-64 parser accepts byte cmove/cmovne (closed, credited)",
+      "relationship": "Closest parser-defect prior: unencodable byte CMOVcc width inference. Different grammar arm, width defect not immediate-range aliasing; no shift/bit-test imm8 content."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#4602 Kraken x86-64 parser accepts out-of-range AVX imm8: six operations alias mod 256 (open)",
+      "relationship": "AVX imm8 operations (pshufd/palignr/pblendw/vprord/vpsrld family) through the AVX grammar and AvxOperation semantics. This result is the scalar Group 2 / SHLD / BT count/offset fields through ShiftCountExpr/BitOffset, a different grammar, semantics path and encoding family."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#4060 Kraken x86-64 rol/ror undefined-OF frontier (closed, credited)",
+      "relationship": "Rotate flag frontier at symbolic in-range masked counts. It does not address parser acceptance of counts above 255 or low-byte aliasing of the constant itself."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Screened 2026-12-23 under the leanVM/Kraken bug-hunt spotlight (DecodeX64/DecodeArm and Kraken parser/semantics soundness in live policy): credited-brick surface search over all 972 VE bricks, GitHub open/merged/closed PR search by symbol and natural words, all 605 open PR titles paged. Scalar shift/bit-test imm8 overflow had zero coverage in all three. Proof compiled locally in assembled form with lean --trust=0, axioms exactly the three standard ones.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Triple check 2026-12-23: bricks shift count 0 / interpMasked only #4060 / imm8 only #4476; GitHub shlq $256 0, parser shift count imm8 0, imm8 alias shift 0 relevant; 605 open PR titles scanned, none on scalar imm8 overflow; slug 404 on research.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Syntax.lean",
+        "relationship": "Defines the scalar shift/bit-test grammar whose immediate count/offset is an unrestricted integer constant, and Kraken/X64/Semantics.lean defines ShiftCountExpr.interp/BitOffset.interp keeping only the low byte, which together produce the acceptance-plus-aliasing defect formalized here.",
+        "title": "Kraken X64 parser and semantics (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 machine-code verification: parser imm8 count/offset range defect and aliasing execution.",
+  "schema_version": 3,
+  "title": "Kraken x86-64 parser accepts out-of-range scalar shift/bit-test imm8 counts ($256/$257): unencodable forms alias mod 256 and execute as count 0/1 (formal)"
+}
