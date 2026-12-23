@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest trap selection: two distinct panic entries sharing a suffix never both get a trap label (formal)",
+  "claim": "For the pinned leanVM rustc ingestion (Bridge.RustcIngest.Core at leanVM ce9d18fe, Ingest.panicSuffixes, Ingest.isPanic), the trap selection both consumers use verbatim, Ingest.panicSuffixes.toArray.filterMap (fun p => called.find? (fun s => s.endsWith p)) in Ingest.ingestScheme and Ingest.emit, deduplicates by suffix: for every array `called` of called symbols and every two distinct symbols a != b that share a panic suffix p in Ingest.panicSuffixes (a.endsWith p and b.endsWith p), a and b never both occur in the selected trap list. The suffixes exist because a panic entry's crate hash differs between targets, so two distinct called symbols ending in the same suffix is exactly the case the design must handle; Ingest.trapItemsOf emits a label and trap bytes only for selected entries, so the unselected entry's label is absent from the generated program and a call to it has no trap label. The proof uses that the three suffixes end in distinct letters (fmt / fail / failed), so one symbol matches at most one of them, together with find? returning a single first match. Upstream states no such selection law.",
+  "novelty": "Anti-duplicate search over credited and open contributions on this track (gh search 2026-12-22, variants trapItemsOf / commonTraps / panicSuffixes / panic trap deduplication / isPanic trap) found no trap-selection or deduplication statement: trapItemsOf, commonTraps and the deduplication variants return no PRs, and panicSuffixes returns only closed #3506, the panic/short-name classification-table mismatch. Nearest neighbours: open #4395 proves the classifier mismatch between Ingest.isPanic (long slice suffix) and Ingest.shortName (short suffix assigned SliceIndexFail) with concrete witnesses; closed #3506 is the same classification table. Both concern which symbols are classified as panic entries, not which of the called panic entries the trap selection in ingestScheme/emit keeps; neither states or implies that two distinct same-suffix entries cannot both be selected, since a classifier law says nothing about find? first-match selection over the suffix list.",
+  "prior_art": [
+    {
+      "reference": "Bridge.RustcIngest.Core (Ingest.panicSuffixes, Ingest.isPanic, Ingest.ingestScheme, Ingest.emit, Ingest.trapItemsOf)",
+      "relationship": "Upstream defines the three panic suffixes, the isPanic classifier, and both trap selections (ingestScheme and emit use the identical filterMap/find? expression), but states no law about which called panic entries the selection keeps or drops; this submission proves two distinct same-suffix entries are never both kept."
+    },
+    {
+      "reference": "open #4395 / closed #3506 (RustcIngest panic classifier mismatch)",
+      "relationship": "Those prove shortName assigns SliceIndexFail to a short suffix isPanic does not trap: a classification-table mismatch. This submission is about the trap list construction, a different function and a different frontier; the classifier mismatch neither implies nor is implied by selection deduplication."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest ingestion: trap selection for panic entries",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean",
+        "title": "leanVM rustc assembly ingestion core",
+        "authors": [
+          "upstream contributors"
+        ],
+        "relationship": "Defines panicSuffixes, isPanic, ingestScheme, emit and trapItemsOf at the pinned revision named in the track policy.",
+        "priority_evidence": "Pinned revision named in the track policy (leanVM ce9d18fe2679781bd3e575182234dc4372b176ea)."
+      }
+    ],
+    "discovery_basis": "Exact characterization of pinned upstream definitions, checked against credited and open corpus."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rustcingest-trap-suffix-dedup.json",
+    "reproduce": "lake env lean on the artifact source with the pinned stack; #print axioms shows only standard axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0409cEEd2bC0C6f3873D925CB417F620277E052A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and proof authored for this submission.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "States the selection frontier for the exact filterMap/find? expression ingestScheme and emit use; it does not decide whether keeping one entry per suffix is intended design or a defect, does not analyze which same-suffix symbol a given target's assembly actually calls, and does not cover the shortName/isPanic classifier mismatch of #4395."
+}
