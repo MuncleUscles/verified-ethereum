@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM KECCAK memoryIfAny counter cancellation: all-zero flags push the pull counter, single flag at 1 pushes gen*count",
+  "claim": "Theorem MemoryIfAnyCounter.result is stated directly over the pinned Wave 2 leanVM definition Flushes.memoryIfAny (Spec.Verifier.Layout, leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Layout.lean L335-341), with no candidate-defined declaration in the statement and a single import. It proves: (1) the exact appended push/pull tuples: push [const sepMem, address, counter] ++ values with counter = Form.sum (col count :: flags.flatMap fun flag => [prod flag count 1, prod flag count]), pull [const sepMem, address, col count] ++ values; (2) for an arbitrary column assignment column : Nat -> E, if every flag column is 0 then the counter evaluates to column count, by induction on the flag list through the pinned addTerm/Form.evaluate machinery (a prod monomial containing a zero flag column contributes 0 even when addTerm merges its coefficient); (3) the single-flag closed form counter = column count + ((gen+1) * column (min flag count)) * column (max flag count); (4) at a single flag equal to 1 the counter evaluates to gen * column count; (5) consequently, when all flags are 0, the pushed tuple and the pulled tuple evaluate identically coordinatewise, so the pair cancels and touches no memory cell. This is the conditional-write mechanism flushesKeccak uses for its written cells (cell 2 under the state/placed-write flags, the rest under the single state flag, Layout.lean L614-615). The Spec stack gives E no ring/CharP instance, so the flag cases are proved from the pinned K/E arithmetic directly, including a * 1 = a in K by induction on the carry-less product loop K.clmul and (gen+1)*x = gen*x + x from the K lane computation for 3*a = 2*a + a.",
+  "novelty": "Searched 19 Dec 2026 15:59 WIB, minutes before submission. Open-PR body search for memoryIfAny on MuncleUscles/verified-ethereum: 0 hits. Merged-PR search for memoryIfAny: 0 hits. Authenticated code search for memoryIfAny in the repository (and restricted to research/submissions): 0 hits. Slug search: 0 hits. Neighbouring credited work does not cover this: the merged table-flush records evaluate complete pull/push lists of the instruction tables on K-valued ISA rows, and our own credited leanvm-flushesjump-state-eval-spec (PR #3284) states the JUMP head state-flush evaluation and its b=0/b=1 flag cases; neither states the memoryIfAny counter form, its all-zero-flag cancellation for an arbitrary flag list and arbitrary E columns, the single-flag closed form, or the flag=1 counted push gen*count proved here. The KECCAK placed-write/fill records concern limb windows and fills, not the conditional memory counter.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Layout.lean#L335-L341",
+      "relationship": "Pinned Wave 2 definition of Flushes.memoryIfAny, imported unchanged; the object of the theorem. Its doc comment states the intended cancellation, which this result proves for arbitrary E columns."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Layout.lean#L614-L615",
+      "relationship": "Pinned consumer: flushesKeccak writes cell 2 via memoryIfAny under the state/placed-write flags and the remaining cells via memoryIfAny under the single state flag."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-flushesjump-state-eval-spec.json",
+      "relationship": "Merged (our PR #3284, credited): JUMP head state-flush arbitrary-E evaluation with b=0/b=1 flag cases. Differentiated: different flush builder (memoryIfAny vs flushesJump), different mechanism (conditional memory counter cancellation vs next-state selection), no shared claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-table-flush-isa-step.json",
+      "relationship": "Merged: complete evaluated pull/push lists on K-valued ISA rows under selector hypotheses at the previous pin. It does not state the memoryIfAny counter evaluation or cancellation for arbitrary E columns."
+    }
+  ],
+  "research_direction": "Exact bus-flush counter semantics of the pinned leanVM verifier KECCAK table, for bus-balance consumers.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Layout.lean",
+        "title": "leanVM verifier layout: instruction tables and bus flushes",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines Flushes.memoryIfAny, Form.sum/prod/evaluate, addTerm and flushesKeccak imported unchanged.",
+        "priority_evidence": "Upstream file at the pinned Wave 2 leanVM commit 1dc2549 of the Policy v7 image."
+      }
+    ],
+    "discovery_basis": "Fresh candidate chosen 19 Dec 2026 after refreshing pins (protocol 6789310, client 49f86ab, leanVM pin still 1dc2549) and reading the 18 Dec changelog: memoryIfAny had 0 open-PR, 0 merged-PR and 0 code-search hits at 15:59 WIB, while neighbouring flush/layout functions (layoutLimb, fingerprints, eqKernel, paddingWeight, keccakSlotOf) were all claimed by open PRs. The bundle was compiled locally against the pinned leanVM@1dc2549 checkout (Spec.Verifier.Layout chain, Lean 4.36.0, exit 0 in ~2.8s, axioms exactly propext/Classical.choice/Quot.sound) before submission; the counter law was also validated numerically in GF(2^16) over 18000 random flag/count cases (single-flag both values and multi-flag all-zero), 0 failures."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-memoryifany-counter-cancel-spec.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-memoryifany-counter-cancel-spec.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9fC93Be67fe42C2AbF4ad2587480Fa5208729a0B",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate search, novelty gates, Lean proof (addTerm zero-monomial induction, K.clmul induction for a*1=a, (gen+1)*x lane computation) and bundle prepared by the contributor's agent (Babu) in a Muse session, 19 Dec 2026."
+  },
+  "limitations": "Counter evaluation semantics only: does not prove bus balance over the tuples, that the KECCAK table constraints force the flag columns to be bits with at most one set, the multi-flag one-hot active case (only the all-zero case for a general flag list and both cases for a single flag are proved), the address/value coordinates' correctness, or verifier soundness."
+}

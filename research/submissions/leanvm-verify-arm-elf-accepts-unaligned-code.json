@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "AArch64 ELF verifier verifyArmElf and checkLinkedElfArm accept unaligned code at 0x10182",
+  "claim": "Formal counterexample at leanEthereum/leanVM@1dc254984ed1 proving that the top-level AArch64 ELF validators checkLinkedElfArm and verifyArmElf (and structural layout theorem mkArmHost/Placed) accept an ET_DYN EM_AARCH64 ELF64 binary whose function f (RET X30, 0xD65F03C0) is placed at unaligned virtual address va = 0x10182 (va % 4 = 2). Under the ARMv8-A Architecture Reference Manual (Sections C1.2.1 and D1.10.2), every A64 instruction fetch must be 4-byte aligned (PC[1:0] == 0b00); fetching or branching to 0x10182 raises a PC Alignment Fault (ESR_ELx.EC = 0x22, SIGBUS on Linux) before executing any instruction. Contribution.result exhibits concrete (spec, elfBytes, af, lay, va, hst) such that: (1) spec.codeFns = [(\"f\", [.label \"f\", .instr ⟨.W64, .RET (.low (.reg .X30) .W64)⟩])] and spec.rodataSecs = []; (2) Elf64.parse elfBytes = .ok af with af.ehdr.eType = ET_DYN, af.ehdr.eMachine = EM_AARCH64, and af.runsWithoutLoader AARCH64_PAGE_SIZE = false; (3) checkLinkedElfArm spec elfBytes [] = .ok lay and verifyArmElf spec elfBytes lay = .ok (); (4) lay.codeAddrs ≠ [] and lay.codeAddrs = [va] with va % 4 = 2 and va % 4 ≠ 0; and (5) for every function in spec.codeFns, mkArmHost spec lay hst places the program at index k with addrOf k = Int64.ofNat va.",
+  "novelty": "Establishes a concrete top-level soundness defect in formal/Bridge/Elf/Arm/BinaryBridge.lean (1dc254984ed1): ArmElfLayout.structuralOk (lines 99-106), verifyArmElfBytes (lines 109-141), verifyArmElf (lines 144-149), and checkLinkedElfArm (lines 366-371) never check vaddr % 4 == 0 for spec.codeFns, and DecodeArm.decodeArmWord / matchArmProgram (DecodeArm.lean lines 160-606, 698-749) decode words at arbitrary unaligned virtual addresses. By contrast, verifyX64ElfBytes in Bridge/Elf/X64/BinaryBridge.lean (lines 139, 157-160) explicitly rejects vaddr % functionAlign != 0, and even Arm/BinaryBridge.lean assumes 4-byte instruction alignment in armFuncCopies (lines 283-284) and armCallersOf (line 440). Neither formal/LIMITATIONS.md (lines 1-20) nor formal/Proofs/lean_sig_asm/TCB.md (lines 88-106, 224-232) excludes unaligned AArch64 code addresses as intentional.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean#L99-L149",
+      "relationship": "Defines ArmElfLayout.structuralOk, verifyArmElfBytes, and verifyArmElf without any vaddr % 4 == 0 check for codeFns."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean#L283-L371",
+      "relationship": "discoverArmElfLayout (L321-363) and checkLinkedElfArm (L366-371) accept unaligned .symtab addresses, whereas armFuncCopies (L283-284) and armCallersOf (L440) assume 4-byte alignment."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L139-L160",
+      "relationship": "Contrast: verifyX64ElfBytes explicitly rejects unaligned code sections via vaddr % functionAlign != 0."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean#L698-L749",
+      "relationship": "matchArmProgram and decodeArmWord (L160-606) decode 32-bit instructions at arbitrary byte offsets from unaligned vaddr."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/lean_sig_asm/TCB.md#L88-L106",
+      "relationship": "Documents assumptions outside the model without listing unaligned AArch64 code addresses as out of scope."
+    }
+  ],
+  "research_direction": "Soundness of the AArch64 ELF64 binary verifier and decoder in Bridge.Elf.Arm.BinaryBridge.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "Pinned leanVM Bridge.Elf.Arm.BinaryBridge validator",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Target validator under test: defines ArmElfLayout.structuralOk (L99-106), verifyArmElfBytes (L109-141), verifyArmElf (L144-149), checkLinkedElfArm (L366-371), and verifyArmElf_layout (L616-624).",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L157-L160",
+        "title": "Pinned leanVM Bridge.Elf.X64.BinaryBridge validator",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Reference x86-64 validator showing the corresponding vaddr % functionAlign != 0 check omitted on AArch64.",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md#L1-L20",
+        "title": "Pinned leanVM formal LIMITATIONS.md",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Confirms unaligned AArch64 code placement is not documented as an intended limitation or exclusion.",
+        "priority_evidence": "Pinned Wave-2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "Audited formal/Bridge/Elf/Arm/BinaryBridge.lean, formal/Bridge/Elf/X64/BinaryBridge.lean, formal/Bridge/Elf/Binary/DecodeArm.lean, formal/Bridge/Elf/Binary/Elf64.lean, formal/LIMITATIONS.md, and formal/Proofs/lean_sig_asm/TCB.md at leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, and checked the current research/submissions/ directory to confirm novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-arm-elf-accepts-unaligned-code.json",
+    "reproduce": "Run pnp format and pnp check research/submissions/leanvm-verify-arm-elf-accepts-unaligned-code.json --lean against the pinned Wave-2 Policy v7 Docker image (Lean 4.36.0, leanVM@1dc254984ed1) and verify Contribution.result passes all six proof checkers with zero self-definitions in the statement."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the missing 4-byte code-address alignment check in Bridge.Elf.Arm.BinaryBridge, constructed the minimal 414-byte ET_DYN EM_AARCH64 ELF64 counterexample at vaddr 0x10182, and proved Contribution.result in Lean 4.36.0."
+  },
+  "limitations": "Demonstrates formal acceptance of an unaligned AArch64 function at 0x10182 by checkLinkedElfArm, verifyArmElf, and mkArmHost placement in the Lean model; ARMv8-A hardware PC alignment faulting (ESR_ELx.EC = 0x22 / SIGBUS) is cited from the architecture manual rather than modeled in Lean. Does not assert that rustc or lld normally emit 2-mod-4 function addresses, only that the pure ELF validator fails to reject them."
+}

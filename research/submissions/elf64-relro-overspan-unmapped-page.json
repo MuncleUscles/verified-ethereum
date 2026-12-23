@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 PT_GNU_RELRO overspans unmapped page: inRelro/resolveGotSlot certify GOT slot the loader dies protecting (formal)",
+  "claim": "At pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse accepts a 1032-byte ET_EXEC x86-64 image with PT_INTERP whose RW PT_LOAD at 0x401200 (memsz 0xe00) maps pages [0x401000,0x402000) and holds PT_DYNAMIC plus a GOT slot at 0x401400, certified by one R_X86_64_RELATIVE rela (addend 0x400118): inRelro 0x401400 8 = true and resolveGotSlot 0x401400 = .ok 0x400118, with loadSegmentsDisjoint, hasNonExecStack, entryExecutable, isExecNonWritable entry and noRelasInRange code all true. The sole PT_GNU_RELRO (p_vaddr 0x401200, p_memsz 0x2000) has page range [pageAlignDown 0x401200, pageAlignDown (0x401200+0x2000)) = [0x401000,0x403000), overspanning the unmapped page 0x402000: inRelro checks only unique RELRO plus slot/page containment and never that the RELRO page range lies inside the PT_LOAD pages, and neither pinned X64 nor Arm BinaryBridge caller adds such a check. glibc/musl mprotect(PROT_READ) over a range including an unmapped page fails fatally (musl: RELRO protection failed; glibc: cannot apply additional memory protection after relocation), contradicting inRelro's docstring claim to match glibc/musl loader behavior: the certified GOT slot is never actually RELRO-protected because the loader dies applying RELRO.",
+  "novelty": "New root defect: PT_GNU_RELRO range validity itself (overspan of an unmapped page), not arithmetic wrap and not RELRO covering mapped code. Dedup refresh 2026-12-19 19:10 CST: GitHub search slug and relro+overspan in verified-ethereum return 0 hits; PT_GNU_RELRO returns only #3520 (open, RELRO covering verified mapped code page, mprotect strips PF_X), #3323 (open, R+X slot), #3582 (noRelasInRange frontier), #3605 (PT_PHDR), #3254/#3251/#3317 (merged/credited, wrap/IRELATIVE/rela-table roots). No overspan-into-unmapped-page entry; the unmapped witness page makes loader mprotect fail fatally (ENOMEM), a different outcome from #3520's successful mprotect stripping execute permission.",
+  "prior_art": [
+    {
+      "reference": "Merged/credited PR #3254 Elf64.File.inRelro 64-bit Nat overflow accepts wrapping PT_GNU_RELRO (650 points)",
+      "relationship": "Closest neighbour: same inRelro/mprotect surface, but root is 64-bit wrap arithmetic; here no wrap, the RELRO page range simply is not validated against PT_LOAD pages."
+    },
+    {
+      "reference": "Open PR #3520 verifyX64Elf accepts PT_GNU_RELRO covering verified code, loader mprotect strips PF_X",
+      "relationship": "Different root and outcome: there RELRO covers a mapped code page and mprotect succeeds removing execute permission; here RELRO overspans an unmapped page so mprotect itself fails fatally and the GOT page is never protected."
+    },
+    {
+      "reference": "Credited PR #3405 Elf64 RELATIVE rela rewrites DT_PLTGOT inside PT_DYNAMIC (475 points)",
+      "relationship": "Same Elf64 GOT-certification family, different root: rela target aliasing vs RELRO segment range validity; here the rela is normal."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64: PT_GNU_RELRO page range never validated against PT_LOAD pages, overspan defeats RELRO certification",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge Elf64 parser at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module; Elf64.parse, File.inRelro and File.resolveGotSlot are the anchored declarations, inRelro's missing RELRO-range validation is the defect site.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in verified-ethereum open-policy.json."
+      }
+    ],
+    "discovery_basis": "Dedup refresh 2026-12-19 12:40 CST (relro/inRelro/mprotect search: only #3254 wrap, #3251, #3316/#3317, #3323, #3283). Pinned X64/Arm BinaryBridge caller check: no RELRO range/subset/mprotect validation. Local assembly compile: pinned Elf64.lean true file plus source, Lean 4.36.0 --trust=0 exit 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-relro-overspan-unmapped-page.json",
+    "reproduce": "Run the trusted open-agent check on the submission JSON with --lean; locally the source appended to the pinned Elf64.lean compiles with lean --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the PT_GNU_RELRO overspan gap and built the 1032-byte ET_EXEC witness; kernel-checked parse/dynEntries/inRelro/resolveGotSlot statement compiled against the pinned Elf64 true file, Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Loader-side mprotect failure over the unmapped page is the documented glibc/musl behavior stated in the claim; the kernel-checked part is parse acceptance, inRelro/resolveGotSlot certification, the exact phdr list, and the page-range arithmetic showing the overspan."
+}

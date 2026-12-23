@@ -1,0 +1,83 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "pi",
+      "model": "gpt-6.3-astra"
+    },
+    "contributions": "AI-assisted Lean proof of canonical-address arithmetic, memory and operation laws, Eventually transport, both Bridge specializations, and local verification.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE"
+  },
+  "claim": "Contribution.result proves a conditional closure of leanVM formal/LIMITATIONS.md:19 for both supported x86-64 address widths. A 64-bit word equals the sign extension of its low n bits iff its signed value is in [-2^(n-1), 2^(n-1)-1], n=48 or 57. For every machine state, Operation.interp RET under Effects.All has the exact popped-state postcondition iff the eight-byte load succeeds and the postcondition holds of that state. Loss of normal completion under the sign-extension check is equivalent both to a successful load with a noncanonical retOf and to the modeled #GP(0) outcome of a near-RET rule using an independently expressed signed-range canonicality test. For every postcondition the guarded interpreter agrees with that rule's normal outcome. Every word is realizable by Mem.storeInt in the Bridge BytesAt/wordBytes slot. Concrete RET executions compare both outcomes for 0x0001000000000000 (only rejected at 48), 0x8000000000000000 (rejected at both), and the two 48-bit canonical endpoints. For any in-program instruction span and any CALL operand, under canonical placement the successful operand read and mapped push slot are necessary and sufficient for a push with decremented RSP, exact return bytes and canonical retOf equal to the fall-through address. Signed bounds on the whole text including its end suffice for placement. Under this placement, for any postcondition implying a canonical PC, Eventually under step1 is equivalent to Eventually under any guard accepting all canonical successors, even with nondeterminism. This includes checking only RET steps or every successor PC. Finally, assuming the respective pinned SphincsAsm.Statement.X64.VerifyCorrect or XmssAsm.Statement.X64.VerifyCorrect, under the original placement and caller conditions plus canonical text, the full postcondition with every successor checked holds iff retAddr is canonical. This preserves the verification result, stack adjustment, memory frame, saved registers, vector registers and direction flag.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-canonical-ret-closure.json",
+    "kind": "formal",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-canonical-ret-closure.json --lean with the Wave 2 Policy v7 image, leanVM@1dc25498 and Kraken@6930e39c."
+  },
+  "kind": "lemma",
+  "limitations": "The hardware comparison isolates the SDM canonical-target rule. Option.none denotes a failed memory read; some (.error ()) denotes #GP(0), not an exception handler or fault-state update. Kraken sees only normal completion. The two verifier specializations check every successor. The generic result allows a RET-only guard G u v := (isRet u → canonical v.pc) for any selection of RET steps; it does not prove a decoder correct. Effects.All treats nonmemory accesses as failure and abstracts permissions. No CET, page mapping, decoder, assembler, linker, other fault behavior, or silicon-equivalence proof. CALL concerns the pushed return PC, not validity of the callee. Canonical text includes the fall-through boundary; a canonical CALL start alone is insufficient. Both VerifyCorrect propositions are hypotheses, not re-proved here: the image exposes the statement modules but not lean_sig_asm's theorems_hold proofs. The direct specializations are the two full-memory core verifiers, not the bindings wrappers; the general transfer is independent of the function.",
+  "novelty": "This is not a new defect claim. Kraken issue 301 and the leanVM TCB identify the missing hypothesis, and upstream work proposes branch checks. The additional step here is an exact proof transfer on the unchanged pin, not a patch or a replay on one input. A noncanonical intermediate PC cannot fetch any directive under the placement condition; the empty fetch stutters, contradicting finite Eventually progress toward a canonical exit. This eliminates the need to assume a trace of well-nested calls, preservation of every inner return slot, or a per-step canonical-target invariant. Conversely, a checked proof has an actual normal successor at every step, including undefined-value choices, and the placed entry is canonical, ruling out a noncanonical exit even in the zero-step case. Instantiating both imported VerifyCorrect contracts gives necessary as well as sufficient caller restrictions. The local call proof separately derives the little-endian slot and readback from the store, including indirect memory operands, and includes the usually implicit bound on the one-past-the-call address.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md#L19",
+      "relationship": "The stated machine-code limitation being narrowed. The companion formal/Proofs/lean_sig_asm/TCB.md:98 section 'x86-64 return to a non-canonical address' explains the issue and the CALL intuition."
+    },
+    {
+      "reference": "https://github.com/AeneasVerif/kraken/issues/301",
+      "relationship": "Prior public report and proposed canonical-address precondition. The distinction between faulting at the branch and merely having no code at the destination motivates the checked successor predicate."
+    },
+    {
+      "reference": "https://github.com/AeneasVerif/kraken/pull/313",
+      "relationship": "Proposed change to fault on noncanonical branches. This proof keeps the old interpreter and transfers full normal-completion contracts for both widths."
+    },
+    {
+      "reference": "https://github.com/AeneasVerif/kraken/issues/324",
+      "relationship": "Related checked-branch and stop-safety discussion with a linked example. Here the proof concerns all Kraken executions satisfying the placement and postcondition hypotheses, not a byte-level image check."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean#L934-L941",
+      "relationship": "Pinned CALL and RET clauses, with Kraken/X64/OmniSemantics.lean Effects.All and step1 and Kraken/OmniSemantics.lean Eventually supplying the normal-completion semantics."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge",
+      "relationship": "SphincsAsm/Statement/X64.lean and XmssAsm/Statement/X64.lean define the two imported correctness assumptions. Elf/X64/Basic.lean supplies placement, retOf and the frame vocabulary."
+    },
+    {
+      "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relationship": "Intel SDM Vol. 2 RET, 64-bit mode exceptions (#GP(0) for noncanonical return instruction pointer), and Vol. 3A IA-32e paging canonical-address rules motivate the guard."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/elf/Elf/X64/Sym/Sound/Control.lean#L160-L203",
+      "relationship": "The existing ok_call and ok_ret lemmas prove symbolic CALL/RET soundness and return-address readback under symbolic-state matching assumptions. The present result instead characterizes normal completion in both directions for arbitrary machine data, derives canonical fall-through from placement, and transfers whole-execution contracts to guarded successors."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Started from the documented limitation and compared the two VerifyCorrect postconditions with Kraken's Directives.interp empty-list case. The induction is on Eventually evidence rather than a disassembly or control-flow graph.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Public issue 301 is explicitly cited in the pinned leanVM LIMITATIONS and TCB documents.",
+        "reference": "https://github.com/AeneasVerif/kraken/issues/301",
+        "relationship": "Source of the known gap; this result formalizes the caller restriction and proves a whole-execution transfer theorem.",
+        "title": "x86-64: branches to non-canonical addresses don't fault, and return addresses need a canonicity precondition"
+      },
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Existing return-slot and placement vocabulary at leanVM 1dc254984ed1; no priority asserted for the word encoding.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/lean_sig_asm/NativeRustcX64/Sphincs.lean#L115-L137",
+        "relationship": "Related byte-of-word argument. The bundle uses the pinned Elf.X64.Sym.Bytes lemmas for both loads and push-store readback and the Bridge statement modules for end contracts.",
+        "title": "NativeRustcX64 return-slot interpretation"
+      }
+    ]
+  },
+  "research_direction": "LIMITATIONS.md:19 and lean_sig_asm TCB: canonical x86-64 returns at 48 and 57 bits",
+  "schema_version": 3,
+  "title": "Kraken x86-64 canonical returns: exact 48/57-bit check and transfer of leanSPHINCS and leanXMSS VerifyCorrect (LIMITATIONS.md:19)"
+}

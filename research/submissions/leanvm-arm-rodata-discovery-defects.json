@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Two AArch64 .rodata discovery blind spots in Bridge.Elf.Arm.BinaryBridge.scanArmRefs (leanVM@ce9d18fe)",
+  "claim": "Proves two unfixed completeness defects in NativeRustcArm.BinaryBridge.scanArmRefs (formal/Bridge/Elf/Arm/BinaryBridge.lean at leanVM@ce9d18fe2679) that cause both discoverArmElfLayout and checkLinkedElfArm to reject valid linked EM_AARCH64 ET_EXEC ELF64 binaries that verifyArmElf accepts (.ok ()), via a two-conjunct existential counterexample theorem (ArmRodataDiscoveryDefects.result): (1) ADRP + LDRB W1, [X0, #:lo12:ro] — DecodeArm.armInstrMatches and verifyArmElf accept the linked binary at code VA 0x100C0 and rodata VA 0x100CC, yet scanArmRefs omits the LDRB :lo12: branch, returning .ok ([], []), so discoverArmElfLayout and checkLinkedElfArm fail with .error \"could not locate AArch64 rodata section `ro`\" even with exact entryHints [(\"f\", 0x100C0)]; (2) direct PC-relative ADR X0, ro — DecodeArm.armInstrMatches and verifyArmElf accept the linked binary at code VA 0x100C0 and rodata VA 0x100C8, yet scanArmRefs only checks ADR after an ADRP relaxation rather than standalone ADR, returning .ok ([], []), so discoverArmElfLayout and checkLinkedElfArm again fail with .error \"could not locate AArch64 rodata section `ro`\".",
+  "novelty": "First machine-checked counterexamples for AArch64 .rodata discovery omissions (LDRB :lo12: and standalone PC-relative ADR) in NativeRustcArm.BinaryBridge.scanArmRefs, discoverArmElfLayout, and checkLinkedElfArm at leanVM@ce9d18fe2679. Disjoint from #3421 (DecodeArm.armInstrMatches rejecting SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH symbolic immediates: here DecodeArm and verifyArmElf accept both LDRB :lo12: and ADR, while scanArmRefs fails to record their rodata target), #3409 (TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass, and B tail-call), #3462/#3637 (armCallersOf caller-edge scanning), and #3261 (unaligned code vaddr).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned upstream AArch64 ELF layout discovery and verification module audited here: scanArmRefs, discoverArmElfLayout, verifyArmElf, and checkLinkedElfArm."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "Defines DecodeArm.armInstrMatches, which explicitly accepts both LDRB :lo12: and ADR symbolic references, creating the asymmetry with scanArmRefs proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Merged PR proving DecodeArm.armInstrMatches rejects SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH :lo12: immediates; disjoint from the scanArmRefs/discoverArmElfLayout/checkLinkedElfArm .rodata discovery omissions for LDRB :lo12: and ADR proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "Merged PR targeting TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass, and B tail-call in Bridge.Elf.Arm; disjoint from the LDRB :lo12: and standalone ADR .rodata discovery omissions in scanArmRefs proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3462",
+      "relationship": "Merged PR targeting unaligned PT_LOAD segment start in armCallersOf; orthogonal to .rodata layout discovery in scanArmRefs."
+    }
+  ],
+  "research_direction": "IV-D Spotlight: formal bug-hunting across leanVM@ce9d18fe2679 Bridge AArch64 linked-ELF layout discovery logic.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.Arm.BinaryBridge at pinned commit ce9d18fe2679",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines scanArmRefs, discoverArmElfLayout, verifyArmElf, and checkLinkedElfArm audited here.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea in verified-ethereum Wave 2 Policy v7."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM@ce9d18fe2679 formal/Bridge/Elf/Arm/BinaryBridge.lean scanArmRefs against DecodeArm.armInstrMatches; verified zero collisions across leanEthereum/leanVM issues/PRs and MuncleUscles/verified-ethereum PRs including #3421 and #3409."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-rodata-discovery-defects.json",
+    "reproduce": "Run open-agent check research/submissions/leanvm-arm-rodata-discovery-defects.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-4-neon",
+      "harness": "antigravity"
+    },
+    "contributions": "Identified both AArch64 .rodata discovery omissions (LDRB :lo12: and standalone ADR) in scanArmRefs, constructed minimal 64 KiB page-aligned EM_AARCH64 ET_EXEC binary witnesses passing verifyArmElf, and formalized and verified the combined zero-self-def existential bug theorem across all six independent Lean 4.36.0 proof checkers."
+  },
+  "limitations": "Demonstrates both scanArmRefs .rodata discovery blind spots on concrete EM_AARCH64 ET_EXEC binaries using verifyArmElf, scanArmRefs, discoverArmElfLayout, and checkLinkedElfArm without patching upstream leanVM."
+}

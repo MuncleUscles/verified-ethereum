@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA membership test in leanVM's guest: rows pass every challenge iff codewords; a non-codeword passes under 8192 challenges, and 8191 is reached",
+  "claim": "For LeanDA's membership test as leanVM's guest program checks it, at the leanVM commit the track pins (1dc25498): `LeanDa.dualCodewordAt` and `LeanDa.innerProduct` (formal/Spec/Schemes/LeanDa.lean L174-181) and the guest's DA relation `LeanVM.Da.MatrixWitness.Opens` (formal/Security/GuestSoundness.lean L35-39), all imported unchanged, `DaMember.result` proves with no hypotheses:\n1. The challenge bound is exact: some row that is not a codeword passes a set of exactly 8191 distinct challenges z in E.\n2. For every root and matrix witness, `Opens root z w` holds for every challenge z exactly when it holds for one challenge and every row is a codeword; and if some row is not a codeword, every set of challenges at which `Opens` holds has fewer than 8192 elements.\n3. Row by row: a row passes every challenge exactly when it is a codeword, and a row that is not a codeword passes fewer than 8192 challenges.\nA codeword is a row whose two 64-bit limbs are, on the 2^14 domain points `point b`, the values of two polynomials of degree below 8192 over K (written with coefficients `c d : Fin 8192 -> K`, the form of #3578). So, for a matrix fixed before its challenge, at most 8191 of the 2^192 challenges accept a matrix with a non-codeword row, and part 1 shows that the row-level bound cannot be lowered. GuestSoundness.lean says of `Opens` that \"such rows are then codewords is LeanDA's security, which no statement here states\", and LIMITATIONS.md line 13 lists LeanDA's security as out of scope; this theorem states the membership-test part of it over the pinned definitions.",
+  "novelty": "New: (1) the exactness of the 8191 bound: the map from a row's limb to its 8192 moments against the novel basis is onto (by rank and nullity), so a row that is not a codeword reaches 8191 passing challenges; no version of upstream stated it; (2) the result over the guest's `Opens` relation. Restored, not new: at the pin, the soundness half and the root bound. They are upstream's result, proved in its LeanDA proofs up to commit 5e8ac0ac (`orthogonal_rsCode`, `card_acceptSet_le` in formal/lean_da, rows read over E) and removed by upstream #1006 (2387e214) on 2026-12-15; it is proved again here along upstream's route (moments against the novel basis, self-duality of the rate-1/2 code), restated limb by limb over K. Reused: Common.LeanDa's bridges from the pinned dual codeword to CompPoly's normalized subspace polynomials, CompPoly's novel basis, Mathlib's Lagrange coefficient formula. Proved again: the completeness half (codewords pass every challenge), which #3578 (open, bangkaze) proves in the same coefficient form; #3322 (credited, L(0) = 1) is not used.",
+  "limitations": "The bound counts challenges for a matrix fixed before its challenge. The deployed challenge is derived from the root by Keccak (`membershipChallenge`); an adversary who chooses rows after seeing hash outputs, and probabilities in the random-permutation model, are not treated, nor is the binding of the commitment. LeanDA's encoder has no Lean specification at the pin, so a codeword is stated as the values of polynomials of degree below 8192, not as an encoder's output. The 8191-challenge row is shown to exist, not written out. The matrix-level converse needs one passing challenge to supply the parts of `Opens` that do not depend on z (row count and lengths, commitment).",
+  "research_direction": "LeanDA security in the guest (LIMITATIONS.md line 13): membership soundness at the pin; next, commitment binding and the adaptive challenge.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Schemes/LeanDa.lean",
+      "relationship": "The membership test, imported unchanged: point L27, Symbol L82-85, Row L96, normalizedSubspacePolynomial L169-170, dualCodewordAt L174-176, innerProduct L180-181."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/GuestSoundness.lean",
+      "relationship": "MatrixWitness.Opens L35-39, the guest's DA relation, imported unchanged; its comment and LIMITATIONS.md line 13 leave LeanDA's security unstated."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/common/Common/LeanDa/Subspace.lean",
+      "relationship": "Imported upstream bridges used here: normalizedSubspacePolynomial_eq_normalizedW, dualCodewordAt_eq_prod, innerProduct_eq_sum (and ofBits_inj, point_add in ReedSolomon.lean); CompPoly's degree_Xⱼ and novelPolynomialBasis."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/5e8ac0ac34d008f1debbac9957de3803b3fb7864/formal/lean_da/LeanDa/SimWorld.lean",
+      "relationship": "Upstream's own membership soundness before its removal: card_acceptSet_le L235 and dot_dual_eq_zero L211, on orthogonal_rsCode (ReedSolomon.lean L251). Deleted by upstream #1006 (2387e214); re-established here by an independent proof, without the exactness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3578",
+      "relationship": "Open #3578 (bangkaze): codeword rows pass every challenge, and x^8192 fails. Its direction is re-proved here as one half of the iff, in its coefficient form; it has no converse and no bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3322",
+      "relationship": "Credited #3322: dualCodewordAt z 0 = 1. Not used; a neighbouring fact about the same dual codeword."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/825",
+      "relationship": "Credited #825, at the earlier leanVM commit b813e679: the guest's da_vector equals dualCodewordAt and encoded rows pass; it left the soundness converse to upstream's statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2328",
+      "relationship": "Closed #2328, with #2400 and #2143 (which also aimed at sharpness): earlier attempts at the same converse, at the earlier commit, none judged (#2400 and #2143 failed the hosted checks)."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Schemes/LeanDa.lean",
+        "title": "LeanDA's membership test (Lean specification)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The membership test, imported unchanged.",
+        "priority_evidence": "Pinned commit 1dc25498."
+      }
+    ],
+    "discovery_basis": "GuestSoundness.lean's comment on Opens and LIMITATIONS.md line 13 at the pin; the track's PRs up to #3600, 2026-12-19: none proves the converse at the pin."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Specification and the Common.LeanDa bridges: leanEthereum contributors. Novel basis: CompPoly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-membership-soundness-exact-bound.json",
+    "reproduce": "pnp check research/submissions/leanda-membership-soundness-exact-bound.json --lean"
+  }
+}

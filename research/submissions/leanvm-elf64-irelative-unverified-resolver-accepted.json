@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "ELF64 verifier accepts ET_DYN R_X86_64_IRELATIVE and R_AARCH64_IRELATIVE relocations with unverified executable resolvers",
+  "claim": "Top-level ELF64 verification (NativeRustc.Binary.Elf64.parse and NativeRustcX64.BinaryBridge.checkLinkedElfX64 / verifyX64Elf) explicitly whitelists R_X86_64_IRELATIVE (37) and R_AARCH64_IRELATIVE (1032) in Elf64.relaWidth while checking only that r_offset does not overlap verified code or rodata. Neither Elf64.parse nor verifyX64Elf/verifyArmElf forbids IRELATIVE in PT_DYNAMIC or checks its resolver target r_addend, even though Elf64.parseDynamic (Elf64.lean:477-487; TCB.md:102) rejects .rela.* sections in static ET_EXEC binaries because static ET_EXEC lacks PT_DYNAMIC, leaving the checker unable to inspect what writable memory IRELATIVE records overwrite. On ET_DYN binaries, Linux ld.so executes IRELATIVE resolvers during relocation processing before PT_GNU_RELRO protects verified GOT slots read-only, undermining the RELRO-backed GOT soundness model (Elf64.lean:830-883; TCB.md:83). Two concrete 640-byte ET_DYN witnesses (runsWithoutLoader = false, e_entry = 0) prove that (1) checkLinkedElfX64 and verifyX64Elf accept an x86-64 binary with a RELRO-protected R_X86_64_RELATIVE GOT slot (inRelro = true, resolveGotSlot = .ok) plus a disjoint R_X86_64_IRELATIVE relocation (symIdx = 0, aligned r_offset in PF_R|PF_W) whose r_addend points inside PF_X|PF_R outside all verified code ranges to an unverified trapping ud2 instruction rejected by decodeX64Instr (whereas changing that single r_info byte to 2 = R_X86_64_PC32 makes Elf64.parse reject), and (2) Elf64.parse, relaWidth, loadSegmentsDisjoint AARCH64_PAGE_SIZE, hasNonExecStack, isExecNonWritable, and noRelasInRange accept an AArch64 binary with R_AARCH64_IRELATIVE (symIdx = 0, aligned r_offset in PF_R|PF_W) whose r_addend >= 0x10184 points inside PF_X|PF_R outside [0x10180, 0x10184) to the unverified brk #0 word 0xD4200000.",
+  "novelty": "Demonstrates a genuine unverified-code-execution bypass reachable through top-level Elf64.parse, checkLinkedElfX64, and verifyX64Elf (and through the shared Elf64.parse, segment, and relocation checks used by checkLinkedElfArm and verifyArmElf), distinct from DT_INIT_ARRAY and e_phentsize defects. Even when a dynamic ET_DYN binary satisfies runsWithoutLoader = false, full PT_GNU_RELRO GOT verification (inRelro and resolveGotSlot), and noRelasInRange, relaWidth's explicit whitelisting of R_X86_64_IRELATIVE and R_AARCH64_IRELATIVE permits arbitrary unverified executable code to run via r_addend during dynamic relocation processing before RELRO protections are applied.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Defines Elf64.parse, Elf64.parseDynamic (rejecting static ET_EXEC .rela.* due to IRELATIVE), and Elf64.relaWidth (whitelisting R_X86_64_IRELATIVE = 37 and R_AARCH64_IRELATIVE = 1032 as 8-byte relocations without checking r_addend)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Defines top-level verifyX64Elf and checkLinkedElfX64, which invoke Elf64.parse and noRelasInRange without rejecting IRELATIVE or validating its resolver address."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Defines top-level verifyArmElf and checkLinkedElfArm, which invoke Elf64.parse and noRelasInRange without rejecting IRELATIVE or validating its resolver address."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Documents static ET_EXEC IRELATIVE rejection and dynamic relocation write-width checking, without excluding ET_DYN IRELATIVE resolver execution as an intended limitation."
+    }
+  ],
+  "research_direction": "Soundness of linked-ELF binary verification in leanVM Bridge.Elf against unverified dynamic loader code execution.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM ELF64 parser and validator",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides Elf64.parse, Elf64.relaWidth, File.isExecNonWritable, and File.vaddrToSlice.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM x86-64 BinaryBridge",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides verifyX64Elf and checkLinkedElfX64.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "Pinned leanVM AArch64 BinaryBridge",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides verifyArmElf and checkLinkedElfArm.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission."
+      }
+    ],
+    "discovery_basis": "Inspected Elf64.lean, X64/BinaryBridge.lean, Arm/BinaryBridge.lean, LIMITATIONS.md, and TCB.md in leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-irelative-unverified-resolver-accepted.json",
+    "reproduce": "Run pnp format and pnp check research/submissions/leanvm-elf64-irelative-unverified-resolver-accepted.json --lean against the pinned Policy v7 Docker image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the ET_DYN R_X86_64_IRELATIVE / R_AARCH64_IRELATIVE unverified-resolver acceptance defect in Elf64.relaWidth and BinaryBridge, constructed both 640-byte ET_DYN witnesses (including a PT_GNU_RELRO-protected GOT slot on x86-64 and unwhitelisted-relocation contrast), and proved the formal counterexample theorem over Elf64.parse, checkLinkedElfX64, and verifyX64Elf (plus the Elf64.parse and segment/relocation checks for AArch64)."
+  },
+  "limitations": "The witnesses use minimal single-function ET_DYN ELF64 binaries containing one R_X86_64_IRELATIVE or R_AARCH64_IRELATIVE relocation targeting an unverified trapping instruction in the executable PT_LOAD segment; full dynamic-loader execution semantics of glibc/musl ld.so are outside the Lean model. Because Kraken.X64.Syntax and Kraken.AArch64.Syntax both define root instHashableConstExpr.hash and cannot be imported together in one Lean file, the x86-64 witness exercises full checkLinkedElfX64/verifyX64Elf and the AArch64 witness exercises Elf64.parse and the ELF-level AArch64 segment/relocation checks."
+}

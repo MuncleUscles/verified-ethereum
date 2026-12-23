@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken lane/ofLanes exact frontier: lane readback, zero past the last lane, mask reconstruction, shuffle/blend/align lanes (formal)",
+  "claim": "For the pinned Kraken x86-64 semantics (Kraken@6930e39c, Kraken/X64/Semantics.lean, Wave 2 Policy v7), the lane codec BitVec.lane / BitVec.ofLanes that every AVX byte/word/dword shuffle, blend and align instruction is built from is exact at every width w and lane width c, with 0 hypotheses: (1) lane c i (ofLanes w c f) = f i for every i < w / c; (2) lane c i (ofLanes w c f) = 0 for every i >= w / c, so no lane past the last placed one, including a partial tail lane when c does not divide w, carries any bit of f; (3) ofLanes w c (fun i => lane c i v) = v &&& ofNat w (2^(c*(w/c)) - 1), so splitting a vector into c-bit lanes and reassembling is the identity exactly on the low c*(w/c) bits and erases exactly the tail bits above them (the identity itself when c divides w, and 0 when c = 0 or c > w); (4) the lane formulas of the four AVX operations defined through ofLanes: shuffleBytes lane i (i < w/8) is 0 when the index byte lane 8 i m has its top bit set and otherwise byte 16*(i/16) + index % 16 of a; blendWords lane i (i < w/16) is word i of b iff bit i % 8 of imm is set, else word i of a; alignBytes lane i (i < w/8) reads lo, then hi, then 0 at offset i % 16 + imm within the 16-byte block; shuffleDwords lane i (i < w/32) is dword 4*(i/4) + (imm >>> 2*(i%4)) % 4 of a. Dependencies [].",
+  "novelty": "Kraken results on this track so far price individual instructions and codecs (BSWAP, UBFM, ADCX/ADOX, RCR, CMOVcc, VPTERNLOGD ternaryLogic, Nat.toBytes, memory load/store, executable address entry, infixIdx); none states the lane/ofLanes codec law that the AVX shuffle/blend/align semantics are defined through, and the upstream file states no theorem about lane or ofLanes. The new content is the exact two-sided frontier at arbitrary (w, c): readback below w / c, forced zero at and past w / c (partial tail lane included), and mask reconstruction with the erased tail named exactly, plus the four AVX lane formulas as direct readbacks. Three-way dedup 2026-12-19: credited slug table (692 slugs) and all 500 open PR titles have no lane/ofLanes/shuffleBytes/blendWords/alignBytes/mapLanes entry; GitHub issue search in the track repo for ofLanes, shuffleBytes, blendWords, alignBytes, packedBinOp, mapLanes each returned 0; bricks index (2026-12-11 snapshot) has 0 matches for ofLanes/shuffleBytes/blendWords.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3290",
+      "relationship": "Open: Kraken VPTERNLOGD ternaryLogic exact frontier (bit formula, imm recovery). A bitwise truth-table operation defined by a fold over imm bits, not through lane/ofLanes; it does not state any lane readback or reconstruction law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3422",
+      "relationship": "Open: Kraken x86-64 BSWAP exact frontier. A single instruction semantics result; no lane codec content."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned upstream definitions of BitVec.lane, BitVec.ofLanes, shuffleBytes, shuffleDwords, alignBytes, blendWords and mapLanes, with no stated readback, zero-tail or reconstruction theorem."
+    }
+  ],
+  "research_direction": "Kraken x86-64 AVX semantics: exact lane/ofLanes codec frontier under shuffle, blend and align",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics: BitVec.lane, BitVec.ofLanes, shuffleBytes, shuffleDwords, alignBytes, blendWords",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; the file states no lane readback or reconstruction theorem.",
+        "priority_evidence": "Kraken commit 6930e39c named by the Wave 2 Policy v7 libraries table (prefix Kraken) in verified-ethereum main .open-math/open-policy.json, checked 2026-12-19."
+      }
+    ],
+    "discovery_basis": "Wave 2 ve scan 2026-12-19 after the Statement.* pin retirement: Spec small functions were found occupied (bigEndian #3253 open, packBits/wordDot/addBits credited, eqTable/addCoeffs/hatAt/vanRow closed, StrictlySorted #3250 open, K.reduce #3303 open, position #3395 open). Kraken.X64.Semantics lane/ofLanes and the AVX operations built on them had zero hits in credited slugs, all 500 open PR titles, GitHub search and bricks. The frontier was checked exact before formalizing: ofLanes places exactly w / c lanes, so readback holds below w / c, the partial tail lane is forced zero, and reassembly masks exactly the bits at or above c * (w / c)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-lane-oflanes-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports [Kraken.X64.Semantics] from pinned Kraken@6930e39c (Wave 2 Policy v7): compile the artifact source assembled after that import with lean --trust=0 -DwarningAsError=true; exit 0 and #print axioms KrakenLanes.result gives [propext, Classical.choice, Quot.sound]. Locally verified at Mathlib.Tactic strength against verbatim transcriptions of the pinned lane/ofLanes/shuffleBytes/blendWords/alignBytes/shuffleDwords definitions; pnp format both JSON files, then pnp check the submission (static)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdfcaF7fA80a9565FcCE3AC2F3373BB7a8463211a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The exact lane/ofLanes frontier (readback, forced-zero tail, mask reconstruction), the four AVX lane readback formulas, and the full Lean formalization were produced for this submission."
+  },
+  "limitations": "Codec law for the pinned Kraken lane/ofLanes definitions and the four AVX operations defined directly through them only. No claim about packedBinOp, mapLanes beyond the same readback shape, instruction-level flag/memory effects, or any Rust/hardware refinement; widths are arbitrary Nat, so lane counts are w / c with the partial tail lane forced zero as stated."
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm :lo12: matcher asymmetry: SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH symbolic immediates rejected against correctly linked bytes (formal)",
+  "claim": "At leanVM@1dc254984ed1, Bridge.Elf.Binary.DecodeArm.armInstrMatches (used by the top-level matchArmProgram, hence verifyArmElfBytes) resolves a symbolic :lo12:sym immediate against the decoded numeric immediate only for ADD_e, LDR and LDRB. The sibling Kraken AArch64 forms carrying the same ConstExpr immediate/address -- SUB_e, ADDS_e, SUBS_e, STR, STRB, LDRH, STRH -- have no matcher arm and fall through to exact syntactic equality, so a proved program using :lo12:sym in any of them is rejected against its own correctly linked bytes. Concrete witnesses at pc 0x1000 with sym = 0x1008 (:lo12:sym = 8), one per affected family: add x0, x0, :lo12:sym, ldr x0, [x1, :lo12:sym] and ldrb w0, [x1, :lo12:sym] match their linked words, while sub x0, x0, :lo12:sym, str x0, [x1, :lo12:sym] and ldrh w0, [x1, :lo12:sym] are rejected; the decoder itself is fine, since the same STR word matches the numeric-immediate program. scanArmRefs in Bridge.Elf.Arm.BinaryBridge has the same asymmetry, so layout discovery never finds a .rodata reference made through these forms either.",
+  "novelty": "First record of the :lo12: matcher asymmetry in the pinned AArch64 linked-ELF bridge: the exact set of symbolic-immediate forms armInstrMatches resolves (ADD_e/LDR/LDRB) versus the seven sibling forms it rejects (SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH), each with a concrete linked-word witness and a succeeding contrast form, at the supported top-level entry matchArmProgram. This is a decoder/verifier completeness defect, not a census: one root cause (missing matcher arms) with the full affected-form classification.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3370",
+      "relationship": "Open DecodeArm PC-relative defect: decoder certifies absolute .int64 branch/ADR targets that Kraken semantics re-adds pc to. Different root cause and forms (branch targets, not :lo12: immediate matching in arithmetic/load/store forms); no overlap in witnesses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "Open DecodeArm/Arm.BinaryBridge TBZ width, ADRP-relax .pg_hi21, duplicate-copy and tail-call defects. The ADRP-relax item concerns the ADRP+ADD relaxation pair and .pg_hi21; this record is the :lo12: matcher arms for SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH, which that PR does not state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3356",
+      "relationship": "Open decodeX64Instr absolute branch target double-counts pc. x86-64 decoder, different architecture and root cause."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@1dc25498 Bridge.*: AArch64 linked-ELF decoder/matcher completeness at the supported matchArmProgram entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/Elf/Binary/DecodeArm.lean and Bridge/Elf/Arm/BinaryBridge.lean at leanVM@1dc254984ed1; armInstrMatches has symbolic-immediate arms only for ADRP/ADR/branches/CBZ/CBNZ/TBZ/TBNZ/ADD_e/LDR/LDRB. Dedup three gates: slug research lookup 404; bricks index (651) armInstrMatches 0 and 'lo12 matcher' 0; GitHub open+merged PR search armInstrMatches 0, lo12+SUB/STR/SUB_e 0, decodeArmWord/matchArmProgram only open #3370 (PC-relative targets) and #3409 (TBZ/ADRP-relax/duplicate-copy/tail-call). leanVM open issues/PRs: no :lo12: matcher item (ascii/rustc searches unrelated)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-lo12-matcher-asymmetry.json",
+    "reproduce": "Extract the artifact source, prepend the bundle import Bridge.Elf.Binary.DecodeArm from leanVM@1dc254984ed1 formal/ (closure: Kraken.Attribute, Kraken.Layout, Kraken.AArch64.Syntax, Bridge.Elf.Binary.Elf64, Bridge.Elf.Binary.DecodeArm), compile with Lean 4.36.0 --trust=0; Contribution.result depends only on propext, Classical.choice and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the DecodeArm :lo12: matcher target after dedup showed armInstrMatches untouched, classified the affected sibling forms, built the concrete linked-word witnesses with succeeding ADD_e/LDR/LDRB contrasts, and formalized them over the pinned Bridge declarations. AI-assisted (Muse Spark via Muse harness, directed by the wallet owner)."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the matcher fails closed, so no unverified code is accepted; proved AArch64 programs that reference :lo12: symbols through SUB_e/ADDS_e/SUBS_e/STR/STRB/LDRH/STRH simply cannot be verified against their linked ELF, and scanArmRefs cannot discover .rodata through those forms. It does not claim the current pinned sphincs/xmss programs use those forms, nor anything about x86-64 matching."
+}

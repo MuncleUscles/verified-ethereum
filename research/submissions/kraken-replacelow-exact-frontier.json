@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken replaceLow exact frontier: partial-register write laws hold iff n ≤ w, one bit past erases old",
+  "claim": "Over pinned kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab (https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean), Contribution.result proves baseline-only over BitVec.replaceLow, BitVec.take and BitVec.drop: (1) for every widths w and n, the conjunction of the two partial-register write laws — for all old : BitVec w and new : BitVec n, (old.replaceLow new).take n = new and (old.replaceLow new).drop n = old.drop n — holds iff n ≤ w; (2) sharpness one bit past the frontier: for every w, old : BitVec w and new : BitVec (w+1), old.replaceLow new = new.take w, i.e. the old register value is erased entirely and only the truncation of new survives. BitVec.replaceLow is the write primitive under Reg64s.set (8/16-bit low registers and the ah/bh/ch/dh high-byte registers, Semantics.lean lines 92-97) and RegZmms.setLegacy (xmm/ymm legacy writes zeroing the upper bits, lines 181-184), so the iff pins exactly when a partial write of width n into a w-bit register both lands and preserves the untouched high part, and what silently happens when the write width exceeds the register. Axioms: propext, Quot.sound; single import Kraken.X64.Semantics; no self definitions, match or if-let in the statement.",
+  "novelty": "Checked 2026-12-19: grep for replaceLow over all 703 merged research/submissions and 664 research/artifacts on verified-ethereum research returned 0 hits in both; GitHub code search, PR search and issue search for replaceLow on MuncleUscles/verified-ethereum each returned []. The nearest credited Kraken result is kraken-mem-load-store-wrap-frontier (Mem.loadBytes/storeBytes frontier), a different module and mechanism; the open Kraken lane/ofLanes PR #3452 and packedBinOp work do not mention replaceLow. Upstream Kraken/X64/Semantics.lean defines replaceLow/take/drop and uses them in Reg64s.set and RegZmms.setLegacy but states no theorem about them, and no upstream file characterises when the readback/preservation laws hold or that an over-wide write erases the old value. This record closes exactly that frontier for the partial-register write primitive.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "BitVec.take, BitVec.drop and BitVec.replaceLow definitions (lines 22-32) and their supported entry points Reg64s.set (lines 92-97) and RegZmms.setLegacy (lines 181-184), used unchanged; no upstream theorem states the n ≤ w frontier or the over-wide erasure."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum kraken-mem-load-store-wrap-frontier",
+      "relationship": "Nearest credited Kraken result: exact Mem.loadBytes/storeBytes frontier in Kraken/Mem.lean. Different module, function and mechanism; no overlap with replaceLow."
+    }
+  ],
+  "research_direction": "Wave 2 Kraken@6930e39c bug-hunting: exact frontier of the x86-64 partial-register write primitive replaceLow.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics (Semantics.lean) at pinned commit 6930e39c",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned upstream source defining BitVec.replaceLow/take/drop and the Reg64s.set / RegZmms.setLegacy entry points whose write frontier this result classifies.",
+        "priority_evidence": "Pinned at commit 6930e39c710ac5e5307612e985f97520858023ab in the Wave 2 verified-ethereum policy (targetRoots includes Kraken); read directly from that checkout on 2026-12-19."
+      }
+    ],
+    "discovery_basis": "Wave 2 rotated verified-ethereum to leanVM@1dc254984ed1 + Kraken@6930e39c, formal-only with noSelfDefsInStatement/baselineOnlyStatement. A prior submission importing Statement.LeanDa was terminally rejected (unknown module prefix 'Statement') under the Wave 2 roots, so this run re-scouted small Kraken functions, swept merged submissions/artifacts and GitHub code/PR/issue search for replaceLow (0 hits everywhere), read the pinned Semantics.lean definitions and call sites, and proved the iff frontier plus over-wide erasure by a bit-level formula. Verified locally: lake build Kraken.X64.Semantics at the pin, then lean on the artifact source with that import (exit 0, axioms exactly propext and Quot.sound); the same proof also compiles standalone under Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-replacelow-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/kraken-replacelow-exact-frontier.json on the pinned Policy v7 verifier. Selected theorem: Contribution.result. Locally: at kevaundray/kraken@6930e39c, lake build Kraken.X64.Semantics, then compile the artifact source prefixed with import Kraken.X64.Semantics; exit 0 and #print axioms Contribution.result reports exactly propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6e6285FD74E1DCd3ed33FF5C1463544eafc971F7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scouted Wave 2 Kraken functions after the Statement-prefix terminal rejection, ran the novelty sweep, stated and proved the exact replaceLow frontier with its over-wide erasure sharpness in Lean, verified compilation and axioms locally against the pinned Kraken checkout, and prepared the submission bundle. Work done by an AI coding agent (Muse Spark via Muse harness) directed by the wallet owner.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "No deployed defect is claimed: every current call site writes n ≤ w (8/16 into 64, 128/256 into 512), so the erasure case is unreachable through Reg64s.set/RegZmms.setLegacy as typed today. What is claimed is the exact frontier of the primitive itself: the readback and preservation laws are equivalent to n ≤ w with no slack, so any future call site or width change that crosses the frontier silently loses the old value instead of partially preserving it."
+}

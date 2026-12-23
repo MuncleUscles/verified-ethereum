@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse hides the section table under ELF extended e_shnum numbering",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse returns an empty section list whenever e_shnum = 0, without consulting e_shoff or section header 0. Per the ELF gABI extended numbering, e_shnum = 0 with e_shoff != 0 means the real section count (>= 0xff00) is in sh_size of section header 0; no table is signalled only by e_shoff = 0. Kernel-checked witness: a 192-byte static ET_EXEC x86-64 file with e_shoff = 64, e_shentsize = 64, e_shnum = 0, section header 0 sh_size = 0xff00, and a following allocatable SHT_RELA section header (type 4, SHF_ALLOC, size 24) is accepted by parse with shdrs = relas = symtab = [], so parseDynamic's no-PT_DYNAMIC guard never sees the relocation section it exists to rule out. The same table encoded plainly (e_shnum = 2, header 0 sh_size = 0) is rejected by parse. Decoder nonconformance, bounded downstream impact, not a verifier soundness break.",
+  "novelty": "First kernel-checked counterexample for the extended-numbering root cause in the pinned Elf64 parser: the e_shnum = 0 branch conflates a stripped table with an extended-count table, and the same root ignores e_shstrndx = SHN_XINDEX and e_phnum = PN_XNUM. No open or merged verified-ethereum PR and no research slug covers e_shnum, extended numbering, SHN_XINDEX, PN_XNUM, or Elf64 section-header parsing; not a seed exemplar (#1013/#1185/#1194/#1203/#1187) and no open leanVM PR/issue covers it. The contrast pair isolates the encoding as the only difference between acceptance and rejection.",
+  "prior_art": [
+    {
+      "reference": "ELF gABI, Extended Numbering (e_shnum/e_shstrndx/e_phnum): https://gabi.xinuos.com/elf/05-pheader.html and section header table rules",
+      "relationship": "Normative contract: count >= SHN_LORESERVE (0xff00) sets e_shnum = 0 with the real count in sh_size of section header 0 when e_shoff != 0; e_shstrndx = SHN_XINDEX (0xffff) and e_phnum = PN_XNUM (0xffff) similarly defer to section header 0. The pinned parser resolves none of these."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, Elf64.parse (line ~640) and parseDynamic no-PT_DYNAMIC branch",
+      "relationship": "Pinned code under audit: `if ehdr.eShnum == 0 then pure []` never reads eShoff; module doc claims ld.so-matching parsing even when stripped (e_shnum == 0), and parseDynamic relies on shdrs to rule out allocatable SHT_RELA in a static ET_EXEC."
+    }
+  ],
+  "research_direction": "Decoder/malformed-payload bug-hunt at the Elf64.parse top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 directly (parse, parseEhdr, parseDynamic), compared the e_shnum = 0 branch against ELF gABI extended numbering, searched open verified-ethereum PRs and research slugs for e_shnum/extended/Elf64/section header/SHN_XINDEX/PN_XNUM (none) and open leanVM PRs/issues (none), then built the 192-byte witness and contrast and verified both by kernel reduction locally on Lean 4.36.0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-extended-shnum-hidden-section-table.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-extended-shnum-hidden-section-table.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the defect in the pinned parser, constructed the extended-numbering witness and plain-encoding contrast, and proved both outcomes by kernel reduction with Muse assistance."
+  },
+  "limitations": "Bounded impact: section headers feed .symtab discovery hints and the static ET_EXEC relocation guard in parseDynamic; PT_DYNAMIC parsing is authoritative and unaffected, so this is not a soundness break. The witness table declares 0xff00 sections but only two headers are present, which a conforming parser would reject as truncated rather than accept as empty; either way parse must not report an empty table. SHN_XINDEX/PN_XNUM non-resolution is the same root cause, noted but not separately witnessed. Fix direction: when e_shnum = 0 and e_shoff != 0, read section header 0 and use its sh_size (and sh_link/sh_info for SHN_XINDEX/PN_XNUM), or reject extended encodings explicitly."
+}

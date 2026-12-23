@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM KECCAK placed-write windows are bit-disjoint and reconstruct the 20-byte value exactly",
+  "claim": "At leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 (the 160-bit objective), for every KECCAK placed write place = 2c with c < 8 and every limb k < 2 * placedCellsAt (2c) -- exactly the domain flushesKeccak's placed fold sums keccakPlaceLimb c k over (Spec/Verifier/Layout.lean lines 565-602) -- the limb's columns partition into below-fill, value window and past-fill: wholly below the 20-byte value it is [fill_b] alone, wholly past it [fill_a] alone, and otherwise its head column is keccakOut + windowWord (8k - 2c) with windowWord (8k - 2c) < keccakOutputWords, the remaining fill columns are distinct from the head and each other, and none lies in the output-word column range. The window word is bit-exact: bit i of outputWords at windowWord (8k - 2c) equals the value bit at byte 8k + i/8 - 2c (bit i%8) when that byte is inside the 20-byte value and is 0 on the below/past fill bytes, so the XOR in wordOf cannot cancel or alias fill bits. Every output word's windows are pairwise bit-disjoint inside the word with slot < 25 and fromBit + len, toBit + len <= 64; distinct value-window offsets (windowOffsets plus 0, 8, 16) receive distinct output words; and outputWords determines all 25 lanes and the 20-byte outputValue exactly (equal outputWords implies equal lanes and equal outputValue). The root statement uses only upstream declarations (outputWords, windowWord, keccakPlaceLimb, windowOffsets, outputWordWindows, keccakOutputWords, keccakOut, keccakHead, columnIndexByName, keccakValueBytes, placedCellsAt, Keccak.lane, outputValue); helpers are private and outside the statement.",
+  "novelty": "Fresh Dec-17 160-bit surface: GitHub search on 2026-12-18 found 0 PRs mentioning keccakPlaceLimb, windowOffsets, byteWindows or keccakVirtualColumns, and outputWords only in the pre-160-bit PR #755 (Rust=Lean windows). The credited busLayout alignment partition (#433/#1033) is about stackOffsets column placement, a different mechanism; this result is about the KECCAK table's placed-write value windows inside output words, where overlap would let wordOf's XOR cancel bits and alias fill bytes in the bus flush. The byteWindows bit-exactness lemma (windows split at the lane boundary are bit-disjoint, so XOR is exact placement) and the placed-limb column partition are new here.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM formal/Spec/Verifier/Layout.lean at 1dc254984ed1ec6e8256bced8fe210871df777e2, lines 140-199 and 537-602",
+      "relationship": "Source of the upstream Window/byteWindows/valueWindows/windowOffsets/windowWord/outputWordWindows/wordOf/outputWords and keccakPlaceLimb/flushesKeccak definitions; this submission proves their disjointness and reconstruction properties, which the pinned source states only in comments."
+    },
+    {
+      "reference": "leanEthereum/leanVM formal/Spec/LeanIsa.lean at 1dc254984ed1ec6e8256bced8fe210871df777e2, lines 101-108 and 233-239",
+      "relationship": "Source of keccakValueBytes = 20, placedCellsAt and outputValue; the placed-write domain k < 2 * placedCellsAt (2c) and the 20-byte value are taken from here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #433/#1033 (busLayout aligned partition) and #755 (outputWords Rust=Lean, pre-160-bit)",
+      "relationship": "Closest credited work: #433/#1033 partition stackOffsets columns, not KECCAK value windows inside output words; #755 predates the 160-bit placed-write windows and does not prove bit-disjointness or reconstruction."
+    }
+  ],
+  "research_direction": "leanVM KECCAK placed-write value-window disjointness and output reconstruction soundness",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Layout.lean",
+        "title": "leanVM Spec.Verifier.Layout (pinned 160-bit)",
+        "relationship": "Upstream declarations the root statement is over: Window, byteWindows, valueWindows, windowOffsets, keccakOutputWords, windowWord, outputWordWindows, wordOf, outputWords, keccakPlaceLimb, flushesKeccak. Theorem and proof are original to this submission.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 matches the Spec/Security/Bridge library pin in the live .open-math/open-policy.json objective rotated 2026-12-17.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/LeanIsa.lean",
+        "title": "leanVM Spec.LeanIsa (pinned 160-bit)",
+        "relationship": "Upstream keccakValueBytes, placedCellsAt and outputValue used in the root statement's placed-write domain and value reconstruction.",
+        "priority_evidence": "Same pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 as the live objective's Spec library pin.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Target search 2026-12-18 after the objective rotated to leanVM@1dc254984ed1: GitHub search found 0 PRs for keccakPlaceLimb/windowOffsets/byteWindows/keccakVirtualColumns and only pre-160-bit #755 for outputWords; credited #433/#1033 cover stackOffsets alignment, a different surface. This was the top-ranked fresh disjointness target."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-placed-write-window-disjointness.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-keccak-placed-write-window-disjointness.json for static diagnostics; hosted Lean 4.36 verification (six checkers) runs after the signed claim is submitted. Locally the proof was kernel-checked against a definition-identical replica of the pinned Spec declarations with no sorry and axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf93C1fE9Cd21d3a0D106758FCC71FbD8b8Bd4Ac2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark (Muse harness) selected the fresh placed-write window target after novelty checks, formulated the disjointness/reconstruction statement over the upstream Spec declarations, proved the byteWindows bit-exactness lemma and the placed-limb partition in Lean 4.36, and wrote the submission record."
+  },
+  "limitations": "This is a positive soundness lemma about the placed-write window mechanism, not a bug witness and not a full flushesKeccak bus-balance proof: it does not prove the Form-level flush sums, the fill columns' values, or the Keccak reduction claims. It covers exactly the placed-write domain flushesKeccak sums over (c < 8, k < 2 * placedCellsAt (2c)) and the output words; input words (inputWords/valueWords) are out of scope."
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 ADR/ADRP page-selector frontier: exact target value, page mask iff, XZR sink, label PC-independence",
+  "claim": "For pinned Kraken@6930e39c AArch64 Operation.interp, ADR and ADRP share one exact target value v = (t.evalBranchTarget p).toBitVec for every ConstExpr target t: the .int64 arm is PC-relative (p.lower + imm, wrapping) and every other arm is absolute (label, before/after-current-instruction, add/sub, pg_hi21/lo12 all evaluate through ConstExpr.interp with no PC addition). ADR writes v and ADRP writes v &&& ~~~0xFFF#64 to dst, never taking jmp and touching no other state component. ADRP's result is page-aligned, and ADR and ADRP write the same value iff v &&& 0xFFF#64 = 0, i.e. exactly when the target is already page-aligned; at p.lower = 0x1004 with target .int64 0 they provably differ (0x1004 versus 0x1000). Writing to XZR is an exact sink: both instructions return next s unchanged for every target. ADRP to a label target is independent of the instruction range p entirely. Under the parser-valid ADRP hypothesis imm.toInt % 4096 = 0 (checkAdrpOffset enforces a multiple of 0x1000), mask-of-sum equals the architectural page(PC) + imm form; without it this fails, witnessed by pc = 0x1ffc, imm = 4 (mask-of-sum 0x2000 versus page(PC)+imm 0x1004). No self definitions occur in the statement: v is let-bound once over the pinned evalBranchTarget.",
+  "novelty": "First ADR/ADRP Operation.interp selector frontier on this track. Fresh GitHub search 2026-12-21 (repo:MuncleUscles/verified-ethereum, per_page=5): adr_adrp_page_selector_frontier 0 PRs; 'ADR ADRP Kraken' 2 PRs, both other surfaces (#4201 open linked-ELF ADRP relaxation in Bridge context, #3409 closed DecodeArm/BinaryBridge defects); evalBranchTarget 3 PRs (#4193/#4209 branch frontiers CBZ/CBNZ/BLR/TBZ, #3370 closed DecodeArm PC-relative decoder defect), none stating the ADR/ADRP write-value selector, page-mask iff, XZR sink, or label PC-independence. Credited slug snapshot and bricks index have no adrp entry (grep 0). Deliberately disjoint from open #4147 (ConstExpr pg_hi21+lo12 decomposition): no pg_hi21/lo12 decomposition or idempotence claim is made; those constructors appear only as instances of the absolute arm. This is an exact frontier with sharpness witnesses, not a census/readout: the iff and the parser-hypothesis boundary are the content.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR 4147 (open), Kraken AArch64 ConstExpr page decomposition exact frontier: pg_hi21 + lo12",
+      "relationship": "Covers ConstExpr.interp page/low decomposition only. Here the subject is Operation.interp ADR/ADRP write values; no pg_hi21/lo12 decomposition claim is made."
+    },
+    {
+      "reference": "verified-ethereum PR 4201 (open), AArch64 linked ELF at nonzero load bias: ADRP relaxation",
+      "relationship": "Bridge/linked-ELF relaxation context, not Kraken Operation.interp semantics. Here ADR/ADRP semantics themselves are classified for all targets, states and continuations."
+    },
+    {
+      "reference": "verified-ethereum PR 3370 (closed), leanVM DecodeArm PC-relative .int64 double-add defect",
+      "relationship": "Decoder/matcher defect versus Kraken semantics. Here Kraken semantics is the pinned ground truth being classified; no decoder claim."
+    },
+    {
+      "reference": "verified-ethereum PR 4193 (open) and PR 4209 (open), Kraken AArch64 branch frontiers (CBZ/CBNZ, BLR/TBZ/B.cond)",
+      "relationship": "Branch-target evalBranchTarget use. Here evalBranchTarget appears as the ADR/ADRP write value with page masking, XZR sink and label PC-independence; no branch claim."
+    }
+  ],
+  "research_direction": "Kraken AArch64 instruction semantics: PC-relative addressing (ADR/ADRP) exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Built 2026-12-21 for the verified-ethereum slot freed by eqKernel #3920 merit rejection (cap=2). Pinned definitions read verbatim from Kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Syntax.lean (RegWidth, XReg, XRegOrXzr, RegOrZr, ConstExpr, Operation.ADR/ADRP) and Kraken/AArch64/Semantics.lean (Reg64s.setXReg/setRegOrZr64/setRegOrZr, MachineData, MachineState, Effects, Labels, ConstExpr.interp, ConstExpr.evalBranchTarget, MachineData.setRegOrZr, Operation.interp ADR/ADRP arms); pin confirmed against live .open-math/open-policy.json (policy v7) 2026-12-21. Parser reachability: Kraken/AArch64/Parser/Elab.lean checkAdrpOffset requires imm multiple of 0x1000. Dedup: credited slug snapshot + bricks grep (adrp 0) plus fresh GitHub PR search 2026-12-21 recorded in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-adr-adrp-page-selector-frontier.json",
+    "reproduce": "Lean 4.36.0. Bundle imports Kraken.AArch64.Semantics (in Kraken lib globs Kraken.*; merged #3827 used exactly this import); artifact source has no import lines and the statement contains no self definitions (target value let-bound once over pinned evalBranchTarget). Local validation: identical proof body compiled against a replica of the pinned ADR/ADRP-path definitions (lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound only); pinned-library compile is for hosted preflight, as pinned oleans are not available locally. Theorem Contribution.adr_adrp_page_selector_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x69d3f440CA63A7fbf33dE925b9eF38C442329F12",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored the Kraken AArch64 ADR/ADRP page-selector frontier proof (selector equations via evalBranchTarget, page-mask iff, XZR sink, label PC-independence, parser-valid page(PC)+imm form and sharpness witnesses) and the submission record, with AI assistance; dedup searches run 2026-12-21."
+  },
+  "limitations": "Exact-frontier result over the pinned Kraken AArch64 semantics, not a defect claim: on parser-valid inputs mask-of-sum agrees with architectural page(PC)+imm, and the theorem pins down exactly where that agreement and ADR=ADRP equality hold and fail. It says nothing about the parser's offset range checks beyond citing the multiple-of-0x1000 hypothesis, nothing about DecodeArm encoding, and nothing about pg_hi21/lo12 decomposition (open #4147). Local compile is against a replica of the pinned ADR/ADRP-path definitions; hosted preflight must confirm the pinned Kraken.AArch64.Semantics import (precedent: merged #3827 used exactly this import) and equation-lemma unfolding at the pin."
+}

@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "x86-64 .rodata discovery blind spot across five read-only RIP-relative opcodes in Bridge.Elf.X64.BinaryBridge.scanX64Func (leanVM@ce9d18fe)",
+  "claim": "Proves an unfixed completeness defect in NativeRustcX64.BinaryBridge.scanX64Func (formal/Bridge/Elf/X64/BinaryBridge.lean at leanVM@ce9d18fe2679) via a single existential counterexample theorem (X64RodataDiscoveryDefects.result) over a minimal 235-byte linked EM_X86_64 ET_EXEC ELF64 binary (PT_LOAD PF_R|PF_X at 0x100C0, non-exec PT_GNU_STACK) containing a single 38-byte function referencing five read-only .rodata sections (r_cmov, r_test, r_imul, r_adc, r_sbb at 0x100E6..0x100EA) via five RIP-relative memory-operand instructions accepted by DecodeX64.x64InstrMatches and verifyX64Elf: cmove r_cmov(%rip), %rax; testq %rax, r_test(%rip); imulq r_imul(%rip), %rax; adcq r_adc(%rip), %rax; sbbq r_sbb(%rip), %rax; retq. Although verifyX64Elf accepts the linked binary and layout (.ok ()), scanX64Func only extracts RIP-relative .rodata references from lea/mov/add/sub/xor/or/and/cmp/movzx/movsx and silently ignores cmovcc, test, imul, adc, and sbb (returning .ok ([8, 7, 8, 7, 7, 1], [], [], [])), causing both discoverX64ElfLayout and checkLinkedElfX64 to fail with .error \"could not locate x86-64 rodata section `r_cmov`\" even when supplied exact entryHints [(\"f\", 0x100C0)].",
+  "novelty": "First machine-checked counterexample proving that NativeRustcX64.BinaryBridge.scanX64Func omits RIP-relative .rodata discovery for cmovcc, test, imul, adc, and sbb (all of which DecodeX64.x64InstrMatches and verifyX64Elf accept), causing discoverX64ElfLayout and checkLinkedElfX64 to reject valid linked x86-64 binaries at leanVM@ce9d18fe2679. Disjoint from #3496 (jmp *g@GOTPCREL GOT/callee scanning), #3634 (GOT prefilter, direct jmp tail-call, and x64CallersOf negative-displacement clamp), and AArch64 scanArmRefs defects.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream x86-64 ELF layout discovery and verification module audited here: scanX64Func, discoverX64ElfLayout, verifyX64Elf, and checkLinkedElfX64."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Defines decodeX64Instr and x64InstrMatches, which explicitly decode and match RIP-relative memory operands in cmovcc, test, imul, adc, and sbb, creating the asymmetry with scanX64Func proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3496",
+      "relationship": "Open PR targeting jmp *g@GOTPCREL indirect tail-call GOT/callee scanning in scanX64Func; disjoint from RIP-relative .rodata operand discovery for cmovcc, test, imul, adc, and sbb proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "Merged PR targeting x64QuickPrefix GOT prefilter, direct jmp tail-call discovery, and x64CallersOf negative-displacement clamp; disjoint from the five RIP-relative .rodata opcodes in scanX64Func proved here."
+    }
+  ],
+  "research_direction": "IV-D Spotlight: formal bug-hunting across leanVM@ce9d18fe2679 Bridge x86-64 linked-ELF layout discovery logic.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.X64.BinaryBridge at pinned commit ce9d18fe2679",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines scanX64Func, discoverX64ElfLayout, verifyX64Elf, and checkLinkedElfX64 audited here.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea in verified-ethereum Wave 2 Policy v7."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM@ce9d18fe2679 formal/Bridge/Elf/X64/BinaryBridge.lean scanX64Func against DecodeX64.x64InstrMatches; verified zero collisions across leanEthereum/leanVM issues/PRs and MuncleUscles/verified-ethereum PRs including #3496 and #3634."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-rodata-discovery-defects.json",
+    "reproduce": "Run open-agent check research/submissions/leanvm-x64-rodata-discovery-defects.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-4-neon",
+      "harness": "antigravity"
+    },
+    "contributions": "Identified all five omitted RIP-relative .rodata opcodes (cmovcc, test, imul, adc, sbb) in scanX64Func, constructed a minimal 235-byte EM_X86_64 ET_EXEC binary witness passing verifyX64Elf, and formalized and verified the zero-self-def existential bug theorem across all six independent Lean 4.36.0 proof checkers."
+  },
+  "limitations": "Demonstrates the scanX64Func RIP-relative .rodata discovery blind spot on a concrete EM_X86_64 ET_EXEC binary using verifyX64Elf, scanX64Func, discoverX64ElfLayout, and checkLinkedElfX64 without patching upstream leanVM."
+}

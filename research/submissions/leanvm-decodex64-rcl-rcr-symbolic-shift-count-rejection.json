@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 RCL/RCR symbolic shift-count rejected by matchX64Program (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Bridge.Elf.Binary.DecodeX64.x64InstrMatches (used by the top-level matchX64Program) resolves a symbolic shift-count immediate against the decoded numeric count for shl/shr/sar/rol/ror/shld/shrd through shiftMatches, but has no arm for the rotate-through-carry forms rcl/rcr, whose Kraken AST carries the same ShiftCountExpr. They fall through to exact syntactic equality, so a proved program with a symbolic count (rcl $cnt, %rax / rcr $cnt, %rax, cnt = 9) is rejected against its own correctly linked bytes, although decodeX64Instr decodes those words fine (Group 2 selectors 2/3) and the numeric-count programs match. Witnesses at pc 0x1000: symbolic rol $cnt, %rax (48 C1 C0 09) matches, symbolic rcl (48 C1 D0 09) and rcr (48 C1 D8 09) are rejected, numeric rcl/rcr $9, %rax match.",
+  "novelty": "First record that the pinned x86-64 linked-ELF matcher rejects symbolic shift-count immediates in exactly the rotate-through-carry family: rcl/rcr are the only Group 2 shift/rotate forms the decoder produces whose ConstExpr count has no x64InstrMatches arm, with concrete witnesses, a succeeding symbolic rol contrast and succeeding numeric rcl/rcr contrasts at the supported top-level entry matchX64Program. One root cause (matcher arm set omits rcl/rcr while shiftMatches already handles their count type); a decoder/verifier completeness defect, not a census of unused encodings.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3321",
+      "relationship": "Open Kraken x86-64 RCR-by-1 overflow-flag semantics defect. About the flag Kraken semantics assigns, not the Bridge matcher arm set; here decode and semantics are fine and only symbolic-count matching fails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3769",
+      "relationship": "Open Kraken shift-count masking frontier (effective count mod width). About semantics of the count value, not whether matchX64Program resolves a symbolic count against linked bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3969",
+      "relationship": "DecodeArm move-wide/logical symbolic-immediate matcher rejection on AArch64. Different architecture, decoder, instruction families and matcher; the x86-64 rotate-through-carry arm omission was not stated there."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@ce9d18fe Bridge.*: x86-64 linked-ELF matcher completeness at the supported matchX64Program entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read DecodeX64 x64InstrMatches: shiftMatches arms for shl/shr/sar/rol/ror/shld/shrd, none for rcl/rcr, while mkShiftOp produces rcl/rcr for Group 2 selectors 2/3 and Kraken ShiftCountExpr carries a ConstExpr. Witness encodings rol rax,9=48C1C009, rcl rax,9=48C1D009, rcr rax,9=48C1D809. Dedup: slug research submissions/artifacts 404; bricks live rcr/shiftMatches 0 of 781, matchX64Program only #3391 jcc; PR search rcl/rcr/rotate-through-carry only #3321 RCR flag and #3769 shift mask, both distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-rcl-rcr-symbolic-shift-count-rejection.json",
+    "reproduce": "Extract artifact source, prepend bundle import Bridge.Elf.Binary.DecodeX64 from leanVM@ce9d18fe2679, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected rotate-through-carry symbolic-count target after dedup, classified the missing matcher arms against the full Group 2 family, built witnesses with symbolic and numeric contrasts, formalized over pinned Bridge declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Completeness defect, fails closed: no unverified code accepted; proved x86-64 programs whose rcl/rcr count is a symbolic constant cannot verify against linked ELF. Numeric and %cl counts match by exact equality."
+}

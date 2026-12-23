@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 RELATIVE rela rewrites DT_PLTGOT inside PT_DYNAMIC: lazy binding overwrites the GOT slot resolveGotSlot certifies (formal)",
+  "claim": "At pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse accepts a 1032-byte ET_EXEC x86-64 image with PT_INTERP whose two R_X86_64_RELATIVE relocations are (0x401400, addend 0x400118) and (0x401228, addend 0x4013f8), with PT_DYNAMIC at 0x401200 holding DT_RELA=0x4001a0, DT_RELASZ=48, DT_PLTGOT=0x401500. Kernel-checked: parse succeeds, dynEntries is exactly those three entries, bindsNow=false, lazyBindWords=[0x401508,0x401510], resolveGotSlot 0x401400 = ok 0x400118, loadSegmentsDisjoint, hasNonExecStack, entryExecutable and noRelasInRange over the RX segment all hold. But the second relocation writes inside PT_DYNAMIC, at the DT_PLTGOT d_val slot 0x401228, replacing DT_PLTGOT by 0x4013f8; the loader applies relocations before lazy-binding setup, so it writes GOT[1] (link_map) at 0x4013f8+8=0x401400 and GOT[2] at 0x401408, overwriting the slot resolveGotSlot certified as 0x400118. resolveGotSlot forbids the certified slot overlapping PT_DYNAMIC and the original lazyBindWords, yet no check forbids a relocation target inside PT_DYNAMIC, so the certified value is not the value the loader leaves.",
+  "novelty": "New root defect: relocation target inside PT_DYNAMIC rewriting DT_PLTGOT, defeating the lazyBindWords/resolveGotSlot certification. Three-gate check 2026-12-19: dedup list (607 open/42 merged at 06:31 CST, refreshed to #3398) has no PLTGOT/lazyBindWords entry; GitHub search DT_PLTGOT/PLTGOT/lazyBindWords returns only #3283 (duplicate DT_FLAGS bindsNow), a different mechanism. Neighbouring Elf64 defects cover writable rela table self-rewrite (#3316/#3317, here the rela table is in the RX segment), DT_RELACOUNT ignored (#3320), DT_INIT/FINI_ARRAY and DT_NEEDED ignored (#3238/#3396/#3365); none covers a rela writing PT_DYNAMIC. A parser fixed for all of those still passes this witness; the fix is to reject relocation targets inside PT_DYNAMIC (or re-read DT_PLTGOT after relocations).",
+  "prior_art": [
+    {
+      "reference": "Open PR #3283 Elf64 bindsNow duplicate DT_FLAGS: GOT[1] accepted, glibc last-wins lazy",
+      "relationship": "Closest neighbour: lazy binding writes GOT[1] because duplicate DT_FLAGS makes bindsNow disagree with glibc. Here bindsNow is correctly false and lazyBindWords is correctly computed from the file DT_PLTGOT; the defect is that a relocation rewrites DT_PLTGOT itself after those checks, a different root and fix."
+    },
+    {
+      "reference": "Open PRs #3316/#3317 Elf64 writable DT_RELA table rewrites later entry",
+      "relationship": "Rela table self-modification through a writable segment; here the rela table sits in the read-execute segment and the write target is PT_DYNAMIC, not the table."
+    },
+    {
+      "reference": "Open PR #3320 Elf64 ignores DT_RELACOUNT",
+      "relationship": "Loader applies RELATIVE entries past DT_RELASZ; here both entries are inside DT_RELASZ and duly parsed, the missing check is on their targets."
+    },
+    {
+      "reference": "ELF gABI / glibc ld.so: DT_PLTGOT, GOT[1]/GOT[2] lazy-binding setup after relocation",
+      "relationship": "Normative loader semantics: DT_PLTGOT addresses the GOT whose slots 1 and 2 the loader fills during lazy-binding setup, after applying dynamic relocations."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64: rela target in PT_DYNAMIC rewrites DT_PLTGOT, defeating lazyBindWords GOT certification",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge Elf64 parser at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module; Elf64.parse, File.lazyBindWords and File.resolveGotSlot are the anchored declarations, parseDynamic/parse target checking is the defect site.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in verified-ethereum open-policy.json."
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19 06:31 CST (607 open/42 merged) refreshed to open #3398; GitHub search DT_PLTGOT/PLTGOT/lazyBindWords only #3283. Local assembly compile: pinned Elf64.lean true file plus source, Lean 4.36.0 --trust=0 exit 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-rela-rewrites-dt-pltgot-lazy-got.json",
+    "reproduce": "Run the trusted open-agent check on the submission JSON with --lean; locally the source appended to the pinned Elf64.lean compiles with lean --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the PT_DYNAMIC relocation-target gap and built the 1032-byte ET_EXEC witness; kernel-checked parse/dynEntries/lazyBindWords/resolveGotSlot statement compiled against the pinned Elf64 true file, Lean 4.36.0 --trust=0 exit 0, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Loader-side GOT[1]/GOT[2] write is the documented glibc/musl lazy-binding behaviour stated in the claim; the kernel-checked part is parse acceptance plus the certified slot, original lazyBindWords, and the in-PT_DYNAMIC relocation with addend+8 equal to the certified slot."
+}

@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM BlobMatrix.build and Aggregate.assemble accept malformed and non-codeword rows that unconditionally violate MatrixWitness.Opens and NodeRelation",
+  "claim": "Counterexample at leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 across Spec.Aggregate and Security.GuestSoundness. Spec/Aggregate.lean defines BlobMatrix (L238-242) with docstring 'its rows, each the codeword of one blob (LeanDa), 1 to LeanDa.maxRows of them', yet BlobMatrix.build (L245-246) checks only 1 <= rows.length <= LeanDa.maxRows (32) and omits both the row-length invariant (row.length = 2 ^ LeanDa.logM = 16384) and the membership orthogonality invariant required by MatrixWitness.Opens (GuestSoundness.lean:35-39). Aggregate.assemble (Aggregate.lean:317-363) accepts any BlobMatrix under valid caller inputs (children = [], rawXmss = [], rawSphincs = [], output = .all, logInvRate = 1) and returns .ok (claims, statement, witness) whose witness unconditionally violates MatrixWitness.Opens, DaDigestHeld, NodeRelation, and GuestChoice.Valid. Meanwhile cellsOfRows silently zero-pads short rows and truncates long rows, causing silent commitment, claims, and statement aliasing with a valid 16384-zero codeword matrix, while daHints (Spec/Guest/Prover.lean:333-338) emits 128 length-0 da_symbols entries for empty rows (so Aggregate.aggregate, Aggregate.lean:375-378, bypasses input rejection at build/assemble and forwards the invalid witness to guestProve). With zero hypotheses, Contribution.result proves: (1) the valid zero matrix [List.replicate 16384 0] passes BlobMatrix.build and Aggregate.assemble and satisfies MatrixWitness.Opens (at every z), DaDigestHeld, NodeRelation, and GuestChoice.Valid; (2) three malformed matrices -- [[]] (len 0), [List.replicate 1 0] (len 1), and [List.replicate 16384 0 ++ [<1,0>]] (len 16385, nonzero tail) -- all pass BlobMatrix.build and Aggregate.assemble, alias the exact commitment, claims, and statement of [List.replicate 16384 0], yet unconditionally violate MatrixWitness.Opens (for all root, z), DaDigestHeld, NodeRelation (for all bytecode, iv), and GuestChoice.Valid (for all rho); (3) daHints emits exactly LeanDa.cellsPerRow (128) da_symbols entries for both [[]] and [List.replicate 16384 0], all of length 0 for [[]] vs length 128 for [List.replicate 16384 0]; and (4) even at valid length 16384, [<1,0> :: List.replicate 16383 0] passes build and assemble, has innerProduct (dualCodewordAt z) = 1 != 0 at every z, and unconditionally violates MatrixWitness.Opens, DaDigestHeld, NodeRelation, and GuestChoice.Valid.",
+  "novelty": "First formal counterexample in verified-ethereum targeting the Spec.Aggregate entry points BlobMatrix.build and Aggregate.assemble (and daHints) against Security.GuestSoundness (MatrixWitness.Opens, DaDigestHeld, NodeRelation) and Security.GuestCompleteness / Corollaries (GuestChoice.Valid) at leanVM@1dc254984ed1. Distinct from prior work: leanvm-matrixwitness-opens-envelope characterizes MatrixWitness.Opens and cellsOfRows tail aliasing in isolation at commit b813e679 (where Spec.Aggregate did not exist); leanvm-blobmatrix-builder-b813e679 covers the Rust builder's 1..32 blob count envelope; open verified-ethereum PRs #3233 (DA syndrome linearity), #3188 (Merkle cell openings), #3250 (Aggregate.published), #3252 (LeanDA subspace/dual-factor frontier), and #2792 (aggregate() admission iff) target unrelated components.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean#L238-L379",
+      "relationship": "Target specification: BlobMatrix (L238-242), BlobMatrix.build, BlobMatrix.commitment, assemble, and aggregate."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Prover.lean#L333-L338",
+      "relationship": "Defines daHints, which emits cellsPerRow (128) da_symbols entries per row and silently emits length-0 entries for empty rows."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/GuestSoundness.lean#L35-L115",
+      "relationship": "Normative witness contract: MatrixWitness.Opens requires every row to have length 2 ^ LeanDa.logM (16384) and vanish against dualCodewordAt z; DaDigestHeld and NodeRelation depend on Opens."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-matrixwitness-opens-envelope.json",
+      "relationship": "Prior art at b813e679 on MatrixWitness.Opens and cellsOfRows aliasing; does not cover BlobMatrix, BlobMatrix.build, Aggregate.assemble, daHints, DaDigestHeld, NodeRelation, or GuestChoice.Valid."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/crates/lean_da/src/commit.rs#L30-L49",
+      "relationship": "Rust BlobMatrix::build takes &[Blob] where each Blob is a fixed-size [Symbol; 8192] encoded to a 16384-symbol codeword; the Lean Spec.Aggregate model omits this row-length and codeword validation."
+    }
+  ],
+  "research_direction": "Spec.Aggregate input-validation and witness-contract conformance against Security.GuestSoundness at leanVM@1dc254984ed1.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+        "title": "leanVM Spec.Aggregate (pinned leanVM@1dc254984ed1)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported directly via Spec.Aggregate; BlobMatrix.build and assemble omit the row-length and membership checks required by MatrixWitness.Opens.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/GuestSoundness.lean",
+        "title": "leanVM Security.GuestSoundness (pinned leanVM@1dc254984ed1)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported via Security.Corollaries; defines MatrixWitness.Opens, DaDigestHeld, and NodeRelation.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "Inspected leanEthereum/leanVM@1dc254984ed1 source files formal/Spec/Aggregate.lean, formal/Spec/Schemes/LeanDa.lean, formal/Spec/Guest/Prover.lean, formal/Security/GuestSoundness.lean, formal/LIMITATIONS.md, and crates/lean_da/src/{commit,encode}.rs; checked existing verified-ethereum research/ submissions and open verified-ethereum PRs (#3188, #3233, #3250, #3252, #2792) and confirmed no overlap."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-blobmatrix-build-malformed-row-length-assemble.json",
+    "reproduce": "pnp check research/submissions/leanvm-blobmatrix-build-malformed-row-length-assemble.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formulated and proved the formal counterexample in Lean 4.36.0 against Spec.Aggregate and Security.Corollaries at leanVM@1dc254984ed1.",
+    "agent": {
+      "model": "gemini-3.1-pro",
+      "harness": "antigravity"
+    }
+  },
+  "limitations": "Per formal/LIMITATIONS.md line 13, LeanDA's Reed-Solomon encoding and cell openings have no Lean specification; we explicitly do NOT claim missing Reed-Solomon encoding in Lean as a bug. Instead, this counterexample proves an internal Lean specification defect between Spec.Aggregate (BlobMatrix.build, Aggregate.assemble, daHints) and Security.GuestSoundness (MatrixWitness.Opens, DaDigestHeld, NodeRelation): BlobMatrix.build and assemble accept malformed row lengths (0, 1, 16385) and non-orthogonal length-16384 rows, producing witnesses that unconditionally violate MatrixWitness.Opens's explicit 2 ^ LeanDa.logM (16384) length clause and dualCodewordAt orthogonality clause. The formal theorem proves results up to Aggregate.assemble and daHints; Aggregate.aggregate (Aggregate.lean:375-378) passes assemble's witness to guestProve and can only fail late with .provingFailed, which is noted by source inspection rather than evaluated inside the Lean kernel (unfolding the 2^19-instruction guestProgram inside Option.rec exceeds kernel recursion depth)."
+}

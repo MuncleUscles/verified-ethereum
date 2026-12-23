@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm PC-relative defect: decoder and matchArmProgram certify absolute .int64 targets that Kraken AArch64 semantics re-adds pc to (formal)",
+  "claim": "Concrete defect witness at the pinned leanVM@1dc25498 Bridge/Kraken AArch64 surface (NativeRustc.Binary.Arm.decodeArmWord and matchArmProgram versus Kraken ConstExpr.evalBranchTarget): at pc = 0x1000, the self-branch word 0x14000000 (B .) decodes to .B (.int64 pc), an absolute target, and the ADR word 0x10000000 (ADR x0, .) likewise decodes to .ADR x0 (.int64 pc); matchArmProgram accepts the B bytes against a program whose label x resolves to pc, certifying the branch lands at pc; yet for every Labels instance, Kraken evalBranchTarget (.int64 pc) at instruction range [pc, pc+4) is not pc, because the semantics treats .int64 as a relative offset and adds pc again (yielding 0x2000). The decoder/matcher and the Kraken semantics therefore disagree on the meaning of every PC-relative .int64 target the decoder emits.",
+  "novelty": "Fresh three-gate refresh on 2026-12-19 before submission (credited submission/artifact slugs, bricks titles/theorems/statements, open and merged PR titles and head branches, plus leanEthereum/leanVM open PRs and issues, by theorem name, statement and key function): decodeArmWord, matchArmProgram, evalBranchTarget, ADRP and the slug have zero hits everywhere; AArch64 appears only in open Elf64 alignment/IRELATIVE defects (#3261/#3251), different roots. The nearest card is open #3356, the x86-64 analogue (decodeX64Instr absolute branch target double-counts pc): different architecture, decoder file and functions (DecodeArm/matchArmProgram/evalBranchTarget versus DecodeX64), and the ARM decoder emits absolute .int64 targets for eight PC-relative forms (ADR/ADRP/B/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ), of which this witness proves two (B and ADR) plus the matchArmProgram certification that has no x64 counterpart in that claim. What is new is the ARM-side cross-component inconsistency: bytes matchArmProgram certifies as branching to a label decode to an Instr whose Kraken semantics branches elsewhere.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3356",
+      "relationship": "Open: x86-64 decodeX64Instr absolute branch target double-counts pc under Kraken semantics. Same defect family on a different architecture: it does not state anything about DecodeArm, matchArmProgram certification, ADR, or Kraken AArch64 evalBranchTarget, which are the functions and witness here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3261",
+      "relationship": "Open: verifyArmElf/checkLinkedElfArm accept unaligned AArch64 code. ELF alignment acceptance, not PC-relative target semantics; no decodeArmWord or evalBranchTarget statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3251",
+      "relationship": "Open: Elf64.relaWidth whitelists IRELATIVE relocations. Relocation whitelist defect, unrelated to branch target decoding or Kraken semantics."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 bug-hunt: Bridge AArch64 decoder/matcher versus Kraken AArch64 semantics conformance",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge DecodeArm at pinned verified-ethereum revision",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines decodeArmWord and matchArmProgram, the pinned top-level decoder/matcher anchoring the root; upstream does not state this inconsistency.",
+        "priority_evidence": "Pinned leanVM 1dc25498 per verified-ethereum Policy v7 libraries (Spec/Security/Bridge); module compiled locally from pinned source."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 Semantics at pinned verified-ethereum revision",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Defines ConstExpr.evalBranchTarget, which adds pc to .int64 targets; the semantic side of the inconsistency.",
+        "priority_evidence": "Pinned Kraken 6930e39c per verified-ethereum Policy v7 libraries; module compiled locally from pinned source."
+      }
+    ],
+    "discovery_basis": "After the verified slot freed by a pin-rotation rejection, a fresh spotlight scout of the never-scouted Bridge decoder surface found decodeArmWord emits absolute .int64 targets for all PC-relative forms and matchArmProgram compares them against absolute label addresses, while Kraken evalBranchTarget and ADR/ADRP interp add pc to .int64 again. The smallest self-branch and ADR witnesses at a nonzero pc make the disagreement kernel-checkable by evaluation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-pc-relative-absolute-target-defect.json",
+    "reproduce": "Lean 4.36.0; pinned Bridge.Elf.Binary.DecodeArm (leanVM@1dc25498) and Kraken.AArch64.Semantics (Kraken@6930e39c) closures built from pinned source on LEAN_PATH; assembled bundle form (import Init, bundle imports, hashed namespace, source) with lean --threads=1 --trust=0 exits 0; axioms propext, Classical.choice, Quot.sound; no sorry/native_decide/bv_decide; source 873 B with no import lines, no custom definitions, no match/if-let in the statement; existential witness statement, canonical size a few KB, far below 32768 B."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC6041FE09842361cA35dA0031820BD257DFBDe7C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof prepared by a Muse agent: refreshed credited, bricks, open/merged and upstream collision checks, identified the absolute-versus-relative .int64 disagreement between the pinned ARM decoder/matcher and Kraken semantics, proved the B and ADR witnesses with matchArmProgram certification, verified against pinned leanVM@1dc25498 and Kraken@6930e39c."
+  },
+  "limitations": "The witness proves the disagreement for B and ADR at pc = 0x1000; the same absolute-target emission pattern in decodeArmWord covers ADRP/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ by source inspection, but those forms are not separately formalized here. No claim about which side should change, about ELF loading, or about execution of the decoded Instr outside Kraken semantics. The x86-64 analogue is open as #3356 and is distinguished, not duplicated, by architecture and functions."
+}

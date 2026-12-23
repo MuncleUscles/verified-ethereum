@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "decodeX64Instr stores absolute branch targets in a relative-target AST field: decoded jmp +0 at 0x1000 executes to 0x2004",
+  "claim": "At leanVM@1dc254984ed1 / Kraken@6930e39c, NativeRustc.Binary.X64.decodeX64Instr resolves a relative branch displacement to the absolute target address and stores it as .rel (.int64 target), while Kraken's RelRegOrMem.interp semantics for .rel c computes p.upper + c, i.e. the constant is a displacement from the end of the instruction. Kernel-checked witness: bytes EB 00 (jmp +0) at pc 4096 decode to .regular .W64 .W64 (.jmp (.rel (.int64 4098))) with length 2, and RelRegOrMem.interp of that target on span [4096,4098) delivers 8196 to the jump continuation, whereas hardware jumps to 4098. The program counter is counted twice for every decoded jmp/call rel8/rel32 (and jcc stores the absolute target as a hex-string label).",
+  "novelty": "Wave 2 Policy v7 priority #1 repo-wide bug-hunt (Bridge/Kraken decoder entry point, concrete existential witness). The decoder module promises bytes decoded directly into Kraken's Instr AST, so the AST semantics is the shared normative contract; the matchers targetMatches/x64InstrMatches privately compensate by reading the decoded constant as absolute, which hides the mismatch on the match-against-proved-program path but leaves the decoded AST wrong under Kraken semantics for any executing consumer. Anti-duplicate 2026-12-19: all-state GitHub search in MuncleUscles/verified-ethereum for decodeX64Instr, targetMatches and branch-target decoder returns no PR; research tree has no decoder/branch-target slug; upstream leanVM PRs/issues and Kraken PRs for decodeX64Instr/rel target return none. Nearest open neighbours are disjoint Elf64 dynamic-loader and Kraken flag-semantics defects.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned decoder: jmp/call rel8/rel32 store Int64.ofNat (pc + len) + rel as .rel (.int64 target); jcc stores hexNat target as label; targetMatches compensates."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned semantics: RelRegOrMem.interp (.rel c) = ret (p.upper + c.interp p), so .int64 c is a displacement, not an absolute address."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3228",
+      "relationship": "Our open Wave 2 Elf64 extended-numbering defect; disjoint parser root cause, no decoder or branch-target content."
+    },
+    {
+      "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relationship": "Normative Intel SDM: JMP rel8 target is RIP after the instruction plus the signed displacement; EB 00 at 0x1000 jumps to 0x1002."
+    }
+  ],
+  "research_direction": "Decoder/verifier bug-hunt at the DecodeX64Instr top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned DecodeX64.lean",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Decoder storing absolute targets in .rel (.int64 _) and the compensating matcher.",
+        "priority_evidence": "Pinned commit 1dc254984ed1; collision sweep 2026-12-19 found no decodeX64Instr/targetMatches entry in verified-ethereum, leanVM or Kraken."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Pinned Kraken X64 Semantics",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "RelRegOrMem.interp adds p.upper to the .rel constant.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab."
+      }
+    ],
+    "discovery_basis": "Read pinned DecodeX64.lean branch decoding against Kraken RelRegOrMem.interp: decoder stores pc+len+rel (absolute) in .rel (.int64 _), semantics adds p.upper again. Witness EB 00 at pc 4096 gives decoded constant 4098 and interpreted target 8196 vs hardware 4098. Checked the compensating matcher and confirmed no upstream theorem or PR states this mismatch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decoder-absolute-branch-target-double-count.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend imports Bridge.Elf.Binary.DecodeX64 and Kraken.X64.Semantics, check Contribution.result; proof is term-mode rfl/rfl/decide. Or run pnp check research/submissions/decoder-absolute-branch-target-double-count.json and hosted preflight."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5E558BD7778d2A66EAAE8f13892D52Cf59EEC21C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the decoder/semantics target-representation mismatch in the pinned Bridge/Kraken stack, built the EB 00 concrete witness, anti-duplicate checked open/closed/merged/research and upstream leanVM/Kraken, and formalized the kernel-checked counterexample."
+  },
+  "limitations": "Bounded impact: verifyX64Elf/checkLinkedElfX64 match decoded instructions against a proved program via targetMatches, which compensates for the absolute convention, so that path does not mis-verify code. The defect bites consumers that execute or interpret the decoded Instr AST under Kraken semantics (the decoder's stated contract), and any future matcher that assumes AST meaning. AArch64 DecodeArm uses the same absolute-target convention against evalBranchTarget; not separately witnessed here (one root cause, anti-splitting)."
+}

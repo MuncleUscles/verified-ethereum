@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse strides program headers by unvalidated e_phentsize=80: writable PT_LOAD hidden, PT_GNU_STACK fabricated (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse rejects only e_phentsize < 56 and strides the program-header table by the unvalidated e_phentsize field, although Elf64_Phdr is a 56-byte entry and Linux load_elf_phdrs and glibc ld.so both reject e_phentsize != sizeof(Elf64_Phdr). Witness: a 256-byte ET_EXEC x86-64 image with e_phoff=64, e_phentsize=80, e_phnum=2. At the parser's 80-byte stride the headers are one read-execute PT_LOAD at 0x400000 and a non-executable PT_GNU_STACK, so parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, and relas/dynsym are empty. At the canonical 56-byte Elf64_Phdr stride (parsePhdrsAux bs 64 56 2) the second header is a read-write-execute PT_LOAD over the same 0x400000 page and no PT_GNU_STACK exists. The contrast image differs only in e_phentsize=56 and parse rejects it (static ET_EXEC without section headers has a writable PT_LOAD), so the inflated entry size is exactly what hides the writable load and fabricates the stack header: the linked-binary verifier's structural checks run on a header table no loader reads.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser strides program headers by an unvalidated e_phentsize above the canonical 56: authenticated all-states search of verified-ethereum on 2026-12-18 returns phentsize 0, e_phentsize 0, entsize 0, parsePhdrs 0 and program header table 0; Elf64.parse returns only the two disjoint open defects (extended e_shnum section-table hiding #3228, DT_INIT_ARRAY omission #3238), and patch-grep of both finds no phentsize/stride content. The research tree (1,382 paths) has no elf/phentsize/entsize slug. Not a seed exemplar or helper characterization: a concrete malformed payload at the supported Elf64.parse entry point, with the e_phentsize=56 contrast isolating the missing equality check.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse and parsePhdrsAux: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parse throws only when ePhnum > 0 and ePhentsize < 56, then parsePhdrsAux strides by ehdr.ePhentsize; no equality check against the 56-byte Elf64_Phdr entry the field offsets assume. The same file's header states the parser matches Linux ld.so, which rejects a non-canonical phentsize."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint and hasNonExecStack before decoding code; on the witness all three pass over the stride-80 header table, while the canonical 56-byte table contains an overlapping writable PT_LOAD and no PT_GNU_STACK."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3228 (Elf64.parse hides the section table under ELF extended e_shnum numbering, open) and PR #3238 (Elf64.parse ignores DT_INIT_ARRAY, open)",
+      "relationship": "Nearest prior Elf64.parse defects, disclosed: extended section numbering and the DT_INIT_ARRAY tag omission. Neither mentions e_phentsize, entry-size stride, or program-header table layout (patch grep 0); the present defect is the missing e_phentsize = 56 check in parse."
+    },
+    {
+      "reference": "ELF gABI, Program Header: https://gabi.xinuos.com/elf/05-pheader.html",
+      "relationship": "Normative clause: e_phentsize holds the size in bytes of one entry in the file's program header table, and Elf64_Phdr is 56 bytes; Linux load_elf_phdrs and glibc ld.so reject e_phentsize != sizeof(Elf64_Phdr), so a stride-80 table is malformed for every loader while the pinned parser accepts and validates it."
+    }
+  ],
+  "research_direction": "Elf64.parse e_phentsize entry-size validation at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 parser and layout validator",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: parse bounds e_phentsize only from below and parsePhdrsAux strides by it.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM linked-ELF layout bridge for x86-64",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supported entry point verifyX64ElfBytes runs parse, loadSegmentsDisjoint and hasNonExecStack before decoding code.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://gabi.xinuos.com/elf/05-pheader.html",
+        "title": "ELF gABI Program Header",
+        "authors": [
+          "ELF gABI"
+        ],
+        "relationship": "Normative e_phentsize and 56-byte Elf64_Phdr entry definition.",
+        "priority_evidence": "ELF gABI program header specification."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog spotlight (leanVM@1dc25498 repo-wide bug-hunt, decoder/malformed-payload at supported top-level entry points) applied to the Wave2 Bridge root: read pinned Elf64.lean parse/parsePhdrsAux/loadSegmentsDisjoint/hasNonExecStack and its caller verifyX64ElfBytes; parse bounds e_phentsize only from below while striding by it. Dedup 2026-12-18: authenticated search phentsize/e_phentsize/entsize/parsePhdrs/program header table all 0, Elf64.parse only #3228/#3238 with patch grep 0 for phentsize/stride, research tree 1,382 paths no elf slug; occupied angles dropped (cellsOfRows truncation #1096, openWith aliasing #647, extended e_shnum #3228, DT_INIT_ARRAY #3238, WHIR scatter #2469, hint-dispatch/signlayer families). Built the 256-byte ET_EXEC witness and e_phentsize=56 contrast byte-for-byte."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-phentsize-stride-hidden-load.json",
+    "reproduce": "Run pnp check research/submissions/elf64-phentsize-stride-hidden-load.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing e_phentsize = 56 check in the pinned Elf64 parser, constructed the 256-byte stride-80 witness hiding a writable PT_LOAD behind a fabricated PT_GNU_STACK plus the e_phentsize=56 contrast, and proved parse acceptance and the canonical-stride headers by kernel reduction."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair. Linux and glibc reject e_phentsize != 56 outright, so the impact is a verifier/loader mismatch on malformed input (checks pass over a header table no loader reads, and any consumer trusting the parsed phdrs is misled), not a claim that the witness executes differently under a conforming loader. The analogous e_shentsize > 64 section-header stride is not separately witnessed here."
+}

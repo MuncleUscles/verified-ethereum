@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM verifyX64Elf accepts relocations that rewrite DT_HASH, manufacturing a hiddenSyms export the loader resolves",
+  "claim": "In leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, Elf64.parseDynamic (formal/Bridge/Elf/Binary/Elf64.lean:468) locates DT_HASH/DT_SYMTAB/DT_RELA only inside some PT_LOAD: nothing requires the DT_HASH table to be non-writable and nothing forbids a dynamic relocation from writing into it. parseSysvHashCount bounds .dynsym parsing by the file DT_HASH.nchain, and verifyX64Elf (formal/Bridge/Elf/X64/BinaryBridge.lean:190) checks spec.hiddenSyms against that parse-time snapshot; relocation checks cover verified code/.rodata ranges and registered GOT slots, not the hash table. Contribution.result gives an explicit 1024-byte x86-64 ET_DYN witness: .dynsym holds [null, weak undef w, defined global FUNC f at 0x190], but the file DT_HASH (in a writable PT_LOAD) has nbucket=1, nchain=2, bucket[0]=0, so the parser reads only 2 entries, f is never parsed, and notExportedInDynsym \"f\" = true. Two R_X86_64_64 relocations against the weak undef (S=0, exact addends 0x300000001 and 0x100000002) write the hash header to nchain=3 and bucket[0]=2. With codeFns=[(\"g\",[ret])] and hiddenSyms=[\"f\"], verifyX64Elf returns .ok (). A real loader applies DT_RELA before SysV lookup, so the rewritten table resolves f: confirmed locally with dlopen/dlsym, f resolves to the unverified function while w and g are absent. The fix must reject relocations into, or a writable, DT_HASH table.",
+  "novelty": "Distinct from credited leanvm-elf64-dt-hash-nchain-bypasses-hidden-syms, where bucket[0] is already filled in the file and nchain truncation alone hides the export: here the file hash table is mutually consistent (nchain=2, bucket[0]=0) and the export is created purely by relocations rewriting DT_HASH after parsing, so fixing the count does not fix this. Distinct table and mechanism from open #3908 (writable .dynstr name rewrite) and #3818 (writable .dynsym st_size COPY snapshot); the per-table precedents treat these as separate root defects. Searched credited slugs (815 on research) and open PRs for DT_HASH/dt-hash/hiddenSyms/verifyX64Elf/hash relocation on 2026-12-20: no submission targets relocation rewriting of the DT_HASH table.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned target: parseDynamic (L468), parseSysvHashCount (L414) and File.notExportedInDynsym (L779); no non-writable DT_HASH or no-relocation-into-hash rule."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned target: verifyX64Elf (L190) enforces hiddenSyms only against the parse-time .dynsym snapshot."
+    },
+    {
+      "reference": "leanvm-elf64-dt-hash-nchain-bypasses-hidden-syms (credited, verified-ethereum research)",
+      "relationship": "Closest credited neighbour: nchain truncation with bucket pre-filled in file. Here the file hash is consistent and relocations manufacture the entry; different fix."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3908",
+      "relationship": "Open neighbour: writable .dynstr relocations rewrite an export name into hiddenSyms. Different table (string table vs hash table) and mechanism."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3818",
+      "relationship": "Open neighbour: writable .dynsym st_size enlarged by RELATIVE before COPY. Different table and entry point effect."
+    }
+  ],
+  "research_direction": "ELF64 parser-vs-loader soundness: relocation-writable loader metadata in the leanVM binary bridge",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM formal/Bridge/Elf/Binary/Elf64.lean (pinned)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned baseline imported via Bridge.Elf.X64.BinaryBridge; theorem statement uses only baseline declarations.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea audited on 2026-12-20."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM formal/Bridge/Elf/X64/BinaryBridge.lean (pinned)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level entry point verifyX64Elf.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea audited on 2026-12-20."
+      }
+    ],
+    "discovery_basis": "Read-only hunt of Bridge/Elf at the previous pin, re-validated at ce9d18fe; duplicate sweep 2026-12-20 over 815 credited research slugs and open PR search (DT_HASH, dt-hash, hiddenSyms, verifyX64Elf, hash relocation); witness confirmed with local dlopen/dlsym."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-dt-hash-relocation-rewrite-hidden-syms.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-elf64-dt-hash-relocation-rewrite-hidden-syms.json --lean. Witness bytes are in the artifact source; dlopen of the 1024-byte ET_DYN resolves f after relocations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcc6Eae54f0E4900500188c7f822df693e49F136a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the DT_HASH relocation-rewrite defect, built the 1024-byte witness, confirmed loader resolution with dlopen, and formalized the existential counterexample in Lean."
+  },
+  "limitations": "Single concrete witness at the pinned commit; loader behaviour is stated from SysV lookup semantics and local dlopen confirmation, not formalized in Lean. Related relocation-rewrites-loader-metadata defects exist for other tables (.dynstr #3908, .dynsym #3818, DT_RELA table, DT_PLTGOT); this record claims only the DT_HASH table root defect. Elf64 parser-family significance caps may apply."
+}

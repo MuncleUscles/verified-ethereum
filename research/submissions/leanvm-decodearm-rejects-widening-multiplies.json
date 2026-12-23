@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM DecodeArm rejects every widening and high multiply (SMULH/UMULH/SMADDL/UMADDL/SMSUBL/UMSUBL): proved programs fail against linked bytes (formal)",
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@ce9d18fe Bridge.*: AArch64 linked-ELF decoder/matcher completeness at the supported matchArmProgram entry point",
+  "claim": "At leanVM@ce9d18fe2679, NativeRustc.Binary.Arm.decodeArmWord (used by the top-level matchArmProgram, hence the AArch64 linked-ELF verification path) cannot decode any member of the AArch64 widening or high multiply family. In the Data-processing (3 source) encoding class the eight members differ only in the op31 field, bits [23:21], and the o0 bit [15]; the decoder guards the whole class with `bits word 24 21 == 0b1000`, which pins op31 = 000. It therefore decodes exactly MADD (op31 = 000, o0 = 0) and MSUB (op31 = 000, o0 = 1) and sends every other member to the 'unsupported Data Processing Register instruction' error. Kraken (kevaundray/kraken@6930e39c) carries all six of SMULH, UMULH, SMADDL, UMADDL, SMSUBL and UMSUBL as Operation constructors with full semantics in Kraken/AArch64/Semantics.lean (SMULH/UMULH take the high 64 bits of the 128-bit product via BitVec.extractLsb'; the four long forms are the 32x32+64 widening multiply-accumulates), its parser elaborates each mnemonic (Kraken/AArch64/Parser/Elab.lean) and its printer prints them (Kraken/AArch64/Print.lean). A proved Kraken program that uses any of the six is therefore rejected against its own correctly linked bytes. Concrete witnesses at pc 0x1000: decodeArmWord errors on 0x9B220C20 (SMADDL x0,w1,w2,x3), 0x9B228C20 (SMSUBL), 0x9B427C20 (SMULH x0,x1,x2), 0x9BA20C20 (UMADDL), 0x9BA28C20 (UMSUBL) and 0x9BC27C20 (UMULH x0,x1,x2), while it decodes 0x9B020C20 to MADD and 0x9B028C20 to MSUB; and matchArmProgram on the little-endian bytes 20 7C C2 9B for the one-instruction program [umulh x0, x1, x2] returns an error.",
+  "novelty": "First record that the AArch64 bridge cannot decode any widening or high multiply. The root cause is one over-narrow guard, `bits word 24 21 == 0b1000`, which collapses the three-bit op31 selector of the Data-processing (3 source) class to its zero value, so six of the eight members of a single encoding class are unreachable while the other two decode. This is the highest-value gap in that class for post-quantum work: UMULH is the standard way to take the high half of a 64x64 product, so every schoolbook or Montgomery big-integer multiply needs it, and UMADDL/SMADDL are the standard 32-to-64 widening accumulate. Given with six concrete error witnesses, two succeeding contrast forms from the same class, and a matcher-rejection witness, so the statement separates the missing op31 arms from the class as a whole. One root cause, not a census: distinct from the sign-extending-load gap (#3663) and the carry family ADC/ADCS/SBC/SBCS (#3719), which are different encoding classes with their own guards, and from the PC-relative (#3370), :lo12: (#3421) and TBZ-width (#3409) matcher defects.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c: Kraken/AArch64/Syntax.lean (Operation.SMULH/UMULH/SMADDL/UMADDL/SMSUBL/UMSUBL), Kraken/AArch64/Semantics.lean lines 637-682, Kraken/AArch64/Parser/Elab.lean, Kraken/AArch64/Print.lean",
+      "relationship": "Pinned definitions the rejected programs are built from: all six constructors exist with full semantics, elaborate from their mnemonics and print, so the programs here are well-formed and meaningful."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3663 (open): DecodeArm sign-extending loads LDRSB/LDRSH/LDRSW/LDURSB/LDPSW rejected",
+      "relationship": "Sibling AArch64 completeness defect with the same consequence; disjoint root cause and encoding class (load/store opc field, not the Data-processing 3-source op31 guard). No overlap in the witnessed instructions."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3719 (open): DecodeArm rejects the ADC/ADCS/SBC/SBCS carry family",
+      "relationship": "Sibling AArch64 completeness defect; disjoint root cause and encoding class (add/subtract with carry, bits[28:21] = 11010000). No overlap in the witnessed instructions."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3421 (merged) and #3370 (merged): DecodeArm :lo12: matcher asymmetry and PC-relative defect",
+      "relationship": "Same defect shape (proved program rejected against correctly linked bytes) on the same decoder; disjoint root cause (matcher arms and PC-relative target arithmetic, not a missing decode guard)."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Enumerated the 93 constructors of Kraken's AArch64 Operation at kraken@6930e39c and matched each against the decode cases of decodeArmWord at leanVM@ce9d18fe2679. Seventeen had no case: the seven sign-extending loads, the four carry instructions, and these six multiplies. The first two groups were already filed as #3663 and #3719, which left the multiply family. Confirmed by #eval that the six canonical words error while MADD and MSUB decode, and re-derived all eight encodings independently from the ARM ARM Data-processing (3 source) field layout. Dedup: GitHub open+merged PR search over the repo for umulh, smulh, umaddl, smaddl, multiply and DecodeArm returned nothing on this class."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-rejects-widening-multiplies.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Bridge.Elf.Binary.DecodeArm; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the Kraken-to-decoder coverage matrix, the duplicate checks, the witnesses and the Lean proof."
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder and matcher fail closed, so no unverified code is accepted; a proved AArch64 program that uses any widening or high multiply simply cannot be verified against its correctly linked ELF. It does not claim that the currently pinned sphincs/xmss AArch64 programs use these instructions, and it says nothing about the x86-64 side. The statement is relative to Kraken's semantics and leanVM's decoder, and covers the six witnessed encodings and the two contrast forms rather than every register choice in the class."
+}

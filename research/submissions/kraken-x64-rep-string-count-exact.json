@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 REP string count exact: 32-bit address size truncates RCX/pointers, zero count is the upper-clear choice, RCX=2^32 sharp",
+  "claim": "Over pinned kevaundray/kraken@6930e39c Kraken.X64.Semantics (MachineData.stringPtr/stepString/repeatString/repString, Reg64s.get/get64, Effects.undefined), for every state and register: (1) at 64-bit address size stringPtr is the full register and stepString adds the delta in 64 bits; (2) at 32-bit address size stringPtr is the zero extension of the low 32 bits, below 2^32, and stepString wraps in 32 bits and zero-extends, so a zero step clears the upper half and is the identity iff the old value is below 2^32; (3) stepping leaves every other register, status flags and DF unchanged at every address-size width; (4) repString is exactly repeatString at the low address-size bits of RCX, except at 32-bit address size with zero count, where it is exactly the nondeterministic choice of clearing the upper halves of RCX and the pointer registers or leaving them; (5) sharpness witness RCX=2^32: zero 32-bit count, nonzero RCX, undefined-clear branch. This is the exact count/truncation spec of the REP MOVS/STOS top-level entries, which pass their step and [.rsi,.rdi]/[.rdi] to repString.",
+  "novelty": "No rep/movs/stos/string slug in the 587-slug verified-ethereum ledger, 0 repString/repeatString/stringPtr/stepString/movs/stos hits in the live bricks index (3502 bricks, generated 2026-12-19T10:48Z), and no open or closed PR on repString/repeatString/stringPtr/stepString/movs/stos/rep-string/REP MOVS (GitHub search 2026-12-19). Neighbouring Kraken PRs are disjoint families: credited executable-address entry #3275, open AVX alignment #3524, lane/ofLanes #3452, cpop/from_result #3539, CMOVcc #3573, RCR OF #3321, label sentinel #3468, Eventually #3473, separation #3479, AArch64 AddrExpr #3630 (different architecture/addressing). No string-instruction count or address-size truncation classification exists in the ledger, bricks or PRs.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3275 merged/credited: Kraken executable address entry exact (own, 150 pts)",
+      "relationship": "Layout/entry family, credited. This candidate is REP string count/address-size truncation, disjoint declarations (repString/stepString/stringPtr vs directivesAtAddress), no slot collision."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3524 open: Kraken x86-64 AVX alignment fault exact (own)",
+      "relationship": "AVX memory-operand alignment family occupying the other ve slot. Disjoint declarations and normative clause (alignment #GP vs REP count truncation/zero-count clearing)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3630 open: Kraken AArch64 AddrExpr exact frontier",
+      "relationship": "AArch64 addressing/writeback/SP-alignment. Different architecture, declarations and clause; only the word address is shared."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3539 open: Kraken cpop_/StatusFlags.from_result exact frontier",
+      "relationship": "POPCNT/parity family. This candidate touches status only to prove stepString preserves it; no cpop/from_result content."
+    },
+    {
+      "reference": "Intel SDM REP MOVS/STOS and Kraken repString doc comment (pinned source)",
+      "relationship": "Normative basis: count in RCX/ECX by address size; at 32-bit address size and zero count some processors clear upper halves of count/pointer registers, others leave them. The theorem is the exact formal classification of that clause in the pinned model, including the RCX=2^32 sharpness witness."
+    }
+  ],
+  "research_direction": "Kraken x86-64 string instruction semantics: REP MOVS/STOS count register truncation by address size and zero-count upper-half clearing variant",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "slug ledger 587 no rep/movs/stos/string slug; bricks.json 3502 repString/repeatString/stringPtr/stepString/movs/stos 0; GitHub Kraken open 30/closed 29 enumerated plus symbol searches 0 open/closed; occupied families avoided: Layout entry, Mem wrap, AVX alignment/lane, cpop, CMOV, BSWAP, MULX, label, Eventually, separation, AArch64 AddrExpr/ShiftReg/BFM, ternaryLogic, packedBinOp, replaceLow, zeroUpper Enabled 2026-12-19 to fill verified-ethereum cap headroom (credited1/decided2 cap2, open1)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-rep-string-count-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-rep-string-count-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xaF4302ef09eE9C7458A584b584Cd8E4bBD2720bd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected the target after ledger/bricks/GitHub collision checks, wrote the Lean proof against the pinned upstream definitions, verified a core analogue with lean --trust=0, and prepared this submission."
+  },
+  "limitations": "Local machine has no Kraken library and the source carries no import lines (imports are in this JSON), so lean --trust=0 on proofs/ve-reserve5.lean fails locally (unknown MachineData): the hosted file is NOT locally compiled. The identical proof script passed lean --trust=0 -DwarningAsError=true (Lean 4.36.0, axioms propext/Classical.choice/Quot.sound) on a core-Lean analogue carrying Width/Reg64/Reg/Reg64s/StatusFlags/MachineData (reduced to regs/status/df; upstream also has zmms/dmem, untouched by every conjunct)/Effects undefined/stringPtr/stepString/repeatString/repString copied in substance from the pinned source. Residual hosted risks: upstream Width.bits/Reg64s.get/set carry kstep/simp attributes and MachineData has extra defaulted fields; the witness structure update and status/df rfl conjuncts rely only on those defaults. The theorem classifies repString/repeatString/stringPtr/stepString themselves, not a full Operation.interp MOVS/STOS unfolding; the frontier connection is via the Operation.interp movs/stos cases calling repString. Re-run three-gate dedupe and re-verify anchors at the then-current pin before enabling."
+}

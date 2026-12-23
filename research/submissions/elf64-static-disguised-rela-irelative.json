@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse accepts a disguised SHT_RELA IRELATIVE in a static ET_EXEC when SHF_ALLOC is clear and e_shstrndx is out of range",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse does not deliver the guarantee its own header states (Bridge/Elf/Binary/Elf64.lean:28-29, rejection of a static ET_EXEC whose relocation sections it cannot rule out; parseDynamic at 477-490 explains that a static ET_EXEC's startup code applies IRELATIVE records it finds through link-time symbols, so only the section headers can show there are none). The guard rejects a non-empty SHT_RELA section only when SHF_ALLOC is set or the name reads as .rela.dyn/.rela.plt, and parse leaves every section name empty when e_shstrndx points outside the section table. The kernel-checked 768-byte witness is a static x86-64 ET_EXEC with e_shnum = 2, e_shstrndx = 9, no PT_DYNAMIC, a non-executable stack and disjoint loads; it runs without a loader, its entry is executable, and parse accepts it with dynsym = relas = []. Its section table still contains a 24-byte SHT_RELA header with sh_flags = 0 and an empty name, mapped by the executable PT_LOAD at 0x10100. Reading that section back with the parser's own parseRelasAux gives one R_X86_64_IRELATIVE record (symIdx = 0) that writes the writable word at 0x11240 from a resolver in executable code at 0x100F0. relaTouches says the record writes that word while noRelasInRange certifies it as untouched, which is the invisibility in one pair of conjuncts. The record type is what separates this from a legitimate non-allocatable section: .rela.debug_* sections look like this in shape, but IRELATIVE is a dynamic relocation and never appears in one. A one-byte contrast isolates the missing check, because setting only the SHF_ALLOC byte at file offset 0x2C8 makes parse reject the otherwise identical file. Both markers the guard trusts are therefore bytes the file itself gets to choose, while the record stays exactly where a real .rela.iplt record would sit and the startup code still calls the resolver before main.",
+  "novelty": "I read the submission records of all nine open Elf64 PRs on this track on 2026-12-18, not just their titles, and the root here is different from both neighbours. PR #3228 hides the whole section table behind extended e_shnum numbering, so parseDynamic's guard never sees a section at all and shdrs comes back empty; here e_shnum = 2 is plain, the guard iterates the SHT_RELA header, and it passes because of the SHF_ALLOC-or-name condition itself, so fixing extended numbering would not close this hole. PR #3251 is the ET_DYN side, where relaWidth whitelists an IRELATIVE that arrives visibly through PT_DYNAMIC and relas is non-empty; here there is no PT_DYNAMIC, relas = [], and the static guard that exists precisely to rule this out is what fails. The other seven (#3238 DT_INIT_ARRAY, #3240 e_phentsize stride, #3254 inRelro overflow, #3261/#3269 alignment, #3265 DT_STRSZ, #3283 duplicate DT_FLAGS) touch different code. Searches of this repo for SHF_ALLOC, e_shstrndx, sh_flags, shstrndx and SHT_RELA returned nothing besides #3228, and no open leanEthereum/leanVM PR or issue, and none of the seed exemplars (#1013, #1185, #1194, #1203, #1187), covers the static SHT_RELA condition.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean:28-29 and 477-490 (parseDynamic static ET_EXEC guard), 663 (e_shstrndx out of range leaves names empty)",
+      "relationship": "The normative contract and the code that falls short of it: the header promises rejection of a static ET_EXEC whose relocation sections cannot be ruled out, and parseDynamic explains why section headers are the only evidence. This witness shows the SHF_ALLOC-or-name condition cannot carry that promise."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3228, extended e_shnum numbering hides the section table from Elf64.parse (open, 2026-12-18)",
+      "relationship": "Closest neighbour, different root. That defect is the e_shnum = 0 branch conflating a stripped table with an extended-count one, so the guard sees no sections. Mine has a plain two-entry table that the guard inspects and accepts, so the fixes do not substitute for each other."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3251, relaWidth whitelists R_X86_64_IRELATIVE / R_AARCH64_IRELATIVE on ET_DYN (open, 2026-12-18)",
+      "relationship": "Same relocation type, opposite visibility. There the record arrives through PT_DYNAMIC and sits in relas; here a static ET_EXEC has no PT_DYNAMIC and relas = [], so no consumer of the parsed file can see the record at all."
+    },
+    {
+      "reference": "System V gABI, ELF section header flags and e_shstrndx; AMD64 psABI relocation type R_X86_64_IRELATIVE (37)",
+      "relationship": "SHF_ALLOC and the section name describe the section for link editors and tools, while a static binary's startup code locates IRELATIVE records through link-time symbols. That split is why clearing the flag and the name changes nothing about what runs."
+    }
+  ],
+  "research_direction": "Decoder and malformed-payload bug-hunting at the Elf64.parse entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64.lean directly (parse, parseDynamic, parseRelasAux, noRelasInRange, relaTouches, resolveGotSlot) and its x86-64 consumer in Bridge/Elf/X64/BinaryBridge.lean, then tested the guard with synthetic ELF files before writing any Lean. For prior art I fetched the submission and artifact files of all nine open Elf64 PRs (#3228, #3238, #3240, #3251, #3254, #3261, #3265, #3269, #3283) through the GitHub API, searched this repo and leanEthereum/leanVM for SHF_ALLOC, e_shstrndx, sh_flags, SHT_RELA, IRELATIVE, parseDynamic and symIdx, listed the open upstream PRs and issues, and read the five seed exemplars. No code was copied from any unmerged PR; the witness layout and proof are my own. I verified the bundle locally on Lean 4.36.0 against the pinned Elf64 module, including the intake triviality probe (0 of 1 parts closed) and the axiom list."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-static-disguised-rela-irelative.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-static-disguised-rela-irelative.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64). Locally the same source compiles clean on Lean 4.36.0 with -DmaxHeartbeats=2000000 in about 30 seconds, prints only [propext, Classical.choice, Quot.sound], and the intake probe closes 0 of 1 parts with Bridge as the target root."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the gap in the pinned parser, built and shrank the 768-byte witness and its one-byte contrast, proved both outcomes by kernel reduction, and checked the statement against the intake target, baseline-only and triviality rules. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The witness exercises Elf64.parse and the structural checks its consumers run first (loadSegmentsDisjoint, hasNonExecStack, runsWithoutLoader, entryExecutable, noRelasInRange), which is where the documented guarantee lives, but it does not exhibit a full spec/layout pair for verifyX64ElfBytes, and I am not claiming the record overwrites verified code or .rodata: those ranges are non-writable, and resolveGotSlot already requires a GOT slot in a file that runs without a loader to sit outside a writable segment. What the guard fails to rule out is the thing it was written for, namely startup code calling an unverified resolver and writing writable memory before main, in a file the parser reports as having no relocations. Glibc and musl startup behaviour is cited from the upstream comment rather than modeled in Lean, and the AArch64 twin (R_AARCH64_IRELATIVE through the same guard) is the same root defect, so I have not split it into a second submission. A fix could reject a non-empty SHT_RELA whose records carry dynamic types regardless of flags and name, or require a valid e_shstrndx whenever section headers are present; the first is the one that actually matches the stated guarantee."
+}
