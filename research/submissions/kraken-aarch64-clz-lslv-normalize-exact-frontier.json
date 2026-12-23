@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 CLZ then LSLV normalize exact frontier: msb iff nonzero, exact dyadic scaling, clz dichotomy (formal)",
+  "claim": "For the pinned Kraken AArch64 semantics (Kraken@6930e39c, Kraken/AArch64/Semantics.lean, Policy v7), the two-instruction normalization sequence CLZ X1, X0 followed by LSLV X1, X0, X1 at 64-bit width is classified exactly with 0 hypotheses. (1) For every state, program range, continuation and jump handler, the sequence continues with X1 replaced by x <<< (x.clz.toNat % 64), where x is the original X0 value, and no other field changed: the count written by CLZ is exactly the shift count LSLV reads back, including the x = 0 corner where clz x = 64 and the LSLV count mask % 64 wraps it to 0. (2) For every x : BitVec 64, writing n = x <<< (x.clz.toNat % 64): n.msb = decide (x != 0); n = 0 iff x = 0; for x != 0, n.toNat = x.toNat * 2 ^ x.clz.toNat exactly (the dyadic scaling never overflows) and 2^63 <= n.toNat; and n.clz = 64 if x = 0 else 0. So the sequence is an exact normalization: every nonzero input lands in [2^63, 2^64) with msb set and clz zero, and zero is the unique input left at zero. Dependencies [].",
+  "novelty": "Three-way dedup 2026-12-23: credited/research slug table (1013 slugs on 2026-12-23 re-scan, research tree untruncated) has 0 entries matching clz, lslv or leading; local bricks index (2026-12-11) has 0 clz, lslv, leading-zero or leading zero; GitHub search in MuncleUscles/verified-ethereum returned 0 for CLZ+LSLV, clz+normalize+shift, leading+zeros+normalize+AArch64 and clz+shift+left+msb. Nearest results are the single-instruction CLZ/CLS/RBIT frontier (#4095), the variable-shift LSLV/LSRV/ASRV/RORV frontier (#4141) and the ShiftRegExpr frontier (#3613). None states this sequence observable: the CLZ count fed back as the LSLV shift count through a register, the % 64 count mask wrapping the x = 0 count 64 to 0, the exact overflow-free dyadic scaling n.toNat = x.toNat * 2 ^ clz x, the msb/clz dichotomy of the normalized value, and zero as the unique fixed point, as an Operation.interp composition. The pinned upstream AArch64 semantics states no theorem about CLZ or LSLV (its only theorem is inert_of_size_zero); those names occur only as Operation constructors and interp arms.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Pinned upstream definitions of Operation.interp CLZ/LSLV arms, with no stated normalization sequence theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4095",
+      "relationship": "Closed: single-instruction CLZ/CLS/RBIT interp exact frontier. Different observable: one instruction at a time, no count fed back as a shift, no normalized-value msb/clz dichotomy or exact scaling law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4141",
+      "relationship": "Closed: LSLV/LSRV/ASRV/RORV exact frontier, count wraps mod width. Different observable: shift count is an arbitrary register value, not the clz of the shifted operand; no normalization range or zero dichotomy."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3613",
+      "relationship": "Closed: ShiftRegExpr exact frontier for shifted-register operands. Different observable: immediate shift amounts in operand expressions, not the CLZ-to-LSLV register feedback sequence."
+    }
+  ],
+  "research_direction": "Kraken AArch64 count-and-shift normalization instruction sequences",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics: Operation.interp CLZ/LSLV arms",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; the file states no CLZ/LSLV sequence theorem.",
+        "priority_evidence": "Kraken commit 6930e39c named by the Policy v7 libraries table (prefix Kraken) in verified-ethereum .open-math/open-policy.json (sha256 89c69349); intake targetRoots include Kraken."
+      }
+    ],
+    "discovery_basis": "ve second-reserve scan 2026-12-23 with both ve slots active (#4478 ADDPS/SUBPS, #4534 fakeSize) and one ready reserve (AArch64 ADDS/SUBS+CSINC): register-file readout/fiber/coherence, fakeSize, ADDPS/SUBPS and AArch64 carry families excluded; AArch64/X64 single-instruction families were occupied in slugs and GitHub search, while the CLZ-then-LSLV normalization sequence had no claim in slugs, bricks or GitHub search and no upstream theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-clz-lslv-normalize-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports [Kraken.AArch64.Semantics] from pinned Kraken@6930e39c (Policy v7): compile the artifact source assembled after that import with lean --trust=0 -DwarningAsError=true; exit 0 and #print axioms KrakenAarch64ClzLslvNormalizeExact.result gives [propext, Classical.choice, Quot.sound]. Locally verified both at declared-imports strength (verbatim-shape stub of the named Kraken declarations, no Mathlib) and at Mathlib.Tactic strength, exit 0 each; pnp format both JSON files, then pnp check the submission (static)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdfcaF7fA80a9565FcCE3AC2F3373BB7a8463211a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The exact CLZ+LSLV normalization frontier and the full Lean formalization were produced for this submission."
+  },
+  "limitations": "Exact frontier for the pinned Kraken definitions at 64-bit width only, CLZ X1, X0 then LSLV X1, X0, X1 form: the sequence equation, msb and zero dichotomies, exact dyadic scaling with the 2^63 lower bound, and the clz dichotomy of the normalized value. No claim about 32-bit forms, other register assignments or aliasing forms, CLS/RBIT sequences, or hardware refinement beyond the pinned definitions."
+}
