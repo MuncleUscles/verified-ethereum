@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM x64CallersOf blind to conditional and rel8 edges: je rel32, jmp rel8 and je rel8 into 0x400040 unlisted, only call rel32 returned (formal)",
+  "claim": "Concrete existential bug witness at pinned leanVM ce9d18fe2679. One executable PT_LOAD segment (pType 1, pFlags 5, pOffset 0, pVaddr 0x400000, pFilesz = pMemsz = 64) holds four direct edges to the target 0x400040: call rel32 (E8 3B000000) at 0x400000, je rel32 (0F84 35000000) at 0x400005, jmp rel8 (EB 33) at 0x40000B, and je rel8 (74 31) at 0x40000D, followed by ret. The pinned decoder decodeX64Instr confirms the je rel32 at offset 5 decodes to jcc z with target 0x400040 and length 6, and the jmp rel8 at offset 11 decodes to jmp rel 0x400040 with length 2. Yet x64CallersOf, the Bridge.Elf.X64.BinaryBridge caller gate that lists the direct edges into a target from outside the excluded ranges (the accident gate for entry points a binding calls, beside x64DuplicateCopies), returns only [0x400000] for target 0x400040 with no exclusions: its byte scan recognises E8/E9 rel32 and FF 15/FF 25 RIP-relative GOT edges, but no conditional branch (0F 8x rel32, 7x rel8) and no rel8 jmp (EB), so three executable edges into the target are invisible to the gate. Root statement uses only pinned baseline symbols (File, x64CallersOf, decodeX64Instr) with no self-definitions in the statement and no match/if-let.",
+  "novelty": "Live three-gate check 2026-12-22: (1) credited-ledger slug check: research/submissions and research/artifacts for this slug both HTTP 404 on MuncleUscles/verified-ethereum research branch. (2) Local novelty_index.py queries 'x64CallersOf jcc', 'x64CallersOf conditional' and 'callersOf conditional' all 0 hits. (3) GitHub issue search on MuncleUscles/verified-ethereum: 'x64CallersOf' total 5, read for substance: #3704 (addr32-prefixed FF 15 GOT call slot truncation), #3634 (three GOT-prefilter, tail-call wrapper and caller-edge defects at the old pin), #3492 (readI32LE fiber) and the duplicate-copy page-prefix pair #3500/#3501; 'callersOf jcc', 'callersOf conditional', 'callersOf rel8' and 'callersOf absolute' all total 0; theorem name VECallersX64 total 0. None states the conditional-branch or rel8-jmp blind spot. Upstream leanEthereum/leanVM search: x64CallersOf total 0, scanX64Func only closed feature PR #990; seed exemplars #1013/#1185/#1194/#1203/#1187 are unrelated topics.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3704",
+      "relationship": "Closed: x64CallersOf misses an addr32-prefixed FF 15 GOT call whose slot address truncates to 32 bits. Same gate, different root defect: a prefixed GOT edge, not the unprefixed conditional/rel8 direct edges."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3634",
+      "relationship": "Closed at the old pin: three GOT-prefilter, direct tail-call wrapper and caller-edge defects in Bridge.Elf.X64.BinaryBridge. The caller-edge item there is not the je rel32 / jmp rel8 / je rel8 family exhibited here at ce9d18fe."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4674",
+      "relationship": "Open, ours: scanX64Func slice cap truncates .align 128 NOP padding. Discovery-scan completeness, not the caller gate's edge enumeration."
+    }
+  ],
+  "research_direction": "leanVM Bridge x86-64 linked-ELF caller gate: x64CallersOf direct-edge enumeration versus conditional and rel8 branch encodings.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read pinned Bridge.Elf.X64.BinaryBridge x64CallersOf at leanVM ce9d18fe2679: the scan branches only on byte 0xE8/0xE9 with a rel32 and on 0xFF with ModRM 0x15/0x25, so 0F 84, EB and 74 edges to the same target cannot be listed; a 64-byte executable segment holding call/je/jmp/je to 0x400040 returns only the call address, while decodeX64Instr confirms the conditional and rel8 edges decode to that target. Three-gate novelty evidence recorded in candidate NOTES (slug 404s, novelty_index 0 hits, GitHub core-function searches read and distinguished, upstream search empty). Proof is a concrete decide/rfl witness compiled against the real pinned Bridge library locally (lake env lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound); triviality probes grind per conjunct and simp_all[defs] on the full root all fail, 0/2 fallen.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.X64.BinaryBridge at the pinned commit",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream source of x64CallersOf; imported unchanged.",
+        "priority_evidence": "Present at pinned leanVM commit ce9d18fe2679 in the verified-ethereum policy before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeX64 at the pinned commit",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream source of decodeX64Instr; reached through the BinaryBridge import.",
+        "priority_evidence": "Present at pinned leanVM commit ce9d18fe2679 in the verified-ethereum policy before this contribution."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64callersof-jcc-jmp-rel8-blind.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64callersof-jcc-jmp-rel8-blind.json --lean. Selected theorem VECallersX64.result; single import Bridge.Elf.X64.BinaryBridge. Locally compiled against the real pinned Bridge library: lake env lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa23AAd0a82562643fB28738AFdF2dDF0Af602bBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "zvuhonftuz contributes the Lean formalization and proof (model Muse Spark 1.3, harness Muse).",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "The witness File is constructed directly (executable PT_LOAD header fields and bytes the gate reads); it is not claimed to be the parse of a complete on-disk ELF, and the gate is by its own documentation an accident gate, not a proof: the theorem shows three executable direct edges into the target that the gate does not list, not that any particular binary reaches the target through them. The root pins the je rel32 decode in the statement; the jmp rel8 and je rel8 edges are in the same witness bytes and the jmp rel8 decode is proved in the source. The callersOf equality is proved by rewriting the Std.Range loop to its List.range' form and deciding, since the kernel cannot unfold the well-founded range loop; no sorry/native_decide/bv_decide/maxHeartbeats."
+}
