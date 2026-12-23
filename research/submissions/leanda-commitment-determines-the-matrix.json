@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA's commitment determines the matrix it was made from, row count included",
+  "research_direction": "The binding direction the pinned tree never states: whether a LeanDA root determines the matrix of codewords it commits to.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `leanDa_commitment_determines_the_matrix_or_hashes_a_real_collision` proves that LeanDA's commitment determines the matrix it was made from. For every permutation pi and every two lists of codewords `rows rows'`, each of at most `maxRows` rows and each row of `2 ^ logM` symbols, if `commitCells pi (cellsOfRows rows) = commitCells pi (cellsOfRows rows')` then either `rows = rows'` - the same number of rows, carrying the same symbols - or two different byte strings that the two commitments hash at the same position have the same Keccak-256 digest, and the statement exhibits that pair. Each side of the pair is a byte string the commitment of its own matrix really hashes, and the two sit at the same place in the two computations: the bytes of cell j of row i, a node of row i's blob tree, a node of the row tree, or the outer hash of the row tree's root against the row count. That shape matters. The weaker reading, 'the roots agree or Keccak-256 has a collision somewhere', is true by counting alone, since the hash maps an infinite type into 32 bytes; the disjunct here is tied to the two matrices' own data, so the theorem has content. The row count is part of the conclusion: the commitment's outer hash reads the row tree's root against `countDigest r`, and the proof recovers r from that digest for every count a matrix can have, so a prover cannot pass off a matrix of eight codewords as one of sixteen. `Security/GuestSoundness.lean`'s `Da.MatrixWitness.Opens` is the consumer: its first four conjuncts are exactly these hypotheses, so the theorem says that the root and the row bounds of that predicate pin down the witness's matrix up to an exhibited collision, which is what the guest's data-availability claim assumes of the commitment.",
+  "novelty": "`formal/LIMITATIONS.md` records that the LeanDA scheme has no cell-opening specification, and the pinned tree bears that out: the only binding fact about the scheme anywhere in `Spec`, `Security`, `Bridge`, `Proofs/common` or the out-of-image `Proofs/lean_vm` is `merkleRoot_congr` (`Proofs/lean_vm/LeanVM/Guest/B1/Da/VerifyMath.lean`), which runs the other way: equal leaves give equal roots. Nothing states that equal roots give equal leaves, nothing proves `commitCells` injective on validated matrices, and nothing proves anything at all about `countDigest`. This development supplies the inverse direction at every level of the commitment and then lifts it to the matrix: a witness-carrying Merkle binding lemma that returns the colliding node preimages rather than an abstract collision, injectivity of a cell's byte encoding through `Symbol.toBytes` and the lane encoding, recovery of the row count from `countDigest`, and the re-indexing from padded cells back to the rows' symbols. It strengthens my own earlier result for a fixed row count (PR 4649) in two ways that needed new proof: the two commitments may have different row counts, which the earlier statement could not express, and the conclusion is equality of the matrices themselves rather than of the cell families.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/LIMITATIONS.md",
+      "relationship": "Records that the LeanDA scheme carries no cell-opening specification and that its security is out of scope. This is the specification for the commitment's binding half, stated so that a collision must be exhibited."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Schemes/LeanDa.lean",
+      "relationship": "Defines `commitCells`, `cellsOfRows`, `blobRoot`, `merkleRoot`, `cellBytes`, `paddedCell` and `countDigest`, the subjects of the theorem. The module proves nothing."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Proofs/lean_vm/LeanVM/Guest/B1/Da/VerifyMath.lean",
+      "relationship": "Proves `merkleRoot_congr`, the forward direction: leaves that agree below `2 ^ d` give the same root. The converse proved here does not follow from it, and the file states no binding or injectivity fact."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Security/GuestSoundness.lean",
+      "relationship": "`Da.MatrixWitness.Opens` is the consumer: its row bounds, row lengths and `commitCells` equation are the hypotheses here, so this theorem is what makes that predicate identify a matrix."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR 4649 (my own, open)",
+      "relationship": "Proves the same binding for two cell families of one fixed row count, concluding that the families agree. This generalises it to two independent commitments, adds the recovery of the row count from `countDigest`, and concludes equality of the matrices."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Grepped the whole pinned tree, the out-of-image `Proofs/lean_vm` included, for any theorem about `commitCells`, `blobRoot`, `merkleRoot`, `cellBytes` or `countDigest`: the forward congruence lemma is the only one, so the binding direction was open. Took the repair pattern for the collision disjunct from upstream's own `HonestCollision` in `Consensus/Proofs/ForkChoice/BlockAgreement.lean`, which ties each side of a collision to the data the computation hashes; the naive disjunct is true by pigeonhole and says nothing. The row count entered the statement after reading the outer hash in `commitCells`, which binds the row tree's root against `countDigest r`."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-commitment-determines-the-matrix.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7, six proof checkers). Theorem leanDa_commitment_determines_the_matrix_or_hashes_a_real_collision over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the gap screen, the statement, and the Lean proof."
+  },
+  "limitations": "Binding only, and only up to an exhibited collision: the theorem says nothing about whether Keccak-256 over a given permutation has such a collision, and nothing about hiding, extraction, or the membership test against the dual codeword, which is the other half of `Da.MatrixWitness.Opens`. It assumes the row lengths the predicate requires; a matrix whose rows are not all `2 ^ logM` symbols is outside its scope. It is also stated for `commitCells` over a permutation, not for the deployed verifier's Keccak-f[1600] instantiation, which `Common/LeanDa/WithHashBridge.lean` connects to it."
+}
