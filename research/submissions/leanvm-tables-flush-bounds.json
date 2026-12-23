@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Audited the six deployed instruction tables at the pin, proved the exact census and sharp tuple/monomial bounds, the in-width locality of Form.evaluate for every flush form, the slot locality of blockForm, and the inheritance of all bounds by busBlocks push, pull and count blocks.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM ce9d18fe2679, the verifier's six deployed instruction tables (Spec.Verifier.Layout.tables, consumed by Spec.Verifier.Bus.busBlocks, blockForm, accumulateSide and tableTerms) never silently truncate a bus tuple slot or a form column. Exactly: (1) census (opcode, width, push tuples, pull tuples, count columns) is (0,15,5,5,4), (1,15,5,5,4), (2,8,3,3,2), (3,15,5,5,4), (4,14,5,5,4), (5,137,32,32,31); (2) every table has opcode < 6, width <= 137, a padding row of length exactly its width, and every count column below its width; (3) every push or pull flush tuple has length at most 15, hence below 2^busBits = 16, so every coordinate slot is one of the sampled bus weights rather than the getD default 0 in blockForm; (4) every monomial of every flush form has length at most 2 and every column index in it is below the owning table's width, so tableTerms, which reads exactly width evaluations and evaluates forms at evaluations.getD, never reads a fabricated zero for an out-of-range column; (5) sharpness: a 15-coordinate tuple occurs, every table's last column width-1 occurs in some flush monomial, and a quadratic monomial occurs; (6) consequence for evaluation: for every flush form, Form.evaluate depends only on the column values below the table width (two assignments agreeing there give the same value); (7) consequence for the bus fingerprint: blockForm depends only on the weights at slots below the block's coordinate length; (8) top-level inheritance: for arbitrary height and row assignments, every busBlocks push or pull block has owner < 6, at most 15 coordinates, and monomials at most quadratic in columns below its owner's width, and every count block has owner < 6 and singleton coordinates [Form.col l] with l below its owner's width. The KECCAK table is the extremal case: width 137, 32 push and 32 pull tuples, the 15-coordinate bytecode tuple, and monomials reaching column 136.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-tables-flush-bounds.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the finite table audit is one kernel-checked decide, the evaluation and blockForm locality clauses and the busBlocks inheritance are proved generally from it."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem audits the deployed tables and the blocks busBlocks builds from them; it does not prove bus soundness, grand-product balance, table-sumcheck soundness, or Rust prover conformance. It bounds tuple slots and monomial column indices, but does not identify the semantic value of each coordinate or monomial coefficient, and it does not rule out an in-range column being the wrong column for a particular flush. Height and row assignments to busBlocks are arbitrary, including truncated ones, which simply contribute fewer blocks.",
+  "novelty": "No credited or open work states that the deployed tables' flush monomials stay inside their table widths, or the resulting no-truncation consequences for Form.evaluate, blockForm and busBlocks at this pin. The closest credited census (#938, at an older pin) counts push/pull/count blocks and tuple lengths for widths [13,13,7,14,14,92] and 28 KECCAK tuples; it does not bound monomial column indices, and the current tables differ (widths [15,15,8,15,14,137], 32 KECCAK tuples, a 15-coordinate tuple). Credited blockForm/accumulateSide closed forms (#1183) and Form.evaluate semantics (#634, #3915) are about arbitrary blocks and forms and assume their inputs; they do not audit the deployed flush constructions, where columnIndexByName (List.idxOf), valueColumn and windowWord all totalize silently on a missing name or untabulated run, so an out-of-range index would evaluate at the getD default 0 in tableTerms and a sixteenth tuple slot would get weight 0 in blockForm. The independent obstacle is auditing all six flush constructions, including the KECCAK foldl over read, slot and written cells with layout, value and placed-write columns, and connecting the audit to the three consumers; the consequences are in the statement as the Form.evaluate locality, blockForm slot locality and busBlocks inheritance clauses. This is not the #4559 parser-acceptance shape, nor an Elf64, hash-signature-parameter, batching or placedBytes family member.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #938",
+      "relationship": "Credited piece at an older pin: busBlocks flush census, 51 push, 51 pull, 45 count blocks, paired tuple lengths, widths [13,13,7,14,14,92]. Counts and tuple lengths only; no monomial column bounds, no evaluation or blockForm locality, and the current KECCAK table has width 137 with 32 tuples per side."
+    },
+    {
+      "reference": "verified-ethereum #1183",
+      "relationship": "Credited piece: bus GKR interface with blockForm and accumulateSide closed forms for arbitrary blocks. It does not audit the deployed tables' coordinates or monomial indices."
+    },
+    {
+      "reference": "verified-ethereum #634",
+      "relationship": "Credited piece: Form.evaluate is the weighted monomial semantics for arbitrary forms. No deployed-table index audit or in-width locality consequence."
+    },
+    {
+      "reference": "verified-ethereum #3915",
+      "relationship": "Credited piece: quadratic Form semantic kernel, evaluation vanishes everywhere iff merged monomial coefficients vanish. Arbitrary forms; no table width bound."
+    },
+    {
+      "reference": "verified-ethereum #812",
+      "relationship": "Credited piece: accumulateSide with an out-of-range owner or side drops the block form but charges padding. Complementary overflow behaviour; this theorem shows busBlocks owners are always below 6 with in-range coordinates."
+    },
+    {
+      "reference": "verified-ethereum #4663",
+      "relationship": "Open piece: table-sumcheck silent-truncation alias for surplus bus forms and the equality tail in tableTerms/tableWeights. Different truncation site; it does not bound deployed flush tuple slots or monomial columns."
+    },
+    {
+      "reference": "verified-ethereum #2480",
+      "relationship": "Open piece: specification of global column indices and BUS_BITS tuple width constants. Constants only; no audit of the six tables' flushes against the width."
+    },
+    {
+      "reference": "leanVM Spec/Verifier/Layout.lean and Spec/Verifier/Bus.lean at ce9d18fe2679",
+      "relationship": "The pinned definitions: tables, Table.countColumns, Table.padding, busBits, Form.evaluate, busBlocks and blockForm."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned verifier layout and bus definitions and searched credited and open work for tables, busBlocks, blockForm, tableTerms, Form.evaluate and silent truncation; the older census and the arbitrary-form/block semantics were present, but no deployed monomial-index audit or no-truncation consequence. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679 is the leanVM pin in the current Policy v7 objective; Spec.Verifier.Bus built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/ethereum/leanVM/blob/ce9d18fe2679/Spec/Verifier/Layout.lean",
+        "relationship": "Table, flush and form definitions imported directly; code and license remain upstream's.",
+        "title": "leanVM verifier layout specification (pinned ce9d18fe2679)"
+      },
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Same pinned commit; busBlocks and blockForm are the consumers named in the theorem.",
+        "reference": "https://github.com/ethereum/leanVM/blob/ce9d18fe2679/Spec/Verifier/Bus.lean",
+        "relationship": "Bus block and fingerprint definitions imported directly; code and license remain upstream's.",
+        "title": "leanVM verifier bus specification (pinned ce9d18fe2679)"
+      }
+    ]
+  },
+  "research_direction": "leanVM verifier tables: flush tuple and monomial column bounds, no truncation",
+  "schema_version": 3,
+  "title": "leanVM tables flush bounds: no slot or column truncation (formal)"
+}
