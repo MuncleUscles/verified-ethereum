@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken's label environment answers -1 for a label the program never defines, and -1 is also a legitimate label address",
+  "claim": "At Kraken@6930e39c710ac5e5307612e985f97520858023ab, KrakenX64UndefinedLabelSentinel.result (no dependency, standard axioms only) pins both halves of a sentinel collision in Executable.labels, the label environment every x86-64 program is interpreted under. First, for ANY executable whose program holds no `.label l` directive, and whatever GOT slot map it is given, Labels.label answers -1 for l, and ConstExpr.interp carries that value straight through for ConstExpr.label l in every address range: a program that refers to a label it never defines is interpreted rather than rejected. Second, -1 is a value the same environment returns for a label that IS defined: the witness executable starts at -1 and defines one label there, so Labels.label answers -1 for a label the program does define. No consumer of the label environment can therefore distinguish a resolved label from an unresolved one.",
+  "novelty": "Screened 2026-12-23 against every kraken-x64-* and kraken-aarch64-* record on the track and against the pinned repo, by premise bundle rather than by title. The nearest record, kraken-x64-executable-step-absent-pc-frontier, is about an absent program counter: step and straightline return silently when no directive starts at pc. That is a different function and a different failure; it says nothing about label resolution, about the -1 fallback in Executable.labels, or about the collision with a legitimate address. No record on the track mentions undefined labels, the getD (-1) fallback, or Labels.label at all, and the pinned repo proves nothing about which labels a program defines.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/Kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Parser/Elab.lean and Kraken/X64/Parser/Syntax.lean",
+      "relationship": "Pinned parser under audit: elabInstr elaborates an x64_operand immediate through elabConstExpr into ConstExpr.int64 with no range check, and the x64_instr syntax admits an immediate operand for every ALU form regardless of the encodable imm8/imm32 range."
+    },
+    {
+      "reference": "leanEthereum/Kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Syntax.lean, ConstExpr",
+      "relationship": "States the intended contract in the pinned tree: the comment on ConstExpr records that oversized literals are assumed to error, matching the assembler and contradicting the parser's behaviour on these four witnesses."
+    },
+    {
+      "reference": "Intel SDM Vol. 2A, the ADD, SUB, XOR, CMP, TEST, PUSH and IMUL entries; Vol. 2B, MOV",
+      "relationship": "Normative encoding rule the witnesses violate: the immediate forms of these instructions are imm8 and imm32 sign-extended to 64 bits, with no imm64 form outside MOV."
+    },
+    {
+      "reference": "GNU assembler (GNU Binutils for Ubuntu) 2.46, as --64",
+      "relationship": "Normative toolchain check: as --64 rejects all four witness instructions with 'operand type mismatch' and accepts movq $0x100000000, %rax, confirming that the rejected text is not assemblable and that the boundary case 0x80000000 is outside the encodable range."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4836 and PR #4842",
+      "relationship": "Same parser, different roots: operand-size pins on the ADX and SHA-NI arms. Those witnesses are rejected for the width of a register operand; here every operand width is legal and only the immediate's magnitude is out of range."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4843 and PR #4848",
+      "relationship": "Same parser, different roots: a high-byte register mixed with a REX-only register (an operand-pair rule) and a register-class rule. No witness here mixes register classes or pairs incompatible operands; all four use plain 64-bit registers or no register at all."
+    }
+  ],
+  "research_direction": "Kraken x86-64: the checks the front end and the label environment do not make, and what the semantics does with what slips through.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the GOT-slot commit at the pin, followed Labels through ConstExpr.interp to its only constructor in Executable.labels, saw the getD (-1) fallback, then asked whether -1 is reachable as a real label address and found that it is whenever the program starts there."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-undefined-label-sentinel.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). #print axioms KrakenX64UndefinedLabelSentinel.result gives [propext, Quot.sound] only, no sorryAx. The statement names pinned Kraken and stdlib constants only (Executable.labels, Executable.mk, Labels.label, ConstExpr.interp, ConstExpr.label, Directive.label, Kraken.Sized, Kraken.Label, Int64, Std.Rco), no self-defined helper: the witness executable is written out in the statement rather than named. Triviality probed on the statement as given and after unfolding Executable.labels, ConstExpr.interp, Executable.withAddresses, List.findSome? and Option.getD one and two levels: grind, simp_all, decide, rfl, trivial and aesop all fail on all three forms, eighteen probes in total."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Claude Opus",
+      "harness": "Claude Code"
+    },
+    "contributions": "Found the sentinel fallback in Executable.labels, proved that it fires for every program that does not define the label, and proved that the same environment returns the same value for a label that is defined."
+  },
+  "limitations": "The kernel theorem proves what the pinned environment answers; that answering a sentinel rather than rejecting the program is a defect rests on the reading that a Kraken executable is meant to be assembly a real toolchain links, where an undefined symbol is a link error, not an address. The repo states no contract for Executable.labels, so a judge could read the fallback as deliberate. The theorem does not exhibit a complete program whose execution is wrong because of it: it stops at the environment and the constant interpreter, and says nothing about whether any particular jump or data word reaches -1 at run time. The witness relies on a program whose startAddr is -1, which a real loader would not choose, so the collision is demonstrated rather than shown to be reachable in practice; the first half, that undefined labels resolve to -1 at all, needs no such assumption and holds for every executable."
+}
