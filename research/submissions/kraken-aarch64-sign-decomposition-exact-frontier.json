@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 sign-decomposition exact frontier: SUBS XZR,X0,#0 then CSNEG/CSEL GE split X0 into abs, positive and negative parts, INT_MIN sole exception",
+  "claim": "At Kraken@6930e39c, Contribution.result classifies the four-instruction AArch64 sign-decomposition idiom SUBS XZR, X0, #0; CSNEG X1, X0, X0, GE; CSEL X2, X0, XZR, GE; CSEL X3, XZR, X0, GE under Operation.interp, for arbitrary Labels, machine state, continuation and jump handler with X0 = a. The compare installs exactly StatusFlags.subs a a 0 = {n := a.msb, z := (a == 0), c := true, v := false}, so CondCode.GE.interp of the installed flags is exactly !a.msb and the z flag is true iff a = 0; the XZR destination drops the subtraction result. If a.msb = false, equivalently a.toNat < 9223372036854775808, the composition finishes with X1 = a (the absolute value), X2 = a (the positive part), X3 = 0 (the negative part), the compare flags installed and memory unchanged, and a + 0 = a and a - 0 = a recover a and the absolute value from the two parts. If a.msb = true, equivalently 9223372036854775808 <= a.toNat, it finishes with X1 = -a, X2 = 0, X3 = a, the same flags and memory, (-a).toNat = 18446744073709551616 - a.toNat with 1 <= (-a).toNat <= 9223372036854775808, 0 + a = a and 0 - a = -a, and (-a).msb = true iff a = 0x8000000000000000: INT_MIN is the sole input whose absolute value keeps the sign bit set, wrapping to itself, while every other negative input yields a positive absolute value below 2^63. Thus one compare against zero exactly splits any 64-bit value into its absolute value and its positive/negative parts, with INT_MIN as the only exceptional frontier.",
+  "novelty": "The new step is the composed sign decomposition, not another single-instruction or flag classification: one SUBS XZR, X0, #0 compare drives CSNEG and two CSEL GE selections that simultaneously materialize the absolute value in X1, the positive part in X2 and the negative part in X3, with exact final state, the installed NZCV flags (c = true, v = false, GE = !a.msb), the toNat sign dichotomy at 2^63, recovery identities for both branches, and INT_MIN as the unique input whose negated absolute value still has msb set. This differs from closed #3923, which classifies CSEL/CSINC/CSINV/CSNEG selection in isolation without a preceding compare or the three-way decomposition, from open #4687, which relates SUBS flags to abstract conditional-select values for twelve condition codes without fixing the compare against zero, the CSNEG/CSEL register allocation, or the INT_MIN absolute-value exception, and from closed #4297, which covers ADD_e/SUB_e/ADDS_e/SUBS_e immediate collapse and XZR compares without feeding the flags into conditional selects. No credited record, bricks entry, or open/merged verified-ethereum PR found mentions this composition (searched absolute value CSNEG, sign decomposition, relu CSEL and abs idiom terms on 2026-12-23).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3923",
+      "relationship": "Closest conditional-select neighbour, closed: Kraken AArch64 CSEL/CSINC/CSINV/CSNEG exact frontier (selected values, increment/complement/negation laws, XZR drop, W32 zero-extend, AL/NV). It does not precede the selects with a SUBS compare against zero, does not materialize absolute value plus positive/negative parts in three registers, and does not pin the INT_MIN absolute-value exception."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4687",
+      "relationship": "Open compare-select neighbour: SUBS flags feed CSEL/CSINC/CSINV/CSNEG selection iff signed/unsigned order for twelve condition codes, at the abstract flag/value level. It does not fix the compare operand to zero, the CSNEG X1,X0,X0,GE plus two CSEL register allocation, the exact final machine state, or the sign-decomposition recovery identities and INT_MIN exception proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4297",
+      "relationship": "Closed ADD_e/SUB_e/ADDS_e/SUBS_e exact frontier: add-subtract immediate collapse, SP readback, XZR compare iff, W32 zero-extend. It covers the SUBS_e XZR compare in isolation but does not feed its GE flag into CSNEG/CSEL selections or classify the resulting absolute-value/sign decomposition."
+    }
+  ],
+  "research_direction": "Kraken AArch64 operational semantics (Operation.interp) SUBS compare-against-zero feeding CSNEG/CSEL GE sign decomposition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM@ce9d18fe with Kraken@6930e39c (Kraken.AArch64.Semantics Operation.interp SUBS_e/CSNEG/CSEL, StatusFlags.subs, CondCode.interp)",
+        "authors": [
+          "leanVM contributors",
+          "Kraken contributors"
+        ],
+        "relationship": "Baseline definitions under classification: SUBS_e into XZR installs StatusFlags.subs a a 0 and drops the result; CSNEG/CSEL select on CondCode.GE.interp of those flags, which equals !a.msb, so the three selections materialize the absolute value and the positive/negative parts of a.",
+        "priority_evidence": "Pinned verified-ethereum baseline leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea with Kraken@6930e39c."
+      }
+    ],
+    "discovery_basis": "Read Kraken AArch64 Semantics SUBS_e/CSNEG/CSEL cases, StatusFlags.subs and CondCode.interp at the pinned baseline; composed SUBS XZR,X0,#0 with CSNEG X1,X0,X0,GE and CSEL X2/X3 GE selections; proved the composition by simp unfolding plus a BitVec.msb toNat dichotomy at 2^63; searched credited slugs, bricks and GitHub PRs for absolute-value, sign-decomposition, relu and CSNEG neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-sign-decomposition-exact-frontier.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves by simp unfolding Operation.interp/MachineData.setRegOrZr for the four-instruction composition, StatusFlags.subs/CondCode.interp flag computation, and a BitVec.msb = decide (2^63 <= toNat) dichotomy, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Candidate selection, dedup searches and Lean proof produced by the owner's Muse agent; the classified definitions are the pinned Kraken@6930e39c AArch64 semantics in the leanVM@ce9d18fe baseline.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "64-bit width only, fixed register allocation X0 input, X1 absolute value, X2 positive part, X3 negative part, concrete instruction spans and the GE condition only; other widths, allocations and conditions follow the same argument but are not stated. The absolute value of INT_MIN wraps to INT_MIN itself, classified separately as the sole msb exception."
+}
