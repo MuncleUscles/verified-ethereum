@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm BC.cond hinted conditional branches rejected for every condition code, unhinted B.cond accepted (formal)",
+  "claim": "At the pinned leanVM@ce9d18fe2679, Bridge.Elf.Binary.DecodeArm rejects the hinted conditional-branch encoding BC.cond (bit 4 set) for every condition code: for all pc and cond < 16, decodeArmWord pc (0x54000010 + cond) is an error, while the unhinted word 0x54000000 + cond decodes to B_cond cc at target pc whenever decodeCond cond = some cc. The matcher likewise rejects the hinted EQ bytes at every pc, while the unhinted EQ bytes are accepted at pc 4096.",
+  "novelty": "First exact frontier for the hinted conditional-branch encoding in the pinned DecodeArm decoder: setting bit 4 of the B.cond word (the BC.cond hinted form) makes decodeArmWord fail for all sixteen condition codes at every pc, and matchArmProgram rejects the hinted EQ bytes at every pc, so a proved program containing a hinted conditional branch cannot verify against its own correctly linked bytes. The rejection is isolated to the hint bit: the identical word with bit 4 clear decodes to B_cond cc at target pc for every cc that decodeCond produces, and the matcher accepts the unhinted EQ bytes that it rejects in hinted form at every pc. No symbolic-immediate matcher arm, sign-extending load, or other instruction family is involved; the defect is the decoder's blanket refusal of the hinted encoding space.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Credited DecodeArm sign-extending-load rejection: LDRSB/LDRSH/LDRSW/LDURSB/LDPSW families refused by the decoder. Different instruction family and encoding space; it never mentions B.cond/BC.cond, decodeCond, or the hint bit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Credited DecodeArm :lo12: matcher asymmetry: SUB/STR/LDRH symbolic immediates rejected by armInstrMatches. A matcher symbolic-immediate gap, not a decoder refusal of a whole branch encoding; no conditional branch appears."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3969",
+      "relationship": "Merit-rejected DecodeArm MOVZ/MOVK/MOVN/AND_i symbolic-immediate matcher rejection. Move-wide/logical matcher arms only; the present claim is a decoder-level rejection of the hinted branch encoding for every condition code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4018",
+      "relationship": "Merit-rejected DecodeArm pair/unscaled symbolic-offset matcher rejection (LDP/STP/LDUR/STUR). Memory-offset matcher arms only; no branch encoding is stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3888",
+      "relationship": "Closed DecodeArm HINT NOP-space exact classification: only NOP accepted in the HINT encoding space. That is the hint-instruction space, not the bit-4 hinted form of B.cond; conditional branches are not classified there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4314",
+      "relationship": "Closed DecodeArm CCMP defect: register form rejected, unallocated bits accepted. Conditional-compare encoding, not conditional branch; BC.cond/B_cond/decodeCond do not appear."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4236",
+      "relationship": "Closed Kraken AArch64 BL/RET/B_cond exact frontier: execution semantics of an already-decoded B_cond operation. It assumes the operation exists and never states which encodings decodeArmWord accepts or rejects."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4094",
+      "relationship": "Closed DecodeX64 decodeCond exact frontier: x86 condition-code selector decodes iff below 16. Different decoder (x64) and no AArch64 branch word, hint bit, or matcher statement."
+    }
+  ],
+  "research_direction": "Bug-hunting / decoder completeness over pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeArm conditional-branch decoding (B.cond vs hinted BC.cond)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Bridge.Elf.Binary.DecodeArm decodeArmWord/decodeCond/matchArmProgram at the pin: the B.cond arm requires bit 4 clear, so the hinted BC.cond encoding space is refused wholesale while the unhinted form decodes at every condition code and the matcher accepts it. Dedup 2026-12-23: slug research submissions/artifacts/branch 404/404/404; PR slug 0, 'BC.cond' 0, 'B.cond hinted' 0, 'decodeArmWord B_cond' 0, 'matchArmProgram B_cond' 0, decodeCond only closed x64 #4094, B_cond only closed Kraken execution #4236; bricks live 4,711 (ve 972) slug/bc.cond/b_cond/hinted 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-bccond-hinted-branch-rejection.json",
+    "reproduce": "Extract artifact source, prepend bundle import Bridge.Elf.Binary.DecodeArm from leanVM@ce9d18fe2679, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the DecodeArm BC.cond hinted-branch rejection target after dedup, formalized the all-condition-code rejection, unhinted acceptance, matcher rejection and unhinted matcher acceptance over pinned declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Exact rejection frontier for the hinted BC.cond encoding at imm19 = 0 for every condition code, matcher EQ bytes; no claim about other branch families (B/BL/CBZ/TBZ), other hinted encodings, or execution semantics of B_cond. If the jury reads this as a split of the earlier DecodeArm rejection family, do not retry the template."
+}
