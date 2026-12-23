@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 RELATIVE relocation overwrites lazy-binding GOT[2] resolver word: resolveGotSlot still certifies (formal)",
+  "claim": "At leanVM@1dc254984ed1, Elf64.File.lazyBindWords names GOT[1]/GOT[2] past DT_PLTGOT as the words glibc writes with no relocation record under lazy binding, and resolveGotSlot only checks those words do not overlap the certified GOT slot; nothing checks that a dynamic relocation does not target GOT[1]/GOT[2] themselves. In glibc ELF_DYNAMIC_RELOCATE (elf/dynamic-link.h) elf_machine_runtime_setup runs first, writing GOT[1]=link_map and GOT[2]=&_dl_runtime_resolve for a lazy object with DT_JMPREL, and ELF_DYNAMIC_DO_RELA processes DT_RELA records afterwards, so a R_X86_64_RELATIVE record with r_offset=GOT[2] overwrites the resolver pointer with load-bias+addend and the first lazy PLT call jumps to the addend-chosen address. Contribution.result proves a 0x1020-byte ET_DYN x86-64 partial-RELRO witness (DT_PLTGOT=0x1000, bindsNow=false, lazyBindWords=[0x1008,0x1010], JUMP_SLOT at GOT[3]) that parse accepts with page-disjoint load and non-exec stack, whose RELATIVE record on GOT[2]=0x1010 (addend 0x600) relaTouches reports touching GOT[2], while resolveGotSlot certifies the honest RELRO slot 0x200 as 0x1234. Fix: reject dynamic relocations touching lazyBindWords.",
+  "novelty": "First record that a dynamic RELATIVE relocation may target the lazy-binding GOT[1]/GOT[2] words themselves: lazyBindWords is only overlap-checked against the certified slot in resolveGotSlot, never against relocation targets. Novelty checks 2026-12-23: GitHub PR search in MuncleUscles/verified-ethereum for 'GOT[2] relocation', 'runtime_resolve relocation', 'lazyBindWords relocation target', 'GOT[1] RELATIVE' all 0 hits; research slug list has no got2/lazy-got slug (nearest elf64-rela-rewrites-dt-pltgot-lazy-got, distinguished in prior_art). This is a top-level loader-write soundness gap at the resolveGotSlot entry point under ordinary partial-RELRO lazy preconditions, with a concrete existential witness, not a helper classification.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum merged PR #3405 / slug elf64-rela-rewrites-dt-pltgot-lazy-got: relocation rewrites the DT_PLTGOT tag value so lazy words alias the certified slot",
+      "relationship": "There the DT_PLTGOT value itself is rewritten so computed lazyBindWords move onto the certified slot. Here DT_PLTGOT is honest and fixed; the defect is a relocation targeting the genuine GOT[2] resolver word, which no check rejects. Different root and fix."
+    },
+    {
+      "reference": "verified-ethereum open PR #3826 leanVM ELF TLSDESC bug: DT_TLSDESC_PLT ignored, lazy TLSDESC descriptor stub points at unverified bytes, bindsNow=false",
+      "relationship": "TLSDESC lazy descriptor handling. Here the overwritten word is the classic GOT[2] _dl_runtime_resolve pointer under DT_JMPREL lazy binding, via an ordinary RELATIVE record."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4426 Elf64.resolveGotSlot misses a top-byte-tagged AArch64 r_offset that TBI aliases onto the GOT slot",
+      "relationship": "Address-aliasing of a relocation onto the certified slot on AArch64. Here the relocation honestly targets GOT[2] on x86-64 and the certified slot is untouched; the victim is the loader's resolver word, not the slot."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3283 Elf64 bindsNow duplicate DT_FLAGS: GOT[1] accepted, glibc last-wins lazy",
+      "relationship": "bindsNow misclassification letting GOT[1] be certified. Here bindsNow=false is correct and lazyBindWords is computed correctly; the missing check is relocation targets versus those words."
+    }
+  ],
+  "research_direction": "leanVM Elf64 loader-write soundness: dynamic relocations targeting lazy-binding GOT[1]/GOT[2] resolver words",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned Bridge/Elf/Binary/Elf64.lean lazyBindWords/resolveGotSlot/parseDynamic at leanVM@1dc254984ed1: lazy words are only overlap-checked against the certified slot, relocation targets are never checked against them. Verified glibc order in elf/dynamic-link.h ELF_DYNAMIC_RELOCATE (elf_machine_runtime_setup before ELF_DYNAMIC_DO_RELA) and sysdeps/x86_64/dl-machine.h runtime_setup writing GOT[1]/GOT[2] when DT_JMPREL and lazy. Built a partial-RELRO ET_DYN witness and verified locally with Lean 4.36.0 that parse accepts it and resolveGotSlot certifies the honest slot while the GOT[2] RELATIVE record is present. Novelty searches 2026-12-23 as in novelty field."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-relative-rela-overwrites-lazy-got2-resolver.json",
+    "reproduce": "Run pnp check on the submission (imports Bridge.Elf.Binary.Elf64 in the artifact imports array; source has zero import lines; root statement existential over pinned Elf64 declarations only, no match/if-let). Locally verified against the pinned Elf64 module with Lean 4.36.0, exit 0 in about 32 s; #print axioms Contribution.result is [propext, Classical.choice, Quot.sound]; no sorry/native_decide. Witness is a concrete 0x1020-byte ET_DYN x86-64 file spelled out in the proof; every conjunct is kernel rfl/decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x85DC96AB363fB7B5f620Ab37E4b2d462C5b58d61",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Audited pinned Elf64 lazyBindWords/resolveGotSlot for the relocation-target direction of the loader-write threat model, verified glibc runtime_setup-before-RELA order from source, built the partial-RELRO ET_DYN witness with a RELATIVE record on GOT[2] plus a live JUMP_SLOT, and formalized parse acceptance and slot certification over the pinned declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "The theorem proves parse acceptance plus resolveGotSlot certification in the presence of a RELATIVE record targeting GOT[2]; the glibc write order (runtime_setup before DT_RELA processing) and PLT0 jump through GOT[2] are cited from glibc source, not formalized in Lean. It claims the x86-64 GOT[2] case only (GOT[1] shares the same missing check but is not separately witnessed), and does not claim a deployed leanVM binary contains such a record."
+}
