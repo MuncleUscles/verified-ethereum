@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts movzbq/movsbq %ah, %rax: high-byte source with REX.W destination has no encoding, executes in the semantics (formal)",
+  "claim": "At Kraken@6930e39c, the extending-move grammar (movz/movs with ext_z/ext_s affixes including bq, Kraken/X64/Parser/Syntax.lean) and its elaborator arm (Kraken/X64/Parser/Elab.lean, x64_ext_mov_op) take (wSrc, wDst) = (W8, W64) from the bq suffix and elaborate the destination register and the byte source with no check on which byte register the source is. So movzbq %ah, %rax and movsbq %ah, %rax parse as ordinary 64-bit instructions (likewise %bh/%ch/%dh to any 64-bit destination). Neither form has an x86-64 encoding: MOVZX/MOVSX r64, r/m8 (REX.W + 0F B6/BE /r) require REX.W for the 64-bit destination, and with any REX prefix register codes 4-7 denote %spl/%bpl/%sil/%dil, never the high-byte registers %ah/%bh/%ch/%dh, which exist only without REX. No partner register forces REX here; the destination width of the width-crossing instruction itself does, so one high-byte source operand already makes the form unencodable. GNU as --64 rejects both witnesses with \"can't encode register '%ah' in an instruction requiring REX/REX2 prefix\", while accepting the controls movzbl %ah, %eax, movzbw %ah, %ax, movzbq %al, %rax and movzbq (%rbx), %rax. Contribution.result kernel-verifies parser acceptance (both witnesses and the three encodable controls pinned to the prog embedding inside the root statement) and proves the semantics executes the unencodable forms in every machine state: %rax becomes the zero-extension (resp. sign-extension) of %ah. A proved Kraken program can thus compute a full 64-bit extension of a high-byte register that no x86-64 binary can have.",
+  "novelty": "First record that Kraken's x86-64 extending-move elaborator accepts a high-byte source register at destination width W64 (movzbq/movsbq %ah, %rax), where REX.W is forced by the destination width itself, and that Operation.interp executes the full 64-bit zero/sign extension. Dedup 2026-12-23: GitHub PR title search in MuncleUscles/verified-ethereum for movzbq returns 0 hits, high-byte returns only #4500 (closed by the open-submission cap before any verification or merit review, different witness family: two-operand movb mixing a high-byte register with a REX-requiring partner register) and #3796 (open partial-register frontier); research-branch submission slugs contain no high-byte/movzx slug; issue search in kevaundray/kraken for high-byte and in leanEthereum/leanVM for movzbq returns 0. Nearest records distinguished in prior_art. This is a top-level parser-entry defect with concrete witnesses under the policy's Kraken bug-hunt priority, not a helper classification: the verified artefact and any binary assembled from the same text part ways at the first such instruction.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4500 (closed by open-submission cap, never verified or judged): Kraken x86-64 parser accepts movb %ah,%r8b / %bh,%sil / %sil,%ch",
+      "relationship": "Same high-byte/REX encoding rule, different root cause and instruction family: there a second operand register (%r8b/%sil) forces REX in a same-width movb, and the missing check is a cross-operand register-pair validation in the binary-operation path. Here there is no partner register at all; REX.W is forced by the W64 destination width of the width-crossing extending move, and the missing check is in the x64_ext_mov_op elaborator arm. #4500 was closed by the account cap with no claim registered, so this defect has never been verified, judged, or credited."
+    },
+    {
+      "reference": "verified-ethereum open PR #4580 Kraken x86-64 parser accepts movzx %eax, %rax: unencodable 32-to-64 zero-extension",
+      "relationship": "Generic movzx arm accepting a 32-bit source at 64-bit destination, a width-pair the encoding does not have. Here the width pair (8-to-64) is encodable in general (movzbq %al, %rax is a control); only the high-byte source register makes it unencodable, via the REX register-code reinterpretation. Different elaborator arm (ext-mov suffix arm vs generic movzx arm) and different missing check."
+    },
+    {
+      "reference": "verified-ethereum PR #4160 (closed) Kraken x86-64 MOVSX/MOVZX extension frontier",
+      "relationship": "Abstract Operation.movsx/movzx semantics frontier (sign/zero agreement, preservation, injectivity). It does not state that the parser accepts a high-byte source at W64 destination or exhibit assembly text no assembler accepts; the defect here is parser acceptance, kernel-pinned to the prog embedding in the root statement."
+    },
+    {
+      "reference": "verified-ethereum open PR #3796 Kraken x86-64 partial-register exact frontier",
+      "relationship": "Register readback/write preservation at every width including high-byte writes, over hand-built register terms. No parser acceptance or encodability claim; here the witnesses are assembly text the parser accepts and GNU as rejects."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Parser/Syntax.lean (ext_z/ext_s affixes, x64_ext_mov_op), Kraken/X64/Parser/Elab.lean (extending-move arm, evalExtWidthSuffix), Kraken/X64/Syntax.lean (Operation.movsx/movzx, Reg.ah), Kraken/X64/Semantics.lean (Operation.interp movsx/movzx)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.X64.Semantics and Kraken.X64.Parser (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunt: unencodable high-byte source in 8-to-64 extending move accepted and executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited the pinned Kraken X64 parser grammar and elaborator after a merit rejection of a routine helper lemma, looking for a top-level entry defect with a concrete witness. The extending-move arm validates the width pair from the suffix (and the generic movsx/movzx arm validates source narrower than destination) but neither checks the source register class against the REX prefix the destination width forces. Verified locally that the parser embedding accepts movzbq %ah, %rax and movsbq %ah, %rax (and the movzbl/movzbw/movzbq %al controls) and elaborates them to the exact Operation.movzx/movsx W64 terms in the proof, and that GNU as --64 rejects both witnesses with \"can't encode register '%ah' in an instruction requiring REX/REX2 prefix\" while accepting the controls including movzbq (%rbx), %rax. Dedup 2026-12-23 as in novelty. Anchor modules Kraken.X64.Semantics and Kraken.X64.Parser verified present at the policy Kraken pin 6930e39c710ac5e5307612e985f97520858023ab."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-extmov-high-byte-rexw-unencodable.json",
+    "reproduce": "Run pnp check on the submission (imports Kraken.X64.Semantics and Kraken.X64.Parser in the artifact imports array; source has zero import lines; root statement uses only pinned declarations and includes the prog-embedding parse equality for both witnesses and the three controls). Locally verified in verifier assembly form (imports + source) against a checkout of Kraken at the policy pin 6930e39c, Lean 4.36.0 --trust=0 exit 0 in about 2 s; #print axioms Contribution.result is [propext, Classical.choice, Quot.sound]; no sorry/native_decide/decide. Triviality: the root statement is not closed by simp_all (the interp equation remains as unsolved goals). Assembler contrast: printf 'movzbq %%ah, %%rax' | as --64 rejects with \"can't encode register '%ah' in an instruction requiring REX/REX2 prefix\" (likewise movsbq %ah, %rax and movsbq %bh, %rcx), while movzbl %ah, %eax, movzbw %ah, %ax, movzbq %al, %rax and movzbq (%rbx), %rax assemble."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x98976c07bb81887d85ecb90ea9fdb8ec18690d65",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Kraken x86-64 parser for a top-level entry defect with a concrete witness. Found the extending-move elaborator accepting a high-byte source register at W64 destination width, where REX.W is forced by the destination width and high-byte registers cannot be encoded, verified the movzbq/movsbq witnesses parse and execute against the encodable controls, checked GNU as rejection, ran dedup, and formalized the parse equality plus semantic equation over the pinned declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner).",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The theorem exhibits parser acceptance plus the exact 64-bit zero/sign-extension semantics for the %ah-to-%rax witness pair; the same missing check admits %bh/%ch/%dh sources and other 64-bit destinations, which are not claimed separately here (one root defect, one award), and it does not claim deployed leanVM/leanSPHINCS/leanXMSS assembly uses high-byte extending moves."
+}
