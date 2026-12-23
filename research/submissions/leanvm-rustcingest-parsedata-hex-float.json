@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData: hex float constant .long 0x3fc00000 in .rodata.cst4 rejected as bad number",
+  "claim": "Theorem Contribution.result over pinned leanVM@1dc254984ed1 Ingest.parseData (formal/Bridge/RustcIngest/Core.lean), baseline-only statement with no lambda: for some data-size function giving .long size 4, parseData on label .LCPI0_0 with the literal line .long 0x3fc00000 returns exactly .error \".LCPI0_0: bad number 0x3fc00000\". LLVM emits a single-precision float constant in .rodata.cst4 as a .LCPI0_0 label with .long 0x3fc00000 (the bit pattern of 1.5f, little-endian bytes [0, 0, 192, 63]), which GNU as assembles to those four bytes. The data-word branch of parseData parses the argument with String.toInt?, which reads decimal only, so the hex spelling LLVM uses for float constants in rodata is rejected instead of ingesting [0, 0, 192, 63]. In Core.lean, ingestScheme applies parseData to every rodata label the core references, so ingestion fails closed on such a float constant. No split premise is assumed: the bundle proves the literal line contains no tab (tab replacement is the identity, via the forward-searcher model) and proves its space split via a fuel-bounded mirror of splitOnAux proved equal to it and evaluated by rfl, then computes the directive branch by cast rewrites; toInt? is shown none through the standard library lemmas reducing it to toNat?, which is none because x is not a digit. No cbv, sorry, native_decide, or bv_decide is used.",
+  "novelty": "Searched 23 Dec 2026: git grep for 0x3fc00000 and LCPI over research/submissions and research/artifacts on origin/research = 0 hits; the slug is unused. Closest neighbours are all distinct roots in or around parseData: credited PR #4630 (unescaped quote accepted, quote-boundary check), open PR #4664 (in-body .p2align padding dropped), open PR #4657 (section switch inside a data item body dropped), open PR #4889 (data word addend swallowed into label), and open PR #4123 (dataItems duplicate label overwrite). This root is distinct: the data-word numeric literal parser itself, where String.toInt? reads decimal only and rejects the hexadecimal spelling LLVM emits for float constants.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+      "relationship": "Pinned definition of parseData, imported unchanged; object of the theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4630",
+      "relationship": "Credited: unescaped quote in .ascii/.asciz accepted. Differentiated: quote-boundary check, not data-word numeric literal parsing; this bundle reuses its proof pattern (generic tail lemma, splitOnAux mirror, cast rewrites)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4664",
+      "relationship": "Open: parseData drops in-body .p2align padding at exponents 3 and 4. Differentiated: alignment directive handling, not hex numeric literals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4657",
+      "relationship": "Open: parseData drops a section switch inside a data item body. Differentiated: section directive handling, not hex numeric literals."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4889",
+      "relationship": "Open: data word addend swallowed into label, rodata closure breaks. Differentiated: label/addend tokenisation, not the decimal-only toInt? rejection proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4123",
+      "relationship": "Open: dataItems silently overwrites a duplicate data label. Differentiated: label map overwrite in dataItems, not parseData numeric parsing."
+    }
+  ],
+  "research_direction": "RustcIngest assembly parser correctness: assembler-valid rodata directives must ingest, not be rejected.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/RustcIngest/Core.lean",
+        "title": "RustcIngest core parser",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines parseData applied by ingestScheme to rodata.",
+        "priority_evidence": "Pinned Wave 2 leanVM commit in Policy v7 image."
+      }
+    ],
+    "discovery_basis": "Read the parseData data-word branch in pinned Core.lean (String.toInt? on the directive argument); witness is the LLVM .rodata.cst4 float-constant emission pattern (.LCPI0_0 label, .long 0x3fc00000 for 1.5f), a real reachability pattern for rodata the core references. Verified on a verbatim replica with pinned Lean 4.36.0: exit 0, axioms propext/Classical.choice/Quot.sound only; declarations outside the Contribution namespace are the same 7 as the credited PR #4630 pattern; no cbv, sorry, native_decide, or bv_decide. Novelty grep 0 hits for 0x3fc00000/LCPI on origin/research 23 Dec 2026, differentiated from PR #4630 and open neighbours #4664/#4657/#4889/#4123 by root cause."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-hex-float.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-hex-float.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb4521C184921c298b3b96AAD7331E69A02309cE9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Candidate search, novelty gates, witness verification and Lean proof prepared by the contributor agent (Nina, Muse Spark in Muse) 23 Dec 2026, following the proof pattern of credited PR #4630."
+  },
+  "limitations": "Parser rejection only, for the one literal concrete line under a data-size function giving .long size 4. The pinned corpus contains no float constant (0 float), so no claim that the pinned ingestion currently hits this branch; reachability rests on the LLVM .rodata.cst4/.LCPI emission pattern, not a pinned-corpus instance. A compound .LCPI item without .size is not claimed. Does not prove downstream verifier unsoundness or other directive parsing. GNU as behaviour stated from its documented numeric literal syntax."
+}
