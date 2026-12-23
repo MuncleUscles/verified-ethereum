@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 EOR swap aliasing exact frontier: swaps iff distinct real registers, zeroes iff aliased, XZR self-rewrite, W32 upper halves cleared (formal)",
+  "claim": "Exact aliasing frontier for the three-step EOR swap sequence eor r1,r1,r2; eor r2,r2,r1; eor r1,r1,r2 at the pinned Kraken AArch64 Operation.interp entry point (Kraken@6930e39c), 0 hypotheses beyond register relations. (1) Distinct real registers at either width: the sequence swaps exactly, final state is next with r1 set to the old r2 value and r2 set to the old r1 value, both readbacks hold, and the xor of the pair is conserved. (2) Same real register: the sequence zeroes it, and whenever the old value is nonzero the resulting state differs from the initial state, so the swap destroys the value exactly in the aliased case. (3) XZR on either side: no swap occurs; the other register is rewritten with its own value, which is the identity at W64 and exactly the W32 zero-extension of its low half at W32. (4) W32 distinct swap: both destinations read back at 64 bits as the zero-extension of the other register's low 32 bits (upper halves cleared), and every third register is frame-preserved at 64 bits. Together (1)-(3) classify every register pair: swap iff distinct real registers, zeroing iff the same real register, self-rewrite iff XZR is involved. This is the correctness frontier compiler and assembly idioms rely on when exchanging registers without a temporary: aliasing silently turns the exchange into a clear, and the W32 form additionally clears both upper halves.",
+  "novelty": "Searched 2026-12-23 fresh: all 1032 credited research/submissions slugs via git tree (no eor-swap/xor-swap slug; credited AArch64 slugs cover carry chain, AddrExpr writeback, ADR/ADRP, ARM conformance incl EXTR/UBFM/BFM/CondCode/shift aliases, CBZ/CBNZ, ConstExpr page, CSET alias, extended register, literal pool, SBFM, SDIV/UDIV, shifted logic, SUBS/CondCode, widening multiply), 4794 research PRs (613 open, 1036 merged; title searches sdiv/udiv/umulh/clz/movz/ccmp/lslv/adrp/madd/cbz/tbz/csel/ldrsb/ldp/rev16/swap all occupied or closed same-form), bricks index 990 (Operation.EOR_s, EOR_s, xor swap, swap registers, Reg64s.setRegOrZr all 0 matched), and GitHub body searches (EOR swap 0, EOR_s swap 0, swap aliasing AArch64 0). Single-instruction AArch64 families are densely credited/open/closed; this is the first three-step EOR-swap aliasing classification at Operation.interp, with the XZR self-rewrite and W32 upper-half clearing corners that single-EOR operand laws do not state.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4464",
+      "relationship": "Credited Kraken AArch64 ARM conformance: DecodeBitMasks UBFM/BFM, EXTR, ConditionHolds, parser shift aliases. No EOR sequence, no register aliasing classification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4195",
+      "relationship": "Merged shifted-register logical frontier: ORN/EON/BIC negated-operand laws, BICS/ANDS cleared flags. Single-instruction operand laws; does not compose three EOR steps or classify swap vs zeroing vs XZR."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4274",
+      "relationship": "Closed plain shifted-register frontier incl single EOR_s shifted operand and W32 zero-extend. One step only; the three-step aliasing dichotomy and pair xor conservation are not stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4886",
+      "relationship": "Open MOVZ+MOVK constant-synthesis frontier. Different idiom family (immediate synthesis), no EOR swap."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4880",
+      "relationship": "Open RBIT+CLZ count-trailing-zeros idiom. Different idiom family, no swap aliasing."
+    }
+  ],
+  "research_direction": "Kraken AArch64 instruction-sequence idiom exact frontiers at Operation.interp: aliasing, XZR and width corners",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 Semantics at the pinned Wave 2 commit",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Defines Operation.interp, EOR_s, Reg64s get/set, MachineData; pinned source compared byte-identical locally (Semantics.lean and Syntax.lean).",
+        "priority_evidence": "Pinned by verified-ethereum Policy v7 libraries (Kraken@6930e39c); Semantics.lean defines EOR_s execution but states no swap-sequence aliasing classification."
+      }
+    ],
+    "discovery_basis": "Searched 2026-12-23 fresh: 1032 credited slugs via git tree, 4794 research PRs (613 open, 1036 merged), bricks 990 indexed (EOR_s/xor swap 0 matched), GitHub body searches EOR swap/EOR_s swap/swap aliasing AArch64 all 0. Nearest neighbours #4464/#4195/#4274 distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-eor-swap-aliasing-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-eor-swap-aliasing-exact-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB9ad71895bd22E280C43d15171D4E4A336a45e2b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the EOR-swap aliasing family after fresh triple-check showed single-instruction AArch64 families credited/open/closed; proved the four-component exact frontier locally (lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound, canonical pp.all 16897B, triviality 0/4)."
+  },
+  "limitations": "Exact for the pinned Kraken semantics and the unshifted EOR_s form (shift amount 0, LSL); shifted-register EOR variants and other swap idioms (ADD/SUB swap, MOV via temporary) are not classified. The classification is by register relation; when both values are equal the swapped and initial states coincide in value, so no value-only iff is claimed."
+}
