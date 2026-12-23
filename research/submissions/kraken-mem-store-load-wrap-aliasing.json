@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken Mem store/load: exact roundtrip and locality below 2^w, wrap aliasing at and past the address-space size",
+  "claim": "For the pinned Kraken@6930e39c memory model (Mem w, Mem.storeBytes, Mem.loadBytes, Mem.storeInt, Mem.loadInt, imported via Kraken.Mem), at every address width w, with no hypotheses beyond those stated: (1) exact roundtrip: if bs.length <= 2^w then Mem.loadBytes (Mem.storeBytes m a bs) a bs.length = some bs for every memory m and address a, including stores that wrap around the end of the address space; (2) locality: if bs.length <= 2^w and p is not one of the stored addresses a + i for i < bs.length, then (Mem.storeBytes m a bs).get? p = m.get? p; (3) integer roundtrip: if n <= 2^w then Mem.loadInt (Mem.storeInt m a n v) a n = some (v.take (8*n)), the low 8n bits of v, for every integer v; (4) wrap aliasing sharpness: if 2^w < bs.length then the loaded list bs' after storing bs always exists with bs'.length = bs.length and bs'[0]? = bs'[2^w]?, because offsets 0 and 2^w are the same address, so whenever bs[0]? differs from bs[2^w]? the roundtrip bs' = bs is impossible. The bound bs.length <= 2^w in (1)-(3) is therefore exact. Kernel-checked; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Fresh triple dedup 2026-12-23: credited ledger 597 slugs has no store-load/wrap-aliasing/loadbytes slug; evidence index 3585 entries has no Mem wrap-aliasing title (nearest are the credited #4636 Kraken scalar load/store frontier at the MachineData.load/store level, the credited #3968 Elf MemFrame frontier, and the rejected #4463 Elf MemSub, all disclosed); GitHub PR search for loadbytes/storebytes returns only those Elf pieces. Distinct: this is the Kraken.Mem model itself at arbitrary width w, the exact 2^w length bound for store/load roundtrip and locality including wrap-around stores, the loadInt/storeInt take roundtrip, and the aliasing obstruction past 2^w showing the bound is sharp. Upstream Kraken/Mem.lean proves get?_At and At_append under the same length bound but states no loadBytes/storeBytes roundtrip, no locality, and no wrap obstruction.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4636 (credited 225): Kraken x86-64 scalar load/store exact frontier",
+      "relationship": "Credited neighbour at the MachineData.load/store instruction level: mapped iff every byte present, nonmem escape, store-load roundtrip. Distinct: this is the underlying Kraken.Mem storeBytes/loadBytes model at arbitrary width, with the exact 2^w bound and wrap aliasing past it, which the instruction-level statement does not reach."
+    },
+    {
+      "reference": "verified-ethereum PR #3968 (credited 150): Elf MemFrame exact frontier",
+      "relationship": "Bridge Elf memory frames: storeBytes framing iff already mapped, loadBytes iff window mapped. Distinct: Elf frame predicates under no-wrap windows; no arbitrary-width Kraken.Mem roundtrip, no loadInt take law, and no aliasing obstruction when the byte list exceeds the whole address space."
+    },
+    {
+      "reference": "verified-ethereum PR #4463 (rejected): Elf MemSub exact frontier",
+      "relationship": "Sub-memory inclusion as a partial order, loadBytes-observable. Distinct: no store/load roundtrip bound and no wrap aliasing."
+    },
+    {
+      "reference": "verified-ethereum PR #4752 (open): Elf/Kraken storeBytes write-write aliasing exact frontier",
+      "relationship": "Open neighbour on the same Mem.storeBytes object: two stores commute iff overlap agrees, last-write-wins. Distinct: store/load roundtrip and locality below 2^w, loadInt take law, and the wrap aliasing obstruction past 2^w; no write-write commutativity here."
+    },
+    {
+      "reference": "Kraken@6930e39c Kraken/Mem.lean: Mem.loadBytes, Mem.storeBytes, Mem.loadInt, Mem.storeInt, get?_At, List.At_append",
+      "relationship": "Upstream defines the model and proves get?_At/At_append under bs.length <= 2^w. Distinct: no loadBytes-after-storeBytes roundtrip, no store locality, no loadInt/storeInt roundtrip, and no statement that the length bound is sharp by address aliasing."
+    }
+  ],
+  "research_direction": "Kraken memory model: store/load roundtrip bounds, locality and address-space wrap aliasing.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken Kraken/Mem.lean and Kraken/ToBytes.lean at pinned commit 6930e39c",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "The theorem is stated and proved directly over these pinned declarations, imported via the bundle imports array (Kraken.Mem): Mem w is the data-memory model under every Kraken x64 load/store and the leanVM Bridge contracts.",
+        "priority_evidence": "Kraken pin 6930e39c710ac5e5307612e985f97520858023ab in the live verified-ethereum Policy v7 library set (live config re-fetched 2026-12-23, protocol da044c0f, policy 89c69349); Mem.lean proves get?_At under the length bound only."
+      }
+    ],
+    "discovery_basis": "Every Kraken load/store and Bridge memory contract rests on Mem.storeBytes/loadBytes, whose addresses are BitVec w and therefore wrap. Whether a store/load roundtrip survives wrapping, and exactly where it breaks, is the boundary every caller implicitly assumes: it holds up to the full address-space size 2^w and fails past it by offset aliasing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-mem-store-load-wrap-aliasing.json",
+    "reproduce": "Bundle v2 with imports [Kraken.Mem]; compile source with Lean 4.36.0 against pinned Kraken@6930e39c (lean --trust=0, exit 0) and check #print axioms Contribution.kraken_mem_store_load_wrap_aliasing gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcc27cF16729deFb7DEBC3818b78C4a246A75d6Ec",
+    "contributions": "Statement design, proof, local Lean verification and submission by the contributor's agent pipeline.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "default"
+    }
+  },
+  "limitations": "The wrap conjunct identifies the aliasing obstruction bs'[0]? = bs'[2^w]? and the impossibility of an exact roundtrip when those bytes differ; it does not give a closed form for the loaded list past 2^w (which byte wins at each address). Locality is stated for a single storeBytes; iterated stores follow by induction but are not stated. The integer roundtrip is for the unsigned take of v, matching Int.toBytes/ofBytes, not a signed reinterpretation."
+}
