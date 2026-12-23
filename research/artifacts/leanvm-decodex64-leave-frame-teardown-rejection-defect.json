@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "/-\n  leanVM DecodeX64 LEAVE frame-teardown rejection defect.\n\n  Anchored at the pinned Wave-2 matcher entry\n  `NativeRustc.Binary.X64.matchX64Program`, with the decoder\n  `NativeRustc.Binary.X64.decodeX64Instr`\n  (imports [\"Bridge.Elf.Binary.DecodeX64\"],\n  leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2).\n\n  Intel SDM Vol. 2, LEAVE: opcode C9, valid in 64-bit mode with\n  default operation size 64 bits; it releases the stack frame by\n  RSP <- RBP and then popping RBP, i.e. exactly the two-instruction\n  sequence MOV RSP, RBP; POP RBP, with flags unchanged.  Compilers\n  emit the single C9 byte for this epilogue whenever a frame\n  pointer is kept.  The pinned decoder has no C9 arm, so C9 falls\n  through to the unsupported-opcode error.  Consequently\n  `matchX64Program` rejects the linked byte C9 for a proved\n  two-instruction Kraken frame-teardown program at every pc,\n  while it certifies the same program against its expansion\n  48 89 EC 5D with sizes [3, 1].  The root statement quantifies\n  over the pc and uses upstream baseline symbols only (no self\n  definitions, no match/if-let in the statement).\n-/\n\nnamespace Contribution\n\nopen NativeRustc.Binary.X64\n\ntheorem result : ∀ (p : Nat),\n    (∃ m : String, matchX64Program ⟨#[0xC9]⟩ p\n      [.instr (.regular .W64 .W64 (.mov (.reg (.low .rsp .W64)) (.reg (.low .rbp .W64)))),\n       .instr (.regular .W64 .W64 (.pop (.reg (.low .rbp .W64))))]\n      (fun _ => none) (fun _ => none) = .error m) ∧\n    matchX64Program ⟨#[0x48, 0x89, 0xEC, 0x5D]⟩ p\n      [.instr (.regular .W64 .W64 (.mov (.reg (.low .rsp .W64)) (.reg (.low .rbp .W64)))),\n       .instr (.regular .W64 .W64 (.pop (.reg (.low .rbp .W64))))]\n      (fun _ => none) (fun _ => none) = .ok [3, 1] := by\n  intro p\n  exact ⟨⟨_, rfl⟩, rfl⟩\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

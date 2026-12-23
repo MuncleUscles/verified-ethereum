@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects LEAVE (C9): proved Kraken mov rsp,rbp; pop rbp teardown fails against linked leave byte while expansion certifies",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.DecodeX64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean). Defect at the supported matcher entry NativeRustc.Binary.X64.matchX64Program (decoder decodeX64Instr): Intel SDM Vol.2 LEAVE is opcode C9, valid in 64-bit mode at default 64-bit operation size, releasing the frame by RSP <- RBP then popping RBP, exactly MOV RSP,RBP; POP RBP with flags unchanged, and compilers emit the single C9 byte for this epilogue whenever a frame pointer is kept. The pinned decoder has no C9 arm, so C9 falls through to unsupported-opcode. Hence at every pc matchX64Program rejects linked byte C9 for a proved two-instruction Kraken frame-teardown program, while certifying the same program against its expansion 48 89 EC 5D with sizes [3,1].",
+  "novelty": "First formal witness on this track that the pinned DecodeX64 decoder/matcher rejects LEAVE (C9), the single-byte frame teardown semantically identical to the Kraken mov rsp,rbp; pop rbp program it certifies in expanded form, so a proved epilogue cannot be certified against compiler-emitted leave bytes. Neighbouring results cover Group 3 TEST alias (credited), rcl/rcr matcher omission, REP RET/RET imm16, pop r/m, push imm, plain/rep MOVS and STOS/CLD/STD; none is the LEAVE frame-teardown form. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned upstream definitions anchored at: decodeX64Instr opcode arms (no C9 LEAVE arm, unsupported-opcode fallthrough) and matchX64Program in formal/Bridge/Elf/Binary/DecodeX64.lean. The LEAVE witness and the matchX64Program consequence are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3754",
+      "relationship": "Closed: pop r/m rejection (8F /0 pop to memory/register errors while sibling pop rax decodes). Same stack-operation decoder area, different instruction: POP r/m encoding form, not the LEAVE frame-teardown byte or its mov+pop expansion. No theorem of #3754 is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 decoder bug-hunt: LEAVE frame-teardown completeness vs Kraken mov/pop expansion.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64: decodeX64Instr, matchX64Program",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the LEAVE witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/DecodeX64.lean: audited one-byte opcodes against Kraken Operation constructors and exact multi-instruction expansions; C9 LEAVE has no decoder arm and falls through to unsupported-opcode, while its exact expansion mov rsp,rbp (48 89 EC) and pop rbp (5D) both decode and match. Dedup 2026-12-22: GitHub search repo:MuncleUscles/verified-ethereum for leave c9, enter leave decodex64, 0xc9, frame teardown and epilogue each total 0 (leave/enter alone only false positives); all 613 open verified-ethereum PR titles scanned, no leave/enter/frame-teardown hit; research submissions+artifacts for this slug both 404. Avoided credited Group3 TEST alias, in-judging rcl/rcr matcher and REP RET/RET imm16, and dead/occupied families STOS/CLD/STD, push-imm, pop r/m, BT/BTS imm, ADCX/ADOX, MULX, XCHG, plain MOVS, operand-size 66, MOVSXD, moffs, hint-NOP/ENDBR/PAUSE, CBW/CWDE/CDQE, DIV/IDIV, SAL alias, bit-scan/count, shift-count masking."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-leave-frame-teardown-rejection-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.DecodeX64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned chain Kraken.Attribute/Layout/X64.Syntax + Bridge.Elf.Binary.Elf64/DecodeX64 built from pinned sources (Kraken@6930e39c, leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the missing LEAVE form in the pinned DecodeX64 decoder and formalized the C9 rejection and sibling expansion matchX64Program witnesses; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "LEAVE is emitted mainly when a frame pointer is kept (unoptimized or -fno-omit-frame-pointer code and hand-written epilogues); optimized code that omits the frame pointer uses pop rbp directly, which the decoder already certifies. Kraken also has no leave constructor, so the proved program is the exact mov+pop expansion rather than a leave operation, and a jury may weigh the decoder header scope (instructions used across the proved Rust functions). Hosted checker still required."
+}
