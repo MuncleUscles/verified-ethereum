@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts imm64 for addq/pushq/movq to memory: only sign-extended imm32 encodes, semantics executes 2^32 (formal)",
+  "claim": "At Kraken@6930e39c the parser accepts addq $4294967296, %rax, pushq $4294967296 and movq $4294967296, (%rax), and Operation.interp executes each at the full value 2^32 in every machine state: %rax grows by 2^32, 2^32 is stored below %rsp, and 2^32 is stored to (%rax). No x86-64 encoding of any of the three forms exists, because ADD r/m64 imm, PUSH imm and MOV r/m64 imm take a sign-extended imm32 in [-2^31, 2^31) only, and imm64 moves only to a register (movabsq).",
+  "novelty": "Scalar immediate range defect at the Kraken parser/semantics entry: Operand.imm is elaborated with no encoding range check and Operand.interp truncates only to operand width, so an imm64 value executes in full where the encoding admits sign-extended imm32 only. Nearest parser-acceptance work covers AVX memory destinations, byte CMOVcc, AVX/shift imm8 aliasing mod 256 and legacy SSE widths; none states the scalar imm64-versus-imm32 defect or its 2^32 execution consequence.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum#4544",
+      "relationship": "Credited Kraken parser accepts memory destination for paddd/vpaddd; this paper is the scalar immediate-range defect, a different elaborator check and operand class."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#4602",
+      "relationship": "Open Kraken parser accepts out-of-range AVX imm8 aliasing mod 256; here the scalar imm64 value is not aliased to an encodable value, it executes as the full 2^32."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#4829",
+      "relationship": "Open Kraken parser accepts shift/bit-test imm8 counts $256/$257 aliasing mod 256; this paper covers add/push/mov scalar immediates against the sign-extended imm32 encoding bound."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#4497",
+      "relationship": "Credited Kraken parser accepts byte cmove/cmovne; this paper adds the immediate-width acceptance defect with add, push and memory-store witnesses."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunting: unencodable scalar immediate widths accepted and executed",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken/X64/Semantics.lean",
+        "relationship": "Pinned Operand.interp and Operation.interp whose immediate truncation to operand width executes the unencodable imm64 value in full.",
+        "priority_evidence": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "authors": [
+          "kevaundray"
+        ]
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "title": "Kraken/X64/Parser/Elab.lean",
+        "relationship": "Pinned instruction elaborator that accepts the scalar immediate operand with no encoding range check.",
+        "priority_evidence": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "authors": [
+          "kevaundray"
+        ]
+      }
+    ],
+    "discovery_basis": "Read Operand.interp and its comment relying on assemblers to reject too-large immediates; checked the parser elaborator for an immediate range check (none), then pinned addq/pushq/movq imm64 witnesses against encodable imm32 and movabsq controls, verified with GNU as --64."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-imm64-where-imm32-encodes.json",
+    "reproduce": "Check the artifact theorem against the pinned Kraken@6930e39c project (Kraken.X64.Semantics, Kraken.X64.Parser)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored (Muse Spark) under the direction of robin: duplicate and territory scouting, statement design, Lean proof, and submission record. No credited dependency is reused."
+  },
+  "limitations": "Three witness forms at value 2^32 only; label-valued immediates whose final value exceeds imm32 are the same defect class but are not separately witnessed, and no assembler or decoder is proved correct."
+}
