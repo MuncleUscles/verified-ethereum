@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts 64-bit absolute displacements for non-accumulator operands: unencodable movq/addq to %rbx",
+  "claim": "Parser/semantics defect in pinned Kraken@6930e39c x86-64 frontend, zero extra hypotheses: the bare-constant memory grammar (x64_const : x64_mem) and elabMem elaborate movq 0x123456789abcdef0, %rbx, movq %rbx, 0x123456789abcdef0 and addq 0x123456789abcdef0, %rbx to ordinary 64-bit-address instructions whose AddrExpr has no base, no index and a full 64-bit ConstExpr.int64 displacement, pinned by rfl to the parser's own prog embedding alongside the encodable controls movq 0x123456789abcdef0, %rax (moffs) and movq 0x12345678, %rbx (sign-extended disp32). No x86-64 encoding exists for the witnesses: absolute operands carry sign-extended disp32 except accumulator moffs; GNU as --64 rejects all three witnesses (operand type mismatch) and accepts both controls. Operation.interp then executes the unencodable forms in every machine state: the load reads eight bytes at 0x123456789abcdef0 into %rbx and the store writes %rbx to that address. Fix: reject numeric displacements outside sign-extended disp32 range except accumulator moffs forms.",
+  "novelty": "No credited slug, bricks theorem, or open/merged PR covers Kraken absolute-displacement range. Searches 2026-12-23: credited research submissions 987 contain no disp64/moffs/displacement slug; bricks 4613 (2026-12-22T23:54Z) contain no disp64 or absolute-displacement theorem; GitHub verified-ethereum searches for the slug, absolute disp64 kraken, moffs parser kraken and bare constant memory operand all return zero hits. Neighbours are distinct root defects: #4497 byte cmovcc width, #4526 restricted widths (leab/bswap/adcx/mulx), #4514 movabs alias, #4417 8/16-bit address sizes, #4602 AVX imm8 range, credited push/pop unencodable widths; none checks bare-constant displacement range against the moffs/disp32 encoding rule.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4497 Kraken byte cmovcc parser acceptance (open)",
+      "relationship": "cmov elaborator arm lacks W8 guard; this work is the bare-constant memory displacement range, a different grammar arm and encoding rule."
+    },
+    {
+      "reference": "verified-ethereum #4526 Kraken restricted-width parser acceptance (open)",
+      "relationship": "leab/bswap %ax/shld/adcx/mulx operand widths; this work is absolute displacement width vs accumulator moffs, not operand width."
+    },
+    {
+      "reference": "verified-ethereum #4514 Kraken movabs as mov alias (open)",
+      "relationship": "movabsb/w/l and register/memory movabs forms; this work is plain mov/add with out-of-range absolute displacement."
+    },
+    {
+      "reference": "verified-ethereum #4417 Kraken 8/16-bit address sizes (closed)",
+      "relationship": "Base-register address-size inference (%al)/(%ax); this work has no base register at all, only an over-wide displacement."
+    },
+    {
+      "reference": "verified-ethereum #4602 Kraken AVX imm8 out of range (open)",
+      "relationship": "AVX immediate8 aliasing modulo 256; this work is scalar memory displacement encoding range, no immediate truncation."
+    },
+    {
+      "reference": "verified-ethereum credited kraken-x64-push-pop-unencodable-widths",
+      "relationship": "Byte push/pop widths; this work is displacement range for mov/add absolute operands."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunting: unencodable forms the frontend accepts and the semantics executes",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Syntax.lean",
+        "title": "Kraken x86-64 parser grammar: bare-constant memory operand (pinned)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned x64_mem grammar admitting x64_const as a complete memory operand.",
+        "priority_evidence": "Kraken@6930e39c prefix pinned in verified-ethereum Policy v7 libraries."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean",
+        "title": "Kraken x86-64 parser elaborator: elabMem bare-constant arm (pinned)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned elabMem elaborating bare constants to base-less AddrExpr with full int64 displacement, no range check.",
+        "priority_evidence": "Kraken@6930e39c prefix pinned in Policy v7."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics: AddrExpr.interp, Operation.interp (pinned)",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned semantics executing the unencodable absolute load/store at the full 64-bit displacement.",
+        "priority_evidence": "Kraken@6930e39c prefix pinned in Policy v7."
+      }
+    ],
+    "discovery_basis": "Three-gate search 2026-12-23: credited submissions 987, no disp64/moffs/displacement slug; bricks 4613 generated 2026-12-22T23:54Z, no disp64/absolute-displacement theorem; GitHub slug/absolute disp64/moffs parser/bare constant zero hits; GNU as --64 locally rejects witnesses, accepts controls; neighbours #4497/#4526/#4514/#4417/#4602 distinguished."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-absolute-disp64-nonaccumulator-parser-acceptance.json",
+    "reproduce": "Compile pinned Kraken.X64.Semantics/Parser dependency closure to oleans with Lean 4.36.0, then LEAN_PATH=build lean --trust=0 on the two imports plus bundle source exits 0; #print axioms Contribution.result gives exactly [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1455b43Fd2dA385053E53D9438fA2A60E168ee6b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored defect witness, formalization and proof over pinned Kraken declarations."
+  },
+  "limitations": "Shows the pinned parser accepts and semantics executes the three witness forms; does not audit label/GOT-relative displacements, disp32-plus-base/index ranges, or other assemblers' diagnostics beyond GNU as --64. The fix direction is stated, not implemented upstream."
+}
