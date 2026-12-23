@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM executor: exact reservation, address table growth and pointer readback across allocation",
+  "claim": "Contribution.result proves four laws for LeanVM.Prover.Exec at ce9d18fe. All cell indices, lengths and bounds are natural numbers.\n\n1. For every Bool b and word v, wordNat v equals b.toNat iff v is bitWord b and IsInK v.\n\n2. With a = base + off, cellAt returns c iff a < maxCells and c = a. For length len, runAt returns c iff a + len <= maxCells and c = a. For length len + 1 it returns c iff every cellAt at offset off + i returns c + i for i <= len.\n\n3. Fold Mem.ensure over any list xs from empty and from m to obtain Z and M. Write r = Z.used. Then r <= u iff every request is below u. M is m with used set to max(m.used,r). Every Z cell has get none, written false and peek zero. M.read at c returns v iff m.get c is some v, equivalently M marks c written and peeks v. M marks c unwritten iff m.get c is none and M peeks zero. M.read returns bitWord b iff m marks c written and wordNat of its peek equals b.toNat. After setting a literal v in M, read there returns w iff v = w. M.put c v succeeds iff m marks c unwritten or peeks v. Its output p has used = max(m.used,r,c+1). It reads v at c iff any class index at c in m is below m.vals.size. For absent or free cells p is exactly (M.ensure c).setCell c (.lit v).\n\nFold Dlog.grow over the same xs from empty and from D to obtain B and G. The pair (B.cover,B.top) equals (0,1) iff xs is empty. Noting k before the fold from D gives A = G.note k, with the cover, top and coarse index of G and a noted entry for the lane of g^k equal to k. A.log on g^k preserves A and returns some k below the supplied bound and none otherwise. For d = D.cover, G.cover equals d + 64 * ceil(max(r-d,0)/64) and is at least r. Exactly when 64 divides d, it also divides G.cover. G = D iff r <= d. G.top = g^G.cover iff d < r or D.top = g^d.\n\n4. For any state s, ptr and size let c = s.fp + ptr, b = s.nextFree, n = b + size and v = ofK (g^b). Allocation succeeds iff three conditions hold: cellAt s.fp ptr returns c, runAt b 0 size returns b, and the pointer cell in s.mem is either unwritten or has peek value v. Output t updates only memory, nextFree to n and dl to (s.dl.grow n).note b. Its memory comes from putting v at c after ensuring n-1 only for positive size. Its used count is max(s.mem.used,c+1,q), where q = n for positive size and 0 otherwise. Reading c returns v iff every class index at c in s.mem is below s.mem.vals.size. The new cover exceeds n. Lookup of g^b preserves the new table at both bounds. It returns some b at the new cover. At t.nextFree it returns some b for positive size and none for size zero.",
+  "novelty": "The common request list connects two different measures of space. The memory mark from empty determines the exact table endpoint even for an unaligned initial cover. It also determines precisely when growth leaves the entire table unchanged and when the top equation holds. A note commutes with the whole fold, including its recorded lane and later lookup. The allocation law connects these results to the executor operation. It characterizes success without a supplied memory image, separates success from pointer readback using only the local class index, and distinguishes the lookup at the new cover from lookup at nextFree for a zero length run. Earlier single write semantics account for the local class behavior. The contribution here is the composition with reservations, checked runs and the updated address table.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+      "relationship": "The imported Lean executor defines the table at lines 120 to 146, memory operations at 242 to 282, address and word operations at 358 to 377 and allocate at 432 to 442. These are the operations related by the theorem."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteDlog.lean",
+      "relationship": "Dlog.Ok.grow and Dlog.Ok.note preserve table validity. Here a whole list of requests determines the cover and the exact condition for the top equation without assuming Dlog.Ok."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteMem.lean",
+      "relationship": "The upstream Lean proofs cover ensure, foldl_ensure, setCell and put under memory invariants where required. The present theorem relates the exact reservation mark to address growth and gives a local readback criterion for arbitrary memory."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteHint.lean",
+      "relationship": "cellAt_ok, runAt_ok and Mem.read_ok give forward implications. allocate_follows preserves a state relation from Good. Here the guards are characterized both ways and linked to the exact allocation update."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteCompleteHint.lean",
+      "relationship": "The Lean proofs cellAt_eq and runAt_eq give sufficient bounds. allocate_complete uses Fine and AllocOk with an image M. The new iff uses the current pointer cell and bounds, and states the two lookup outcomes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/3b0e32c3bac93c721906abf0dbd597c2db6c0d5a/research/artifacts/ve-executor-mem-write-once-exact.json",
+      "relationship": "This earlier Lean artifact characterizes individual writes, including class slots outside vals, and array growth at an earlier pin. The present proof works directly over Spec.Prover.Execute and lifts local readback through an arbitrary reservation list and the allocator."
+    }
+  ],
+  "research_direction": "Ethereum leanVM prover execution: memory reservation and address table invariants for allocation hints",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the pinned executor with the Lean proofs for tables, memory and hints and with merged executor work. Traced the different endpoints used by ensure and grow inside allocate, then used the exact mark from empty memory to relate their folds."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-leanvm-prover-execute-dlog-mem-invariants.json",
+    "reproduce": "Run pnp check research/submissions/ve-leanvm-prover-execute-dlog-mem-invariants.json --lean with the pinned verified-ethereum image and Lean 4.36.0. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the joint reservation and allocation statements and wrote the Lean proofs and record with AI assistance."
+  },
+  "limitations": "The result concerns the Lean executor operations, not a complete run, a Rust correspondence theorem or prover completeness. The two folds receive the same list by construction. They are not claimed to be the sequence of calls made by every run. Table lookup is for the announced power only. No claim is made about all coarse entries or lookup on other inputs. The readback equivalences for put and allocate concern successful outputs. A class index condition applies only to a class cell and refers to the initial vals array. No consistency between class members and cells is required. The indexed cell equivalence uses positive run length. A zero length run may start at maxCells."
+}
