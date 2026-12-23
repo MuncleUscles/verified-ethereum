@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies is blind to a lea GOT-slot entry point: scanX64Func extracts no GOT reference, gate returns []",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesLeaGotSlot.result gives a kernel-checked 216-byte static ET_EXEC x86-64 witness: one R+X PT_LOAD and a non-executable PT_GNU_STACK. The proved program is push rbp; lea rax, foo@GOTPCREL(%rip); ret, checked at 0xB0 with instruction sizes [1,7,1]; the GOT slot at 0xD0 holds 0xB0, foo is listed in both spec.gotSyms and lay.gotAddrs, resolveGotSlot 0xD0 returns 0xB0, and verifyX64Elf accepts the file. A second copy of the same program sits at 0xC0 referencing the same slot. But scanX64Func has no extraction arm for a lea memory source that is a gotSlot reference: at both copies it returns sizes [1,7,1] with empty call, GOT and rodata lists. The duplicate gate therefore re-matches each candidate with an empty GOT lookup, the gotSlot operand cannot resolve, and every candidate is dropped: x64FuncCopies returns [] and x64DuplicateCopies returns [], although the binary holds two copies of the entry point and the second is checked against nothing.",
+  "novelty": "Kernel-checked witness isolating the lea member of the scanX64Func reference-extraction blind spot in the pinned duplicate-copy gate: matchX64Program and verifyX64Elf accept a lea gotSlot memory source (the slot is resolved and certified), while scanX64Func extracts no GOT reference for it, so the gate's re-match runs with an empty GOT lookup and drops even the checked copy. Distinct from the credited GOT slot omitted from gotSyms (here the slot is listed and resolved), from the GOT tail-call extraction miss (jmp through the slot, not an address computation), from the five rodata RIP-relative opcodes and the ALU GOT-read family (lea is neither: it computes the slot address without dereferencing it), and from the cmove member of the same blind spot (conditional-move load, not lea).",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean x64FuncCopies/x64DuplicateCopies/verifyX64Elf",
+      "relationship": "Pinned gate under audit: x64FuncCopies scans each executable segment, calls scanX64Func, then re-matches with lookupGotLocal built from the scan's extracted GOT list; x64DuplicateCopies documents that a second entry-point copy is unchecked code a caller could reach."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeX64.lean scanX64Func/matchX64Program/decodeX64Instr",
+      "relationship": "Pinned scanner/matcher: matchX64Program accepts the lea gotSlot operand against lay.gotAddrs, while scanX64Func's extraction arms record no GOT reference for lea, the asymmetry this witness exhibits at both copies."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4637 (closed, invalid: kernel deterministic timeout at hfunc) x64-duplicate-copies-cmov-got-slot",
+      "relationship": "Same extraction blind spot, different opcode and semantics: a cmove load through the slot is not extracted; here a lea computing the slot address is not extracted. #4637 closed invalid (kernel deterministic timeout in its single hfunc declaration), not merit-rejected; this bundle splits the per-offset facts into independent private lemmas."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged/credited) x64-got-slot-omitted-from-gotsyms",
+      "relationship": "Credited GOT neighbour, different mechanism: there the slot is omitted from spec.gotSyms and never resolved; here foo is in gotSyms and gotAddrs and resolveGotSlot certifies the slot, yet the duplicate gate still returns []."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3812 (open) x64DuplicateCopies blind to GOT tail-call copies",
+      "relationship": "Extraction neighbour, different opcode and control effect: a jmp *g@GOTPCREL tail call is not extracted; here a lea of the slot address is not extracted, and the checked copy itself is dropped from x64FuncCopies."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3944 (closed) x64DuplicateCopies blind to ALU GOT read",
+      "relationship": "Extraction neighbour, different opcode family: ALU ops reading through the slot are not extracted; lea neither reads nor dereferences the slot, it only materialises its address."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3883 (closed) x86-64 .rodata discovery blind spot across five read-only RIP-relative opcodes in scanX64Func",
+      "relationship": "Same scanner, different reference kind and opcode set: five rodata RIP-relative opcodes; this witness is a GOT-slot reference in a lea, outside that opcode set."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3787 (closed) Exact frontier of x86-64 ELF reference extraction: label-addend fiber, GOT/RIP acceptance, mutual exclusion",
+      "relationship": "Extraction-frontier classification neighbour: it characterises GOT/RIP acceptance classes; this bundle is a concrete duplicate-gate counterexample for the lea gotSlot class at the top-level verifyX64Elf/x64DuplicateCopies entries."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64FuncCopies, x64DuplicateCopies and verifyX64Elf; this bundle exhibits a concrete accepted ELF with two entry-point copies whose lea GOT-slot reference the duplicate gate reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge x86-64 decoder, scanner and matcher at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines scanX64Func and matchX64Program; the matcher accepts the lea gotSlot operand while the scanner extracts no GOT reference for it.",
+        "priority_evidence": "Same pinned leanVM revision 1dc254984ed1 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean and DecodeX64.lean at leanVM@1dc254984ed1 and single-tested gotSlot operand forms (test/imul/cmovcc/push/lea) against matchX64Program/verifyX64Elf with a two-copy ET_EXEC witness whose GOT slot holds the entry address, correcting an initial displacement error that pointed at 0xE0 instead of the 0xD0 slot: verifyX64Elf accepts the lea form, scanX64Func returns empty GOT lists at both copies, and x64FuncCopies/x64DuplicateCopies return []. Prepared as the lea reserve behind the cmove member (PR #4637), not to be claimed in parallel with it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-lea-got-slot.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-lea-got-slot.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 17-22s real locally after splitting hb0..hb39 into independent private lemmas (2026-12-23); #print axioms X64DuplicateCopiesLeaGotSlot.result lists only propext, Classical.choice, Quot.sound. Declaration-diff audit: congr_simp count 0 in wrapper olean and 0 in import-only baseline olean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Single-tested lea gotSlot form against the pinned matcher (after correcting a witness displacement error), located the lea extraction blind spot in the duplicate-copy gate, constructed the 216-byte two-copy ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete lea program; the theorem exhibits verifyX64Elf acceptance, empty scan extraction at both copies, and x64FuncCopies/x64DuplicateCopies returning [], but does not formalize a caller reaching 0xC0. This is the same scan-extraction family as the cmove member in PR #4637 and the extraction neighbours (#3787 frontier, #3883 rodata opcodes, #3812 GOT tail-call, #3944 ALU GOT read): fragmenting/merit is the main risk, and if #4637 is merit-rejected for fragmenting, this reserve should not be claimed. Local wrapper compile measured 17-22s real on 2026-12-23 after splitting hb0..hb39 into independent private lemmas (per-declaration kernel budget spread, total above the ~15s target), so kernel rechecking cost must be weighed before claiming; result only assembles independent private lemmas."
+}
