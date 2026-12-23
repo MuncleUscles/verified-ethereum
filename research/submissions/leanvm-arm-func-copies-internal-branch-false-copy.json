@@ -1,0 +1,44 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: candidate from collaborator Bocilku report, independently verified against pinned leanVM Bridge.Elf.Arm.BinaryBridge source (ce9d18fe, byte-identical file at 1dc25498), live anti-duplication search across MuncleUscles/verified-ethereum open and closed PRs, concrete AArch64 ELF witness construction cross-checked with readelf, Lean formalization compiled with --trust=0 on GitHub Actions (run 51309663760, axioms [propext, Classical.choice, Quot.sound], canonical approx 3738 bytes), and this record. Self-contained: no dependency imported, no other contributor code copied.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Completeness/discovery defect: pinned armFuncCopies (Bridge.Elf.Arm.BinaryBridge, leanVM ce9d18fe) matches a proved program against candidate slices with lookup (fun _ => none) and allowExt (fun _ => true), so a branch to a label defined inside the same program is treated as an external call with any target. Witness: prog = [.label \"entry\", .instr B (.label \"entry\")] in an ET_EXEC AArch64 ELF whose RX PT_LOAD at 0xC0 holds B +0 (0x14000000) then B +8 (0x14000002). verifyArmElf accepts the spec at layout [0xC0] (label table resolves entry to 0xC0, B +0 is exact), yet armFuncCopies returns [0xC0, 0xC4]: the second word B +8, which branches outside the function and is not a copy of the self-branching program, also matches because the internal label is never resolved. Consequently findArmFuncInLoads = none, checkLinkedElfArm rejects the stripped binary it cannot locate, and armDuplicateCopies reports a phantom duplicate [(f, [0xC0, 0xC4])] for a binary holding exactly one copy. Fix differs from prior duplicate-gate work: resolve prog-internal labels via armProgramLabels va prog (as armIsOtherWrapper already does) before allowing external targets, in both armPrefixMatches and the matchArmProgram call inside armFuncCopies.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-arm-func-copies-internal-branch-false-copy.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check the submission and compile the artifact source with imports Bridge.Elf.Arm.BinaryBridge prepended against pinned leanVM ce9d18fe formal/Bridge (file byte-identical at 1dc25498, sha256 b436742f35d8f4f604081a03056d681c06fd4a4693d5b5285a0dda89c67106ee; Lean 4.36.0, --trust=0); GitHub Actions inescz-cyber/ethpq-compile-check run 51309663760 exit 0, axioms [propext, Classical.choice, Quot.sound], canonical approx 3738 bytes. Witness ELF (200 bytes, ET_EXEC EM_AARCH64, entry 0xC0, RX PT_LOAD offset 0xC0 vaddr 0xC0 filesz 8, GNU_STACK RW, code 00 00 00 14 02 00 00 14) cross-checked with readelf -h -l."
+  },
+  "kind": "lemma",
+  "limitations": "One-instruction self-branching program witness: it proves verifyArmElf accepts at the true layout while armFuncCopies invents a second copy at +4, findArmFuncInLoads returns none, checkLinkedElfArm fails discovery on the stripped binary, and armDuplicateCopies false-positives. This is a completeness/discovery and duplicate-gate false-positive defect, not a soundness hole: no unverified code is certified. Entry hints or a symtab entry bypass discovery, which is exactly the stripped-binary path armFuncCopies exists for. Any program whose internal branch/call target label is also matched at a shifted offset with a different displacement exhibits the same mechanism; the minimal witness isolates it.",
+  "novelty": "Search-first 2026-12-23 MuncleUscles/verified-ethereum live API: 'internal branch armFuncCopies' total 0, 'discoverArmElfLayout internal label' total 0, slug total 0; 'armFuncCopies' total 4 (#4375 findArmFuncInLoads singleton frontier rejected merit, #4132 firstArmInstrs prefix frontier rejected merit, #3462 armCallersOf alignment merged, #3409 duplicate-copy bypass merged); 'armDuplicateCopies' total 3 (#3720 relocation-created copy rejected merit, #3409, #4131 armCallersOf GOT defects). None proves the internal-label mechanism: copies invented because prog-internal branch labels are matched as external any-target calls. #3409 is the opposite direction (a real relaxed duplicate hidden by the prefix filter); here a phantom duplicate is created and unique-copy discovery fails on a verifyArmElf-accepted binary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "Merged duplicate-copy bypass: armPrefixMatches ignores allowAdrpRelax, hiding a real relaxed NOP;ADR duplicate from armDuplicateCopies. Opposite direction and different fix: there a true copy is missed; here armFuncCopies invents a false copy by treating an internal branch label as external, breaking findArmFuncInLoads discovery and false-positiving the duplicate gate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4375",
+      "relationship": "findArmFuncInLoads singleton-list exact frontier, rejected on merit. It characterizes the locator in terms of armFuncCopies output; it does not exhibit a verifyArmElf-accepted stripped binary whose copy list is wrong because internal labels are unresolved."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3720",
+      "relationship": "Duplicate gate scans pre-relocation bytes, RELATIVE rela creates a second copy, rejected on merit. Different mechanism: relocation-created copy invisible to the gate versus phantom copy created by unresolved internal branch labels."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Source audit of pinned BinaryBridge.lean: armFuncCopies calls armPrefixMatches and matchArmProgram slice va prog (fun _ => none) (fun _ => true), never resolving labels defined in prog itself, while verifyArmElf resolves them through ArmElfLayout.labelTable and armIsOtherWrapper resolves them through armProgramLabels va oprog. A self-branching one-instruction program therefore matches at any B displacement.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "leanVM AArch64 bridge completeness bug: armFuncCopies treats internal branch labels as external, phantom duplicate copy breaks stripped discovery",
+  "schema_version": 3,
+  "title": "leanVM AArch64 armFuncCopies: internal branch label creates phantom copy, breaks stripped discovery (formal)"
+}
