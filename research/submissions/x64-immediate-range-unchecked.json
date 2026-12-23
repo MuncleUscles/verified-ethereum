@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser applies no immediate-range check: imm64 operands parse for instructions with only an imm8 or imm32 field (formal)",
+  "research_direction": "Kraken@6930e39c x86-64 AT&T parser: immediate magnitude against the immediate field the mnemonic can encode",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser accepts imulq $0x100000000, %rax, %rbx, addq $0x100000000, %rax, xorq $0x80000000, %rax and pushq $0x100000000, each with the immediate intact. In 64-bit mode an immediate source operand of the ALU instructions is encoded in one or four bytes and sign-extended to 64 bits: the only forms are imm8 and imm32 (Intel SDM Vol. 2A, the ADD, XOR, CMP, TEST, PUSH and IMUL entries), and MOV alone has an imm64 form, through the movabs opcodes. GNU as --64 rejects all four with \"operand type mismatch\" for the mnemonic and accepts the control this theorem pins, movq $0x100000000, %rax. The xor witness sits exactly on the boundary: 0x80000000 fits in 32 unsigned bits but not in the signed imm32 the encoding sign-extends, which the theorem records as the arithmetic fact that it exceeds the greatest signed 32-bit value. The cause is that the x64_instr elaborator reads every immediate as a full Int64 and compares it with nothing. Both pinned files state the assumption it leaves unenforced: beside ConstExpr, Kraken/X64/Syntax.lean records that oversized literals are assumed to error, and at Operand.interp itself, Kraken/X64/Semantics.lean records that the model relies on assemblers erroring out on too-large immediates in uniform operations. The assembler does error; the parser does not, and the theorem's execution clause shows what the semantics then does with the immediate: at a 64-bit operand it reaches the datapath whole, neither rejected nor truncated. An instruction no assembler will build is therefore given a meaning that depends on bits no encoding of it could carry.",
+  "novelty": "A range defect, where every structural property of the instruction is already correct: each operand has the width its mnemonic suffix demands, each register is encodable and ordinary, and no two operands conflict. The quantity that is wrong is the magnitude of a literal against the field meant to hold it, which no width, register-class, operand-pair or addressing check inspects. It is also the one case in this parser where the model's own soundness argument is written down and left unmet, since Operand.interp states the reliance in a comment at the exact point where the unchecked immediate is consumed.",
+  "prior_art": [
+    {
+      "reference": "kraken-x64-cmov-byte-unencodable (credited), kraken-x64-adx-byte-word-unencodable, kraken-x64-sha-ni-ymm-zmm-unencodable",
+      "relationship": "The operand-width classes. Here every operand width is the encodable one; the immediate's magnitude, not any width, is what no encoding can hold."
+    },
+    {
+      "reference": "kraken-x64-high-byte-rex-pair-unencodable and kraken-x64-legacy-sse-evex-only-registers",
+      "relationship": "The operand-pair and register-class classes. These witnesses use ordinary encodable registers with no conflict between them."
+    },
+    {
+      "reference": "kraken-x64-rsp-index-unencodable-address (credited)",
+      "relationship": "The addressing-shape class, in elabMem. Immediates are not addresses and do not pass through it."
+    },
+    {
+      "reference": "Kraken@6930e39c, Kraken/X64/Syntax.lean beside ConstExpr and Kraken/X64/Semantics.lean at Operand.interp",
+      "relationship": "The pinned source: the two places where the model states that oversized literals are expected to have been rejected already."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Checked each immediate-taking mnemonic's encodable immediate forms in the Intel SDM against what the elaborator accepts, took the signed imm32 boundary as a witness, and confirmed every witness and the control against GNU as --64."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-immediate-range-unchecked.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken.X64.Parser and Kraken.X64.Semantics; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the SDM immediate-form screen, the signed-boundary witness, the assembler checks and the Lean witnesses."
+  },
+  "limitations": "A parser and model-level defect, not a miscompilation of any shipped binary: the pinned assembly proofs use no out-of-range immediate. The execution clause is proved at the level of the immediate operand, showing the 64-bit value reaches the datapath untruncated; the four instructions themselves are pinned at the parser. Which mnemonics admit imm8 rather than imm32 is taken from the SDM and not formalised here, so the theorem exhibits four instructions rather than characterising the whole accepted set."
+}
