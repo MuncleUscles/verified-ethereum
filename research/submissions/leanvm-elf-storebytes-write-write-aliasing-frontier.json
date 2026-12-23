@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf/Kraken storeBytes write-write aliasing exact frontier: two stores commute iff overlap agrees, same-address overwrite is last-write-wins",
+  "claim": "Anchored Lean 4.36 formalization over the pinned Kraken data memory Mem 64 and Mem.storeBytes/List.At (public-imported by Elf.MemMono, leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab), the store operation the Elf Host contracts and both Kraken semantics write through. StoreWriteFrontier.result proves the exact write-write aliasing frontier: (1) for every memory d, addresses a b and byte lists x y, the two stores commute (storeBytes (storeBytes d a x) b y = storeBytes (storeBytes d b y) a x) iff x and y agree on every overlapped address, i.e. whenever (x.At a).get? p = some u and (y.At b).get? p = some v then u = v -- no disjointness or fit hypothesis, wraparound overlaps included; (2) same-address sequential overwrite is exactly last-write-wins: if x.length <= 2^64 then storeBytes (storeBytes d a x) a y = storeBytes d a (y ++ x.drop y.length), so the second write replaces precisely the first y.length bytes and the untouched tail survives verbatim, for y of any length; (3) sharpness: some pair of writes (single bytes 0 then 1 at one address) never commutes, for every initial memory and address. This is the order-independence criterion for Elf host / DMA writes into Kraken memory: reordering two writes is sound exactly when they agree wherever their windows alias.",
+  "novelty": "GitHub API search 2026-12-23 (repo:MuncleUscles/verified-ethereum is:pr): 'storeBytes commute' 0, 'storeBytes overwrite' 0, 'write-write aliasing memory' 0, 'get?_storeBytes' 0, 'StoreWriteFrontier' 0, open 'storeBytes' 0; code search over research/ for 'storeBytes commute', 'overwrite', '\"drop\" storeBytes' all 0; research branch recursive tree (1994 paths, truncated=false) filename scan commut|overwrite|alias|storebytes|write-write|memmono found no storeBytes write-write entry. Credited #3232 classifies single load/store readback, success iff, disjoint-window frame and wrap sharpness, not two-store commutation or overwrite composition; credited #3968 MemFrame and merit-rejected #4463 MemSub are frame/inclusion algebra, explicitly avoided; #4283 byte-copy scheduling is read-after-write snapshot equivalence for one-byte moves, not write-write order independence. No pinned theorem states storeBytes commutation or same-address overwrite composition: Elf.MemMono proves only MemSub/MemFrame/load/store monotonicity and framing.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3232",
+      "relationship": "Credited/merged 2026-12-19: Kraken Mem load/store wrap frontier (store readback under fit bound, loadBytes success iff, disjoint-window frame, wrap sharpness, storeInt/loadInt). Single-store classification; no two-store commutation iff, no overwrite composition. Disclosed and avoided."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3968",
+      "relationship": "Credited (this pipeline): Elf MemFrame composition/store/load frontier, imports [Elf.MemMono] - proves this import exists in the isolated verifier. Frame algebra, not write-write aliasing; avoided per task."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4463",
+      "relationship": "Merit-rejected (this pipeline): Elf MemSub order/observability frontier. Inclusion algebra, not store commutation/overwrite; family avoided, no MemSub/MemFrame/restrictMemory content here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4283",
+      "relationship": "Credited/merged 2026-12-22: Kraken byte-copy scheduling, in-place one-byte moves vs snapshot reads iff no earlier destination is a later source. Read-after-write axis; this result is the complementary write-write axis for arbitrary byte-list stores."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3864",
+      "relationship": "Closed unmerged: Kraken separation frame length frontier (storeBytes frame iff lengths equal or both cover 2^w, append sep iff). Separation-logic framing, not plain storeBytes commutation/overwrite iff."
+    }
+  ],
+  "research_direction": "Elf/Kraken data-memory write-write aliasing: storeBytes commutation iff overlap agreement and last-write-wins overwrite exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "GitHub API 2026-12-23, repo:MuncleUscles/verified-ethereum is:pr: 'storeBytes commute' 0, 'storeBytes overwrite' 0, 'write-write aliasing memory' 0, 'get?_storeBytes' 0, 'StoreWriteFrontier' 0, open 'storeBytes' 0, 'loadBytes split' 1 (own #4463), 'loadBytes chunk' 0; code search research/ 'storeBytes commute'/'overwrite'/'\"drop\" storeBytes' 0 each; research branch recursive tree (1994 paths, truncated=false) filename scan commut|overwrite|alias|storebytes|write-write|memmono: no storeBytes write-write entry. Closest families disclosed in prior_art (#3232 credited load/store wrap, #3968 credited MemFrame, #4463 merit-rejected MemSub, #4283 credited byte-copy scheduling, #3864 closed separation frame, open #3935/#4595 UInt64.At placement avoided, ReadRegions/restrictMemory open #3691 avoided). Sign-time open-PR rescan mandatory per checklist 16."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-storebytes-write-write-aliasing-frontier.json",
+    "reproduce": "Hosted Wave2 Policy v7 Lean verification, imports [Elf.MemMono] (leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Kraken@6930e39c710ac5e5307612e985f97520858023ab); Elf.MemMono existence in the isolated verifier is proven by credited merged #3968 with the same single import. Locally compiled 2026-12-23 against a stub assembly of the verbatim pinned Kraken.ToBytes + Kraken.Mem + Bridge.Elf.ReadRegions + Elf.MemMono sources (module/import lines stripped, import Std.Data.ExtHashMap prepended) over real Lean 4.36.0: lean --trust=0 exit 0, axioms propext/Classical.choice/Quot.sound. pnp estimator (tools-da044c0 estimateBundleRisks, policyVersion 7, noSelfDefsInStatement): estimatedStatementBytes 3260, rawSpecBytes 586, reachableDefinitions []."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7EB480005AeA8015fFA3C425Ceb0a3713cB38d75",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after credited-ledger and open/merged PR deduplication; wrote and locally verified the Lean 4.36 proof, checked axioms, and prepared this submission with AI assistance."
+  },
+  "limitations": "Exact frontier for Mem.storeBytes on Mem 64 only: commutation iff overlap agreement (all lengths, modular BitVec 64 addresses, wraparound included), same-address overwrite composition under x.length <= 2^64 for the first write (second write arbitrary length), and a one-byte conflict sharpness witness. It does not reprove MemFrame/MemSub/restrictMemory, loadBytes/loadInt success or readback (credited #3232/#3968), word placement UInt64.At (open #3935/#4595), or any Host contract/instruction step; those consume storeBytes as their write operation."
+}
