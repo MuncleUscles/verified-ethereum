@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects Group 3 TEST /1 alias (F6/F7 ModRM.reg=1) at every pc and width while /0 sibling decodes and matches",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.DecodeX64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean). Defect at the supported decoder entries NativeRustc.Binary.X64.decodeX64Instr and matchX64Program: for every pc, the Group 3 TEST alias encodings F6 C8 01 (test $1,%al), F7 C8 01 00 00 00 (test $1,%eax) and 48 F7 C8 01 00 00 00 (test $1,%rax), whose ModRM.reg field is 1, all decode to .error, while the /0 siblings F6 C0 01 and F7 C0 01 00 00 00 decode to exactly the Kraken test instructions of lengths 3 and 6. AMD64 APM Vol.3 Appendix A.2 Table A-6 defines ModRM.reg 0 and 1 both as TEST for F6/F7, so the /1 bytes are a legal encoding of the same instruction. Consequently matchX64Program rejects the alias bytes for a proved one-instruction Kraken test program at every pc, although the /0 bytes decode to that same instruction.",
+  "novelty": "First formal witness on this track that the pinned DecodeX64 Group 3 arm rejects the documented TEST /1 alias encoding in all three widths while accepting the /0 sibling, and that the rejection propagates to matchX64Program certification of a proved Kraken test program. Neighbouring decoder results cover the Group 2 /6 SAL synonym, Group 3 DIV/IDIV absence, SETcc ModRM.reg acceptance and missing push/pop/moffs/string forms; none is the Group 3 TEST /1 alias. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4254",
+      "relationship": "Open: DecodeX64 rejects Group 2 /6 SAL, the defined SHL synonym encoding. Nearest family neighbour (alias-encoding rejection), but a different opcode group (Group 2 shifts, mkShiftOp selector 6) and a different normative source (Intel SDM SAL synonym). Here the defect is Group 3 F6/F7 selector 1 in decodeX64Instr's Group 3 arm, defined by AMD64 APM Table A-6. No theorem of #4254 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4097",
+      "relationship": "Open: DecodeX64 rejects every Group 3 DIV/IDIV (selectors 6/7) while same-group MUL/IMUL1 decode. Same Group 3 arm, different selectors and failure mode: DIV/IDIV have no Kraken Operation constructor, whereas TEST is modeled and its /0 form decodes and matches, so the /1 alias rejection blocks certification of an already-proved Kraken program. No theorem of #4097 is used."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned upstream definitions anchored at: decodeX64Instr (Group 3 arm matching only selector 0 for TEST, throwing unsupported grp3 sel=1) and matchX64Program in formal/Bridge/Elf/Binary/DecodeX64.lean. The alias witnesses and the matcher consequence are this work."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 decoder bug-hunt: DecodeX64 opcode-extension alias encodings vs AMD64 APM Table A-6.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64: decodeX64Instr Group 3 arm and matchX64Program",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the TEST /1 alias rejection witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 spotlight bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/DecodeX64.lean: read the Group 3 arm against AMD64 APM Vol.3 Table A-6 (F6/F7 ModRM.reg 0 and 1 both TEST). Dedup 2026-12-21: all 626 open verified-ethereum PR titles scanned (no Group 3 TEST alias; nearest open #4254 SAL alias, #4097 Group 3 DIV/IDIV); GitHub search repo:MuncleUscles/verified-ethereum for group3 test alias / F6 C8 test / grp3 sel=1 / unsupported grp3 / test imm alias returned 0; research submissions+artifacts for this slug both 404. Avoided in-judging VE #4137 printer family, reserved layout #3789, jury-rejected ElfWitness/flatSecsOk and duplicate elf64 strtab families."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-group3-test-alias-reg1-rejection-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.DecodeX64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned chain Kraken.Attribute/Layout/ToBytes/Mem/X64.Syntax + Bridge.Elf.Binary.Elf64/DecodeX64 built from pinned sources (Kraken@6930e39c, leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the Group 3 TEST /1 alias rejection in the pinned DecodeX64 decoder and formalized the three-width decoder and matchX64Program witnesses; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The /1 TEST alias is defined by AMD64 APM Table A-6; the Intel SDM Group 3 table leaves selector 1 blank, so a jury applying Intel-only encoding validity could discount the alias, although hardware and objdump decode it as TEST. The theorem proves decoder/matcher rejection of the alias bytes and acceptance of the /0 siblings at every pc; it does not prove a linked sphincs_verify binary actually contains /1 encodings (assemblers emit /0), so the consequence is certification incompleteness for alias-encoded linked bytes, not a soundness break. Hosted checker still required."
+}

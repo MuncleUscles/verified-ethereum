@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies misses a second entry copy in the loader zero-filled BSS tail of an executable PT_LOAD",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesBssZeroTail.result gives a kernel-checked 180-byte static ET_EXEC x86-64 witness: one R+X PT_LOAD at 0xB0 with p_filesz=4 and p_memsz=0x20, plus a non-executable PT_GNU_STACK. The proved program is two add [rax],al instructions (bytes 00 00 00 00); verifyX64Elf accepts the checked copy at 0xB0 with sizes [2,2]. The loader zero-fills the p_memsz-p_filesz tail, so the executable segment also holds the identical four zero bytes at 0xC0, inside the mapped segment but past the file-backed range, and a caller reaching 0xC0 executes exactly the proved instructions checked against nothing. Yet x64FuncCopies returns [0xB0] and x64DuplicateCopies returns []: the scan bounds avail by p_filesz and never looks at the loader-mapped zero-filled tail of an executable segment.",
+  "novelty": "Kernel-checked witness isolating a scan-bound root cause in the pinned duplicate-copy gate: x64FuncCopies limits each executable segment scan to p_filesz, while the loader maps and zero-fills up to p_memsz, so a second copy made of zero bytes lives in the BSS tail of an executable PT_LOAD. Distinct from the loader-mapped page-prefix misses (copy before p_vaddr on the same page), from the credited alternate-encoding quick-prefix miss, from the nopalign first-instruction prefilter miss, and from GOT scan-blindness misses; here the copy is past p_filesz, not before p_vaddr, and no prefix, directive, or GOT reference is involved.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean x64FuncCopies/x64DuplicateCopies/verifyX64Elf",
+      "relationship": "Pinned gate under audit: x64FuncCopies sets avail := min seg.pFilesz (elf.bytes.size - seg.pOffset) per executable segment, and x64DuplicateCopies documents that a second entry-point copy is unchecked code a caller could reach."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/Elf64.lean Phdr/File.loadSegmentsDisjoint/File.execSegments",
+      "relationship": "Pinned ELF model: loadSegmentsDisjoint allows p_filesz < p_memsz (only p_filesz <= p_memsz), so an executable segment with a zero-filled tail passes verifyX64Elf while the duplicate scan stops at p_filesz."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3823 (open) x64DuplicateCopies misses a second copy in the loader-mapped page prefix before p_vaddr",
+      "relationship": "Closest loader-mapping neighbour, different region: there the second copy sits before p_vaddr on the mapped page prefix; here it sits after p_vaddr+p_filesz in the zero-filled BSS tail up to p_vaddr+p_memsz."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3891 (merged/credited) x64DuplicateCopies misses an FF /6-encoded second copy of a push rbp; push r15; ret entry point",
+      "relationship": "Credited quick-prefix neighbour, different root cause: a literal byte prefix misses an alternate encoding inside the file-backed range; here the second copy is outside the scanned p_filesz range entirely."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4202 (open) x64DuplicateCopies misses a nopalign-first second entry copy: prefilter matches decoded NOP against .nopalign",
+      "relationship": "Same gate, different miss mechanism: a first-instruction prefilter matcher rejection inside the segment; this witness has no nopalign and is missed because the scan bound is p_filesz, not p_memsz."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3812 (open) x64DuplicateCopies blind to GOT tail-call copies",
+      "relationship": "Same gate family, different mechanism: GOT tail-call references are not extracted by the scan, whereas this witness has no GOT and its second copy is in the zero-filled tail the scan never reaches."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64FuncCopies, x64DuplicateCopies and verifyX64Elf; this bundle exhibits a concrete accepted ELF whose second entry-point copy in the zero-filled executable tail the duplicate gate reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge ELF64 parser and segment model at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines Phdr p_filesz/p_memsz and loadSegmentsDisjoint, which permits p_filesz < p_memsz on an executable PT_LOAD, the gap between the loader-mapped range and the duplicate scan range.",
+        "priority_evidence": "Same pinned leanVM revision 1dc254984ed1 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean and Elf64.lean at leanVM@1dc254984ed1: x64FuncCopies bounds its per-segment scan by p_filesz while loadSegmentsDisjoint permits p_filesz < p_memsz, and the loader zero-fills the tail. Constructed an executable PT_LOAD with p_filesz=4, p_memsz=0x20 holding a proved all-zero-byte program, checked verifyX64Elf acceptance of the file-backed copy, and proved x64FuncCopies returns only [0xB0] and x64DuplicateCopies returns []."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-bss-zero-tail.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-bss-zero-tail.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 7.3s; #print axioms X64DuplicateCopiesBssZeroTail.result lists only propext, Classical.choice, Quot.sound. GNU readelf shows the 180-byte witness as EXEC with LOAD R E FileSiz 4 MemSiz 0x20."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the p_filesz scan-bound blind spot in the pinned x64 duplicate-copy gate, constructed the 180-byte BSS-tail two-copy ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete all-zero-byte program (two add [rax],al) whose second copy is the loader zero-filled tail; only zero-byte programs can hide this way, and the theorem does not formalize a caller reaching 0xC0 or the loader zero-fill itself, it exhibits the accepted segment geometry (p_filesz=4, p_memsz=0x20) with x64FuncCopies=[0xB0] and x64DuplicateCopies=[]. The proved program has no ret, as any all-zero-byte program must; monitor should weigh that realism risk before claiming."
+}

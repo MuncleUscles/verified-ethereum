@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Permission-checked Kraken x86-64 execution: symbolic RO exclusion, ELF fetch bounds and write-free checked-wrapper errors",
+  "claim": "Contribution.result gives a permission-sensitive interpretation of the pinned x86-64 Effects tree. (A) For any placed block accepted by Sym.exec, WFRo, Match and the call-return condition imply eventual Match and PcOk with every read in the declared regions, every write in a non-RO region, and every fetch at an instruction in that block. (B) Unrestricted permissions recover Effects.All exactly; execution is monotone in all permissions and the postcondition and implies ordinary execution. Conversely any successful ordinary execution, including AVX and repeated string operations, lifts with the initial mapped domain for reads and writes and the host's instruction spans for fetches. (C1) Successful verifyX64Elf yields the parsed file, load-segment disjointness, a non-executable stack check, read-only tables and strict containment bounds for each instruction span in checked executable non-writable code. (C2) For each of the four wrapper modes of each scheme, the corresponding LinkedElfVerifyConfined hypothesis transfers to permission-checked execution on confined memory, including round-constant address and permission, ABI and final framing. (C3) Independently of those hypotheses, any host placing either pinned checked wrapper returns the specified error on invalid arguments, with only return-slot reads permitted, no writes permitted, and all memory, saved registers, zmms and df preserved. (D) A two-instruction load and same-byte store preserves the entire memory under ordinary semantics; under checked semantics it succeeds exactly when the byte is readable and writable and both fetches are permitted.",
+  "novelty": "The gap in leanVM@ce9d18fe2679 formal/Proofs/lean_sig_asm/TCB.md:95-96,126 and formal/LIMITATIONS.md:18 concerns intermediate accesses, not just final bytes. We give a continuation simulation shared by symbolic and mapped-domain execution. It propagates bytewise obligations through both branches of Kraken's wrap split and through undefined choices. Symbolic access and slot resolution retain the region index until the store's RO check is discharged. An independent operational invariant carries memory, vector registers and df through all 13 invalid-path blocks of each wrapper. We also use the actual byte-validation loops, previously outside the layout theorem's conclusion (formal/Bridge/Elf/X64/BinaryBridge.lean:16-30, 697), and localize each fetched instruction through the flattened layout, excluding gap words and data. The exact two-move equivalence shows why final memory equality alone cannot supply the write permission result.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal",
+      "relationship": "LIMITATIONS.md:18 and Proofs/lean_sig_asm/TCB.md:95-96,126 delimit the trust assumptions. Bridge/Elf/X64/BinaryBridge.lean:16-30, 697 describes the existing layout-only interpretation. We build on the pinned Sym.stepOp_ok, Elf/X64/Frame.lean, Elf.MemMono results and the two BinaryX64 linked statements. The proof adapts the structure of Elf/X64/Sym/Sound.lean block induction and the wrapper return-byte reasoning in NativeRustcX64/Wrapper/Proof.lean."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64",
+      "relationship": "Semantics.lean:388-465,1036 emits permission requests; OmniSemantics.lean:13-22 discards them. Our checked interpretation uses the same effect constructors and host lookup, adapting the zero-size prefix argument of WP/Basic.lean."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3749",
+      "relationship": "#3749 transfers canonical return checks at 48/57 bits. Here the permissions apply to all intermediate data accesses and instruction fetches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3717",
+      "relationship": "#3717 characterizes the require_access wrap split. Here both emitted spans are interpreted bytewise and threaded through whole executions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3576",
+      "relationship": "#3576 concerns load-bias transport and no-wrap of shifted layouts. Our fetch result instead uses segment permissions of a file at its validated addresses."
+    }
+  ],
+  "research_direction": "Reduce x86-64 memory-permission assumptions in the leanSPHINCS and leanXMSS machine-code proofs.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The pinned TCB, symbolic executor, memory framing and ELF validation contracts motivate the combined theorem. The related track results are comparisons, not imported proof dependencies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-w8b-kraken-allperm.json",
+    "reproduce": "Check research/submissions/ve-w8b-kraken-allperm.json with the isolated formal verifier and its --lean option under Policy v7 89c69349ce, leanVM@ce9d18fe2679 and Kraken@6930e39c. The four baseline imports and the executable guard vectors are in the artifact."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification with AI assistance."
+  },
+  "limitations": "Part (C2) assumes each scheme's LinkedElfVerifyConfined for the selected mode at unshifted ELF virtual addresses (loadBias = 0, matching mkX64Host). On successful full verifier and wrapper calls it proves canR = canW = ReadRegions allowedRegions and canE = verifiedExecSpan on restricted memory. Inputs, round constants, GOT slots and the return slot are in that data ceiling. It does NOT close intermediate read-only-buffer write exclusion on successful sphincs_verify/xmss_verify runs without lifting the upstream Proofs/lean_sig_asm proof tree onto Part (A). Part (A) upgrades Elf.X64.Sym.exec to strict rwRegions env write-exclusion. Part (C3) and C2-invalid prove unconditional zero writes (canW = fun _ => False) on all invalid checked-wrapper paths, with only the eight-byte return slot readable. The ELF checks refer to validated code and table addresses, not all segments or runtime relocations. No Linux MMU / page-table hardware equivalence is claimed."
+}

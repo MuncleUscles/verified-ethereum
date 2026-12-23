@@ -1,0 +1,9 @@
+{
+  "dependencies": [],
+  "imports": [
+    "Bridge.Elf.Binary.DecodeArm"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\nnamespace ArmCcmpDefect\n\nopen NativeRustc.Binary.Arm\n\n/-- `ccmp x0, x1, #0, eq` in register form (0xFA810800) is rejected and\n`ccmp x0, #1, #0, eq` in immediate form (0xFA410800) is accepted, while the\nunallocated word 0xFA410000 (immediate-form base, bits [11:10] = 00) is\naccepted as the register compare, at every pc. The decoder keys the\nconditional-compare branch on the immediate form's bits [24:21] = 0010 and\nreads the fixed bits [11:10] = 10 as an immediate/register selector, so the\nregister form (bits [24:21] = 0100) never reaches it. -/\ntheorem ccmp_register_rejected_unallocated_accepted :\n    ∃ wReg wImm wUnalloc : Nat,\n      wReg = 0xFA810800 ∧ wImm = 0xFA410800 ∧ wUnalloc = 0xFA410000 ∧\n      ∀ pc : Nat,\n        ((decodeArmWord pc (UInt32.ofNat wReg)).toOption,\n          (decodeArmWord pc (UInt32.ofNat wImm)).toOption,\n          (decodeArmWord pc (UInt32.ofNat wUnalloc)).toOption) =\n        (none,\n          some ⟨.W64, .CCMP_imm (.low (.reg .X0) .W64) 1 0 .EQ⟩,\n          some ⟨.W64, .CCMP_reg (.low (.reg .X0) .W64) (.low (.reg .X1) .W64) 0 .EQ⟩) :=\n  ⟨0xFA810800, 0xFA410800, 0xFA410000, rfl, rfl, rfl, fun _ => rfl⟩\n\nend ArmCcmpDefect\n",
+  "theorem": "ArmCcmpDefect.ccmp_register_rejected_unallocated_accepted",
+  "version": 2
+}

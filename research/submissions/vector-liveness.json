@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 vector register liveness across mixed legacy XMM writes, full writes and VZEROUPPER",
+  "claim": "For two arbitrary Kraken vector register files and a common sequence of writes, the complete final files are equal exactly when each initially differing bit is overwritten somewhere in the sequence. A legacy XMM write covers the low 128 bits of its register, a full ZMM write covers all 512 and VZEROUPPER covers bits 128 through 511 only in registers 0 through 15. The statement quantifies over all 32 registers and uses the imported operations for both folds.",
+  "novelty": "The criterion lets a state comparison omit precisely the incoming bits that cannot affect the final file under the given writes. A legacy write to mm3 and VZEROUPPER together remove all dependence on the incoming mm3 even though neither operation does so alone. The same pair on mm19 still requires its upper 384 bits. The proof derives the single-bit effect of each operation, propagates equality through arbitrary interleavings, and reconstructs equality of the whole register structure. The coverage test needs neither the payload values nor the last-writer order when comparing two starting states under the same sequence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean#L104-L184",
+      "relationship": "The statement uses RegZmms.setLegacy, set, zeroUpper and get512 on the pinned concrete register file."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4042",
+      "relationship": "One VEX versus legacy write on a common file. Here the initial files differ and every operation in a mixed sequence is shared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3529",
+      "relationship": "One zeroUpper operation. This result composes partial and full writes with any number of upper clears."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4252",
+      "relationship": "Register view truncation and read coherence. This theorem concerns equality of complete post-states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3503",
+      "relationship": "Local replaceLow laws. Here their bit behavior participates in a trace criterion across all registers."
+    }
+  ],
+  "research_direction": "Functional correctness of reducing the input register state of a Kraken vector write sequence",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean#L104-L184",
+        "title": "Kraken x86-64 vector register semantics",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "The statement uses RegZmms.setLegacy, set, zeroUpper and get512 on the pinned concrete register file.",
+        "priority_evidence": "Pinned upstream source."
+      }
+    ],
+    "discovery_basis": "Track equality at one physical bit between two executions and derive a disjunction over all events. Use register extensionality to pass from the bit relation to complete file equality."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/vector-liveness.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/vector-liveness.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa proved the register frame, bit coverage, arbitrary list and whole-file equivalence results in Lean."
+  },
+  "limitations": "The model is a list of concrete writes with fixed payloads, encoded as none for VZEROUPPER, some with inl for legacy XMM and some with inr for full ZMM. This concerns final vector files. Intermediate reads, data-dependent payloads, flags and memory are outside the statement. Reordering writes may change the result."
+}
