@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM ELF64 reader bounds, mapped word equality, shared permissions and relative slot checks",
+  "claim": "Contribution.result proves the following for the pinned ELF64 Lean definitions. For any bytes and offset, readU32LE succeeds exactly when four bytes fit. Both readU64LE and readI64LE succeed exactly when eight fit. The unsigned 64-bit read returns w iff the two readU32LE calls at off and off + 4 return lo and hi and w is the bitwise OR of the widened lo and the widened hi shifted left by 32. In bounds, get! agrees with get. Every successful sliceBytes stays within the source, has the requested size and preserves every byte at its translated index.\n\nEvery successful vaddrToFileOff gives an in-bounds file interval and a PT_LOAD in the input list whose file-backed range covers the request, with offset pOffset + (va - pVaddr). For every File, vaddrToSlice equals both binding that lookup to sliceBytes and mapping it to the corresponding extract. It returns s iff s has the requested length and some such in-bounds lookup returns an offset where sliceBytes yields s, all bytes agree and all fully contained reads by the three readers agree with the translated file reads.\n\nEach permission check succeeds exactly when findLoadSegment selects a header with PF_W clear and the required bit set, PF_X for isExecNonWritable or PF_R for isReadOnly. Consider any 184-byte File whose program headers are exactly a PT_LOAD with flags PF_R OR PF_X, offset 0, address 4096 and both sizes 184, followed by a PT_GNU_STACK with flags PF_R OR PF_W and all other fields zero. It passes loadSegmentsDisjoint and hasNonExecStack. The eight bytes at address 4272 map to offset 176 and equal the extraction from 176 to 184. The flags are PF_R OR PF_X and both checks pass. An explicit File witnesses simultaneous success and proves the negation of universal mutual exclusion. For any file passing hasNonExecStack, exactly one PT_GNU_STACK header occurs and every such header has PF_X clear.\n\nFor any position, fuel and accumulator, readCStrBytesAux returns the reversed accumulator followed by consecutive nonzero source bytes. The suffix fits the fuel and remaining bytes, stopping at fuel exhaustion, at or beyond the file end, or at NUL. Total length is at most accumulator length plus fuel. For any type t, validateRelativeRela returns .ok value iff the offset equals the slot, rType equals t, symIdx is zero, the addend is nonnegative and value is its bit vector as a natural number. For a successful check with the matching x86-64 or AArch64 RELATIVE type and machine, relaWidth is some 8 and relaTouches va n is false iff slot + 8 ≤ va or va + n ≤ slot.",
+  "novelty": "The proof connects virtual slice lookup to raw file reads at every offset where the word fits, including unaligned offsets. It derives the 64-bit equality from two 32-bit reads by proving that widening a shifted source byte preserves its value through bit position 31. The same file mapping supplies both the slice bounds and the positions of the two halves. The two-header calculation establishes simultaneous success for every byte array of the stated size, independently of its contents. The proof also identifies exactly which bytes the bounded string scan appends and connects successful relative validation to the interval tested by relaTouches.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "This Lean file defines the readers, segment lookup, permission tests, string scan and relocation checks. The result proves bounds for the readers and scan, relates virtual and file reads, exhibits simultaneous read and execute permissions and characterizes relative slot validation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/f12f17a3c8be8f60b809cf1f49a96eacc72e3841/research/submissions/leanvm-elf64-readcstrbytes-window-exact.json",
+      "relationship": "Proves the top-level readCStrBytes window formula. The present theorem exports the arbitrary-accumulator readCStrBytesAux invariant and three-way stopping trichotomy alongside virtual slice word-read transport and relocation slot checks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/f12f17a3c8be8f60b809cf1f49a96eacc72e3841/research/submissions/elf64-load-segment-lookup-frontier.json",
+      "relationship": "Proves load-segment lookup permutation invariance under loadSegmentsDisjoint. The present theorem instead characterizes virtual-to-file slice reads, stack flags, simultaneous read-only and executable-non-writable permissions, and validateRelativeRela."
+    }
+  ],
+  "research_direction": "File-backed byte and word reads in the leanVM ELF64 bridge for linked Ethereum signature verification code",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the two PT_LOAD searches in the pinned Lean module and traced the offset from the selected segment through each little-endian reader. Examined the flag masks, accumulator order and success guards directly in the same module."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-leanvm-elf64-reader-slice-rela-bounds-safe.json",
+    "reproduce": "With the pinned verified-ethereum Policy v7 image and Lean 4.36.0, run pnp check research/submissions/ve-leanvm-elf64-reader-slice-rela-bounds-safe.json --lean. Check Contribution.result with the sole import Bridge.Elf.Binary.Elf64. The File witness is part of the proof."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the Lean proof, constructed the ELF64 byte example and prepared the verification record with AI assistance."
+  },
+  "limitations": "These are properties of the Lean ELF64 bridge, not a theorem about operating system loading or execution. Lookup follows the selected header and makes no uniqueness claim. The reverse slice implication uses the successful offset and slice calls directly. Word agreement requires the entire word to fit in the slice. The layout calculation assumes the stated size and two headers. The File witness does not assert parser acceptance. Both permission tests require PF_W clear. Neither demands that the other positive bit be clear. The NUL condition covers only the new suffix. The validator returns Except String Nat and the record stores a natural offset and rType. The eight-byte interval result requires the stated machine and RELATIVE type pair. It describes one record in the Lean width and touch model, not actual memory writes or other relocations."
+}
