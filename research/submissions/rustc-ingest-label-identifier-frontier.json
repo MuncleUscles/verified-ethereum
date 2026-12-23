@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The label-to-identifier frontier of leanVM's rustc ingest: three labels for one name, and the suffix shape where that cannot happen",
+  "claim": "Theorem IngestLabelFrontier.rustc_ingest_label_identifier_frontier, over pinned leanEthereum/leanVM@ce9d18fe2679 (Bridge/RustcIngest/Core.lean, a configured target root of this track), with no definition of its own in the statement and no import beyond that module. For the two maps the ingest uses to turn an assembly label into a Lean identifier: (1) fnLabelName returns entryLabel for the function's own symbol, and otherwise label_ followed by the label with one of two prefixes stripped, .L<short>_ where it applies and otherwise .L, and then every character that is not alphanumeric replaced by an underscore; labelIdent returns the table's entry where there is one, and otherwise the same strip of .L and the same replacement. (2) The replacement leaves an alphanumeric string alone, is idempotent, and its output holds only alphanumeric characters and underscores. (3) Two labels that are not the function's symbol are given the same identifier exactly when their stripped suffixes have the same replacement, so where both suffixes are alphanumeric one identifier forces one suffix. (4) Four labels that collide: for a function whose renaming prefix is .LK_, the three labels .LK_x, .Lx and x are all label_x, and for any function whose prefix neither begins, .LBB0_1 and .LBB0.1 are both label_BB0_1; and labelIdent gives foo.llvm.17 and foo_llvm_17 one identifier whenever its table holds neither.",
+  "novelty": "Three decided records touch RustcIngest: splitAddend, blockStarts, and the fnLabels frontier decided since this work began. That last one is the nearest. It reads the label table back from the program, orders the emitted indices, and states one collision fact, that an emitted generated name equals the entry label exactly when its label is the symbol, so no local label can masquerade as the entry. It says nothing about which other labels share a name. That is what this record settles: the exact fibre of the two maps rather than their values. The generated identifiers bind an assembly label only up to the replacement, so a label written with a dot and the same label written with an underscore are one name, and a renamed local label, the bare local label and a global symbol of the same tail are one name as well, none of which the entry-label fact reaches. The positive half is the sharp boundary: on the shape the renamer in cleanLines itself produces, .L<short>_ followed by an alphanumeric tail, the map is injective, which is exactly why the generated modules name their labels unambiguously today. The practical guard against a collision is therefore Lean's refusal of a duplicate declaration, not anything the ingest checks.",
+  "limitations": "This characterizes the two maps; it is not a reachability claim and no defect in the pinned assembly is asserted. cleanLines accepts only .LBB<i>_<n>, .Ltmp<n> and .Lfunc_begin<i> as local labels and rewrites the first two to .L<short>_<n> and .L<short>_tmp<n>, whose tails are alphanumeric, so the labels the pipeline actually reaches sit inside the injective shape proved here. The plausible way in is labelIdent's table-miss path, where a symbol carrying an LLVM .llvm.<n> suffix meets its underscored spelling; this record does not claim that the committed assembly contains such a pair. Nothing is claimed about the rest of the ingest, about Kraken's parser, or about what the generated modules then prove, and the theorem is about the Lean definitions rather than the compiled ingest binary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-rustcingest-splitaddend-exact-frontier.json",
+      "relationship": "The credited exact frontier of splitAddend, the other gate in this module; it classifies which lines carry an addend and says nothing about the identifiers the ingest generates."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/rustc-ingest-block-starts-exact-frontier.json",
+      "relationship": "The credited exact frontier of blockStarts, which cuts a function into blocks; disjoint from the naming of labels."
+    }
+  ],
+  "research_direction": "Verified Ethereum: characterizing the trusted rustc ingest, starting with the identifiers it generates for assembly labels.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean",
+        "title": "leanVM Bridge/RustcIngest/Core.lean at the pinned commit",
+        "authors": [
+          "the leanVM authors"
+        ],
+        "relationship": "The definitions the theorem is about: fnLabelName, labelIdent and the renaming in cleanLines that feeds them.",
+        "priority_evidence": "Read at the pinned commit on 2026-12-23 and built here against Kraken@6930e39c; the colliding labels were first measured by running the two maps at that commit, then proved."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md",
+        "title": "leanVM formal/LIMITATIONS.md at the pinned commit",
+        "authors": [
+          "the leanVM authors"
+        ],
+        "relationship": "Names the ingest and its scans as trusted rather than proved, which is why a property of the generated names is worth stating.",
+        "priority_evidence": "Read at the pinned commit on 2026-12-23. This track's evidence index was searched the same day: of 993 decided records, two mention RustcIngest, on splitAddend and blockStarts."
+      }
+    ],
+    "discovery_basis": "The area was chosen by counting the decided records: RustcIngest appears in two of 993, the thinnest of the areas this track's objective names. Reading Core.lean from the top, the two identifier maps were the only places where distinct inputs are visibly folded together, both replacing every non-alphanumeric character with one underscore. Running the maps at the pinned commit gave the colliding labels, and the proofs follow the definitions, with the prefix cases separated and the replacement handled by induction on the character list. Three other leads were examined first and are not claimed: the string unescaper, whose digit escapes read 8 and 9 as octal digits but which rustc's own three-digit emission never reaches; comment stripping, which is blind to quoted strings but only ever rejects such a data line; and the fast forms in Proofs/fast, each of which already carries its csimp equality."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rustc-ingest-label-identifier-frontier.json",
+    "reproduce": "pnp check research/submissions/rustc-ingest-label-identifier-frontier.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x25A928DBf631e3dE4487b6CaAdcE9c81702418Ba",
+    "contributions": "Chose the area by counting the decided records, read the ingest's two identifier maps at the pinned commit, measured the colliding labels by running them, and proved the case law, the three laws of the replacement, the collision criterion, the injective shape and the four witnesses in Lean.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
