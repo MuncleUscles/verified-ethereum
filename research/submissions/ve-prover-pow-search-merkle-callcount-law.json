@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM prover: least passing nonces, window composition and exact permutation counts for search and Merkle trees",
+  "claim": "Contribution.result covers every pure Keccak state function F and sponge sp in leanVM at ce9d18fe. The StateT Nat Id version returns F x and increments the counter on each call. All counts below are increments from an arbitrary initial counter, and the counted runs preserve the Id values.\n\nA trial calls absorbNonce on the original sp and tests powOk on its returned lane. For any scalar, absorbNonce costs two calls if the pending length equals rateScalars and one otherwise. For searchM at any difficulty b, start n and count c, the answer is some e iff there is an offset k < c with e = nonceOf (n + k), a passing trial there and all earlier offsets failing. The answer is none iff all c trials fail. The call count is the per-trial cost times (k + 1) on a first hit, or times c on exhaustion. Both characterizations and counts hold for findNonceM with n = 0 and c = grindTries.\n\nSearching a + d candidates equals the left-biased choice of the first a and the next d starting at n + a. The counted version keeps the entire left pair on success and otherwise starts the right run at the left final counter. If the first hit at higher difficulty is k < c, every lower or equal difficulty has a first hit j ≤ k in the same window, returns some (nonceOf (n + j)) and ends with no larger counter from the same start.\n\nFor any i and j, j = sibling i iff j differs from i and has the same quotient by two, and iff sibling j = i. Thus siblings form distinct pairs under each parent.\n\nkeccak256With costs floor(byte length / rate) + 1. Hashing any indexed batch over Array.range n gives n digests and costs the sum of those charges. parentsM returns n digests for n calls. leafDigestsM returns 2^h digests for L calls, where L sums floor(row length in K words / 17) + 1 over those rows. levelsM at height h returns h + 1 layers for 2^h - 1 calls on any input array. With 2^h starting digests, layer l has width 2^(h - l) for every l ≤ h. For any word function, buildTreeM costs L + (2^h - 1), preserves the entire tree, stores h + 1 layers of those widths and has a successful lookup at h equal to some #[tree.root].",
+  "novelty": "The pinned Lean proofs relate pure search to List.find?, identify tree values under a hash abstraction and give upper bounds on oracle queries. These statements do not identify the final counter of the concrete prover functions. Here the exact count and the uninstrumented value are proved together. On the search side this distinguishes the two queue cases at every attempt, even after a window boundary, and orders the resulting counters by difficulty. On the commitment side it charges each row by its own padded block count, then charges exactly one call for every internal node. This yields an equality for the whole stored tree, including a singleton root layer, without a uniform row width assumption. The least-index and sibling characterizations specify the control and indexing used by these primitives. The main contribution is the counted execution law rather than a new search procedure or a new hash cost formula.",
+  "limitations": "This is a deterministic statement about Spec.Prover.Run and its imported transcript and hash operations. It counts applications of F, not time, memory, Rust instructions or all of runFrom. In particular, a later absorption of the selected nonce by runFrom is outside the search count. A minimum refers to the natural trial offset, not an ordering of encoded field elements. The difficulty comparison assumes a first hit in the higher window. It does not assert that a search succeeds. The levelsM width conclusion needs the stated initial size, which is proved for the leaves of buildTreeM. The root equation identifies the stored singleton, not acceptance of an opening. No probability or end-to-end completeness claim is made.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Run.lean#L30-L112",
+      "relationship": "The pinned Lean definitions supply the search loop, grindTries, sibling indexing, tree construction and root accessor. The theorem runs these definitions directly in Id and StateT Nat Id."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Transcript.lean#L42-L187",
+      "relationship": "The Lean duplex and powOk definitions determine the queue test, returned lane and divisibility condition used for the cost and difficulty laws."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Keccak.lean#L115-L164",
+      "relationship": "The Lean hash implementation absorbs whole blocks and a padded block. Its word and digest encodings give the byte lengths used in the batch proof."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Protocol/Compile/Rom/Prover.lean",
+      "relationship": "The upstream Lean proofs include searchM_id, root_buildTreeM_id and isTotalQueryBound results for search and tree operations. The present equalities track actual permutation calls together with the results, not upper bounds on abstract queries."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Protocol/Rpm/Cost.lean#L54-L69",
+      "relationship": "The upstream Lean hashBlocks weight already assigns the padded block formula to a hash query. The new step is to derive it from running keccak256With and compose it through the indexed traversals and tree recursion."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Protocol/OpenDecodeFast.lean#L96-L104",
+      "relationship": "Private Lean lemmas give the nonfixed and involutive properties. The exported graph equivalences characterize a sibling as exactly the other member of the same parent pair in either direction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/a46bd943ed4fd606ada65154e8200fb7c94dd372/research/artifacts/keccak-first-nonce.json",
+      "relationship": "This merged Lean formalization studies a batched first_nonce loop under a lane agreement premise. The present law instead follows the sponge in searchM and counts each trial through findNonceM."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/a46bd943ed4fd606ada65154e8200fb7c94dd372/research/artifacts/merkle-unit-arrival.json",
+      "relationship": "This merged Lean proof relates interleaved unit processing to serial levelsM. Here the serial computation itself is measured from row hashing through the final singleton."
+    }
+  ],
+  "research_direction": "Functional conformance and exact call accounting for the search and commitment steps of the leanVM prover",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned prover loops with the pure lookup and query bound proofs. I derived a joint value and counter invariant for each search outcome and for the two array traversals, then composed them through adjacent windows and the tree recursion."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-prover-pow-search-merkle-callcount-law.json",
+    "reproduce": "Run pnp check research/submissions/ve-prover-pow-search-merkle-callcount-law.json --lean under the pinned verified-ethereum Policy v7 image for Lean 4.36.0 and inspect Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the Lean proof of the search, indexing and Merkle accounting laws with AI assistance. The imported prover, transcript and hash definitions are by the leanVM contributors."
+  }
+}
