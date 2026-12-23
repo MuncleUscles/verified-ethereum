@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects SSE/AVX movups/movaps/addps/subps and VEX vmovups: matchX64Program cannot certify proved Kraken vector code",
+  "claim": "DecodeX64SseAvxRejected.result classifies the pinned leanVM@ce9d18fe2679 x86-64 decoder NativeRustc.Binary.X64.decodeX64Instr and matcher matchX64Program/scanX64Layout (Bridge/Elf/Binary/DecodeX64.lean) on SSE/AVX vector instructions that Kraken represents as Instr.avx operations, with no candidate definition in the statement. For every load address and every label/GOT table, matchX64Program errors on the canonical encodings 0F 10 C1 (movups xmm0,xmm1), 0F 28 C1 0F 58 C1 (movaps xmm0,xmm1; addps xmm0,xmm1) and C5 F8 10 C1 (VEX vmovups xmm0,xmm1) for exactly those proved Kraken programs, while the integer 48 89 D8 (mov rax,rbx) certifies with size [3] under the same tables; and for every pc, decodeX64Instr and scanX64Layout both error on 0F 5C C1 (subps xmm0,xmm1). Encodings verified with objdump. The decoder has no 0x0F SSE arm (0x10/0x28/0x58/0x5C fall through to unsupported-opcode) and rejects VEX/EVEX prefixes outright, and x64InstrMatches has no Instr.avx arm, so no SSE/AVX instruction that Kraken can state and prove (movups/movaps/addps/subps/vmovups at W128 here) can ever be certified against linked bytes: any guest function whose compiled code contains a vector move or packed-single operation, as ordinary memcpy/zeroing and floating-point code does, fails certification even though the proved program is exactly the executed instruction.",
+  "novelty": "Checked 2026-12-23: slug absent from research branch (submitter verifies 404 before PR); GitHub PR search in MuncleUscles/verified-ethereum for 'movups DecodeX64' (0), 'SIMD DecodeX64' (0), 'xmm DecodeX64' (0), 'SSE DecodeX64' and 'AVX matchX64Program' returns no same-target PR (nearest hits are string-operation #3727 and ADCX/ADOX prefix #3728, both closed, and Kraken-semantics vector-move records #4760/#4326 which do not state decoder/matcher rejection). No open PR states the SSE/AVX decoder/matcher rejection frontier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3727",
+      "relationship": "Closed PR: DecodeX64 has no string-operation support (STOS/CLD/STD). Different family: legacy string ops; this record is SSE/AVX vector ops (movups/movaps/addps/subps/vmovups) with no decoder 0x0F arm and no matcher Instr.avx arm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3728",
+      "relationship": "Closed PR: DecodeX64 refuses mandatory 66/F3 prefixes of ADCX/ADOX. Integer BMI/ADX prefix rejection; this record is the whole SSE/AVX encoding space including VEX."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4598",
+      "relationship": "Open PR: matcher has no RCL/RCR arm. Same matcher-arm pattern for integer rotates; this record is Instr.avx operations, which also fail earlier at decodeX64Instr/scanX64Layout."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4760",
+      "relationship": "Open PR: Kraken MOVDQU/VMOVDQU semantics frontier. Kraken-side semantics, not decoder/matcher acceptance of linked SSE/AVX bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4017",
+      "relationship": "Merged PR: RCL/RCR symbolic shift-count rejected by matchX64Program. Matcher completeness defect for rotates; this record is vector instruction rejection."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 SSE/AVX completeness frontier at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, scanX64Layout, matchX64Program, x64InstrMatches)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "title": "Pinned Kraken X64 Syntax (Instr.avx, AvxOperation.movups/movaps/addps/subps/vmovups)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned AST types appearing in the statement.",
+        "priority_evidence": "Pinned in ve Wave2 policy Kraken@6930e39c710a."
+      }
+    ],
+    "discovery_basis": "Reading decodeX64Instr: its 0x0F dispatch covers integer opcodes only, so SSE opcodes 0x10/0x28/0x58/0x5C hit unsupported-opcode and VEX prefix 0xC5 is rejected explicitly; x64InstrMatches matches only Instr.regular pairs, so Instr.avx programs can never certify. Encodings objdump-verified."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-sse-avx-movups-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-sse-avx-movups-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned Kraken@6930e39c and leanVM@ce9d18fe DecodeX64 chain under Lean 4.36.0 --trust=0 (exit 0, standard axioms; proof is rfl-only under quantified vaddr/tables/pc, no unfold/simp of match-heavy upstream defs, no _private/splitter/match_ constants in the pp.all proof-term print)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Completeness defect, not soundness: if the intended guest subset is integer-only, the gap is a scope limit rather than a bug, but Kraken states and proves these AvxOperation instructions and x86-64 baseline code emits SSE moves, so proved vector programs cannot be certified against linked bytes. Claimed encodings are movups/movaps/addps/subps (legacy SSE) and VEX vmovups at W128, xmm0/xmm1, at any vaddr/pc and any label/GOT tables; other vector opcodes/widths are not separately claimed."
+}
