@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm cannot certify Kraken ADC/ADCS/SBC/SBCS carry chain: decoder rejects every carry encoding at every pc, ADD sibling decodes and matches",
+  "claim": "For every pc and label table, NativeRustc.Binary.Arm.decodeArmWord rejects all eight ADC/ADCS/SBC/SBCS base encodings (0x1A020020, 0x3A020020, 0x5A020020, 0x7A020020 and the 64-bit forms 0x9A020020, 0xBA020020, 0xDA020020, 0xFA020020), so matchArmProgram errors on proved Kraken programs containing .ADC, .ADCS, .SBC or .SBCS. The matcher equality shortcut accepts each carry instruction against itself at every width and register triple, so the obstruction is purely that the decoder never produces them; the sibling shifted-register ADD encoding 0x8B020020 decodes to .ADD_s and matches.",
+  "novelty": "Credited #4163 characterizes only the Kraken semantics of ADC/ADCS/SBC/SBCS (carry-chain frontier) and never the Bridge decoder; credited #3723, #3663 and #4314 are DecodeArm completeness gaps for other instruction families (widening/high multiply, sign-extending loads, CCMP register form). No credited or open piece states that the carry family is unwired in decodeArmWord while the shifted-register ADD sibling is wired, nor that matchArmProgram therefore cannot certify proved programs using multi-precision carry arithmetic at any pc or label table.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4163",
+      "relationship": "Credited Kraken AArch64 ADC/ADCS/SBC/SBCS carry-chain semantics frontier; it does not mention decodeArmWord, matchArmProgram or encodings, so it leaves open whether linked carry-chain bytes can be certified. They cannot."
+    },
+    {
+      "reference": "verified-ethereum #3723, #3663, #4314",
+      "relationship": "Credited DecodeArm completeness gaps of the same shape for unrelated families (widening/high multiply rejection, sign-extending load rejection, CCMP register-form rejection); none covers the carry family or the ADD_s sibling contrast."
+    },
+    {
+      "reference": "leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "decodeArmWord's Data-Processing-Register branches match logical, add/subtract shifted/extended, conditional compare/select and 1/2/3-source forms, none of which matches the carry family's bits[24:21]=0000; matchArmProgram propagates its error."
+    }
+  ],
+  "research_direction": "leanVM DecodeArm decoder completeness: carry arithmetic operations",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean#L160-L608",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream definition anchor. decodeArmWord, whose Data-Processing-Register sub-branches have no carry-family arm, and matchArmProgram/armInstrMatches which propagate and shortcut around its rejection.",
+        "priority_evidence": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean#L160-L608"
+      },
+      {
+        "reference": "https://github.com/AeneasVerif/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "title": "upstream source",
+        "authors": [
+          "upstream"
+        ],
+        "relationship": "upstream definition anchor. Kraken Operation constructors .ADC, .ADCS, .SBC and .SBCS whose encodings the decoder rejects, at the pinned Kraken commit.",
+        "priority_evidence": "https://github.com/AeneasVerif/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean"
+      }
+    ],
+    "discovery_basis": "Derived from pinned source declarations. Compared credited and open titles and statements for ADC, ADCS, SBC, SBCS and decodeArmWord in the 2026-12-23 corpus (fetched 2026-12-22T22:54:35Z, credited 984/open 640); nearest are credited #4163 (semantics only), #3723, #3663 and #4314 (other families). No submission proof was reused."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-carry-chain-uncertifiable.json",
+    "reproduce": "Check DecodeArmCarryChain.result with the listed imports under Lean 4.36.0. Compiled locally against the pinned Bridge project; axioms are propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2E45d546F96a43bCb7Fe1aDb66846cFf5bE197Cc",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original statement and proof. The Bridge AArch64 decoder rejects every ADC/ADCS/SBC/SBCS carry encoding while accepting the shifted-register ADD sibling, so proved Kraken programs using carry arithmetic cannot be certified against linked bytes."
+  },
+  "limitations": "This is a decoder completeness defect, not a soundness hole: no wrong program is certified. It shows matchArmProgram cannot certify proved programs containing .ADC, .ADCS, .SBC or .SBCS; whether deployed rustc output for the proved functions currently emits these encodings is not exhibited."
+}
