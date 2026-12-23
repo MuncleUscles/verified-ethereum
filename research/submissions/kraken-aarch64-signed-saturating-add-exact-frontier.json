@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 signed saturating add exact frontier: adds/csinv/eor/csel clamps X1+X2 to INT_MIN..INT_MAX",
+  "claim": "At Kraken@6930e39c710a, the pinned Kraken AArch64 subset has no saturating-add instruction (no SQADD/UQADD in Operation), but four fully encodable instructions composed through Operation.interp in Kraken.AArch64.Semantics compute signed saturating addition exactly: adds x0, x1, x2; csinv x3, xzr, xzr, pl; eor x3, x3, #0x8000000000000000 (a valid ARM bitmask immediate); csel x0, x3, x0, vs. For every labels instance, state, span and continuations there is a value v such that the composition equals next applied to the state with X0 replaced by v, X3 replaced by the saturation mask (sign mask of the wrapped sum xor 0x8000000000000000), status exactly StatusFlags.adds of the ADDS step (CSINV/EOR_i/CSEL touch no flags), all other registers and memory untouched, jmp never taken; v.toInt = min (max (x1.toInt + x2.toInt) (-2^63)) (2^63 - 1), the exact mathematical clamp determining v uniquely; and sharply v = x1 + x2 iff the signed sum lies in [-2^63, 2^63 - 1], so saturation happens exactly outside the range and nowhere else. The four Operation values are explicit in the statement itself, composed through Operation.interp.",
+  "novelty": "Track searches on 2026-12-23 for AArch64 saturating, clamp, SQADD, saturating add, signed saturation frontier, overflow flag frontier, clamp frontier and the slug returned no claim. Nearest neighbours are different roots: #3923 is the single-step CSEL/CSINC/CSINV/CSNEG family frontier, not a saturation composition; single-step adds/subs flag frontiers state one instruction's flags, not the clamp identity; #4969 (open, ours) is the Morton AND/ORR spread cascade and #4944 (open) the Gray EOR-shift cascade. No claim states a saturating-add composition or the min/max clamp equation over toInt. Our credited #3586 is the cset AL/NV alias, a different root.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/AArch64/Semantics.lean (Operation.interp ADDS_s/CSINV/EOR_i/CSEL arms, StatusFlags.adds, CondCode.interp PL/VS)",
+      "relationship": "The pinned code under discussion: the theorem composes its operations exactly as defined there, including the V-flag definition (overflow iff the wrapped toInt differs from the mathematical sum)."
+    },
+    {
+      "reference": "This track #3923 single-step CSEL family frontier; #4969 (open) Morton spread; #4944 (open) Gray cascade",
+      "relationship": "Nearest neighbours; different roots - single-step conditional-select fibers and mask/xor cascades, none states saturation or the clamp equation."
+    },
+    {
+      "reference": "This track #4233 (merged) ADR/ADRP page-selector frontier, bundle imports [Kraken.AArch64.Semantics]",
+      "relationship": "Baseline evidence that the single import Kraken.AArch64.Semantics exists in the isolated verifier image."
+    }
+  ],
+  "research_direction": "Kraken AArch64 idiom frontier: exact composition semantics of multi-instruction arithmetic sequences the subset does not provide natively.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Kraken AArch64 semantics directly (Operation.interp ADDS_s/CSINV/EOR_i/CSEL arms, StatusFlags.adds V-flag definition, CondCode.interp for PL and VS) and composed the standard signed-saturating-add idiom through it: on signed overflow the wrapped result's sign is inverted, so the result sign mask xor 0x8000000000000000 is exactly the saturation endpoint, and VS selects it exactly on overflow. For prior art I searched this track on 2026-12-23 for saturating/clamp/SQADD/overflow-flag terms (all empty) and checked the nearest neighbours #3923, #4969 and #4944 for different roots. No code was copied from any unmerged PR. I verified the bundle locally against the pinned modules built with Lean 4.36.0, including the axiom list (numbers in evidence)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-signed-saturating-add-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-signed-saturating-add-exact-frontier.json --lean against Kraken@6930e39c710a (single import Kraken.AArch64.Semantics, the same import as merged #4233). Locally the same source compiles clean on Lean 4.36.0 in about 9 seconds with no sorry, axioms [propext, Classical.choice, Quot.sound], triviality probe fallen 0/1. The proof splits the three regimes (overflow above, overflow below, in range) through BitVec.toInt_add as Int.bmod plus omega, and one simp unfolding of the four Operation.interp steps; the only decide is decide +kernel on two literal BitVec values."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Composed the four-instruction signed saturating add idiom through the pinned Kraken AArch64 Operation.interp, proved the exact min/max clamp equation over toInt, the sharp iff showing saturation happens exactly outside [-2^63, 2^63-1], exact ADDS flag preservation and full state preservation, and scoped novelty against the single-step CSEL family and cascade neighbours. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The theorem is about the pinned Kraken semantics at Operation.interp level: it proves what the four composed operations compute in the model for all states, not that a particular assembler accepts every spelling or that the encoding layer round-trips these forms. It covers signed 64-bit saturation of X1+X2 into X0 with X3 as scratch; unsigned saturation, 32-bit W-register saturation and saturating subtraction are not claimed. The result value v is existential in the statement and pinned by the clamp equation rather than named by a closed form."
+}
