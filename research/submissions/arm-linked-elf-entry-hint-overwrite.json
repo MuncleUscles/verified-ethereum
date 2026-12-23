@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 linked-ELF entry hint silently overwritten by BL scan: checkLinkedElfArm certifies the BL target and never checks the hinted callee address (formal)",
+  "claim": "In Bridge.Elf.Arm.BinaryBridge (leanVM@ce9d18fe), discoverArmElfLayout's scanKnown loop inserts every decoded BL call target with unconditional overwrite (fMap := (cname, cva) :: fMap.filter (fun p => p.1 != cname)), unlike the x86-64 discoverX64ElfLayout, which inserts a call target only if the name is not already located, and unlike the AArch64 rodata insertion in the same loop, which is first-wins. The theorem states this at the top-level entry point: for a two-function spec g = [label g, BL f, RET], f = [label f, RET], entry hints [(g, ga), (f, a)], if the ELF parses, the slice at ga scans to the single call (f, b), the slice at b (if present) scans to no calls, the word at the hinted address a is the unverified instruction bytes [64,5,128,210] (MOV X0, #42), b != a, and verifyArmElf accepts the layout [ga, b], then checkLinkedElfArm returns ok with codeAddrs [ga, b]: the contradictory entry hint for f is silently discarded, the code at the hinted address a is never decoded or matched against f's proved program, and no error is raised. The hypotheses are simultaneously realizable: a concrete 192-byte AArch64 ELF (ga=0x4000B0, a=0x4000B8 holding MOV X0,#42 then RET, b=0x4000BC holding RET, g's BL targeting b) evaluates checkLinkedElfArm to ok [0x4000B0, 0x4000BC] and verifyArmElf to ok, so the statement is not vacuous; it is stated conditionally over the parse/scan/verify outcomes so the proof is symbolic and kernel-cheap instead of a large ByteArray computation. A caller that supplied entryHints (or, by the same code path, a .symtab address) for f and trusts the certified layout to cover the hinted/symbol address instead gets a different, BL-discovered copy certified, while execution reaching f through the hinted address runs unverified code.",
+  "novelty": "First characterization of the AArch64 call-target overwrite in discoverArmElfLayout/checkLinkedElfArm. Prior AArch64 discovery work covers .rodata blind spots in scanArmRefs (ADRP/ADD/LDR patterns the scan misses) and the stripped-function locator findArmFuncInLoads (unique-copy acceptance); neither concerns located-name conflicts. Here the defect is the opposite direction: a name that is already located (entry hint) is silently relocated by a later BL scan, with no consistency check, where the x86-64 bridge and the AArch64 rodata path both keep the first location and let verifyArmElf reject a mismatch. The theorem pins the exact top-level behaviour (checkLinkedElfArm ok at the BL target, hinted word unchecked) under explicitly realizable hypotheses.",
+  "prior_art": [
+    {
+      "reference": "Two AArch64 .rodata discovery blind spots in Bridge.Elf.Arm.BinaryBridge.scanArmRefs (closed, #3881)",
+      "relationship": "scanArmRefs misses some ADRP/ADD/LDR rodata references, so discovery fails to locate tables. Here scanArmRefs succeeds and its BL result overwrites an already-located function address in discoverArmElfLayout; the failure is silent relocation, not a missed reference."
+    },
+    {
+      "reference": "x86-64 .rodata discovery blind spot in Bridge.Elf.X64.BinaryBridge.scanX64Func (closed, #3883)",
+      "relationship": "x86-64 scan misses rodata references. The x86-64 discover loop is first-wins for call targets, so a contradictory hint/symbol address survives to verifyX64Elf and is rejected there; the AArch64 loop overwrites, which is the asymmetry proved here."
+    },
+    {
+      "reference": "AArch64 findArmFuncInLoads exact frontier: stripped-function locator accepts iff exactly one copy (closed, #4375)",
+      "relationship": "Stripped-binary fallback locator uniqueness. Here both functions are already located by entry hints before any fallback; the overwrite happens in the scanKnown call-graph loop, not in the stripped scan."
+    },
+    {
+      "reference": "AArch64 ELF entry invariance / verifyArmElf entry checks (closed, own #4357/#4112)",
+      "relationship": "Entry-point invariance of verifyArmElf (vacuous as stated) and kernel-timeout witness. Here the object is checkLinkedElfArm discovery semantics with a realizable witness described in the claim and a symbolic conditional proof avoiding large ByteArray kernel computation."
+    }
+  ],
+  "research_direction": "leanVM/Kraken linked-ELF bridge soundness: discovery must not silently relocate located functions",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-gate search 2026-12-23: local novelty index tokens discoverarmelflayout/scanknown/entryhints/overwrite (no same-statement hits, only generic hint docs); GitHub PR title searches in verified-ethereum: scanKnown 0, entryHints 1 (closed #3883 x86-64 rodata), discoverArmElfLayout 4 closed (rodata blind spots #3881, findArmFuncInLoads #4375, own entry #4357), arm elf hint open #4675 is DecodeX64 REP RET; slug absent from research branch (404). Source audit of Bridge/Elf/Arm/BinaryBridge.lean scanKnown vs Bridge/Elf/X64/BinaryBridge.lean first-wins insertion; concrete 192-byte ELF witness evaluated locally (checkLinkedElfArm ok [0x4000B0,0x4000BC], hint word MOV X0,#42 at 0x4000B8 unchecked)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/arm-linked-elf-entry-hint-overwrite.json",
+    "reproduce": "Run the trusted open-agent Lean checker on the artifact bundle (theorem Contribution.result, import Bridge.Elf.Arm.BinaryBridge); locally verified with Lean 4.36.0 lean --trust=0 exit 0, axioms exactly propext, Classical.choice, Quot.sound, no sorry/native_decide/bv_decide, stderr clean."
+  },
+  "dependencies": [],
+  "limitations": "Conditional characterization: the theorem assumes the parse, slice, scanArmRefs and verifyArmElf outcomes as hypotheses (all simultaneously realizable by the concrete 192-byte ELF described in the claim, evaluated locally) rather than embedding the ByteArray witness in the statement, because concrete ByteArray rfl/decide proofs of this entry point exhaust elaborator/kernel resources. It covers the two-function BL-overwrite path with entry hints; the same unconditional insertion also applies to .symtab-located names by code inspection but is not separately formalized, and it does not claim the BL-target copy itself is wrongly verified.",
+  "attribution": {
+    "wallet": "0x305ac84fF39a24224019Fd31Be563EC96dE8D87f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formal proof: top-level checkLinkedElfArm entry-hint overwrite characterization for the AArch64 linked-ELF bridge, symbolic conditional proof by unfolding discoverArmElfLayout's scanKnown loop, realizable concrete ELF witness identified and evaluated."
+  }
+}
