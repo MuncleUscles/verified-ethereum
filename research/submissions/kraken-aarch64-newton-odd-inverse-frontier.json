@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized the Newton-Hensel inverse iteration at the Kraken pin for both widths: first iterate x1 = a*(2-a*a) in rx, then four steps MSUB rt,ra,rx,rtwo (rtwo reading 2) then MADD rx,rx,rt,xzr, i.e. x' = x*(2-a*x), reaching x5. Proved the exact successor for pairwise distinct non-XZR ra/rtwo/rt/rx; the precision ladder for odd A: (A*x1.toNat)%64 = 1, (A*x2.toNat)%4096 = 1, (A*x3.toNat)%(2^24) = 1, 1-a*x4 = (2^48)*u for some u; exactness a*x5 = 1 and (A*X)%N = 1 with N = 2^w.bits; necessity (exists y, a*y = 1) iff A odd with even impossibility; uniqueness; involution, negation inverse (-a)*(-x5) = 1, x5 = 1 iff a = 1, self-inverse iff a*a = 1 for odd a, X%8 = A%8, 1 < X or a = 1, a and X nonzero, Montgomery form A*X = 1 + k*N with k < A, and parity at every iterate: x1, x2, x3, x4, t4 and X are odd for odd A, x1 and X are even for even A, and x5.toNat%2 = A%2 for every a.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers ra/rtwo/rt/rx, continuations next/jmp, value a read from ra, x1 read from rx, rtwo reading 2, x1 = a*(2-a*a), x_{i+1} = x_i*(2-a*x_i) for i = 1..3, t4 = 2-a*x4, x5 = x4*t4, A = a.toNat, X = x5.toNat, N = 2^w.bits, in 28 clauses: (1) Successor: pairwise distinct non-XZR ra/rtwo/rt/rx running four MSUB rt,ra,rx,rtwo; MADD rx,rx,rt,xzr steps from x1 end with rt = t4, rx = x5 and no other state change. (2) Precision ladder for odd A: (A*x1.toNat)%64 = 1, (A*x2.toNat)%4096 = 1, (A*x3.toNat)%(2^24) = 1, 1-a*x4 = (2^48)*u for some u, and x1, x2, x3, x4, t4 odd. (3) Exact inverse frontier: odd A gives a*x5 = 1, (A*X)%N = 1, X odd and nonzero, X%8 = A%8, 1 < X or a = 1, a nonzero, and Montgomery form A*X = 1 + k*N with k < A; conversely (exists y, a*y = 1) iff A odd, even A admits no inverse and gives even x1 and X, and the inverse is unique. (4) Algebra of the inverse: involution (x5*y = 1 implies y = a), negation (-a)*(-x5) = 1, x5 = 1 iff a = 1, for odd A x5 = a iff a*a = 1, and parity is preserved x5.toNat%2 = A%2 for every a.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-newton-odd-inverse-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the successor unfolds Operation.interp MSUB/MADD four times from the first iterate x1 with register readback/other-register/commutation lemmas at both widths. The value core is Hensel error squaring 1-a*(x*(2-a*x)) = (1-a*x)*(1-a*x) with seed error 1-a*a divisible by 8 for odd a (odd square is 1 mod 8), giving precision 64, 4096, 2^24, 2^48 after successive iterates and exactness at x5 because the squared 2^48 error vanishes at widths 32 and 64. Uniqueness, necessity by parity, involution, negation and Montgomery clauses follow from a*x5 = 1 and parity/mod-reduction lemmas."
+  },
+  "kind": "lemma",
+  "limitations": "The sequence is stated in register form with ra reading a, rx initially reading the first iterate x1 = a*(2-a*a) (itself one Newton step from a, so x5 is the fifth iterate) and rtwo reading 2, pairwise distinct non-XZR registers; aliasing forms (in-place ra = rx, rt = rx, XZR destination) are not characterized. No DecodeArm encoding acceptance and no claim that a specific deployed program contains this exact sequence: the theorem is the exact invertibility frontier modulo 2^w.bits (odd iff invertible), the proved four-step computation from x1 with its precision ladder, and the Montgomery certificate A*X = 1 + k*N, k < A. Even a has no inverse at either width; nothing is claimed modulo odd primes or in GF(2^64).",
+  "novelty": "Topic three questions. (i) Strongest precedent: closed #2329 truncated polynomial inversion is Newton doubling in the polynomial ring modulo X^n (unit iff constant term is a unit), a different ring with no Kraken successor, no word parity frontier and no Montgomery form; open #4994 division by a constant via MULX+SHR consumes a precomputed reciprocal but never computes or characterizes it; open #5035 Spec.Field inverse laws concern the GF(2^64) tower field, not the 2-adic unit inverse at Kraken. (ii) Independent addition: first exact Newton-Hensel inverse frontier at the pin: four MSUB/MADD steps from the first iterate x1 = a*(2-a*a) end at x5 with a*x5 = 1 for every odd a at both widths, odd is also necessary ((exists y, a*y=1) iff A odd), the precision ladder 64/4096/2^24/2^48/exact is in the statement, plus uniqueness, involution, negation inverse for Montgomery n' = -a^{-1}, Montgomery form A*X = 1 + k*N with k < A, X%8 = A%8 and parity preservation. (iii) Downstream user: Montgomery reduction setup, which needs the inverse of an odd modulus modulo 2^64 (and its negation), odd-constant division reciprocal generation, and hash-inverse computations; the differ criterion is exact: even inputs have no inverse and the iteration preserves parity, so it can never converge for them.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4994",
+      "relationship": "Open Kraken x86-64 MULX+SHR division by a constant under the Granlund-Montgomery bound. It consumes a precomputed reciprocal on a different ISA; it does not compute the inverse of an odd word, state odd-iff-invertible, any Hensel precision ladder, or the Montgomery quotient form."
+    },
+    {
+      "reference": "verified-ethereum #5035",
+      "relationship": "Open leanVM Spec.Field division specification: quotient-remainder and inverse laws for the GF(2^64) field K and its cubic extension E. Field inverse in characteristic two, not the multiplicative inverse of an odd word modulo 2^32/2^64 at Kraken; no MSUB/MADD iteration or parity necessity."
+    },
+    {
+      "reference": "verified-ethereum #4163",
+      "relationship": "Credited Kraken AArch64 ADC/ADCS/SBC/SBCS carry-chain frontier: carry-in, inverted borrow, 128-bit pair addition. Additive carry arithmetic; no multiplicative inverse, Hensel iteration or unit characterization."
+    },
+    {
+      "reference": "verified-ethereum #4660",
+      "relationship": "Credited Kraken x86-64 128-bit pair negation frontier: neg+adc+neg exact pair and additive-inverse laws. Additive inverse of a pair, not the multiplicative inverse of an odd word; no odd-iff-invertible frontier."
+    },
+    {
+      "reference": "verified-ethereum #4175",
+      "relationship": "Credited Kraken AArch64 widening/high multiply frontier: SMULH/UMULH/SMADDL/UMADDL reconstruction and wrap iff conditions. Product values only; MSUB/MADD here form the Newton correction whose inverse value, precision ladder and uniqueness it does not state."
+    },
+    {
+      "reference": "verified-ethereum #3827",
+      "relationship": "Credited Kraken AArch64 SDIV/UDIV exact frontier: single-instruction quotient classification, zero divisor gives 0, INT_MIN/-1 wraps. Hardware division quotient; no reciprocal iteration, inverse existence frontier or Montgomery certificate."
+    },
+    {
+      "reference": "verified-ethereum #2329",
+      "relationship": "Closed unmerged truncated polynomial inversion frontier: inverse modulo X^n iff the constant term is a unit, Newton iteration doubles precision in the polynomial ring. Different ring and object: no Kraken AArch64 MSUB/MADD successor, no odd-iff-invertible frontier for words modulo 2^32/2^64, no parity necessity and no Montgomery quotient form A*X = 1 + k*N."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.MSUB, MADD, Operation.interp and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 MSUB/MADD semantics and searched credited, open and closed work (GitHub search Newton Hensel inverse odd, modular inverse 2^64, SWAR, haszero, popcount idiom, xtime, zigzag, floor division correction, 2026-12-25) plus the local corpus (credited 1065/open 604, fetched 2026-12-24, partial): the only Newton-inversion hit is closed #2329 truncated polynomial inversion modulo X^n, a different ring with no Kraken successor; no credited or open work states the odd-word inverse at Kraken. Nearest lanes are division by a constant consuming a reciprocal (#4994 open), Spec.Field inverse laws (#5035 open), ADC carry chain (#4163 credited) and pair negation (#4660 credited). Candidate funnel also rejected SWAR haszero (open #5070), SWAR popcount (open #5028), branchless abs/saturating add (open #4859/#4972), ADC 128-bit chain (credited #4163), xtime (open #5142), Gray code (open #4944) and zigzag codec (closed #1769). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp MSUB and MADD arms and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.MSUB and MADD are the instructions composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation and RegOrZr syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 Newton-Hensel inverse of odd words modulo 2^w",
+  "schema_version": 3,
+  "title": "Kraken AArch64 Newton inverse: odd iff invertible, exact frontier (formal)"
+}
