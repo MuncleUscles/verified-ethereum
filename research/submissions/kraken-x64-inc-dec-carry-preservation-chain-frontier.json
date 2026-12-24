@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 INC/DEC carry-preservation chain frontier: ADD;INC;ADC and SUB;DEC;SBB consume the original CF",
+  "claim": "For every pinned Kraken x86-64 state, the W64 sequence ADD rax,rbx; INC rcx; ADC rdx,rsi is classified exactly: rax holds the wrapped sum, rcx is incremented, and rdx holds rsi+rdx plus the carry out of the original ADD, with the final status exactly the ADC status; that carry is true iff the ADD operands sum to at least 2^64, the ADC result equals rdx+rsi+1 iff the carry is true, and the INC wraps to zero iff rcx was all ones. Dually SUB rax,rbx; DEC rcx; SBB rdx,rsi leaves rdx equal to rdx-rsi minus the original SUB borrow, true iff rax<rbx unsigned, with DEC wrapping to all ones iff rcx was zero. Sharp witnesses: ADD of all-ones and 1 followed by INC of all-ones still feeds carry 1 into ADC (rdx 0,0 becomes 1, rcx wraps to 0), and SUB 0-1 followed by DEC of 0 still feeds borrow 1 into SBB. INC/DEC update the other flags but never clobber CF between its producer and consumer. Statement uses only pinned declarations and let bindings, no self definitions and no match.",
+  "novelty": "Cross-instruction flag-chain frontier, not a single-instruction readout: the exact composition of a CF producer (ADD/SUB), an interleaved INC/DEC that rewrites OF/AF/ZF/SF/PF yet preserves CF, and the CF consumer (ADC/SBB), including carry/borrow iff characterizations, consumer-result iff, INC/DEC wrap iff, and concrete sharp witnesses where the interleaved instruction itself wraps. Dedup 2026-12-24: slug absent from fresh research-branch snapshot (1054 slugs), bricks.json (generated 2026-12-23T19:35:46Z, 4904 bricks) has zero hits for slug, theorem name and carry-preservation; GitHub re-search 2026-12-24 (inc dec carry / carry preservation / ADC SBB chain, open+merged) found no same-topic PR; nearest open neighbours 5011 (DEC;ADC/JCC, abstract incoming CF) and 4990 (SBB-self mask) are distinguished in prior_art.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR 3926 (merged), Kraken x86-64 INC exact frontier: CF preserved, OF/AF/ZF iff boundaries",
+      "relationship": "Single INC classification. This reserve does not restate INC flags; it proves the three-instruction chain in which ADD-produced CF survives an interleaved INC (even a wrapping one) and is consumed by ADC, with carry and result iff characterizations."
+    },
+    {
+      "reference": "verified-ethereum PR 3929 (closed), Kraken x86-64 DEC/NEG exact flag frontier: DEC preserves CF",
+      "relationship": "Single DEC/NEG flags. Here DEC is the interleaved instruction between SUB and SBB; the claim is borrow survival through DEC (including DEC of zero) into the SBB result, not DEC flag classification."
+    },
+    {
+      "reference": "verified-ethereum PR 4174 (merged), Kraken x86-64 ADC/SBB carry-chain exact frontier, CF=0 degenerates to ADD/SUB",
+      "relationship": "ADC/SBB consuming an incoming CF in isolation. This theorem identifies that incoming CF after an interleaved INC/DEC with the original ADD carry / SUB borrow and gives the full register and final-status composition."
+    },
+    {
+      "reference": "verified-ethereum PR 4949 (open), Kraken x86-64 ones-complement end-around-carry: add+adc / sub+sbb, dual zero classified",
+      "relationship": "Adjacent open carry chain without any interleaved instruction: the ADC/SBB immediately follows its producer and the same registers form a ones-complement pair. No INC/DEC interleaving, no CF-preservation-through-wrap witness, and different registers and classification here."
+    },
+    {
+      "reference": "verified-ethereum PR 4934 (open), Kraken x86-64 saturating add: mov/add/cmovc clamps iff unsigned overflow",
+      "relationship": "Adjacent open ADD-carry consumer via CMOVC. No INC/DEC, no ADC/SBB arithmetic consumption, and no borrow dual; the carry here is consumed arithmetically after a flag-rewriting interleaved instruction."
+    },
+    {
+      "reference": "verified-ethereum PR 3326 (merged), Kraken x86-64 ADCX/ADOX exact flag-isolation frontier",
+      "relationship": "Flag isolation of the dual-carry instructions themselves. This reserve is about ordinary ADD/SUB CF surviving INC/DEC, which rewrite every other status flag, before ADC/SBB; no ADCX/ADOX or OF-chain claim."
+    },
+    {
+      "reference": "verified-ethereum PR 5011 (open), Kraken x86-64 DEC carry-preservation composition: DEC rcx keeps CF for JCC/ADC, flags are CMP 1 with CF kept",
+      "relationship": "Adjacent open DEC composition with an abstract incoming CF consumed by JCC or ADC, plus the DEC-flags = CMP-1 identity. No CF producer is identified and there is no INC, no SUB borrow, and no SBB: here ADD produces the CF that survives a (possibly wrapping) INC into ADC, dually SUB borrow survives DEC into SBB, with producer-side carry/borrow iff and consumer-result iff characterizations."
+    },
+    {
+      "reference": "verified-ethereum PR 4990 (open), Kraken x86-64 SBB-self CF-to-mask exact frontier: neg/cmp/test producers",
+      "relationship": "Adjacent open SBB r,r mask materialization from neg/cmp/test producers. No interleaved INC/DEC, no ADC dual, and no producer-carry survival classification here."
+    }
+  ],
+  "research_direction": "Kraken x86-64 flag chains: CF preservation through interleaved INC/DEC into ADC/SBB",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Built 2026-12-24 as a local verified-ethereum reserve. Live MuncleUscles/verified-ethereum .open-math checked 2026-12-24: noSelfDefsInStatement=true, Kraken pin 6930e39c710ac5e5307612e985f97520858023ab. Pinned Kraken.lean root publicly imports Kraken.X64.Semantics, so it is inside the pinned Kraken root import graph; sole bundle import. Dedup rerun 2026-12-24 against fresh research-branch slug snapshot (1054 slugs), bricks.json and authenticated GitHub PR search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-inc-dec-carry-preservation-chain-frontier.json",
+    "reproduce": "Lean 4.36.0. Bundle imports only Kraken.X64.Semantics (public import of pinned Kraken.lean root); artifact source has no import lines, no sorry/native_decide/bv_decide, no macro/notation, statement has no self definitions or match (let bindings only). Local validation: tools/elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --trust=0 on replica with pinned Width/Reg/Reg64s/StatusFlags/Operation.interp ADD/INC/ADC/SUB/DEC/SBB branches copied verbatim (Mem/Effects stubbed, proof value-independent), exit 0, axioms propext, Classical.choice, Quot.sound. Hosted preflight must confirm compilation against pinned oleans. Theorem Contribution.inc_dec_carry_preservation_chain_frontier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x69d3f440CA63A7fbf33dE925b9eF38C442329F12",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Authored the Kraken x86-64 INC/DEC carry-preservation chain proof and submission record, including ADD;INC;ADC and SUB;DEC;SBB exact compositions, carry/borrow and wrap iff characterizations, sharp wrap witnesses, replica validation, and 2026-12-24 dedup searches, with AI assistance."
+  },
+  "limitations": "W64 register forms only, with the five named registers rax/rbx/rcx/rdx/rsi distinct: no memory operands, other widths, partial-register aliasing, or longer interleavings are claimed. The composition formulas follow by unfolding the pinned Operation.interp branches; novelty rests on the interleaved CF-preservation classification, its iff characterizations and wrap witnesses, and validators may still judge it a composition of the credited INC and ADC/SBB single-instruction frontiers. Local compilation uses a replica because pinned oleans are unavailable locally; hosted preflight must confirm the Kraken.X64.Semantics import, Bool-to-BitVec carry coercion elaboration, let-binding canonical statement size, and compilation. Reserve only: rerun dedup and cap check immediately before any claim."
+}
