@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM next_scalars word cursor and maximal committed prefix against native readScalars",
+  "claim": "For every batch count and initial state with no waiting ground challenge, the modeled three-word Rust loop consumes eight bytes per available requested word and logs exactly the maximal complete scalar prefix. For every continuation the native readScalars run agrees on success and returns none on shortage. Running the maximal prefix agrees with the modeled final state after restoring only the incomplete scalar bytes.",
+  "novelty": "The native Option discards intermediate state on failure. The theorem recovers a precise comparison for that case too. For instance with 41 bytes and two scalars requested, the model consumes 40 bytes and observes one scalar. Restoring the last 16 consumed bytes gives the exact native one-scalar state for any subsequent verifier program. This supplies a conformance test oracle across both cursor and sponge boundaries.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/370",
+      "relationship": "Single-step API simulation does not recover partial cursor state on failure."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3470",
+      "relationship": "Successful read counts do not specify the residual state after partial input."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3241",
+      "relationship": "Successful batch accounting rather than the retained word prefix on exhaustion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1818",
+      "relationship": "Older two-limb format, whereas the pinned scalar takes three words."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1083",
+      "relationship": "Word splitting alone does not account for the log and sponge after a short batch."
+    }
+  ],
+  "research_direction": "Functional conformance of the verifier transcript reader at partial batch boundaries",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/verifier/src/transcript.rs#L146-L189",
+        "title": "Rust bytes through next_scalars",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Determines when the proof slice advances, a value is logged and the sponge observes it.",
+        "priority_evidence": "Public pinned leanVM source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Transcript.lean#L143-L356",
+        "title": "Native readScalars and run",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Provides the interpreter, word conversion and observation used in the comparison.",
+        "priority_evidence": "Public pinned leanVM source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L15",
+        "title": "Implementation conformance gap",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Identifies the missing proof of agreement between Rust and Lean. This addresses the scalar reader control flow only.",
+        "priority_evidence": "Public pinned leanVM source."
+      }
+    ],
+    "discovery_basis": "Distinguish each successful word transfer from the later scalar commit, then compare both the requested run and the largest fully available run under arbitrary continuations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/scalar-progress.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/scalar-progress.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa formalized word-wise cursor updates, proved the four input cases, and derived both native continuation laws by induction."
+  },
+  "limitations": "Source-level model of next_scalars, not compiled Rust verification. The model uses native takeWord for little-endian chunk conversion, ofLimbs for construction and absorb for observe. After exhaustion it stutters because fewer than eight bytes remain, modeling the retained state of early return. It does not model allocation, machine limits or error payloads. The restored cursor describes the prefix comparison only. No claim that Rust rolls back or should resume after error."
+}
