@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm rejects every FP/SIMD/SVE/system encoding class at leanVM@ce9d18fe2679: no non-scalar word certifies as a Kraken instruction (formal)",
+  "claim": "For pinned Bridge.Elf.Binary.DecodeArm at leanVM@ce9d18fe2679, the top-level AArch64 decoder NativeRustc.Binary.Arm.decodeArmWord rejects, at every program counter, every word in the non-scalar encoding classes its module header promises to reject: (1) op0 = bits[28:25] in {0,1,2,3,7,15}, the reserved, SVE (0010) and SIMD/FP data-processing (x111) classes; (2) load/store-class words (op0 in {4,6,12,14}) with the FP/SIMD bit V = bit 26 set, i.e. every FP/SIMD load and store encoding; (3) exception-generation/system words with bits[31:24] = 11010100 (SVC/HVC/SMC/BRK/HLT and the MSR/MRS/SYS space). Consequently matchArmProgram can never certify linked bytes holding the FP word 0x1E602000 (fadd s0, s0, s0) against any proved Kraken instruction. What is proved is exactly the decoder's documented rejection contract, for all words in these classes and all pc; what is not covered is scalar-class completeness (which scalar encodings decode), Kraken semantics of any instruction, and whether current linked proved programs contain such words. The downstream consumer is the Bridge AArch64 machine-code proof pipeline (matchArmProgram/scanArmRefs users certifying lean_sig_asm linked bytes against proved Kraken programs): this closes the soundness side that no FP, NEON/ASIMD, SVE or system word in linked bytes can be silently certified as a scalar instruction.",
+  "novelty": "Gap-checked 2026-12-25 against the local credited corpus (1039 entries) and live gh search (all states) for FP NEON SVE DecodeArm, SIMD decodeArmWord, system instruction DecodeArm, armInstrMatches and op0 aarch64: no item covers the non-scalar encoding classes. Closest neighbours are scalar-class completeness gaps inside classes the decoder does enter: merged #3723 (widening/high multiply, DP 3-source op31) and merged #3663 (sign-extending loads, load/store opc), closed #4087 (armInstrMatches symbolic lo12 operands) and closed #4502 (ADRP external-label matcher); none states anything about op0 classes {0,1,2,3,7,15}, the V=1 FP/SIMD load/store space, or the 11010100 system space, which is the independent addition here: the whole non-scalar side of the encoding map, proved for every word and pc, with the matchArmProgram consequence. Adjacent scalar rejection families do not cover these classes.",
+  "prior_art": [
+    {
+      "reference": "Bridge.Elf.Binary.DecodeArm upstream module at leanVM@ce9d18fe2679 (decodeArmWord, matchArmProgram, armInstrMatches)",
+      "relationship": "Defines the decoder and matcher; its header promises explicit rejection of all FP/NEON/SVE/system/unknown encodings, which no prior item proves for these classes."
+    },
+    {
+      "reference": "Merged #3723 DecodeArm widening/high multiply rejection",
+      "relationship": "Scalar DP 3-source completeness gap (op31) inside a class the decoder enters; does not cover non-scalar op0 classes, V=1 loads/stores, or system encodings."
+    },
+    {
+      "reference": "Merged #3663 DecodeArm sign-extending loads rejection",
+      "relationship": "Scalar load/store opc completeness gap; distinct from the V=1 FP/SIMD load/store space proved here."
+    },
+    {
+      "reference": "Closed #4087 armInstrMatches symbolic lo12 mismatch; closed #4502 ADRP external-label matcher",
+      "relationship": "Matcher operand-resolution issues for scalar instructions that do decode; no statement about non-scalar words reaching the matcher."
+    }
+  ],
+  "research_direction": "leanVM Bridge DecodeArm soundness: non-scalar AArch64 encoding class rejection at leanVM@ce9d18fe2679.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Gap-checked 2026-12-25 against the local credited corpus (1039 entries) and live gh search (all states) for FP NEON SVE DecodeArm, SIMD decodeArmWord, system instruction DecodeArm, armInstrMatches and op0 aarch64: no item covers the non-scalar encoding classes. Closest neighbours are scalar-class completeness gaps inside classes the decoder does enter: merged #3723 (widening/high multiply, DP 3-source op31) and merged #3663 (sign-extending loads, load/store opc), closed #4087 (armInstrMatches symbolic lo12 operands) and closed #4502 (ADRP external-label matcher); none states anything about op0 classes {0,1,2,3,7,15}, the V=1 FP/SIMD load/store space, or the 11010100 system space, which is the independent addition here: the whole non-scalar side of the encoding map, proved for every word and pc, with the matchArmProgram consequence. Adjacent scalar rejection families do not cover these classes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-fp-simd-sve-system-rejection.json",
+    "reproduce": "Run pnp check on this submission; source compiles against pinned Bridge.Elf.Binary.DecodeArm (leanVM@ce9d18fe2679) with only standard axioms (propext, Classical.choice, Quot.sound)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x94AF8e8a5c54168174C47e7b8e8F07065E675352",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formulated and proved the FP/SIMD/SVE/system encoding-class rejection family for decodeArmWord with the matchArmProgram consequence."
+  },
+  "limitations": "Decoder rejection only: no claim about scalar-class completeness, Kraken semantics, FP/SIMD/SVE instruction semantics, or that current linked proved programs contain such words; the statement is that if linked bytes do, decode and matching fail rather than certifying a scalar instruction. The pinned build excludes FP/SIMD by scope, so this is the documented contract made kernel-checked, not a newly discovered miscompilation."
+}
