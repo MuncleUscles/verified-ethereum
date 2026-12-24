@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 SWAR haszero exact frontier: sub/bic/and zero-byte mask, nonzero iff a zero byte, borrow false-positive byte exactly 1 (formal)",
+  "claim": "At Kraken@6930e39c, the three-instruction SWAR zero-byte detection sequence sub x1, x0, x2; bic x1, x1, x0; and x1, x1, x3 -- with the constants 0x0101010101010101 in X2 and 0x8080808080808080 in X3, the input word a in X0, and the sequence pinned inside the proof to the parser's own prog embedding by rfl -- is classified exactly over all Labels, machine states, instruction spans and continuations. The sequence continues with X1 replaced by (a - 0x0101010101010101) &&& ~~~a &&& 0x8080808080808080, with status flags, data memory and every other register untouched. Writing byte i for (a.toNat / 256^i) % 256, the mask is nonzero iff some byte of a is zero, in both directions; and a set mask bit 8*i+7 forces its byte to be 0 or 1, the 1 case being exactly the borrow false positive from a zero byte below it, so the per-bit converse can fail only through that borrow while word-level detection is exact.",
+  "novelty": "Searches of MuncleUscles/verified-ethereum for haszero, zero-byte detection, 0x01010101, 80808080, strlen and the slug returned no claims, and no such slug is on the research branch (submission and artifact paths both 404). Nearest neighbours are disclosed and are different steps: the credited plain shifted-register frontier classifies single ADD_s/SUB_s/ORR_s/EOR_s/AND_s instructions with a shifted operand and the ADDS_s/SUBS_s NZCV frontier classifies flag outcomes of single flag-setting instructions, neither composing the SWAR mask or characterizing its borrow false positives; the open SWAR popcount sequence computes a bit count, a different function with no zero-byte dichotomy; open sequence neighbours (branchless abs, clear-lowest-set-bit, overflow-free average) are different idioms with different corners. The new step is the composed sub/bic/and semantics with the exact nonzero-iff-zero-byte dichotomy and the per-byte set-bit bound 0-or-1.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Semantics.lean Operation.interp SUB_s/BIC_s/AND_s arms",
+      "relationship": "The pinned semantics the sequence runs under, composed here."
+    },
+    {
+      "reference": "Classic SWAR haszero idiom ((x - 0x0101010101010101) & ~x & 0x8080808080808080) for word-at-a-time zero-byte detection, as in strlen implementations",
+      "relationship": "Normative contract for the idiom and its known borrow false positives above a zero byte."
+    },
+    {
+      "reference": "Credited plain shifted-register exact frontier and ADDS_s/SUBS_s NZCV frontier records on the verified-ethereum research branch",
+      "relationship": "Nearest credited neighbours, distinguished in novelty: single-instruction shifted operands and flags, without the composed SWAR mask or its zero-byte dichotomy."
+    }
+  ],
+  "research_direction": "Exact frontier classification of composed AArch64 instruction sequences (compiler idioms) at the pinned Policy v7 Kraken stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken AArch64 semantics and parser",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; AArch64 Semantics and Parser were read at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Searched verified-ethereum for haszero/zero-byte claims (none), pinned the sub/bic/and witness to the parser embedding on Lean 4.36.0, and proved the composed final state, the nonzero-iff-zero-byte dichotomy and the per-byte 0-or-1 borrow bound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-haszero-zero-byte-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-haszero-zero-byte-exact-frontier.json --lean against Kraken@6930e39c (Kraken.AArch64.Semantics, Kraken.AArch64.Parser). Locally the B_test- and B_hash-wrapped source compiles on Lean 4.36.0 with no custom definitions and depends only on [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6510d6C38bD9eA919dd72152bE19FbEBa756A958",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the unclaimed SWAR haszero sequence over the credited single-instruction shifted-register frontier, pinned the witness to the parser embedding, and proved the composed semantics with the exact zero-byte dichotomy and borrow false-positive bound. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "Stated at 64-bit width with the two SWAR constants already materialised in X2/X3; materialising them (movz/movk) and the 32-bit form are not restated. The result classifies the sequence semantics; it does not claim the parser rejects any form, and the borrow false positive is the architecturally correct behaviour of the idiom, characterized here rather than reported as a defect."
+}
