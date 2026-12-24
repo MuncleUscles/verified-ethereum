@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 unsigned saturating subtract exact frontier: SUBS then CSEL CS clamps to zero iff unsigned borrow, both widths (formal)",
+  "claim": "Over pinned kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab (Kraken/AArch64/Semantics.lean), Contribution.result proves baseline-only over Operation.interp, StatusFlags.subs and CondCode.CS, for every Labels instance, machine state, instruction span, continuation and jump handler, with 0 hypotheses: (1) W64: SUBS X2,X0,X1 (unshifted) followed by CSEL X2,X2,XZR,CS continues in exactly the state where X2 holds the truncated natural difference X0.toNat - X1.toNat (the ordinary difference when X1 <= X0 unsigned, zero exactly when X0 < X1 unsigned, so the result never wraps and never exceeds X0), NZCV is exactly StatusFlags.subs (X0-X1) X0 X1, and every other register and dmem is unchanged; (2) W32: SUBS W2,W0,W1 followed by CSEL W2,W2,WZR,CS leaves X2 holding the zero-extension of the 32-bit truncated difference (low32(X0).toNat - low32(X1).toNat), so the upper half of X2 is cleared even when the borrow clamps the result to zero, with NZCV exactly the 32-bit StatusFlags.subs and the same frame. The mechanism is the carry flag: StatusFlags.subs sets C exactly on no-borrow, which is what CondCode.CS tests, so the select is a clamp and not a wrap. Axioms: propext, Classical.choice, Quot.sound; single import Kraken.AArch64.Semantics; no self definitions, match or if-let in the statement.",
+  "novelty": "Checked 2026-12-24 on verified-ethereum research head 986b0c9 (1082 merged submissions): grep for 'saturating subtract' / 'unsigned saturat' over research/submissions and research/artifacts returns no AArch64 saturating-subtract record (only leanVM saturation records and the ADC/SBC and ADDS/SUBS-CSINC records below); GitHub PR search for 'saturating' returns the x86-64 saturating add/subtract and clamp idioms and the AArch64 signed saturating add, none of which states the AArch64 unsigned SUBS+CSEL-CS clamp. The nearest credited AArch64 work is kraken-aarch64-adds-subs-csinc-carry-increment-exact-frontier (SUBS-to-XZR then CSINC increments iff no borrow; the subtraction result is discarded, no saturating value is produced) and kraken-aarch64-subs-condcode-exact-dichotomy (classifies condition codes on SUBS flags, including CS iff no-borrow, but does not compose SUBS with CSEL or state the clamped final register state at either width). This record closes exactly the composed unsigned saturating-subtract idiom.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Operation.interp SUBS_s and CSEL arms, StatusFlags.subs (carry is the no-borrow equality) and CondCode.interp CS definitions; no upstream theorem composes them into saturating subtraction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/kraken-aarch64-adds-subs-csinc-carry-increment-exact-frontier.json",
+      "relationship": "Credited SUBS-to-XZR then CSINC carry-increment idiom; different second instruction and the difference is discarded into XZR, so no clamped difference is stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/kraken-aarch64-subs-condcode-exact-dichotomy.json",
+      "relationship": "Credited classification of condition codes on StatusFlags.subs flags; flag-level only, does not state the SUBS+CSEL composed final state."
+    }
+  ],
+  "research_direction": "Wave 2 Kraken@6930e39c AArch64 idiom frontier: flag-mediated unsigned saturating subtraction via SUBS + CSEL CS at both widths.",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Derived from the pinned Kraken AArch64 Semantics source read at kraken@6930e39c; scouted Kraken X64/AArch64 operations and idioms against merged submissions and open/closed PRs on 2026-12-24, discarding concepts already merged, open, or merit-rejected (including LEA, logic ops, CLZ/CLS/RBIT, REV, EXTR, MOVZ/MOVK, LDP/STP, MADD/MSUB, conditional select), and ran the duplicate sweep above; no external proof text reused.",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics (Semantics.lean)",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned Kraken source defining Operation.interp SUBS_s/CSEL, StatusFlags.subs and CondCode.interp used in the statement; read at the pinned commit, no proof text reused.",
+        "priority_evidence": "Pinned commit URL in reference; duplicate sweep 2026-12-24 found no same-family AArch64 unsigned saturating-subtract submission or open PR."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-unsigned-saturating-subtract-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/kraken-aarch64-unsigned-saturating-subtract-exact-frontier.json on the pinned Policy v7 verifier. Selected theorem: Contribution.result. Locally: at kevaundray/kraken@6930e39c, lake build Kraken.AArch64.Semantics, then compile the artifact source prefixed with import Kraken.AArch64.Semantics; exit 0 and #print axioms Contribution.result reports exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6e6285FD74E1DCd3ed33FF5C1463544eafc971F7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scouted Kraken operations and idioms against merged/open/closed work, ran the novelty sweep, stated and proved the AArch64 unsigned saturating-subtract frontier (SUBS + CSEL CS) at W64 and W32 in Lean, verified compilation and axioms locally against the pinned Kraken checkout, and prepared the submission bundle. Work done by an AI coding agent (Muse Spark via Muse harness) directed by the wallet owner.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "No deployed defect is claimed: SUBS setting C on no-borrow and CSEL CS selecting on C are the architecturally correct AArch64 behaviours, and the idiom is the standard branchless unsigned saturating subtract. What is claimed is the exact composed frontier in the pinned semantics: the final register holds precisely the truncated natural difference at both widths (upper half cleared at W32 even on the clamp path), NZCV is exactly the subtraction flags, and the frame is exact — previously unstated as a composed two-instruction result upstream or on this track."
+}
