@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized the Kraken AArch64 RBIT+REV two-instruction composition at the pin for both widths: the two orders commute and both write the per-byte bit reversal of the source (bit 8j+k of the result is bit 8j+7-k of the source), with the exact temporary/destination register frontier (non-XZR temporary, XZR temporary writes zero, XZR destination dropped, in-place form, XZR source), involution bit recovery, zero/all-ones fibers, complement and AND/OR/XOR distributivity at the bit level, injectivity, palindromic fixed points, and r.reverse = c / c.reverse = r for the byte-reversed intermediate c.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers src/tmp/dst, continuations next/jmp, source value a = s.regs.getRegOrZr src, arbitrary b, byte-reversed c (c.getLsbD i = a.getLsbD (w.bits-8-8*(i/8)+i%8) for i < w.bits), per-byte bit-reversed r (r.getLsbD i = a.getLsbD (8*(i/8)+7-i%8)) and rb likewise for b, the following exact frontier holds in 32 clauses: (1) Composition, both orders: for a non-XZR temporary, RBIT tmp,src then REV dst,tmp ends at next with tmp = a.reverse and dst = r; REV tmp,src then RBIT dst,tmp ends at next with tmp = c and dst = r. The orders commute on dst. (2) Sharp register frontier: an XZR temporary makes either order write 0 to dst (the first write is dropped and the second instruction reads the zero register); an XZR destination drops the final write and leaves only the temporary write (a.reverse resp. c); the in-place form src = tmp = dst (non-XZR) ends with that register holding r; an XZR source writes 0 to both tmp and dst. (3) Byte equation: for 8j+8 <= w.bits and k < 8, r.getLsbD (8j+k) = a.getLsbD (8j+7-k), and r.getLsbD at the permuted index 8*(i/8)+7-i%8 recovers a.getLsbD i (involution bit recovery). Boundary readings r.getLsbD 7 = a.getLsbD 0, r.getLsbD 0 = a.getLsbD 7, and at W64/W32 the top bit r.getLsbD 63 = a.getLsbD 56 resp. r.getLsbD 31 = a.getLsbD 24, with the same values for r.msb. (4) Fibers and algebra: a = 0 iff r = 0 and a = ~~~0 iff r = ~~~0 (both directions stated); complement, AND, OR and XOR distribute over the per-byte reversal at every bit; rb = r implies b = a; r = a iff every byte of a is bit-palindromic (both directions stated). (5) Intermediate laws: c at the byte-reversed index recovers a (REV involution at the bit level), a = 0 iff c = 0, and r.reverse = c and c.reverse = r.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-rbit-rev-byte-bit-reverse-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the REV mask/shift formula is reduced to its exact byte-lane bit equation at each width (finite index split, plain simp on getLsbD), RBIT is BitVec.reverse with getLsbD_reverse, the two composition successors follow by unfolding Operation.interp once per instruction with the temporary readback lemma (W32 zero-extension included), and the byte, fiber and algebra clauses follow by bit extensionality against the per-byte index equation with omega discharging the div/mod index arithmetic."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem characterizes the register forms of RBIT and REV composed through a same-width temporary at both widths; c and r are characterized by their exact bit equations (byte reversal and per-byte bit reversal of a) rather than by a named upstream function, since the pinned semantics defines REV by its mask/shift formula. It does not characterize DecodeArm acceptance of RBIT/REV encodings, REV16/REV32 granularity, CLZ/CLS counts, or flag effects (neither instruction writes flags in the pinned semantics, visible in the successor forms).",
+  "novelty": "Topic three questions. (i) Strongest precedent: closed single-instruction frontiers #4095 (CLZ/CLS/RBIT interp: clz write, CLS endpoints, RBIT involution, W32 zero-extension, XZR) and #4048 (REV/REV16/REV32 byte lanes, granularity, XZR) state each instruction alone; open compositions #4880 (RBIT+CLZ count-trailing-zeros), #4794 (CLZ+LSLV normalize) and #4863 (EOR+CLZ differing-bit) pair RBIT/CLZ with a count or shift consumer. None states the RBIT+REV composition, that the two orders commute, or the per-byte bit-reversal value either order writes. (ii) Independent addition: first two-instruction RBIT/REV frontier at the pin: both orders end with dst holding the per-byte bit reversal r (bit 8j+k from source bit 8j+7-k), with different temporaries (a.reverse vs byte-reversed c, related by r.reverse = c and c.reverse = r), the sharp XZR-temporary collapse to zero in both orders, XZR-destination and in-place forms, involution bit recovery, zero/all-ones fibers, complement/AND/OR/XOR distributivity, injectivity and the palindromic fixed-point characterization. Single-instruction byte lanes (#4048) and bit reversal (#4095) do not derive the commutation or the composed value. (iii) Downstream user: reflected-algorithm assembly in PQ verifier code (bit-reversed bytes for CRC-style and GF(2) routines) and Kraken program proofs using the RBIT/REV idiom need the composed successor and byte equation without re-unfolding Operation.interp twice; DecodeArm matching needs the same temporary frontier.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4095",
+      "relationship": "Closed Kraken AArch64 CLZ/CLS/RBIT single-instruction interp frontier: clz write, CLS msb-branch endpoints, RBIT writes BitVec.reverse with involution, W32 CLZ zero-extension, XZR destination identity. One instruction at a time; it does not compose RBIT with REV, state the per-byte bit-reversal value, or the commutation of the two orders."
+    },
+    {
+      "reference": "verified-ethereum #4048",
+      "relationship": "Closed Kraken AArch64 REV/REV16/REV32 byte-reversal frontier: byte i from source byte 7-i, REV32/REV16 granularity, W32 zero-extension, XZR cases. Byte lanes of REV alone; composing with RBIT reverses bits inside each byte instead of moving bytes, a different value with a different index map."
+    },
+    {
+      "reference": "verified-ethereum #4880",
+      "relationship": "Open RBIT+CLZ count-trailing-zeros idiom: RBIT then CLZ writes a.ctz, sharp iff the temporary is not XZR. The consumer is a count, not REV; no per-byte bit-reversal value, no commutation, no byte equation."
+    },
+    {
+      "reference": "verified-ethereum #4794",
+      "relationship": "Open CLZ then LSLV normalize frontier: count fed back as shift, msb iff nonzero, dyadic scaling. Different instructions and observable; no REV, no bit permutation."
+    },
+    {
+      "reference": "verified-ethereum #4863",
+      "relationship": "Open EOR then CLZ differing-bit frontier. A count of the xor, not a permutation composition; no RBIT/REV successor or byte equation."
+    },
+    {
+      "reference": "verified-ethereum #3941",
+      "relationship": "Closed DecodeArm CRC32-family rejection: CRC32 encodings cannot be certified because the decoder rejects the opcode range. Encoding rejection only; Kraken AArch64 has no CRC32 Operation, and this piece is about the RBIT/REV interp composition that reflected CRC-style code uses instead."
+    },
+    {
+      "reference": "verified-ethereum #4464",
+      "relationship": "Merged Kraken AArch64 ARM-conformance piece (DecodeBitMasks, EXTR concat-slice, ConditionHolds, parser aliases). No RBIT or REV conjunct, no two-instruction composition."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.RBIT, Operation.REV, their Operation.interp arms (BitVec.reverse; mask/shift byte-reversal formula) and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 RBIT/REV semantics (no CRC32 Operation exists in Kraken AArch64; DecodeArm CRC32 rejection is closed #3941) and searched credited, open and closed work (GitHub search CLZ, CLS, RBIT, REV16, REV32, CRC32, RBIT REV, per-byte, byte bit reverse, leading zeros, 2026-12-24) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped) and a live recheck the same day (GitHub search RBIT REV, REV RBIT, RBIT, REV16, per-byte bit, byte bit reverse): single-instruction CLZ/CLS/RBIT (#4095) and REV/REV16/REV32 (#4048) frontiers are closed, RBIT/CLZ compositions (#4880, #4794, #4863) are open, but no RBIT+REV composition or per-byte bit-reversal frontier in credited, open or closed work. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp RBIT and REV arms and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.RBIT and Operation.REV are the objects characterized.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 RBIT+REV composition: per-byte bit reversal, orders commute",
+  "schema_version": 3,
+  "title": "Kraken AArch64 RBIT+REV per-byte bit-reversal frontier: orders commute (formal)"
+}
