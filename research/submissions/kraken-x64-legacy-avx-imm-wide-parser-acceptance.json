@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts legacy AVX immediate instructions at YMM/ZMM width: pshufd/palignr/pblendw execute wide (formal)",
+  "claim": "Contribution.result proves, for every Labels and AddressSize instance, machine state, instruction span and continuation, that Kraken's x86-64 parser elaborates the legacy SSE immediate instructions pshufd $1, %ymm0, %ymm1, palignr $2, %zmm0, %zmm1 and pblendw $3, %ymm0, %ymm1 to AvxOperation.pshufd at W256, AvxOperation.palignr at W512 and AvxOperation.pblendw at W256 (pinned by rfl against the parser prog embedding), and that AvxOperation.interp executes the pshufd witness at that full width: the 256-bit dword shuffle is written through setAvxLegacyReg. PSHUFD, PALIGNR and PBLENDW are legacy SSE2/SSSE3/SSE4.1 instructions with xmm operands only; the wide forms exist only as VEX/EVEX VPSHUFD/VPALIGNR/VPBLENDW, so GNU as --64 rejects all three witnesses while accepting the encodable control pshufd $1, %xmm0, %xmm1 (W128), whose elaboration is the final conjunct, and vprord $1, %zmm0, %zmm1 (EVEX). The missing check is a W128 restriction in the x64_avx_imm_op elaboration arm, which takes the operation width entirely from the register operands for the three legacy mnemonics just as for the EVEX vprord/vpsrld sharing the arm.",
+  "novelty": "Three-gate dedup 2026-12-25: GitHub PR search (plain keywords, open+merged+closed) pshufd ymm total 0, palignr ymm zmm parser total 0; the nearest records are closed #4560 and #5014 (legacy SSE/SHA mnemonics of the separate x64_avx_op arm -- movups/addps/movdqa and SHA -- at YMM/ZMM width; neither states the x64_avx_imm_op immediate mnemonics pshufd/palignr/pblendw), closed #4559 (memory destination for pshufd/palignr/pblendw at xmm width, a different missing check), closed #4602 (out-of-range AVX imm8 aliasing for the same six immediate operations, immediate value not operation width) and merged #5000 (plain vmovdqu at ZMM width and registers 16-31). No open or merged record states legacy AVX immediate instructions executing at W256/W512. Imports Kraken.X64.Semantics and Kraken.X64.Parser have merged precedents (12 sampled Kraken.X64.Parser artifacts, e.g. #3837, #4843, #5000).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4560",
+      "relationship": "Closed legacy SSE/SHA mnemonic width acceptance for the x64_avx_op arm (movups/addps/sha256msg1 witnesses). It does not state the x64_avx_imm_op immediate mnemonics pshufd/palignr/pblendw at YMM/ZMM width."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5014",
+      "relationship": "Closed legacy SSE movups/addps/movdqa at YMM/ZMM width, same x64_avx_op arm. No immediate-operation witness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4559",
+      "relationship": "Closed memory-destination acceptance for pshufd/palignr/pblendw. Same mnemonics, different missing check (destination form at xmm width, not operation width)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4602",
+      "relationship": "Closed out-of-range AVX imm8 aliasing for pshufd/palignr/pblendw/vprord/vpsrld/vpternlogd. Immediate value range, not operand/operation width."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5000",
+      "relationship": "Merged plain vmovdqu at ZMM width and registers 16-31; merged Kraken.X64.Parser import precedent. Different mnemonic and arm."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser soundness: unencodable-acceptance witnesses with encodable controls, executed in the semantics.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Parser unencodable-acceptance hunt 2026-12-25 after ve #5025 EXTR rejection. Systematic probes of the Kraken X64/AArch64 parser elaborators against GNU as --64 and llvm-mc aarch64, with GitHub plain-keyword dedup (open+merged+closed) per family. Discarded as already occupied: rsp/rip index (#3837 merged), high-byte+REX (#4843 merged), push/pop byte widths (#4259 merged), lea/bswap/shld/adcx restricted widths (#4526), 16/8-bit address sizes (open #5138), imm64 for imm32 instructions (#4931/#4862), movabs alias forms (#4514), scalar shift/bit-test imm8 (#4829), AVX imm8 (#4602), memory destinations for paddd/vpaddd (#4544 merged), pshufd/palignr/pblendw (#4559), addps/subps/pshufb/SHA (#4803) and EVEX vpternlogd/vprord/vpsrld (#4713), legacy SSE xmm16-31 (#4858 merged), legacy SSE/SHA wide x64_avx_op mnemonics (#4560/#5014), imul memory destination (#4515) and three-register imul (#4552), AArch64 relocation-modifier branch misplacement (open #5183) and duplicate labels (open #5195). The x64_avx_imm_op arm's three legacy mnemonics at YMM/ZMM width survived dedup (pshufd ymm total 0). Proof is rfl against the parser prog embedding plus the AvxOperation.interp equations; no sorry/native_decide/bv_decide, no unfold/simp of upstream match definitions.",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5000",
+        "title": "Kraken x86-64 parser accepts vmovdqu at ZMM width and registers 16-31 (merged)",
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "relationship": "Merged Kraken.X64.Parser import precedent and nearest width-escape record; distinguished in novelty.",
+        "priority_evidence": "Merged track PR predating this submission."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-legacy-avx-imm-wide-parser-acceptance.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-legacy-avx-imm-wide-parser-acceptance.json --lean. The selected theorem is Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1D455d22292785FDFcbb275c5d89B4c82F32C0Aa",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Ran the parser unencodable-acceptance probe sweep and per-family dedup, isolated the x64_avx_imm_op legacy-mnemonic width escape, and wrote the Lean proof (three acceptance witnesses, one full-width execution equation, one encodable control)."
+  },
+  "limitations": "Witnesses are register forms at W256/W512 for the three legacy immediate mnemonics; memory-source wide forms and the EVEX vprord/vpsrld width behaviour are not stated. Unencodability is established against the Intel SDM operand forms and GNU as --64 rejection, not formalized inside Lean."
+}
