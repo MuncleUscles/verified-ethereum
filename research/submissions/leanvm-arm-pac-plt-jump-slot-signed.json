@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM AArch64 ELF bridge ignores DT_AARCH64_PAC_PLT: loader signs the JUMP_SLOT GOT value verifyArmElf certifies as plain (formal)",
+  "claim": "At leanVM@ce9d18fe2679, a 568-byte ET_DYN EM_AARCH64 ELF carrying DT_AARCH64_PAC_PLT (0x70000003), a R_AARCH64_JUMP_SLOT relocation for foo into GOT slot 0x20000, and a PLT-entry-shaped code function (adrp x16; ldr x17,[x16]; add x16,x16,#0; br x17; ret, i.e. a PAC PLT entry minus autia1716) is accepted by verifyArmElf, with parse exposing the PAC_PLT dynamic entry and the JUMP_SLOT relocation. parseDynamic silently ignores the unknown tag and relaWidth models JUMP_SLOT as a plain 8-byte write, so the verified model has the slot holding foo's plain address. Under the Arm PAuth ABI, DT_AARCH64_PAC_PLT obliges the dynamic loader to sign the JUMP_SLOT result (IA key, modifier = slot address); the certified entry branches to the signed pointer unauthenticated. The tag alone flips the slot semantics and nothing in parse/verify notices: a loader-semantics false-accept at the supported verifyArmElf entry point.",
+  "novelty": "No prior claim found: GitHub search over MuncleUscles/verified-ethereum (open+closed) for PAC_PLT, autia1716, pointer authentication, DT_AARCH64 returned 0 hits on 2026-12-24 (sanity check: 4912 returns exactly PR #4912). Closest claims are distinct roots: BTI/PAC hint-space decoder rejection (#3888) concerns instruction decoding, not loader GOT signing; Arm GOT unchecked RELATIVE addend (#5020) concerns an unchecked plain value, whereas here a dynamic tag changes the encoding of the value the loader writes. This is the first claim that a dynamic tag altering relocation semantics is silently ignored by parseDynamic/verifyArmElf.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3888, DecodeArm HINT/NOP-space rejection",
+      "relationship": "Adjacent PAC/BTI area but a decoder false-reject of hint encodings; this claim is a loader-semantics false-accept where DT_AARCH64_PAC_PLT changes the JUMP_SLOT written value and the certified PLT entry lacks autia1716."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5020, Arm GOT unchecked RELATIVE addend",
+      "relationship": "Also an Arm GOT-slot gap, but the written value there is plain and merely unchecked; here the value's encoding itself is signed by the loader under an ABI-mandated tag the parser ignores."
+    }
+  ],
+  "research_direction": "Loader-semantics conformance of the ELF bridge: dynamic tags and relocation kinds that change what the loader writes must be modelled or rejected.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited parseDynamic's tag loop (Elf64.lean:505-538, no else branch for unknown tags) against processor-specific dynamic tags; DT_AARCH64_PAC_PLT=0x70000003 per binutils elf/aarch64.h and the Arm PAuth ABI must-sign rule for JUMP_SLOT. GitHub API duplicate search 2026-12-24 as in novelty; witness built and Lean-checked locally."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-pac-plt-jump-slot-signed.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-arm-pac-plt-jump-slot-signed.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9D991EED94b9E79456AA61c75a550bE857F3F081",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Defect identified by auditing parseDynamic against AArch64 processor-specific dynamic tags and the PAuth ABI; witness ELF and Lean proof constructed for this submission."
+  },
+  "limitations": "The signing effect requires PAC-capable hardware with pointer authentication enabled by kernel/loader; on non-PAC hardware the tag is inert. The theorem proves parse/verify acceptance and exposes the tag and relocation; the loader must-sign behaviour is the Arm PAuth ABI rule cited in the claim, not formalised in Lean. The PLT entry uses an absolute .int64 GOT address because the Arm spec has no GOT-label contract for this slot shape. Does not claim DT_AARCH64_BTI_PLT, AUTH_RELR, or other ignored tags."
+}
