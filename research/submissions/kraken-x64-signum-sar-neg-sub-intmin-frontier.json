@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 signum idiom exact frontier: sar/neg/sar/sub classifies sign, blind exactly at INT_MIN, aliased source collapses positives",
+  "claim": "At Kraken@6930e39c710a, the six-instruction branchless signum idiom mov rax, rcx; sar rax, 63; mov rdx, rcx; neg rdx; sar rdx, 63; sub rax, rdx, composed through Operation.interp in Kraken.X64.Semantics, classifies the sign of every 64-bit source value for every initial state with no hypothesis beyond rcx holding the value: under exactly the four undefined af/of layers of the two sar steps (each overwritten before the sequence ends, and pinned by the stated Effects equality itself), the composition ends done with rax = if x = 0 or x = BitVec.intMin 64 then 0 else if x.msb then -1 else 1, rdx the sign mask of -x, status flags exactly those of the closing sub on the two masks, and every other field of the machine state untouched, pinned by a full state equality. The frontier is sharp: INT_MIN is the unique blind spot, giving 0 instead of -1 because negation fixes intMin and its two masks cancel. The same statement proves (1) the 32-bit form (mov eax, ecx; sar eax, 31; mov edx, ecx; neg edx; sar edx, 31; sub eax, edx) computes the 32-bit signum with the analogous intMin 32 blind spot and clears the upper halves of both rax and rdx, with 32-bit closing-sub flags; and (2) aliasing the source to the accumulator (mov rax, rax; sar rax, 63; mov rdx, rax; neg rdx; sar rdx, 63; sub rax, rdx) destroys the classification in exactly one direction - the second mask is taken of the already-masked value and is always 0, so every positive input collapses to 0 while negative inputs still give -1 - so the signum behaviour depends exactly on the source register surviving the first mask step. The six Operation values are explicit in the statement itself, composed through Operation.interp; nothing rests on an external assembler comparison.",
+  "novelty": "Track searches on 2026-12-23 for 'signum' returned no claim at all in this repo; 'trichotomy' and 'classification' return only leanVM/EIP and other non-Kraken work, and 'sign mask' returns our own #4972 saturating add and #4859 (open) AArch64 branchless abs. Nearest neighbours are different roots: #4966 (open, ours) is the x64 absolute-value idiom mov/neg/cmovs - a different function (abs, not sign classification), a different composition (cmovcc sign test on neg flags, no sar masks, no undefined layers), and a different INT_MIN behaviour (abs fixes INT_MIN at INT_MIN with OF set; signum collapses INT_MIN to 0, indistinguishable from zero). #4859 (open) and #4748 (open) are AArch64 abs frontiers in Kraken.AArch64.Semantics, different architecture and code path. #4832 (open) is SHL/SAR undefined-CF propagation for single shifts, not a six-instruction composition. No prior claim states the signum trichotomy, its INT_MIN blind spot, the pinned undefined af/of layers, and the one-directional aliasing collapse together.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/X64/Semantics.lean (Operation.interp mov/sar/neg/sub arms, ShiftCountExpr.interpMasked, StatusFlags.from_result)",
+      "relationship": "The pinned code under discussion: the theorem composes its mov, sar, neg and sub operations exactly as defined there, including the undefined af/of layers of sar."
+    },
+    {
+      "reference": "This track #4966 (open) Kraken x86-64 absolute-value idiom mov/neg/cmovs; #4859 (open) AArch64 branchless abs asr/eor/sub; #4748 (open) AArch64 sign decomposition",
+      "relationship": "Nearest sign/abs frontiers; different roots - absolute value rather than sign classification, cmovcc/CSNEG/CSEL compositions rather than sar-mask subtraction, and no INT_MIN-to-zero blind spot."
+    },
+    {
+      "reference": "This track #4832 (open) SHL/SAR undefined-CF propagation; #4211 (closed) SHL/SHR/SAR undefined frontier",
+      "relationship": "Single-shift undefined-flag frontiers; neither composes sar masks into a signum nor pins four undefined layers inside a six-instruction Effects equality."
+    }
+  ],
+  "research_direction": "Kraken x86-64 idiom frontier: exact composition semantics of compiler instruction sequences.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Kraken x86-64 semantics directly (Operation.interp mov/sar/neg/sub arms, ShiftCountExpr.interpMasked count masking, StatusFlags.from_result) and composed the standard branchless signum idiom through it, checking the W64 and W32 forms, the INT_MIN blind spot where the masks of x and -x cancel, the four undefined af/of layers of the two sar steps, and the aliased-source degeneration. For prior art I searched this track on 2026-12-23 for signum (empty), trichotomy, classification and sign mask, and read the nearest neighbours #4966, #4859, #4748 and #4832 to confirm different roots. No code was copied from any unmerged PR. I verified the bundle locally against the pinned modules built with Lean 4.36.0, including the intake triviality probe and axiom list (numbers in evidence)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-signum-sar-neg-sub-intmin-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-signum-sar-neg-sub-intmin-frontier.json --lean against Kraken@6930e39c710a (imports Kraken.X64.Semantics + Kraken.X64.Parser, the same two as our credited #3837 and open #4966). Locally the same source compiles clean on Lean 4.36.0 in about 5 seconds with no sorry, axioms [propext, Classical.choice, Quot.sound], and the intake triviality probe falls 0 of 3 parts. The proof is simp only over the Operation.interp equation lemmas plus get/set register lemmas, two sign-mask lemmas via toInt bounds and omega, and two sign-key lemmas via BitVec.msb_neg; decide is used only on small Bool/Nat count checks, with no unfolding of match-heavy definitions beyond the Operation.interp equation lemmas."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Composed the sar/neg/sar/sub branchless signum idiom through the pinned Kraken x86-64 Operation.interp, proved the exact W64 and W32 sign-classification frontier with full state equality, closing-sub flags and the four undefined sar layers pinned in the Effects equality, the INT_MIN blind spot, and the one-directional aliased-source collapse, and scoped novelty against the nearest abs/sign-mask/shift frontiers. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The theorem is about the pinned Kraken semantics at Operation.interp level: it proves what the six composed operations compute in the model for all states and inputs, not that any particular compiler emits this idiom or that the encoding layer accepts these forms. The W32 clause assumes the low 32 bits of rcx hold the value; it says nothing about the upper half of the source. The undefined af/of choices of the two sar steps are pinned as layers of the Effects value, but no claim is made about how any concrete machine resolves them. No claim is made about other widths, other shift counts, or the AArch64 idioms."
+}
