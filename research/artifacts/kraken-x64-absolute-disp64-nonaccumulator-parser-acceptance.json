@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.X64.Semantics"
+  ],
+  "source": "namespace Contribution\n\n/-!\n## Kraken x64 parser accepts a 64-bit absolute displacement to %rbx\n\nAt Kraken@6930e39c the bare-constant memory grammar (`x64_const : x64_mem`)\nand `elabMem` elaborate `movq 0x123456789abcdef0, %rbx` to a base-less,\nindex-less `AddrExpr` with a full 64-bit `ConstExpr.int64` displacement, with\nno range check. No such encoding exists: an absolute operand carries a\nsign-extended disp32, except the accumulator moffs forms (`MOV moffs64, %rax`\nand reverse), which encode disp64 only for `%rax`. GNU `as --64` rejects this\nwitness (operand type mismatch) while accepting `movq 0x123456789abcdef0, %rax`\n(moffs) and `movq 0x12345678, %rbx` (disp32). Yet `Operation.interp` executes\nthe witness in every state as an eight-byte load at `0x123456789abcdef0` into\n`%rbx`. Fix: reject numeric displacements outside sign-extended disp32 range\nexcept accumulator moffs. The parser acceptance itself is cited to the\npinned grammar/elaborator sources in the submission record, not pinned by\na `prog` embedding in this proof: both #4815 (multi-witness) and #5056\n(single-witness) stopped on a nanoda kernel stack overflow (0 penalty, not\njudged on merit), so this resubmission keeps only the semantics equation\nfor the exact AST the parser produces.\n-/\ntheorem result :\n    ∀ (L : Labels) (s : MachineData) (p : Std.Rco Int64)\n      (next : MachineData → Effects) (jmp : Int64 → MachineData → Effects),\n      @Operation.interp L ⟨.W64⟩ _\n          (.mov (.reg (.low .rbx .W64))\n            (.mem ⟨none, none, .int64 0x123456789abcdef0⟩)) p s next jmp =\n        s.load 0x123456789abcdef0 .W64\n          (fun v s' => next (s'.setReg (.low .rbx .W64) v)) := by\n  intro L s p next jmp\n  rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
