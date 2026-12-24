@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm rejects load-literal LDR/LDRSW: proved literal-pool programs fail matchArmProgram against linked bytes",
+  "claim": "DecodeArmLdrLiteralRejected.result is a decoder-completeness defect at the pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeArm surface (decodeArmWord and the top-level matchArmProgram), with no candidate definition in the statement. The AArch64 load-literal encoding class (opc 00 = LDR W, 01 = LDR X, 10 = LDRSW, imm19, Rt; Arm ARM C6.2.131/C6.2.134) has no dispatch in decodeArmWord: it falls into the branch class and errors as an unsupported branch/system encoding. Kernel-checked at every pc: ldr w0, . (0x18000000), ldr x0, . (0x58000000) and ldrsw x0, . (0x98000000) all return Except.error, although clang assembles exactly these encodings for literal-pool loads and Kraken carries them as Operation.LDR/LDRSW with an AddrOrLit.lit operand (Kraken/AArch64/Syntax.lean), full Literal.interpLoad semantics (Kraken/AArch64/Semantics.lean) and a printer form `ldr x0, pool`. Top-level consequence at every vaddr, label table, external-label allowance and ADRP-relaxation flag: matchArmProgram rejects the correctly linked slices [ldr x0, pool; ret] and [ldr w0, pool; ret] against the proved Kraken programs [LDR X0 (.lit (.addr pool)), RET X30] and [LDR W0 (.lit (.addr pool)), RET X30], while the sibling unsigned-offset slice [ldr x0, [x1]; ret] matches its proved program with .ok () under the same quantification. The decoder docstring states it rejects FP/NEON/SVE/system/unknown encodings; load-literal is a scalar integer encoding with a Kraken AST, semantics and printer form, so a proved program that loads from a literal pool (the standard AArch64 way to materialise 64-bit constants and addresses beyond ADRP+ADD range) can never be certified against its linked bytes.",
+  "novelty": "Checked 2026-12-25: slug decodearm-ldr-literal-rejected absent from research branch (404, submitter re-verifies before PR); GitHub PR search in MuncleUscles/verified-ethereum for 'DecodeArm LDR literal rejected' (2, unrelated PRFM/sub-word), 'load literal DecodeArm matchArmProgram' (2, unrelated) and 'ldr literal Kraken AArch64 decoder' (1, unrelated). Nearest neighbour is closed #3733, a decode-only load-literal rejection at the older 1dc25498 pin proved by decide; this record is at the ce9d18fe pin and proves the top-level matchArmProgram certification failure for W and X literal loads quantified over vaddr/label table/allowance/relaxation, with the unsigned-offset sibling matching.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3733",
+      "relationship": "Closed PR at leanVM@1dc25498: decodeArmWord load-literal rejection by decide, decode entry only. This record is at the ce9d18fe pin and additionally proves matchArmProgram rejects the proved W/X literal-pool programs against linked bytes at every vaddr/table/flag, with the unsigned-offset sibling accepted."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodearm-signext-load-rejection.json",
+      "relationship": "Merged: sign-extending loads in unsigned-offset/unscaled/pair forms rejected. The LDRSW witness here is the load-literal addressing form, and the main witnesses are the zero-extending LDR W/X literal forms, which that record does not state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodearm-lo12-matcher-asymmetry.json",
+      "relationship": "Merged: armInstrMatches resolves :lo12: symbolics only for ADD_e/LDR/LDRB. Different layer: here decodeArmWord itself has no load-literal dispatch, so matching never reaches armInstrMatches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5047",
+      "relationship": "Closed PR: matchArmProgram rejects data-directive (literal-pool bytes) programs. This record is the instruction side: the ldr literal instruction word itself, with the pool outside the certified slice, is rejected."
+    }
+  ],
+  "research_direction": "leanVM DecodeArm decoder completeness frontier at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeArm.lean (decodeArmWord, matchArmProgram)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "title": "Pinned Kraken AArch64 Syntax (Operation.LDR/LDRSW, AddrOrLit.lit, Literal.addr)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned AST types appearing in the statement; LDR/LDRSW take AddrOrLit, whose .lit form is the literal-pool operand the decoder cannot produce.",
+        "priority_evidence": "Pinned in ve Wave2 policy Kraken@6930e39c710a."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Pinned Kraken AArch64 Semantics (Literal.interpLoad, AddrOrLit.interpLoad)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Kraken semantics for the literal operand: .lit (.addr label) loads from the label address, so the proved program has a defined meaning the matcher cannot certify.",
+        "priority_evidence": "Pinned in ve Wave2 policy Kraken@6930e39c710a."
+      }
+    ],
+    "discovery_basis": "Reading decodeArmWord dispatch: op0=1011 load-literal words enter the branch class (op0 1010/1011), match none of B/BL, B.cond, CBZ/CBNZ, TBZ/TBNZ or branch-register, and throw 'unsupported branch / exception / system instruction'; the load/store class requires bit27=1,bit25=0, which load-literal (bits28-25=1011) fails. Encodings clang-verified: ldr w0/x0/ldrsw x0, sym assemble to the 0x18/0x58/0x98 opc forms."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-ldr-literal-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodearm-ldr-literal-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned Kraken@6930e39c AArch64 Syntax and leanVM@ce9d18fe DecodeArm chain under Lean 4.36.0 --trust=0 (exit 0, standard axioms; no unfold/simp of match-heavy decoder definitions, no _private/splitter constants in the pp.all proof-term print)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Completeness defect, not soundness: the decoder docstring scopes coverage to scalar instructions used across the sphincs/memcpy/keccak functions, and if no proved program uses literal loads the gap is latent; but the same docstring states only FP/NEON/SVE/system/unknown encodings are rejected, and Kraken AST/semantics/printer all support AddrOrLit.lit. Witnesses are the imm19=0, Rt=0 encodings quantified over pc/vaddr/label table/allowance/relaxation; other Rt/imm19 values take the same branch-class path but are not separately claimed. The pool itself is outside the certified slice in the matchArmProgram witnesses."
+}
