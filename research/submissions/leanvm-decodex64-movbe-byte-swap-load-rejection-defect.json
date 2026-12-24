@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects MOVBE load (48 0F 38 F0 03): proved Kraken mov+bswap byte-swap load fails against movbe bytes while expansion certifies",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.DecodeX64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean). Defect at the supported matcher entry NativeRustc.Binary.X64.matchX64Program (decoder decodeX64Instr): Intel SDM Vol.2 MOVBE load is opcode 0F 38 F0 /r, valid in 64-bit mode; with REX.W, MOVBE r64, m64 reads eight memory bytes and reverses their byte order into the destination with flags unchanged, exactly MOV r64, m64 followed by BSWAP r64, and compilers targeting MOVBE-capable microarchitectures (x86-64-v3 and later) emit it for big-endian 64-bit loads. The pinned decoder has no 0F 38 arm, so 48 0F 38 F0 03 (movbe rax, [rbx]) falls through to unsupported-0F-opcode. Hence at every pc matchX64Program rejects the linked MOVBE bytes for a proved two-instruction Kraken byte-swap load program, while certifying the same program against its expansion 48 8B 03 48 0F C8 with sizes [3,3].",
+  "novelty": "First formal witness on this track that the pinned DecodeX64 decoder/matcher rejects the MOVBE byte-swap load (0F 38 F0), the single-instruction big-endian load semantically identical to the Kraken mov rax,[rbx]; bswap rax program it certifies in expanded form, so a proved endian load cannot be certified against compiler-emitted movbe bytes. Neighbouring results cover Group 3 TEST alias (credited), rcl/rcr matcher omission, REP RET/RET imm16, LEAVE frame teardown, pop r/m, push imm, plain/rep MOVS and STOS/CLD/STD; none is the MOVBE byte-swap load form. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned upstream definitions anchored at: decodeX64Instr 0F-escape arms (no 0F 38 MOVBE arm, unsupported-0F-opcode fallthrough) and matchX64Program in formal/Bridge/Elf/Binary/DecodeX64.lean. The MOVBE witness and the matchX64Program consequence are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4869",
+      "relationship": "In judging: LEAVE (C9) frame-teardown rejection (mov rsp,rbp; pop rbp expansion certifies). Same decoder-coverage area, different instruction and family: single-byte frame teardown, not the MOVBE byte-swap load or its mov+bswap expansion. No theorem of #4869 is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 decoder bug-hunt: MOVBE byte-swap load completeness vs Kraken mov/bswap expansion.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "DecodeX64: decodeX64Instr, matchX64Program",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the MOVBE witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/DecodeX64.lean: audited 0F-escape and 0F 38 opcode space against Kraken Operation constructors and exact multi-instruction expansions; 0F 38 F0 MOVBE load has no decoder arm and falls through to unsupported-0F-opcode, while its exact expansion mov rax,[rbx] (48 8B 03) and bswap rax (48 0F C8) both decode and match. Dedup 2026-12-23: GitHub search repo:MuncleUscles/verified-ethereum for movbe, movbe decodex64, 0x38f0, bswap movbe and endian load decodex64 each total 0; all 611 open verified-ethereum PR titles scanned, no movbe/byte-swap hit (only unrelated HashSig endianness titles); research submissions+artifacts for this slug both 404. Avoided credited Group3 TEST alias, in-judging rcl/rcr matcher, REP RET/RET imm16 and LEAVE, and dead/occupied families STOS/CLD/STD, push-imm, pop r/m, BT/BTS imm, ADCX/ADOX, MULX, XCHG, plain MOVS, operand-size 66, MOVSXD, moffs, hint-NOP/ENDBR/PAUSE, CBW/CWDE/CDQE, DIV/IDIV, SAL alias, bit-scan/count, shift-count masking, Elf64 DT_*/GOT/RELRO/interp."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-movbe-byte-swap-load-rejection-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.DecodeX64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned chain Kraken.Attribute/Layout/X64.Syntax + Bridge.Elf.Binary.Elf64/DecodeX64 built from pinned sources (Kraken@6930e39c, leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the missing MOVBE form in the pinned DecodeX64 decoder and formalized the 0F 38 F0 rejection and sibling expansion matchX64Program witnesses; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "MOVBE requires a MOVBE-capable target (x86-64-v3 and later or explicit target feature); baseline x86-64 codegen emits the mov+bswap expansion, which the decoder already certifies, so a jury may weigh how often linked proved functions contain movbe bytes. Kraken also has no movbe constructor, so the proved program is the exact mov+bswap expansion rather than a movbe operation, and a jury may weigh the decoder header scope (scalar instructions used across the proved Rust functions, SSE/0F 38 space rejected). Hosted checker still required."
+}
