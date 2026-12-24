@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 signed saturating add exact frontier: cmp/mov/cmovs/add/cmovo clamps to INT64_MIN/MAX iff signed overflow (formal)",
+  "claim": "Exact frontier for the branchless signed saturating-add idiom cmp rax,0; mov rcx,INT64_MAX; mov rdx,INT64_MIN; cmovs rcx,rdx; add rax,rbx; cmovo rax,rcx in pinned Kraken@6930e39c Operation.interp, over all labels, address sizes, initial states, instruction spans and jump continuations, with a=rax and b=rbx signed 64-bit operands. The sign of a preselects the clamp endpoint in rcx before the add overwrites the flags, and the add overflow flag then selects it: rax ends holding exactly the signed sum a+b clamped to [-2^63, 2^63-1]; it equals the wrapping sum a+b iff there is no signed overflow; it equals INT64_MAX iff a+b >= 2^63-1 and INT64_MIN iff a+b <= -2^63, so both endpoints are attained sharply at the boundary as well as beyond it; the final OF is true iff a+b is outside [-2^63, 2^63-1]; rbx is preserved, rcx holds INT64_MIN when a<0 and INT64_MAX otherwise, rdx holds INT64_MIN, and data memory, vector registers and DF are unchanged. Sharp witnesses: INT64_MAX+1 clamps to INT64_MAX with OF set, and INT64_MIN+(-1) clamps to INT64_MIN with OF set.",
+  "novelty": "Title census of verified-ethereum PRs (2026-12-23, refreshed 2026-12-24): the only x86-64 signed saturating-add frontier is this PR; unsigned saturating add #4934 merged 2026-12-24 and unsigned saturating subtract #4951 closed unmerged, AArch64 signed saturating add #4972 is a different architecture/entrypoint (adds/csinv/eor/csel), merged CMOVcc no-op #3573 and merged cmp+cmov ordering #4428 are different programs. The unsigned idioms clamp on CF with a single constant; this signed idiom must preselect between two endpoints from the sign of the first operand before the add destroys it, then select on OF, a different flag composition and mechanism with a two-sided clamp formula. Nearest merged cmp+cmova/cmovg #4428 computes min/max of the operands, not saturation of their sum. AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4934",
+      "relationship": "Merged 2026-12-24 unsigned saturating add mov/add/cmovc clamping at all-ones on CF. Different signedness, flag (CF vs OF), single constant vs sign-preselected two endpoints, and clamp formula."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4951",
+      "relationship": "Closed unmerged unsigned saturating subtract mov/sub/cmovc clamping to zero on borrow. Different operation, signedness and mechanism."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4972",
+      "relationship": "Open AArch64 signed saturating add adds/csinv/eor/csel. Different architecture, semantics entrypoint and flag mechanism from this x86-64 cmp/mov/cmovs/add/cmovo idiom."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3573",
+      "relationship": "Merged CMOVcc exact no-op frontier per width over pinned Kraken Operation.interp. Same conditional-move semantics anchor, different composed program and frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4428",
+      "relationship": "Merged CMP ordering frontier: cmp+cmova/cmovg compute unsigned/signed minimum of two operands. No sum, no overflow selection, no clamp formula."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned Kraken Operation.interp cmp/mov/cmovcc/add cases, CondCode.interp and StatusFlags.from_result characterized here."
+    }
+  ],
+  "research_direction": "Kraken x86-64 semantics exact frontiers: signed saturating addition, sign-preselected clamp endpoint, overflow-flag selection",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken.X64.Semantics (pinned Kraken)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned Operation.interp cmp/mov/cmovcc/add, CondCode.interp, StatusFlags.from_result, MachineData.setReg and Reg64s.get64/set64 definitions characterized here.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab in verified-ethereum Policy v7 libraries."
+      }
+    ],
+    "discovery_basis": "Tier-2 composition supply 2026-12-23: 8 leads from Kraken Operation.interp, 7 killed as covered twins (adcx/adox merged #3326, mulx aliasing merged #3564, shld/shrd closed #4059, rcl/rcr closed #4213, bswap merged #3563, movsx/movzx merged #4160, bt/bts merged #3947/open #4323); survivor is the signed saturating-add composition with hostile count 2 (open unsigned saturating add/subtract), no covering twin in the 4,950-PR title census, sharp INT64_MAX+1 and INT64_MIN-1 witnesses, kernel-checked against Kraken@6930e39c with standard axioms."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-signed-saturating-add-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-signed-saturating-add-exact-frontier.json --lean on the pinned verifier, or comment Open-Mathematics-Check on the PR for hosted preflight. Theorem KrakenSignedSatAdd.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact frontier of the cmp/mov/cmovs/add/cmovo signed saturating-add idiom over pinned Kraken Operation.interp: two-sided clamp formula, wrapping-sum iff, endpoint attainment iff at both boundaries, final OF iff signed overflow, register/memory frame, and sharp INT64_MAX+1 / INT64_MIN-1 witnesses, with full kernel proof. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "64-bit register operands rax/rbx only, with rcx/rdx as the idiom's scratch registers; memory operands (which can fault or read MMIO) and narrower widths are not characterized. The statement characterizes the pinned Kraken semantics as-is, including its flag definitions for cmp/add and conditional moves; encodability of the immediate forms on real hardware is a separate question (mov rcx/rdx, imm64 is encodable, cmovs/cmovo register forms are encodable)."
+}
