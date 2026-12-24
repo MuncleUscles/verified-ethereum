@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM DecodeX64 rejects the string-store and direction-flag family: rep stosb/stosq, stos, non-rep movs, cld and std fail matchX64Program (formal)",
+  "claim": "At pinned leanVM@1dc254984ed1, NativeRustc.Binary.X64.decodeX64Instr (used by the top-level matchX64Program, hence verifyX64Elf and checkLinkedElfX64) decodes only the rep-prefixed string moves F3 A4 (rep movsb), F3 A5 (rep movsl) and F3 48 A5 (rep movsq), although its header claims coverage of every scalar general-purpose instruction used across the proved programs including memset. Kraken@6930e39c's parser and semantics support Operation.stos (rep and non-rep), non-rep Operation.movs, and Operation.cld/std, yet none of their encodings has a decoder case. Contribution.result proves at pc 4096 that matchX64Program rejects the correctly linked one-instruction programs rep stosb (F3 AA, the memset idiom), rep stosq (F3 48 AB), stosb (AA), stosl (AB), movsb (A4), movsl (A5), cld (FC) and std (FD), while decodeX64Instr accepts F3 A4 as movs true at W8 with length 2 and F3 48 A5 as movs true at W64 with length 3, and the rep movsb program matches with size list [2]. So a proved Kraken program that zeroes memory with rep stosb, stores with stos, moves one element with movs, or sets/clears the direction flag the string semantics reads cannot be certified against its own correctly linked ELF bytes.",
+  "novelty": "Checked 2026-12-24: GitHub PR searches in MuncleUscles/verified-ethereum for 'cld std DecodeX64', 'stos DecodeX64', 'rep stosb decoder' and 'movsb non-rep decoder' return 0 hits; code searches in that repo for 'stos', 'cld' and 'Operation.stos' return 0 hits; the research tree at upstream/research 28ef060 (1099 submissions) has no stos or cld slug. Upstream leanEthereum/leanVM PR and issue searches for 'stos', 'rep stosb' and 'DecodeX64 string' return 0 hits. Neighbouring credited work classifies Kraken rep-string count semantics and the cld/std direction-flag semantics, and sibling decoder-completeness defects cover MOVSXD (0x63), PUSH imm/POP r/m64 and BT/BTS imm8, but no open, closed or merged PR states that the string-store, non-rep string-move and direction-flag encodings are rejected by decodeX64Instr/matchX64Program.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c, Kraken/X64/Syntax.lean (Operation.movs/stos/cld/std), Kraken/X64/Parser/Syntax.lean (movs/stos/cld/std syntax) and Kraken/X64/Semantics.lean (movs/stos/cld/std interp)",
+      "relationship": "Pinned definitions the rejected programs are built from: the parser accepts and the semantics interprets every witnessed instruction, so each program is well-formed and meaningful."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1, formal/Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, matchX64Program)",
+      "relationship": "Pinned decoder/matcher whose only string-instruction case is the F3 rep movs branch; its header claims memset coverage, which the rep stosb rejection contradicts."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited kraken-x64-rep-string-count-exact and kraken-x64-cld-std-direction-flag-frontier",
+      "relationship": "Kraken semantics of rep string counts and of cld/std; neither states anything about leanVM's decoder accepting or rejecting their encodings."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited leanvm-x64-decoder-rejects-movsxd and decodex64-push-imm-pop-mem-rejected",
+      "relationship": "Sibling decoder-completeness defects (missing 0x63 case; missing PUSH imm/POP r/m64 cases); disjoint encodings and root cause from the string-store/direction-flag family here."
+    }
+  ],
+  "research_direction": "Repo-wide bug-hunting over pinned leanVM@1dc254984ed1 Bridge.*: x86-64 linked-ELF decoder/matcher completeness at the supported matchX64Program entry point",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge/Elf/Binary/DecodeX64.lean at 1dc254984ed1",
+        "relationship": "Source of decodeX64Instr and matchX64Program; enumerated its opcode cases and found only the F3 rep movs string branch.",
+        "priority_evidence": "File read at the pinned commit on 2026-12-24; novelty searches recorded in the novelty field.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Read DecodeX64.lean at leanVM@1dc254984ed1 and enumerated decodeX64Instr cases: the only string-instruction branch is F3 with opcode A4/A5; AA/AB/A4/A5/FC/FD fall through to the unsupported-opcode error. Confirmed Kraken@6930e39c parser and semantics support stos, non-rep movs, cld and std. Novelty searches 2026-12-24 recorded in the novelty field returned no duplicate."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-string-store-direction-flag-rejected.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-string-store-direction-flag-rejected.json --lean with the pinned Wave2 verifier; the artifact theorem Contribution.result is kernel-checked in isolation."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa973a1fdd350499b457c26306b232bcc29eaf68e",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited leanVM's x86-64 decoder against Kraken's supported string and direction-flag instructions, ran the duplicate checks, and formalized the rejection witnesses with the accepted rep movs contrast.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "This is a completeness defect, not a soundness hole: the decoder and matcher fail closed, so no unverified code is accepted; proved x86-64 programs using rep stos/stos, non-rep movs, cld or std simply cannot be verified against their correctly linked ELF. It does not claim the current pinned sphincs/xmss x86-64 programs use these encodings, and it does not cover 16-bit string forms (66 AB, F3 66 AB), addr32 string forms (deliberately rejected), or the AArch64 matcher. The statement is relative to Kraken's semantics and leanVM's decoder at the pinned commits."
+}
