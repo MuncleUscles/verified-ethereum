@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized branchless checked unsigned multiplication by back-division at the Kraken pin for both widths: the MADD rt,ra,rb,xzr; UDIV rs,rt,ra; SUBS xzr,rs,rb; CSEL rv,rt,xzr,eq; CSINC rs,xzr,xzr,eq; SUBS xzr,ra,xzr; CSINV rt,xzr,xzr,eq; AND_s rs,rs,rt sequence (pairwise distinct non-XZR ra/rb/rt/rs/rv) ends with rv = v, rs = f, rt = m and status StatusFlags.subs a a 0, where t = a*b wrapped, q = if a = 0 then 0 else t/a, v = if q = b then t else 0, u = if q = b then 0 else 1, m = if a = 0 then 0 else all-ones, f = u &&& m. Proved v.toNat = A*B when A*B < 2^w.bits and 0 on overflow, f = 1 iff 2^w.bits <= A*B, the threshold form F = 1 iff (N-1)/B < A for B > 0, sharp all-ones witnesses, flag monotonicity in A, symmetry, overflow-quotient bounds, and that the raw flag false-positive u = 1 at a = 0, b != 0 is corrected by the mask step to f = 0.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers ra/rb/rt/rs/rv, continuations next/jmp, values a, b read from ra/rb, t = a*b, q = if a = 0 then 0 else t/a, v = if q = b then t else 0, u = if q = b then 0 else 1, m = if a = 0 then 0 else all-ones, f = u &&& m, A = a.toNat, B = b.toNat, Q = q.toNat, V = v.toNat, U = u.toNat, F = f.toNat, N = 2^w.bits, in 33 clauses: (1) Successor: pairwise distinct non-XZR ra/rb/rt/rs/rv running MADD rt,ra,rb,xzr; UDIV rs,rt,ra; SUBS xzr,rs,rb; CSEL rv,rt,xzr,eq; CSINC rs,xzr,xzr,eq; SUBS xzr,ra,xzr; CSINV rt,xzr,xzr,eq; AND_s rs,rs,rt end with rt = m, rs = f, rv = v in executed write order and status StatusFlags.subs a a 0. (2) Back-division frontier: t.toNat = (A*B) % N, Q = if A = 0 then 0 else ((A*B) % N)/A, Q = B iff A*B < N and (A != 0 or B = 0), Q <= B and Q < B iff N <= A*B for A != 0, t.toNat = A*B iff A*B < N and t.toNat < A*B iff overflow. (3) Checked value and flag: V = A*B if A*B < N else 0, F = 1 iff N <= A*B, V = 0 iff A*B = 0 or overflow, F = 0 gives V = A*B, F = 1 gives V = 0, V != 0 gives V = A*B with no overflow, f = 0 or f = 1. (4) Exact threshold and sharpness: for B > 0, F = 1 iff (N-1)/B < A, and symmetrically in B; a = b = all-ones gives V = 0 and F = 1, a = all-ones with 2 <= B gives F = 1 while B = 1 gives V = A; A <= 1 or B <= 1 gives F = 0; a = 0 or b = 0 gives v = f = 0, a = 1 gives v = b, b = 1 gives v = a. (5) Consequences: flag monotone in A, value symmetric V = if B*A < N then B*A else 0, Q = 0 iff A = 0 or (A*B) % N < A, reconstruction A*B = t.toNat + (A*B/N)*N with 1 <= A*B/N on overflow and A*B/N <= A, A*B/N <= B, and the raw flag u = 1 at a = 0, b != 0 is corrected to f = 0 by the mask step.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-checked-multiply-backdiv.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; each instruction is unfolded once through Operation.interp (MADD with XZR addend, UDIV, SUBS_s flag writes, CSEL/CSINC/CSINV on CondCode.EQ, AND_s shifted-register form at LSL 0), register readback/other-register lemmas at both widths give the successor form, and every value clause reduces to the Nat checked-multiplication lemma for L = (A*B) % N, Q = if A = 0 then 0 else L/A: back-quotient Q = B iff A*B < N for A != 0 (on overflow L < N <= A*B forces Q < B), checked value V = A*B below the width and 0 above it, corrected flag F = 1 iff N <= A*B with threshold (N-1)/B < A."
+  },
+  "kind": "lemma",
+  "limitations": "The sequence requires pairwise distinct non-XZR ra/rb/rt/rs/rv; aliasing forms are not characterized. No DecodeArm encoding acceptance, no signed checked multiplication, and no claim that any specific deployed program contains this sequence: the theorem is the exact audit criterion (flag 1 iff the naive low multiply overflowed, equivalently A above the (N-1)/B threshold) plus the proved drop-in checked value/flag pair that needs no high-word instruction at either width. The checked value on overflow is 0 (value-or-zero convention), not a saturating clamp.",
+  "novelty": "Topic three questions. (i) Strongest precedent: credited #4175 classifies the widening/high multiply instructions (SMULH/UMULH/SMADDL/UMADDL/SMSUBL/UMSUBL) and open #4912 the 128-bit MADD-low/UMULH/SMULH-high pair with sign correction; both expose the high word, UMULH/SMULH exist only at W64, and neither composes a checked value or an overflow flag. (ii) Independent addition: first exact checked-multiplication frontier at the pin, by back-division instead of a high word: the eight-instruction MADD/UDIV/SUBS/CSEL/CSINC/SUBS/CSINV/AND_s sequence at both widths returns v with v.toNat = A*B exactly when A*B < 2^w.bits and 0 on overflow, flag f = 1 iff 2^w.bits <= A*B, threshold F = 1 iff (N-1)/B < A, sharp all-ones witnesses, flag monotonicity, overflow-quotient bounds, and the raw-flag false-positive at a = 0, b != 0 corrected by the mask step. (iii) Downstream user: checked multiplication in gas, fee and length scaling and in PQ/Ethereum verifier arithmetic compiled to AArch64, where the naive low multiply silently wraps and W32 has no UMULH; the flag iff is the audit criterion for naive-multiply sites and the sequence is a proved drop-in replacement.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4175",
+      "relationship": "Credited Kraken AArch64 widening/high multiply exact frontier: SMULH/UMULH/SMADDL/UMADDL/SMSUBL/UMSUBL reconstruction and wrap conditions. High-word observable only, UMULH/SMULH are W64-only, and it composes no checked value, no overflow flag, no back-division and no W32 checked form."
+    },
+    {
+      "reference": "verified-ethereum #4912",
+      "relationship": "Open Kraken AArch64 128-bit multiply pair frontier: MADD low with UMULH/SMULH highs and sign correction, highs agree iff classified. Pair-of-highs observable at W64; no checked value-or-zero, no flag iff overflow, no threshold form and no mask correction."
+    },
+    {
+      "reference": "verified-ethereum #3827",
+      "relationship": "Credited Kraken AArch64 SDIV/UDIV exact frontier: single-instruction quotient classification, zero divisor gives 0, INT_MIN/-1 wraps. UDIV here is one step of the back-division test; it states no product, overflow detection or checked value."
+    },
+    {
+      "reference": "verified-ethereum #4459",
+      "relationship": "Closed Kraken AArch64 divmod frontier: UDIV/SDIV then MSUB recovers the unique remainder, zero divisor and INT_MIN/-1 exceptions. Remainder observable for division; no multiplication overflow, checked value or flag."
+    },
+    {
+      "reference": "verified-ethereum #4113",
+      "relationship": "Closed Kraken AArch64 MADD/MSUB exact frontier: pair conservation, signed/unsigned wrap, equality roots. Multiply-accumulate values only; no back-division comparison, checked value dichotomy or overflow flag iff."
+    },
+    {
+      "reference": "verified-ethereum #3564",
+      "relationship": "Credited Kraken x86-64 MULX hi/lo frontier. Different ISA and hi-word observable; no AArch64 sequence, no checked value/flag pair and no W32 form without a high word."
+    },
+    {
+      "reference": "verified-ethereum #4972",
+      "relationship": "Open Kraken AArch64 signed saturating add frontier: adds/csinv/eor/csel clamps X1+X2 to INT_MIN..INT_MAX. Addition clamp observable via overflow flag; different operation, mechanism and observable from multiplication back-division value-or-zero plus exact flag."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.MADD, UDIV, SUBS_s, CSEL, CSINC, CSINV, AND_s, ShiftRegExpr, CondCode.interp, StatusFlags.subs and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 MADD/UDIV/SUBS_s/CSEL/CSINC/CSINV/AND_s semantics and searched credited, open and closed work (GitHub search checked multiply, back-division overflow, multiplication overflow flag, SMULH, Montgomery, euclidean, align, BFI, parity, saturating, 2026-12-25) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped): checked multiplication and back-division have zero hits in credited, open or closed work; nearest lanes are the widening/high multiply frontier (#4175 credited), the open 128-bit multiply pair (#4912), single-quotient division (#3827 credited), the closed divmod pair (#4459) and saturating add/subtract (#4972/#5048 open). Candidate funnel also rejected variable-shift masking (closed #4141), Montgomery REDC (closed #1398), align-up/next-pow2 (open #5069/#5118), bitfield insert (closed #4568) and parity (open #5107). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp MADD, UDIV, SUBS_s, CSEL, CSINC, CSINV and AND_s arms, ShiftRegExpr.interp, CondCode.interp, StatusFlags.subs and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.MADD, UDIV, SUBS_s, CSEL, CSINC, CSINV and AND_s are the objects composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation, ShiftRegExpr and CondCode syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 checked multiplication by back-division: value-or-zero and flag iff overflow",
+  "schema_version": 3,
+  "title": "Kraken AArch64 checked multiply: back-division flag exact iff overflow (formal)"
+}
