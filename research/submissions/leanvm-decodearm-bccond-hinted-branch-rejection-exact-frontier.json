@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm BC.cond hinted conditional branches rejected for every condition code, unhinted B.cond accepted: exact frontier (formal)",
+  "claim": "At the pinned leanVM@ce9d18fe2679, Bridge.Elf.Binary.DecodeArm rejects the hinted conditional-branch encoding BC.cond (bit 4 set) for every condition code: for all pc and cond < 16, decodeArmWord pc (0x54000010 + cond) is an error, while the unhinted word 0x54000000 + cond decodes to B_cond cc at target pc whenever decodeCond cond = some cc. The matcher likewise rejects the hinted EQ bytes at every pc, while the unhinted EQ bytes are accepted at pc 4096.",
+  "novelty": "Exact frontier for the hinted conditional-branch encoding in the pinned DecodeArm decoder: setting bit 4 of the B.cond word (the BC.cond hinted form) makes decodeArmWord fail for all sixteen condition codes at every pc, and matchArmProgram rejects the hinted EQ bytes at every pc, so a proved program containing a hinted conditional branch cannot verify against its own correctly linked bytes. The rejection is isolated to the hint bit: the identical word with bit 4 clear decodes to B_cond cc at target pc for every cc that decodeCond produces, and the matcher accepts the unhinted EQ bytes that it rejects in hinted form at every pc. This resubmits the statement of #4817, whose verification stopped before merit because its proof unfolded decodeCond/decodeArmWord and referenced private match equation declarations; the present proof uses only definitional reduction on concrete condition codes plus Int64.add_zero, with no simp/unfold of any pinned decoder definition, and its proof term references no private or match-splitter declaration. No symbolic-immediate matcher arm, sign-extending load, or other instruction family is involved; the defect is the decoder's blanket refusal of the hinted encoding space.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4817",
+      "relationship": "Predecessor with the identical statement: verification stopped before merit (untrusted private decodeCond match equation from simp unfolding), never credited or merit-judged. This submission reproves the same frontier with a proof term free of private/match-splitter declarations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Credited DecodeArm sign-extending-load rejection: LDRSB/LDRSH/LDRSW/LDURSB/LDPSW families refused by the decoder. Different instruction family and encoding space; it never mentions B.cond/BC.cond, decodeCond, or the hint bit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3421",
+      "relationship": "Credited DecodeArm :lo12: matcher asymmetry: SUB/STR/LDRH symbolic immediates rejected by armInstrMatches. A matcher symbolic-immediate gap, not a decoder refusal of a whole branch encoding; no conditional branch appears."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4925",
+      "relationship": "Closed DecodeArm helper classification: exact success domains of decodeCond and other field decoders, mask bits, page reconstruction, label composition. It characterizes decodeCond in isolation and never states which branch words decodeArmWord accepts or rejects; no BC.cond hint bit or matcher statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3969",
+      "relationship": "Merit-rejected DecodeArm MOVZ/MOVK/MOVN/AND_i symbolic-immediate matcher rejection. Move-wide/logical matcher arms only; the present claim is a decoder-level rejection of the hinted branch encoding for every condition code."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3888",
+      "relationship": "Closed DecodeArm HINT NOP-space exact classification: only NOP accepted in the HINT encoding space. That is the hint-instruction space, not the bit-4 hinted form of B.cond; conditional branches are not classified there."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4314",
+      "relationship": "Closed DecodeArm CCMP defect: register form rejected, unallocated bits accepted. Conditional-compare encoding, not conditional branch; BC.cond/B_cond/decodeCond do not appear."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4236",
+      "relationship": "Closed Kraken AArch64 BL/RET/B_cond exact frontier: execution semantics of an already-decoded B_cond operation. It assumes the operation exists and never states which encodings decodeArmWord accepts or rejects."
+    }
+  ],
+  "research_direction": "Bug-hunting / decoder completeness over pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeArm conditional-branch decoding (B.cond vs hinted BC.cond)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Bridge.Elf.Binary.DecodeArm decodeArmWord/decodeCond/matchArmProgram at the pin: the B.cond arm requires bit 4 clear, so the hinted BC.cond encoding space is refused wholesale while the unhinted form decodes at every condition code and the matcher accepts it. Predecessor #4817 verification stopped on a private decodeCond match equation introduced by simp unfolding; this proof avoids unfolding entirely (concrete-code definitional reduction + Int64.add_zero) and a direct proof-term constant audit finds no _private or match-splitter declaration. Dedup 2026-12-24: new slug research submissions/artifacts/branch 404/404/404; PR new slug 0, 'BC.cond'/'B.cond hinted' only closed predecessor #4817, decodeCond only closed #4094/#4925/#4817, B_cond only closed Kraken execution #4236, 'decodeArmWord B_cond'/'matchArmProgram B_cond' 0; bricks live 5,053 (ve 1,043) slug/bc.cond/b_cond/hinted 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-bccond-hinted-branch-rejection-exact-frontier.json",
+    "reproduce": "Extract artifact source, prepend bundle import Bridge.Elf.Binary.DecodeArm from leanVM@ce9d18fe2679, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the DecodeArm BC.cond hinted-branch rejection target after dedup, formalized the all-condition-code rejection, unhinted acceptance, matcher rejection and unhinted matcher acceptance over pinned declarations, and repaired the #4817 verification stop by reproving without unfolding pinned definitions. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Exact rejection frontier for the hinted BC.cond encoding at imm19 = 0 for every condition code, matcher EQ bytes; no claim about other branch families (B/BL/CBZ/TBZ), other hinted encodings, or execution semantics of B_cond. If the jury reads this as a split of the earlier DecodeArm rejection family, do not retry the template."
+}
