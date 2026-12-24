@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 lazy-binding GOT words land in verified code: DT_PLTGOT aims GOT[1]/GOT[2] at the ret entry while structural checks pass",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.Elf64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean). Defect at the supported ELF64 parser/checker entry NativeRustc.Binary.Elf64.parse: File.lazyBindWords is documented as the 8-byte words glibc's loader writes with no relocation record when binding lazily (GOT[1]/GOT[2] past DT_PLTGOT, plus DT_TLSDESC_GOT), and resolveGotSlot only keeps those words off a checked GOT slot; no structural check keeps them out of a verified code/rodata range or validates DT_PLTGOT against a writable GOT segment. Witness: a 456-byte ET_DYN x86-64 image with standard PT_INTERP, one R+X PT_LOAD and PT_GNU_STACK, entry 0x400190 holding a single ret byte, DT_PLTGOT=0x400188 and a lazy DT_JMPREL JUMP_SLOT entry, bindsNow false. Parse accepts it, loadSegmentsDisjoint and hasNonExecStack pass, the entry is PF_X && !PF_W with no relocation touching it and slice exactly [0xC3], yet lazyBindWords=[0x400190,0x400198], so lazy-binding setup writes link_map/resolver onto the verified entry instead of a writable .got.plt.",
+  "novelty": "First formal witness on this track that the lazy-binding GOT[1]/GOT[2] words themselves can be aimed by DT_PLTGOT into a verified code range that passes the disjoint/stack/exec/no-relocation structural checks, with bindsNow false and a lazy JUMP_SLOT present. Neighbouring results cover a RELATIVE relocation overwriting the GOT[2] resolver word of a checked slot, DT_TLSDESC_PLT stub bytes, DT_DEBUG writes inside PT_DYNAMIC/code, PT_GNU_RELRO covering verified code, PT_INTERP and DT_NEEDED/DT_INIT loader-entry trust, and bindsNow/lazy-word frontier characterizations; none places lazyBindWords inside the verified entry range. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned upstream definitions anchored at: parse/parseDynamic (DT_PLTGOT recorded only via dynEntries), File.bindsNow, File.lazyBindWords (loader-written GOT[1]/GOT[2] words), File.loadSegmentsDisjoint, File.hasNonExecStack, File.isExecNonWritable, File.noRelasInRange and File.vaddrToSlice. The DT_PLTGOT-into-code witness is this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned verifyX64ElfBytes structural check list (machine, disjoint PT_LOAD, non-exec stack, hidden symbols, PF_X && !PF_W code, noRelasInRange, exact slice match, rodata, GOT resolution) contains no lazyBindWords-versus-code/rodata range check and no DT_PLTGOT segment validation. No theorem of that file is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF loader-write completeness: lazy-binding GOT words versus verified code/rodata ranges.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64: parse, bindsNow, lazyBindWords, structural predicates",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the witness image is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/Elf64.lean and Bridge/Elf/X64/BinaryBridge.lean verifyX64ElfBytes: audited loader writes with no relocation record (lazyBindWords GOT[1]/GOT[2]/DT_TLSDESC_GOT, DT_DEBUG) against the structural range checks (noRelasInRange covers parsed relocations only; resolveGotSlot lazy-word overlap is checked only for a checked GOT slot). DT_PLTGOT is never validated, so aiming it eight bytes below a verified ret entry puts both lazy words in the code range while every structural predicate passes. Dedup 2026-12-23: research submissions+artifacts for this slug both 404; GitHub search repo:MuncleUscles/verified-ethereum lazyBindWords total 4 (RELATIVE-overwrites-GOT[2] slot, DT_TLSDESC_PLT stub, closed PLTGOT wrap and bindsNow duplicate), lazy got words total 4, DT_PLTGOT verified total 6, lazy binding code elf64 total 1; all 627 open verified-ethereum PR titles scanned fresh, no lazy-GOT-words-in-code hit. Avoided credited Group3 TEST alias, in-judging LEAVE and MOVNTI, MOVBE reserve, and dead/occupied families listed in the reserve notes."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-lazy-got-words-in-verified-code-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.Elf64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned Bridge.Elf.Binary.Elf64 built from pinned sources, exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Canonical statement bytes measured by replicating the pnp semantics() renderer over the kernel Expr (no self definitions in statement); see reserve NOTES.md for the measured value. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the unchecked DT_PLTGOT/lazyBindWords-versus-code-range gap in the pinned Elf64 checker and formalized the 456-byte ET_DYN witness; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "DT_PLTGOT normally points into a writable .got.plt; the defect is that the checker never validates that target, so a crafted image aims GOT[1]/GOT[2] at verified code. On an R+X page the loader's lazy-binding writes may fault instead of silently overwriting, depending on loader and segment protections; either way the certified entry cannot run as proved. Hosted checker still required; re-dedup before use."
+}
