@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized the Kraken x86-64 BMI1 BLSI emulation neg dst; and dst, src (both registers initially x) at the pin for every width: the two-instruction successor and its aliased degeneration, the exact lowest-set-bit equation for r = x &&& -x, the decomposition consequences (submask, clear, xor, subtraction, divisibility, odd quotient, minimality, next-bit increase, power-of-two fixed points, MSB corner), and the status frontier with AF as sole nondeterminism and the PF byte-parity dichotomy.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers dst/src, continuations next/jmp, and values x r with s.regs.get (.low dst w) = x, s.regs.get (.low src w) = x and r = x &&& -x, writing status af = StatusFlags.from_result r <false, af, false>, the following exact frontier holds in 35 clauses: (1) Distinct registers: Operation.interp (address_size W64) of neg (.reg (.low dst w)) followed by and (.reg (.low dst w)) (.regOrMem (.reg (.low src w))) equals Effects.undefined (fun af => next (setReg {s with status := status af} (.low dst w) r)). (2) Aliased dst = src: the same sequence degenerates to -x with status from_result (-x) <false, af, false>. (3) Readback (s.regs.set (.low dst w) r).get (.low dst w) = r, and frame: dst != src implies reading src after the write still gives x. (4) Zero fiber both ways: r = 0 iff x = 0 (stated as both implications). (5) Lowest-bit form: x != 0 implies some k < w.bits with r = 1 <<< k, x.getLsbD k = true and all lower bits of x false; conversely every minimal set bit k of x gives r = 1 <<< k, and every set bit of r is a minimal set bit of x. (6) Exact bit equation: for k < w.bits, r.getLsbD k = x.getLsbD k && decide (forall j < k, x.getLsbD j = false); also a cleared bit k of x excludes r = 1 <<< k. (7) Submask algebra: r &&& x = r, r ||| x = x, r &&& -x = r, r &&& -r = r, x &&& ~~~r = x - r, x ^^^ r = x - r, (x - r) &&& r = 0. (8) Numeric consequences: r.toNat <= x.toNat, x != 0 implies 0 < r.toNat, r.toNat divides x.toNat, (x - r).toNat + r.toNat = x.toNat, r = 1 <<< k with k < w.bits implies r.toNat = 2^k, r != 0 implies (x.toNat / r.toNat) % 2 = 1. (9) Minimality: every nonzero submask y of x (y &&& x = y) has r.toNat <= y.toNat, and every single-bit submask 1 <<< k of x has r.toNat <= 2^k. (10) Next bit: x != r implies the lowest set bit of x - r is nonzero and strictly larger than r.toNat. (11) Fixed points: x a power of two implies r = x; r = x implies x = 0 or x a power of two; -x = x implies r = x. (12) MSB corner: r.msb = true implies x = 1 <<< (w.bits - 1), and conversely that x gives r.msb = true. (13) PF dichotomy for the successor status: r = 1 <<< k with k < 8 gives (status af).pf = false for every af, with 8 <= k gives pf = true, and x = 0 gives pf = true; the remaining status fields are the from_result form in clause (1).",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-blsi-neg-and-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the neg and and interp arms are unfolded once each with the two readbacks (distinct-register and aliased cases separately), the lowest-bit form comes from BitVec.ctz bit lemmas, the exact bit equation and submask algebra follow by bit extensionality against the sign-extension-free negation bit lemmas, the numeric consequences from the decomposition x.toNat = 2^(k+1)*t + 2^k, and the PF dichotomy from the byte popcount of a single shifted bit."
+  },
+  "kind": "lemma",
+  "limitations": "Kraken x64 Operation has no BMI1 BLSI constructor at the pin and DecodeX64 rejects VEX/bit-scan encodings, so this characterizes the neg+and emulation sequence, not a native BLSI encoding or DecodeX64 acceptance. Register form only: low-register operands (.low dst/src w) at widths W8/W16/W32/W64, no high-byte registers, no memory operand, both registers initially holding the same x, address_size fixed to W64 in the interp clauses, and AF is nondeterministic (Effects.undefined over af) exactly as in the pinned AND semantics.",
+  "novelty": "Topic three questions. (i) Strongest precedent: open AArch64 clear-lowest-set-bit idiom (#4988, SUB #1 then AND, the BLSR analogue) and RBIT+CLZ ctz idiom (#4880); open x86-64 absolute-value idiom (#4966, mov/neg/cmovs); closed x86-64 DEC/NEG (#3929) and AND/OR/XOR/TEST/NOT (#4188) single-operation frontiers; closed DecodeX64 rejections of BMI2 MULX VEX (#4075) and the bit-scan/count family (#4415). None states the x86-64 NEG+AND BLSI successor, its aliased degeneration, the exact lowest-bit equation, or the PF dichotomy. (ii) Independent addition: first two-instruction BLSI-emulation frontier at the pin: distinct vs aliased destination successors at Operation.interp with status from_result r <false, af, false> (AF sole nondeterminism), readback/frame, exact bit equation r.getLsbD k = x.getLsbD k && decide (all lower bits clear), decomposition consequences (submask/clear/xor/subtraction laws, divisibility, odd quotient, minimality among nonzero submasks, next-bit strict increase, power-of-two fixed points, MSB corner), and PF byte-parity dichotomy at k < 8 vs k >= 8. Single-op NEG/AND frontiers and the AArch64 clear-lowest idiom do not derive the isolate-lowest successor or its bit equation. (iii) Downstream user: proved Kraken x86-64 programs needing BMI1 BLSI semantics for branchless lowest-bit isolation in PQ verifier assembly, where no native BMI constructor exists and the decoder rejects VEX/bit-scan forms, need this successor and bit equation without re-unfolding Operation.interp.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4988",
+      "relationship": "Open Kraken AArch64 clear-lowest-set-bit frontier: SUB #1 then AND (BLSR analogue), zero iff zero or a power of two, alias writes a-1. Different ISA and operation sequence; it clears the lowest bit instead of isolating it, and states no x86 NEG+AND successor, bit equation or PF dichotomy. Closed duplicate #4888."
+    },
+    {
+      "reference": "verified-ethereum #4880",
+      "relationship": "Open Kraken AArch64 RBIT+CLZ count-trailing-zeros idiom frontier. Computes a count, not the isolated bit mask; different ISA, no x86 successor or status frontier."
+    },
+    {
+      "reference": "verified-ethereum #4966",
+      "relationship": "Open Kraken x86-64 absolute-value idiom exact frontier: mov/neg/cmovs computes abs at W64/W32, OF iff INT_MIN, aliased source degenerates to negation. Same idiom genre and NEG ingredient, but a different mechanism (conditional select of sign) with no AND, no lowest-bit equation and no PF dichotomy."
+    },
+    {
+      "reference": "verified-ethereum #3929",
+      "relationship": "Closed Kraken x86-64 DEC/NEG exact flag frontier: NEG alone, CF iff nonzero, OF/AF/ZF boundaries. Single operation; the two-instruction composition, AND overwrite of flags, alias degeneration and bit equation are not stated."
+    },
+    {
+      "reference": "verified-ethereum #4188",
+      "relationship": "Closed Kraken x86-64 AND/OR/XOR/TEST/NOT exact frontier with AF sole nondeterminism. AND alone on independent operands; it does not compose NEG before AND on the same value, so the lowest-set-bit result and its consequences do not follow as stated clauses."
+    },
+    {
+      "reference": "verified-ethereum #4075",
+      "relationship": "Closed: DecodeX64 unconditionally rejects BMI2 MULX (0xC4 VEX) and the matcher lacks a .mulx arm. Decoder rejection only; it motivates the emulation but states no BLSI semantics."
+    },
+    {
+      "reference": "verified-ethereum #4415",
+      "relationship": "Closed: DecodeX64 rejects the whole bit-scan/count family BSF/BSR/POPCNT/TZCNT/LZCNT. Decoder rejection only; no lowest-bit isolation successor or bit equation."
+    },
+    {
+      "reference": "Kraken Kraken/X64/Semantics.lean and Kraken/X64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.neg and Operation.and arms, StatusFlags.from_result, MachineData.setReg; no BMI1 constructor exists in Operation at the pin."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken x64 Operation syntax (no BEXTR/BZHI/BLSI/BLSMSK/BLSR/PDEP/PEXT constructor; only BMI2 MULX, already saturated) and searched credited, open and closed work plus the local corpus on 2026-12-24: GitHub search BEXTR, BZHI, BLSI, PDEP, PEXT and Kraken idiom returned zero hits; lowest set bit returned only the AArch64 idioms #4988/#4888/#4880. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.X64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "relationship": "Operation.interp neg/and arms, StatusFlags.from_result and MachineData.setReg imported directly; code and license remain upstream's.",
+        "title": "Kraken x86-64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.neg/Operation.and are the operations composed, and the absence of a BMI1 constructor is read from this file.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "relationship": "Operation syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken x86-64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 BMI1 BLSI emulation by NEG+AND: lowest-set-bit exact frontier",
+  "schema_version": 3,
+  "title": "Kraken x86-64 BLSI idiom exact frontier: NEG then AND isolates lowest set bit (formal)"
+}
