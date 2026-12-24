@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies blind to lea GOT-slot copies v2: scanX64Func extracts no GOT reference, gate returns []",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesLeaGotSlotV2.result gives a kernel-checked 264-byte static ET_EXEC x86-64 witness: an R+X PT_LOAD holding two copies of push rbp; lea eax, foo@GOTPCREL(%rip); ret at 0xF0 and 0xF8 (instruction sizes [1,6,1]), a read-only PT_LOAD holding the GOT slot at 0x1100 (containing 0xF0), and a non-executable PT_GNU_STACK. foo is listed in both spec.gotSyms and lay.gotAddrs, resolveGotSlot 0x1100 returns 0xF0, and verifyX64Elf accepts the file. But scanX64Func has no extraction arm for a lea memory source that is a gotSlot reference: at both copies it returns sizes [1,6,1] with empty call, GOT and rodata lists. The duplicate gate therefore re-matches each candidate with an empty GOT lookup, the gotSlot operand cannot resolve, and every candidate is dropped: x64FuncCopies returns [] and x64DuplicateCopies returns [], although the binary holds two copies of the entry point and the second is checked against nothing. This compact v2 replaces the 40-offset layout of PR #4924 (kernel timeout at hfunc, never merit-judged) with a 16-offset executable segment.",
+  "novelty": "Kernel-checked witness isolating the lea member of the scanX64Func reference-extraction blind spot in the pinned duplicate-copy gate: matchX64Program and verifyX64Elf accept a lea gotSlot memory source (the slot is resolved and certified), while scanX64Func extracts no GOT reference for it, so the gate's re-match runs with an empty GOT lookup and drops even the checked copy. Distinct from the credited GOT slot omitted from gotSyms (here the slot is listed and resolved), from the GOT tail-call extraction miss (jmp through the slot, not an address computation), from the five rodata RIP-relative opcodes and the ALU GOT-read family (lea computes the slot address without dereferencing it), and from the cmove member of the same blind spot (conditional-move load, not lea). The v2 layout (32-bit lea, back-to-back copies, GOT slot in its own read-only PT_LOAD) shrinks the duplicate-gate scan loop from 40 offsets (PR #4924, kernel-invalid before merit) to 16.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean x64FuncCopies/x64DuplicateCopies/verifyX64Elf",
+      "relationship": "Pinned gate under audit: x64FuncCopies scans each executable segment, calls scanX64Func, then re-matches with lookupGotLocal built from the scan's extracted GOT list; x64DuplicateCopies documents that a second entry-point copy is unchecked code a caller could reach."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeX64.lean scanX64Func/matchX64Program/decodeX64Instr",
+      "relationship": "Pinned scanner/matcher: matchX64Program accepts the lea gotSlot operand against lay.gotAddrs, while scanX64Func's extraction arms record no GOT reference for lea, the asymmetry this witness exhibits at both copies."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4924 (closed, invalid: kernel lean4lean deterministic timeout at hfunc, 40-offset scan loop; never merit-judged) x64-duplicate-copies-lea-got-slot",
+      "relationship": "Same lea gotSlot root cause in the original 216-byte layout (copies at 0xB0/0xC0, GOT slot inside the 40-byte executable segment). It was closed invalid on kernel cost before any merit decision, so the lea family was not merit-rejected; this v2 is the compact repair (16-offset segment, GOT slot moved to a separate read-only PT_LOAD, 32-bit lea) rather than a new root cause."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged/credited) x64-got-slot-omitted-from-gotsyms",
+      "relationship": "Credited GOT neighbour, different mechanism: there the slot is omitted from spec.gotSyms and never resolved; here foo is in gotSyms and gotAddrs and resolveGotSlot certifies the slot, yet the duplicate gate still returns []."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3812 (open) x64DuplicateCopies blind to GOT tail-call copies",
+      "relationship": "Extraction neighbour, different opcode and control effect: a jmp *g@GOTPCREL tail call is not extracted; here a lea of the slot address is not extracted, and the checked copy itself is dropped from x64FuncCopies."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3944 (closed) x64DuplicateCopies blind to ALU GOT read",
+      "relationship": "Extraction neighbour, different opcode family: ALU ops reading through the slot are not extracted; lea neither reads nor dereferences the slot, it only materialises its address."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3883 (closed) x86-64 .rodata discovery blind spot across five read-only RIP-relative opcodes in scanX64Func",
+      "relationship": "Same scanner, different reference kind and opcode set: five rodata RIP-relative opcodes; this witness is a GOT-slot reference in a lea, outside that opcode set."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4737 (closed, invalid: kernel lean4lean deterministic timeout at hfunc, 25-offset prefilter loop) x64-duplicate-copies-nopalign-prefilter-v3",
+      "relationship": "Different root cause (nopalign prefilter), cited only for the kernel-cost lesson that the hfunc assembly loop must stay small; its compact repair (17 offsets) is PR #5009. This v2 applies the same bound to the lea witness (16 offsets, cheap [0x55] quick prefix per offset)."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64FuncCopies, x64DuplicateCopies and verifyX64Elf; this bundle exhibits a concrete accepted ELF with two entry-point copies whose lea GOT-slot reference the duplicate gate reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge x86-64 decoder, scanner and matcher at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines scanX64Func and matchX64Program; the matcher accepts the lea gotSlot operand while the scanner extracts no GOT reference for it.",
+        "priority_evidence": "Same pinned leanVM revision 1dc254984ed1 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean and DecodeX64.lean at leanVM@1dc254984ed1 and single-tested gotSlot operand forms against matchX64Program/verifyX64Elf: verifyX64Elf accepts the lea form, scanX64Func returns empty GOT lists at both copies, and x64FuncCopies/x64DuplicateCopies return []. The first lea witness (PR #4924, 40-offset scan loop) was closed kernel-invalid at hfunc before merit; this v2 retests a compact layout (push rbp; lea eax, foo@GOTPCREL(%rip); ret, copies back-to-back in a 16-byte R+X segment, GOT slot in a separate read-only PT_LOAD) with the same verify/scan/duplicate outcomes and a 16-offset gate loop."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-lea-got-slot-v2.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-lea-got-slot-v2.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 14s real locally (2026-12-24); #print axioms X64DuplicateCopiesLeaGotSlotV2.result lists only propext, Classical.choice, Quot.sound. Declaration audit: congr_simp count 0 in wrapper olean and 0 in import-only baseline olean. Per-offset prefix facts hb0..hb15 are independent private lemmas and result only assembles independent private lemmas."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the lea extraction blind spot in the duplicate-copy gate, constructed the original two-copy ET_EXEC witness (PR #4924, kernel-invalid on its 40-offset scan loop before merit), then designed the compact v2 layout (32-bit lea, back-to-back copies in a 16-byte executable segment, GOT slot in a separate read-only PT_LOAD) and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete lea program; the theorem exhibits verifyX64Elf acceptance, empty scan extraction at both copies, and x64FuncCopies/x64DuplicateCopies returning [], but does not formalize a caller reaching 0xF8. This is the same scan-extraction family as the cmove member (PR #4637, kernel-invalid) and the extraction neighbours (#3812 GOT tail-call open, #3944 ALU GOT read closed, #3883 rodata opcodes closed): fragmenting/merit is the main risk. The lea root cause itself was never merit-judged (PR #4924 died on kernel cost). Local wrapper compile measured about 14s real on 2026-12-24, above the ~10s target, driven mainly by the 264-byte witness literal and hverify; the gate loop is 16 cheap-prefix offsets with hb0..hb15 split as independent private lemmas, but kernel rechecking cost must still be weighed before claiming."
+}
