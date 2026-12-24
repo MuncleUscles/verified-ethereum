@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanSPHINCS x64 ReadOnlyBuf exact frontier: wrapped stack and shrunken span admit in-stack buffers",
+  "research_direction": "Wave 2 leanVM@ce9d18fe Bridge/SphincsAsm x64: exact stack geometry and wrap defects of ReadOnlyBuf/WrapperReadOnlyBuf guarding sphincs_verify buffers",
+  "claim": "For the pinned leanVM x86-64 leanSPHINCS statement predicates ReadOnlyBuf and WrapperReadOnlyBuf (Bridge/SphincsAsm/Statement/X64.lean), which guard the pk/msg/sig and round-constants buffers of sphincs_verify and its wrappers against the entry stack, the exact geometry is: with sphincsStackSize <= RSP and RSP + 8 <= 2^64, a ReadOnlyBuf at span sphincsStackSize + retAddrSize is disjoint (InRange) from the stack-plus-return-address span, and likewise WrapperReadOnlyBuf, whose span ends exactly at RSP + retAddrSize. Three boundary defects are proved, not just observed: ReadOnlyBuf alone does not imply that disjointness, because stackBottom wraps modulo 2^64 while Apart compares toNat intervals -- at RSP = 100 a 40-byte buffer at address 0 satisfies ReadOnlyBuf yet lies InRange of the wrapped stack; at RSP = 2^64 - 1 an 8-byte buffer at 0 satisfies ReadOnlyBuf yet lies InRange of the stack-plus-return-address span, which wraps past the top; and the stackSpan argument is not tied to sphincsStackSize, so at span sphincsStackSize - 16 an 8-byte buffer at RSP - 8, inside the stack, satisfies ReadOnlyBuf. Sharpness: a 40-byte buffer at 2^64 - 20 is rejected by NoWrap, and an empty buffer one byte into the stack is rejected by Apart.",
+  "novelty": "No verified-ethereum PR characterizes the leanSPHINCS x86-64 ReadOnlyBuf/WrapperReadOnlyBuf predicates: GitHub searches in MuncleUscles/verified-ethereum on 2026-12-23 for 'SphincsAsm ReadOnlyBuf', 'sphincs x64 readonly buffer stack', 'WrapperReadOnlyBuf sphincs x64' and the exact slug all return zero, and the local novelty index and submission log have no entry. The nearest neighbour is #4439 (closed), the AArch64 leanXMSS RetOutside/read-only-buffer card: a different scheme, architecture, stack size and predicate instance (XmssAsm Arm, no return-address span), disclosed here; this card is the x86-64 leanSPHINCS instance with its retAddrSize span, the wrapper predicate, and the wrapped-stack and shrunken-span witnesses. Other neighbours excluded by core object: Ingest.functions #4778 merit-rejected 0 and closed 2026-12-24 (Lean checks passed, Studio merit/novelty rejection, no retry; this card is not a retry or variant of it, with a different core pinned object and statement form) and labelOffsetName/labelFactName merit-rejected #4511 (RustcIngest label naming, different core and form), hasImplicit/numLit? #4278, blockStarts credited #4033, Kraken CCMP/CCMN #3709, stripComment/capitalize/entryOf #4562.",
+  "limitations": "Exact conditional geometry for the pinned ReadOnlyBuf/WrapperReadOnlyBuf predicates given BytesAt for the buffer contents; it does not reprove VerifyCorrect or the assembly, and the wrapped-RSP and shrunken-span witnesses are outside the hypotheses the end statements actually use (StackOk gives sphincsStackSize <= RSP, and callers pass span sphincsStackSize + retAddrSize or the wrapper span), so they show what ReadOnlyBuf alone does not guarantee rather than a flaw in the deployed statements. Buffer-to-buffer aliasing (pk/msg/sig at one address) is not characterized.",
+  "prior_art": [
+    {
+      "reference": "leanVM Bridge/SphincsAsm/Statement/X64.lean at pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea (SphincsAsm.Statement.X64.ReadOnlyBuf, WrapperReadOnlyBuf, stackBottom, sphincsStackSize, wrapperStackSize, retAddrSize; NativeRustcX64 BytesAt/NoWrap/Apart/InRange/rspOf)",
+      "relationship": "Defines the buffer predicates characterized here and their uses in VerifyCorrect/VerifyConfined and the wrapper statements; it states no disjointness, wrap or span-mismatch theorem for them. The X64.lean blob a318160603635245f5140ddceb7cd88779a65b3e is identical at ce9d18fe and in the local 1dc25498 build tree (verified 2026-12-23)."
+    },
+    {
+      "reference": "Neighbouring cards on verified-ethereum (AArch64 leanXMSS RetOutside/read-only-buffer #4439 closed; Ingest.functions #4778 merit-rejected 0, closed 2026-12-24; labelOffsetName/labelFactName #4511 merit-rejected 0; hasImplicit/numLit? #4278 merit-rejected; blockStarts #4033 credited; Kraken CCMP/CCMN #3709 merit-rejected; stripComment/capitalize/entryOf #4562 open competing)",
+      "relationship": "Disclosed near-duplicate: #4439 covers the AArch64 leanXMSS read-only-buffer predicate, a different scheme/architecture/stack geometry without the x86-64 return-address span or wrapper predicate proved here. Explicitly not a retry or variant of #4511 or of #4778 (merit-rejected 0, closed 2026-12-24, no retry): different core pinned objects (SphincsAsm statement buffer predicates vs RustcIngest label naming and the Ingest.functions/AsmFn splitter) and different statement form (stack-geometry disjointness with wrapped/shrunken-span witnesses vs label-name aliasing and function-extraction scan)."
+    }
+  ],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-asm-x64-readonly-buf-wrap-exact-frontier.json",
+    "reproduce": "Locally lean --trust=0 (Lean 4.36.0) on the artifact source with imports [Bridge.SphincsAsm.Statement.X64] exits 0 with axioms exactly propext, Classical.choice, Quot.sound; proof_gate.py on the staged directory reports PASS (canonical exact bytes, triviality and message bytes in staged gate-evidence). The proof is BitVec toNat arithmetic (BitVec.toNat_sub/toNat_add) closed by omega/simp over the Apart/NoWrap/InRange definitions."
+  },
+  "dependencies": [],
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark-1.3"
+    },
+    "contributions": "Selected the unoccupied leanSPHINCS x86-64 ReadOnlyBuf/WrapperReadOnlyBuf family after dedup (GitHub SphincsAsm ReadOnlyBuf and generic searches zero, novelty index zero; isPanic/shortName, publishedDaRoot, Apart/InRange memcpy geometry, CostMachine, windowWord/valueWord, daPick and other RustcIngest/Spec/Elf/Kraken candidates rejected as occupied or merit-reject forms), stated the exact stack-span disjointness under the RSP bounds the end statements use, plus wrapped-stack (RSP = 100 and RSP = 2^64 - 1), shrunken-span and NoWrap/Apart sharpness witnesses using only pinned declarations in the root statement, and proved it in Lean 4.36.0 with only the allowed axioms.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xF889F289cC2C045eD67494D0A994641c820af381"
+  },
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Searched GitHub issues/PRs in MuncleUscles/verified-ethereum on 2026-12-23 for SphincsAsm ReadOnlyBuf, sphincs x64 readonly buffer stack, WrapperReadOnlyBuf sphincs x64 and the exact slug sphincs-asm-x64-readonly-buf-wrap-exact-frontier (all zero; ReadOnlyBuf alone returns only the AArch64 leanXMSS card #4439); checked local novelty index and submission log (no entry); read pinned Bridge/SphincsAsm/Statement/X64.lean ReadOnlyBuf/WrapperReadOnlyBuf/stackBottom and their VerifyCorrect/wrapper uses, with the X64.lean blob verified identical at ce9d18fe and the local 1dc25498 tree. Neighbouring occupied/rejected families (Ingest.functions #4778 merit-rejected 0 closed 2026-12-24 (rechecked before claiming this reserve), labelOffsetName/labelFactName #4511 merit-rejected, hasImplicit/numLit? #4278, blockStarts #4033, Kraken CCMP/CCMN #3709, stripComment #4562) were excluded by core object.",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "title": "leanVM SphincsAsm x86-64 statement (pinned Wave 2 baseline)",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/SphincsAsm/Statement/X64.lean",
+        "relationship": "Pinned definitions characterized by this submission (SphincsAsm.Statement.X64.ReadOnlyBuf and WrapperReadOnlyBuf, with stackBottom/sphincsStackSize/wrapperStackSize/retAddrSize).",
+        "priority_evidence": "Definitions present at the pinned leanVM commit with no accompanying disjointness, wrapped-stack or span-mismatch characterization; blob identical between ce9d18fe and the local 1dc25498 tree."
+      }
+    ]
+  }
+}
