@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts legacy SSE movups/addps/movdqa at YMM/ZMM width: unencodable non-VEX forms execute wide (formal)",
+  "claim": "Incorrect acceptance at the Kraken x86-64 parser entry point: at pinned Kraken@6930e39c (https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean) the x64_avx_op elaboration arm calls mkAvxInstr with no width constraint and elabAvxOp maps the legacy SSE mnemonics movups/movaps/addps/subps/movdqa/movdqu to AvxOperation constructors regardless of operand width, so operand register width becomes operation width. Contribution.result proves, as its first conjunct over the parser's own prog embedding (the normative entry consumer), that movups %ymm0, %ymm1 elaborates to AvxOperation.movups at W256, addps %zmm0, %zmm1 to AvxOperation.addps at W512 and movdqa %ymm2, %ymm3 at W256, with movups %xmm0, %xmm1 at W128 and vmovups %ymm0, %ymm1 at W256 as encodable controls. This is a normative violation of the pinned contract in Kraken/X64/Syntax.lean (\"The non-v* variants take SSE registers only\") and of the Intel SDM, which lists MOVUPS/ADDPS/MOVDQA with xmm operands only (256/512-bit forms are VEX/EVEX VMOVUPS/VADDPS); GNU as --64 rejects both wide witnesses with \"operand size mismatch\" while accepting the controls. RegZmms.setLegacy even marks its .ymm/.zmm arms \"-- impossible\". The second conjunct proves AvxOperation.interp executes the unencodable W256 legacy movups in every machine state, copying the full 256-bit source through setAvxLegacyReg. A proved Kraken program can thus contain a legacy SSE instruction no x86-64 binary can have; the missing check is the legacy-mnemonic W128 restriction in the x64_avx_op arm, distinct from the AvxDst memory-destination gap of credited #4544.",
+  "novelty": "First live claim of the legacy-SSE mnemonic width root: the only prior record is closed #4560 (author-closed 2026-12-22 before any tracker verdict, never merit-judged or proof-checked), whose SHA third is now open #4842 and is excluded here; this candidate is narrowed to movups/addps/movdqa at YMM/ZMM width with the parser acceptance itself as a statement conjunct. Dedup 2026-12-24: GitHub search repo:MuncleUscles/verified-ethereum \"movups ymm\" total 1 (#4560 only), \"addps zmm\" total 1 (#4560), mkAvxInstr total 1 (#4560); code search for the slug fragment and \"movups %ymm\" total 0. Nearest neighbours are different missing checks: credited #4544 (AvxDst memory destination for paddd/vpaddd), open #4803 (memory destination addps/subps/pshufb/SHA), open #4842 (SHA-NI at ymm/zmm), open #4858 (legacy SSE xmm16-31 register numbers at W128), open #5000 and closed #4704/#4645 (vmovdqu, a VEX mnemonic, at ZMM width). None states that a legacy non-v* mnemonic elaborates above W128. Shape is the credited parser-accepts-unencodable family (#4497 byte CMOVcc, #4544, #4259, #3586) proved to the top-level parser entry with semantics execution, not a helper classification.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #4560 Kraken x86-64 parser accepts legacy SSE/SHA mnemonics at YMM/ZMM width (author-closed 2026-12-22, no tracker verdict)",
+      "relationship": "Same root defect, never judged; its SHA witnesses are now open #4842 and are excluded here. This candidate narrows to legacy SSE movups/addps/movdqa and puts the prog-embedding acceptance in the statement itself."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4544 Kraken x86-64 parser accepts memory destination for paddd/vpaddd",
+      "relationship": "Credited AvxDst destination-permissiveness gap. Here destinations are registers and the missing check is the legacy-mnemonic W128 width restriction in mkAvxInstr's caller, a different check in a different arm."
+    },
+    {
+      "reference": "verified-ethereum open PRs #4842 (SHA-NI ymm/zmm), #4858 (legacy SSE xmm16-31), #4803 (memory-destination addps/subps/pshufb/SHA), #5000 (vmovdqu ZMM)",
+      "relationship": "Sibling operand-validation gaps: SHA width, register-number escape at W128, destination kind, and VEX-mnemonic width respectively. None covers a legacy non-v* mnemonic elaborating above W128."
+    },
+    {
+      "reference": "Kraken@6930e39c Kraken/X64/Syntax.lean AvxOperation comment; Kraken/X64/Semantics.lean RegZmms.setLegacy; Kraken/X64/Parser/Elab.lean elabAvxOp/mkAvxInstr",
+      "relationship": "Pinned normative contract (\"non-v* variants take SSE registers only\"; setLegacy .ymm/.zmm arms marked impossible) and the unconstrained elaboration arm proved over."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser incorrect acceptance: legacy SSE mnemonic width restriction missing in the x64_avx_op elaboration arm.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Released-family audit 2026-12-24 of 1953 PRs closed 2026-12-17..24 (407 merged): #4560 was author-closed before any verdict and its legacy-SSE width root remained unoccupied (SHA third re-occupied by open #4842, excluded). Three-check same day: search \"movups ymm\"/\"addps zmm\"/mkAvxInstr each total 1 (#4560 only); code search slug fragment and \"movups %ymm\" total 0; neighbours #4544/#4803/#4842/#4858/#5000/#4704 distinguished by missing check. Pinned source read verbatim via GitHub API: Kraken@6930e39c Parser/Elab.lean elabAvxOp + x64_avx_op arm (mkAvxInstr unconstrained; vmovd/vmovq arms pass width? := some .W128), Syntax.lean non-v* SSE-only comment, Semantics.lean setLegacy impossible arms + AvxOperation.interp movups. GNU as --64 locally rejects movups %ymm0,%ymm1 and addps %zmm0,%zmm1 (operand size mismatch), accepts movups %xmm0,%xmm1 / vmovups %ymm0,%ymm1 / vaddps zmm controls."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-legacy-sse-ymm-zmm-width-parser-accepts.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-legacy-sse-ymm-zmm-width-parser-accepts.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6eB9B9740909d4349882d8549Bdda130dB985431",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Agent-authored formal proof with human direction: candidate selection, duplicate scan, proof and submission."
+  },
+  "limitations": "Register-operand witnesses only (movups W256, addps W512, movdqa W256) plus W128/VEX controls and the W256 movups execution equation; no claim about SHA mnemonics (open #4842), memory destinations (#4544/#4803), xmm16-31 (#4858), or masking/EVEX forms Kraken does not model. Locally stub-compiled against transcribed pinned signatures with Lean 4.36.0 --trust=0 (interp conjunct, no axioms); the prog-embedding conjunct follows the merged #4497/#4544 pattern and is first really compiled by the hosted checker against the real Kraken modules."
+}
