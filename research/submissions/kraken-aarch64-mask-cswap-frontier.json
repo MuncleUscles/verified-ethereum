@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized the Kraken AArch64 four-instruction mask conditional-swap idiom eor rt,ra,rb; and rt,rt,rm; eor ra,ra,rt; eor rb,rb,rt at the pin for both widths: with t = (a xor b) and m the sequence ends with rt = t, ra = a xor t, rb = b xor t, i.e. each bit is swapped iff the mask bit is set, with the sharp XZR-temporary collapse to the identity, XZR-mask form, zero/all-ones mask and equal-input endpoints, xor/or/and pair conservation, involution under the same mask, complement-mask exchange, per-bit select equations, identity and swap iff conditions on (a xor b) and m / not m, blend forms, disjoint-mask composition, and mask recovery when a xor b is all ones.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers ra/rb/rm/rt, continuations next/jmp, values a = s.regs.getRegOrZr ra, b = s.regs.getRegOrZr rb, m = s.regs.getRegOrZr rm, t = (a ^^^ b) &&& m, x = a ^^^ t and y = b ^^^ t, the mask conditional-swap sequence EOR_s rt ra rb; AND_s rt rt rm; EOR_s ra ra rt; EOR_s rb rb rt (shifted-register forms at LSL 0) satisfies the following exact frontier in 32 clauses: (1) Successor: for pairwise distinct non-XZR ra/rb/rm/rt the sequence ends at next with rt = t, ra = x, rb = y and no other state change. An XZR temporary collapses the sequence to the identity on ra/rb (the difference write is dropped, the AND reads the zero register, both final xors are with zero); an XZR mask register ends with rt = 0, ra = a, rb = b. (2) Endpoints: m = 0 gives x = a and y = b; m = ~~~0 gives x = b and y = a; a = b gives x = a and y = b; a = 0 gives x = b &&& m; b = 0 gives y = a &&& m. (3) Conservation and involution: x ^^^ y = a ^^^ b, x ||| y = a ||| b, x &&& y = a &&& b, x ^^^ a = t, y ^^^ b = t; applying the same mask again returns a resp. b; the complement mask exchanges the outputs. (4) Per-bit select: bit i of x is bit i of b if mask bit i is set, else bit i of a, and bit i of y is the opposite choice. (5) Sharp iff conditions: x = a implies y = b and x = b implies y = a; the pair is the identity iff (a ^^^ b) &&& m = 0 and the full swap iff (a ^^^ b) &&& ~~~m = 0 (both directions). Blend forms x = (a &&& ~~~m) ||| (b &&& m), y = (b &&& ~~~m) ||| (a &&& m); disjoint masks compose to the or-mask; if a ^^^ b = ~~~0 then t = m.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-mask-cswap-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the four shifted-register logical instructions are unfolded once each through Operation.interp with ShiftRegExpr at LSL 0, register readback/other-register lemmas at both widths (W32 zero-extension included) give the three successor forms, and every value clause follows by bit extensionality (getLsbD xor/and/or/not) with a finite case split on the three input bits."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem characterizes the register forms of the four-instruction mask cswap sequence at both widths with the mask supplied in a register; it does not characterize mask generation from a condition bit (for example SUBS/SBC or SBFM sign broadcast), DecodeArm acceptance of the encodings, shifted-register forms with nonzero shift, or flag effects (none of EOR_s/AND_s writes flags in the pinned semantics, visible in the successor forms). The successor clause requires pairwise distinct non-XZR registers; the XZR-temporary and XZR-mask collapses are stated separately, and other aliasing forms are not characterized.",
+  "novelty": "Topic three questions. (i) Strongest precedent: open #5021 is the unconditional three-xor swap on x86-64 (aliased form zeroes); open #5084 blends one output for branchless unsigned min/max from a SUBS/SBC mask; merged #4195 states shifted-register ORN/EON/BIC negated-operand laws one instruction at a time; closed #3923/#4687 state CSEL-family conditional select and compare-select. None states a two-output mask-controlled swap, its per-bit select equation, or the identity/swap iff conditions. (ii) Independent addition: first exact frontier for the AArch64 eor/and/eor/eor mask cswap at the pin: successor with rt = (a xor b) and m, ra/rb holding the per-bit swapped pair, XZR-temporary identity collapse and XZR-mask form, zero/all-ones mask endpoints, xor/or/and conservation, same-mask involution, complement-mask exchange, blend forms, disjoint-mask composition and mask recovery at a xor b = ~~~0. The unconditional xor-swap (#5021) has no mask and no partial-bit swap; the min/max blend (#5084) produces one selected value, not a conserved swapped pair. (iii) Downstream user: constant-time conditional swap is the core step of Montgomery-ladder scalar multiplication and PQ verifier code; Kraken program proofs using the idiom need the composed successor and the sharp mask conditions without re-unfolding Operation.interp four times.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #5021",
+      "relationship": "Open Kraken x86-64 XOR-swap alias frontier: three xorq swap rax/rbx unconditionally, aliased form zeroes, swap twice is identity. No mask operand, no partial per-bit swap, different ISA and register/flag state; it does not state the AArch64 eor/and/eor/eor successor or the identity/swap iff mask conditions."
+    },
+    {
+      "reference": "verified-ethereum #5084",
+      "relationship": "Open Kraken AArch64 branchless unsigned min/max: subs/sbc mask plus and/bic/orr blend producing one selected output. A single-output blend driven by a comparison mask, not a two-output conditional swap with pair conservation, involution and complement-mask exchange."
+    },
+    {
+      "reference": "verified-ethereum #4195",
+      "relationship": "Merged Kraken AArch64 shifted-register logical frontier: ORN/EON/BIC negated-operand laws and BICS/ANDS flag forms, one instruction at a time. It does not compose EOR_s/AND_s into the cswap sequence or state any swapped-pair value."
+    },
+    {
+      "reference": "verified-ethereum #3923",
+      "relationship": "Closed Kraken AArch64 conditional-select frontier: CSEL/CSINC/CSINV/CSNEG, XZR drop, W32 zero-extend, AL/NV. Selection by condition code into one destination, not mask-bitwise swap of a register pair."
+    },
+    {
+      "reference": "verified-ethereum #4756",
+      "relationship": "Merged ADDS/SUBS-to-XZR then CSINC frontier: flag-mediated increment iff unsigned carry/no borrow. Flag-to-select mechanism, no mask register, no pair swap."
+    },
+    {
+      "reference": "verified-ethereum #4687",
+      "relationship": "Closed compare-select frontier: SUBS flags feed CSEL/CSINC/CSINV/CSNEG selection iff signed/unsigned order. One selected output from flags; no per-bit mask swap or conservation laws."
+    },
+    {
+      "reference": "verified-ethereum #4360",
+      "relationship": "Closed Kraken x86-64 PBLENDW legacy word-blend frontier: word-granular blend by immediate mask bits in a vector register. Different ISA, granularity and state; no AArch64 register-pair swap successor."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.EOR_s, Operation.AND_s, ShiftRegExpr and their Operation.interp arms and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 EOR_s/AND_s semantics and searched credited, open and closed work (GitHub search cswap, conditional swap, mask blend, bitwise swap, xor swap, conditional exchange, blend, 2026-12-24) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped): cswap/conditional swap/bitwise swap/conditional exchange have zero hits in credited, open or closed work; nearest lanes are the unconditional x86-64 xor-swap (#5021 open), AArch64 min/max mask blend (#5084 open), shifted-register logical laws (#4195 merged) and conditional-select frontiers (#3923/#4687 closed, #4756 merged). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp EOR_s and AND_s arms, ShiftRegExpr.interp and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.EOR_s and Operation.AND_s are the objects composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation and ShiftRegExpr syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 EOR/AND/EOR/EOR mask cswap: per-bit conditional swap frontier",
+  "schema_version": 3,
+  "title": "Kraken AArch64 mask cswap exact frontier: per-bit swap iff mask bit (formal)"
+}
