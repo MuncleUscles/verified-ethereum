@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 signed saturating inc/dec exact frontier: mov/inc/cmovo and mov/dec/cmovo clamp at INT64_MAX/MIN iff endpoint, CF preserved (formal)",
+  "claim": "Exact frontier for the branchless signed saturating increment and decrement idioms mov rcx,INT64_MAX; inc rax; cmovo rax,rcx and mov rcx,INT64_MIN; dec rax; cmovo rax,rcx in pinned Kraken@6930e39c Operation.interp, over all labels, address sizes, initial states, instruction spans and jump continuations, with a=rax a signed 64-bit operand. The endpoint is preselected in rcx and the inc/dec overflow flag selects it exactly at the endpoint input: the increment result is min(a+1, 2^63-1), equals INT64_MAX iff a >= 2^63-2, and OF is true iff a = INT64_MAX; the decrement result is max(a-1, -2^63), equals INT64_MIN iff a <= -2^63+1, and OF is true iff a = INT64_MIN. Both endpoints are attained sharply, the incoming carry flag survives both idioms (inc/dec never clobber CF, unlike add/sub), rcx holds the preselected endpoint, and data memory, vector registers and DF are unchanged. Sharp witnesses: INT64_MAX increments to INT64_MAX with OF set instead of wrapping to INT64_MIN, and INT64_MIN decrements to INT64_MIN with OF set instead of wrapping to INT64_MAX.",
+  "novelty": "Title census of verified-ethereum PRs refreshed 2026-12-25: no saturating increment/decrement or saturating counter frontier exists. Nearest are open #5153 wrap-counter modulo-cap (mov/inc/cmp/cmovnc, unsigned cyclic successor), open #5172 INC/DEC carry-preservation chain (ADD;INC;ADC / SUB;DEC;SBB) and open #5189 DEC carry-preservation composition, none of which preselects a signed endpoint or selects on OF; merged #4934 unsigned saturating add clamps on CF with a single constant, and closed #4968 signed saturating add (checker stack-overflow twice, merit never judged) is a six-instruction two-operand idiom. This pair is the one-operand signed endpoint frontier: OF selection of a preselected INT64_MAX/MIN with CF preservation, a different flag composition and clamp formula.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5153",
+      "relationship": "Open wrap-counter modulo-cap mov/inc/cmp/cmovnc unsigned cyclic successor. Different unsigned wrap-to-zero mechanism, no signed endpoint, no OF selection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5172",
+      "relationship": "Open INC/DEC carry-preservation chain ADD;INC;ADC and SUB;DEC;SBB. Characterizes CF survival between producer and consumer, no saturating endpoint clamp."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5189",
+      "relationship": "Open DEC carry-preservation composition with JCC/ADC. No endpoint preselection or OF-selected clamp."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4934",
+      "relationship": "Merged unsigned saturating add mov/add/cmovc clamping at all-ones on CF. Different signedness, flag, and formula."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4968",
+      "relationship": "Closed signed saturating add cmp/mov/cmovs/add/cmovo, isolated checker stack-overflow twice pra-merit, merit never judged. Two-operand six-instruction idiom; this is the one-operand inc/dec pair with CF preservation."
+    }
+  ],
+  "research_direction": "Kraken x86-64 semantics exact frontiers: signed saturating increment/decrement, preselected endpoint, overflow-flag selection, carry preservation",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken.X64.Semantics (pinned Kraken)",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "Pinned Operation.interp mov/inc/dec/cmovcc semantics characterized by this frontier.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab in verified-ethereum Policy v7 libraries."
+      }
+    ],
+    "discovery_basis": "Tier-2 verified supply post-#4968 2026-12-25: 8 leads, saturating inc/dec pair selected as hostile-lowest proof-smallest survivor; title census refreshed 2026-12-25 shows no saturating increment/decrement frontier, nearest open #5153 wrap-counter, #5172/#5189 INC/DEC carry-preservation without signed endpoint/OF selection; sharp INT64_MAX and INT64_MIN witnesses, kernel-checked against Kraken@6930e39c with standard axioms."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-signed-saturating-inc-dec-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-signed-saturating-inc-dec-exact-frontier.json --lean on the pinned verifier, or comment Open-Mathematics-Check on the PR for hosted preflight. Theorem KrakenSatIncDec.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Exact frontier of the mov/inc/cmovo and mov/dec/cmovo signed saturating increment/decrement idioms over pinned Kraken Operation.interp: clamped successor/predecessor formulas, endpoint attainment iff, OF iff endpoint input, CF preservation, rcx endpoint and memory/vector/DF frame. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "64-bit register operand rax only, with rcx as the idiom scratch register; memory operands (which can fault or read MMIO) and narrower widths are not characterized. The statement characterizes the pinned Kraken semantics as-is, including its flag definitions for inc/dec and conditional move; it does not claim the idiom is used in any particular verified program."
+}
