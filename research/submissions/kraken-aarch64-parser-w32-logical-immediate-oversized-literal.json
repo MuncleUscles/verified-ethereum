@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser accepts W-register logical immediates GNU as and LLVM reject (and w0, w1, #4294967297), then runs them with the low 32 bits",
+  "claim": "At Kraken@6930e39c710a the AArch64 parser accepts 32-bit logical instructions whose 64-bit literal has an upper half that is neither all zero nor all one, which GNU as and LLVM both reject, and the semantics silently runs them with the literal's low 32 bits. A W-register AND/ORR/EOR/ANDS/TST immediate is a 32-bit bitmask; GNU as and LLVM take a 64-bit literal there only when its upper half is all zero or all one (so ~1 works). GNU as 2.42 rejects and w0, w1, #4294967297, orr w2, w3, #0xff000000ff, eor w4, w5, #0x5555555555555555, ands w6, w7, #0x300000003 and tst w8, #0x100000001 with 'immediate out of range' and mov w9, #0x5555555555555555 with 'immediate cannot be moved by a single instruction'; llvm-mc 18.1.3 rejects all six with 'expected compatible register or logical immediate'. Both accept the controls and w0, w1, #1, and w0, w1, #0xfffffffffffffffe (encoded #0xfffffffe), and x0, x1, #0x100000001 and eor x4, x5, #0x5555555555555555. Kraken accepts the six because isValidLogicalImmediate, documented as deciding whether 'a 32-bit or 64-bit value is a valid ARMv8-A bitmask immediate', masks a W32 literal to its low 32 bits before testing it; elabLogicalImm (and/orr/eor/ands/tst) and evalMovImm (the orr fallback of mov) both reach it. The note on ConstExpr in Kraken/AArch64/Syntax.lean sets the goal this misses: 'Need to match overflow behavior of all assemblers we want compatibility with. We assume oversized literals error'. Clause (1) of the root statement pins the parser's own prog embedding by rfl: the six witnesses elaborate to AND_i, ORR_i, EOR_i, ANDS_i (twice, tst with wzr) and ORR_i with wzr at W32 carrying the full 64-bit literal, next to the four controls. Clause (2): for every literal v, every destination and source register, and every Labels instance, position, state and continuation, AND_i, ORR_i, EOR_i and ANDS_i at W32 run exactly as with the literal v mod 2^32. Clause (3): and w0, w1, #4294967297 writes w1 AND 1, while the 64-bit control and x0, x1, #4294967297 writes x1 AND 0x100000001, and the accepted mov w9, #0x5555555555555555 writes 0x55555555. So a Kraken program can be parsed, executed and proved about with a logical constant that neither GNU as nor LLVM will assemble, and the constant it runs with is not the one written. The fix is one check in isValidLogicalImmediate at W32: reject a literal whose upper half is neither all zero nor all one.",
+  "novelty": "This defect was first named in PR #3574 (wallet 0x53B336b0, closed), rejected because its theorem was 'only about the internal helper Kraken.AArch64.Parser.checkLogicalImmediate' and had 'no witness through elabAArch64, elabLogicalImm or evalMovImm'. No award was made for the root. This entry states the top-level fact the verdict asked for: the parser equations through elabLogicalImm and evalMovImm are clause (1) of the root statement, pinned by rfl to the prog embedding, for five mnemonics plus mov, with controls; the dropped upper half is proved as a law over every literal and register for all four logical-immediate operations, not at one value; and both reference assemblers are checked on the same text. None of #3574's Lean source is reused. Rejected #4191 concerns symbolic operands (labels) reaching the same validator, not numeric literals; its verdict reads the validator docstrings as specifying 'numeric encoding constraints'. Open #5022 characterises isValidLogicalImmediate and includes a W32 masking fiber, but says it makes no claim that the masking is a defect and states nothing about the parser or the semantics. Screen on 24 Dec 2026: full text of the 1,344 records added by VE PR heads 3401 to 5143 (open and closed), of the 1,102 records on the research branch and every evidence-index title, for 4294967297, 0x100000001, logical immediate, bitmask, checkLogicalImmediate, isValidLogicalImmediate, elabLogicalImm, evalMovImm and W32 masking or truncation: no other record claims parser acceptance of oversized W32 logical literals.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/AArch64/Parser/Elab.lean lines 239-261 (isValidLogicalImmediate, checkLogicalImmediate), 810-813 (elabLogicalImm), 1441-1449 (evalMovImm), 1509-1522 (logical and tst arms of elabInstr)",
+      "relationship": "The code under discussion: at W32 the literal is masked to 32 bits before the bitmask test. No upstream theorem states the parser or execution behaviour."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/AArch64/Syntax.lean lines 112-122 (ConstExpr, 'We assume oversized literals error') and Kraken/AArch64/Semantics.lean lines 683-724 (AND_i, ANDS_i, ORR_i, EOR_i)",
+      "relationship": "The stated invariant, and the semantics that reads the literal through BitVec.ofInt w.bits."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3574 (closed, rejected), kraken-aarch64-w32-logical-imm-truncation-defect, wallet 0x53B336b06d06E402040885db344C0f053399F734",
+      "relationship": "First to name this defect; rejected because its theorem stayed on the helper. This entry proves the parser witnesses and the execution law the verdict asked for."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4191 (rejected), kraken-aarch64-symbol-immediate-no-encoding",
+      "relationship": "Symbolic operands (labels) through elabLogicalImm and elabUnscaledMem; rejected because symbols are left to the assembler, the verdict reading the validator docstrings as specifying 'numeric encoding constraints'. This entry is about numeric literals."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5022 (open), kraken-aarch64-logical-immediate-encoding-frontier-v2",
+      "relationship": "Encoding characterisation of the same validator, with a W32 masking fiber; claims no defect and states nothing about the parser or the semantics."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4749 (credited 150), Kraken x86-64 imm32-overflow immediates",
+      "relationship": "The x86-64 analogue in a different parser (no immediate range check in Kraken/X64/Parser). Its statement shape (parser clause by rfl, execution law, assembler evidence) is followed; none of its source is reused."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3586 (credited 325) and #3718 (credited 150)",
+      "relationship": "Other AArch64 parser roots: inverted AL/NV conditions in cset-style aliases, and the literal-pool range check. Different validators; neither concerns logical immediates."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #4355 (rejected) and #4694 (credited 150)",
+      "relationship": "Semantics of the logical-immediate operations and the image of leanVM's binary decoder; neither concerns which literals the Kraken parser accepts."
+    }
+  ],
+  "research_direction": "Operand-validation bug-hunting at the Kraken AArch64 parser boundary: literals both reference assemblers reject that Kraken accepts and runs as another value.",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Found while screening jury verdicts on this track on 24 Dec 2026: the verdict on #3574 says its headline parser defect was never proved at the top level, and no later record claims it. I then read the pinned validator and its two callers, confirmed in Lean 4.36.0 against the pinned modules what the prog embedding produces for the six witnesses and four controls, and ran GNU as 2.42 (aarch64) and llvm-mc 18.1.3 (-triple=aarch64) on the same text: both reject the six and accept the controls. Search limits: by keyword over the 1,344 records of PR heads 3401-5143, the 1,102 records on the research branch and the evidence-index titles; PRs below 3401 that are not on the research branch were checked by index title only.",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Parser/Elab.lean",
+        "title": "Kraken AArch64 elaborator (Lean)",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Imported as Kraken.AArch64.Parser; clause (1) is about its prog embedding. Nothing is copied.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics (Lean)",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Imported as Kraken.AArch64.Semantics; clauses (2) and (3) are about its Operation.interp.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3574",
+        "title": "Kraken AArch64 W32 logical immediate defect: validator masks to 32 bits",
+        "authors": [
+          "wallet 0x53B336b06d06E402040885db344C0f053399F734"
+        ],
+        "relationship": "Named the defect first and was rejected for statement scope. Credited here as the origin of the observation; this proof is new and reuses none of its source.",
+        "priority_evidence": "Closed PR; jury verdict rejected, 0 points, in the evidence index."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-parser-w32-logical-immediate-oversized-literal.json",
+    "reproduce": "pnp check research/submissions/kraken-aarch64-parser-w32-logical-immediate-oversized-literal.json --lean under the verified-ethereum policy (Kraken@6930e39c710a, image open-math-verified-ethereum-v7@sha256:b90564f6...). Theorem Contribution.result; imports Kraken.AArch64.Semantics, Kraken.AArch64.Parser; no dependencies. Local scripts/verify_full_lean.py at pnp da044c0f with policy 89c69349 on the exact artifact bytes: pass, production_verified, six checkers, axioms propext, Classical.choice, Quot.sound, no sorry; statement_hash 9d0734c369afe272f8fb93120c117f9f26fe0f4000e7b634a7d6d793b242cff3, statement 14,404 B; intake probe 3 parts, 1 closed (the parser equation, by rfl). Same text through GNU as 2.42 (aarch64) and llvm-mc 18.1.3 -triple=aarch64: both reject the six witnesses and accept the four controls."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the target from the verdict on #3574, reading the pinned validator and its callers, the assembler checks, the three clauses, the proof of the low-half law over every literal and register, the prior-art screen and the local six-checker run. The defect was first named by the author of #3574. The pinned definitions are by Kraken contributors."
+  },
+  "limitations": "The kernel theorem proves what Kraken accepts and computes. That these literals are not valid W-register logical immediates is an assembler fact, supported here by GNU as 2.42 and llvm-mc 18.1.3 rejecting the same text, not a Kraken theorem. Severity is bounded: the semantics runs a real encodable instruction (the low-half constant), so no binary misbehaves; the failure is that a proved program states a constant it does not run with, and that it shows only when the text is handed to a real assembler. leanVM's binary matcher compares immediates exactly, so such a program cannot be certified against a linked ELF either way. mov w9, #0x100000005 is not a witness: LLVM masks movz aliases and assembles it (GNU as rejects it); only the orr fallback of mov is included. This is one root defect, the missing upper-half check in isValidLogicalImmediate; it was first named in rejected PR #3574, and this entry is filed as its top-level kernel-checked statement, not as an independent discovery. Other AArch64 parser roots (condition aliases, literal pool, antiquoted widths) are not bundled."
+}
