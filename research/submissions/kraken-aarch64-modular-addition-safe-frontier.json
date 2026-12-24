@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized both branchless modular-addition idioms for canonical residues at the Kraken pin, both widths: the naive add rt,ra,rb; sub rs,rt,rp; subs xzr,rt,rp; csel rt,rs,rt,cs sequence returns (A+B)%P exactly when A+B < 2^w.bits and returns A+B-2^w.bits (still below P, wrong by exactly 2^w.bits-P) when the sum overflows, so it is always correct in the small-modulus regime 2P <= 2^w.bits and sharp at P = 2^(w.bits-1)+1, A = B = P-1 (naive 0); the safe subtract-first sub rs,ra,rp; adds rt,rs,rb; add rs,rt,rp; csel rt,rt,rs,cs sequence always returns (A+B)%P for A,B < P, including moduli above half the word, because the adds carry holds iff P <= A+B. The two idioms agree iff A+B < 2^w.bits.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers ra/rb/rp/rt/rs, continuations next/jmp, values a, b, m read from ra/rb/rp, t = a + b, u = t - m, n = if (StatusFlags.subs u t m).c then u else t, d = a - m, e = d + b, f = e + m, g = if (StatusFlags.adds e d b).c then e else f, A = a.toNat, B = b.toNat, P = m.toNat, N = 2^w.bits, in 30 clauses: (1) Naive successor: pairwise distinct non-XZR ra/rb/rp/rt/rs running ADD_s rt,ra,rb; SUB_s rs,rt,rp; SUBS_s xzr,rt,rp; CSEL rt,rs,rt,CS end with rt = n, rs = u and status StatusFlags.subs u t m, whose carry holds iff P <= t.toNat. (2) Safe successor: the same registers running SUB_s rs,ra,rp; ADDS_s rt,rs,rb; ADD_s rs,rt,rp; CSEL rt,rt,rs,CS end with rt = g, rs = f and status StatusFlags.adds e d b; for A < P its carry holds iff P <= A + B and d.toNat = N - (P - A). For canonical residues A, B < P: g.toNat = (A + B) % P always, g.toNat < P, g.toNat = A + B or g.toNat + P = A + B, g = 0 iff A + B = 0 or A + B = P, g.toNat = A + B in the no-wrap region and A + B - P in the wrap region, g.toNat < A iff P <= A + B, uniqueness of the canonical representative, and identity laws b = 0 gives g = a and a = 0 with B < P gives g = b. The naive value always satisfies n.toNat < P, equals (A + B) % P when A + B < N, and equals A + B - N when N <= A + B; hence n = g iff A + B < N, on overflow g.toNat = n.toNat + (N - P) and n.toNat <= g.toNat, the naive form is always correct when 2P <= N, and the boundary is sharp: at P = N/2 + 1, A = B = P - 1 the naive form returns 0 while the safe form returns N/2 - 1.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-modular-addition-safe-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; each instruction is unfolded once through Operation.interp (ADD_s/SUB_s/ADDS_s/SUBS_s shifted-register forms at LSL 0, CSEL with CondCode.CS on the subs/adds carry), register readback/other-register lemmas at both widths give the two successor forms, the subs carry is characterized as P <= t.toNat and the adds carry of (a - m) + b as P <= A + B for A < P, and every value clause reduces to the Nat forms t.toNat = (A + B) % N, d.toNat = N - (P - A), e.toNat and f.toNat by wrap region, g.toNat = (A + B) % P and n.toNat = (A + B) % P below overflow, A + B - N above it."
+  },
+  "kind": "lemma",
+  "limitations": "Residues are assumed canonical, A, B < P, which is the deployed field-addition contract; neither sequence reduces non-canonical inputs, and P = 0 is outside the canonical regime. Both sequences require pairwise distinct non-XZR ra/rb/rp/rt/rs; aliasing and accumulator forms are not characterized. No DecodeArm encoding acceptance, no modular subtraction or multiplication, and no claim that any specific deployed program contains either idiom: the theorem is the exact audit criterion (naive wrong iff A + B >= 2^w.bits, by exactly 2^w.bits - P) and the proved drop-in replacement.",
+  "novelty": "Topic three questions. (i) Strongest precedent: open #1018 is Barrett reduction for KoalaBear limbs with one conditional subtraction, reducing a wide input by quotient estimate, not adding canonical residues; credited #4171 classifies the single SUBS/CondCode flag dichotomy. Neither composes a modular-addition idiom. (ii) Independent addition: first exact naive-vs-safe modular-addition frontier at the pin: the naive add/sub/subs/csel conditional-subtract sequence returns (A+B)%P iff A+B < 2^w.bits and silently returns A+B-2^w.bits, still below P and wrong by exactly 2^w.bits-P, on overflow, with the small-modulus safety region 2P <= 2^w.bits and sharp witness P = 2^(w.bits-1)+1, A = B = P-1 giving naive 0; the subtract-first safe sequence is proved end-to-end to always return (A+B)%P for A,B < P, its adds carry holding iff P <= A+B, and the idioms agree iff A+B < 2^w.bits. (iii) Downstream user: prime-field addition in PQ/ECC verifier arithmetic with large moduli above half the word (Goldilocks-class), where a+b overflows and the naive conditional subtract is silently wrong; the differ-iff is the audit criterion for existing naive sites and the safe form is the proved replacement.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4171",
+      "relationship": "Credited Kraken AArch64 SUBS/CondCode exact dichotomy: NZCV after one subtraction decides unsigned and signed comparisons. Single-instruction flags only; it does not compose add/sub/subs/csel into modular addition, state any residue value, or classify naive overflow failure."
+    },
+    {
+      "reference": "verified-ethereum #1018",
+      "relationship": "Open exact shift-64 Barrett reduction for KoalaBear canonical limbs: quotient error at most one, sharp, one conditional subtraction. Reduction of a wide input by quotient estimate for one modulus family; no addition of two canonical residues, no naive-vs-safe idiom pair, no overflow differ-iff for arbitrary P."
+    },
+    {
+      "reference": "verified-ethereum #4163",
+      "relationship": "Credited Kraken AArch64 ADC/ADCS/SBC/SBCS carry-chain frontier: carry-in, inverted borrow, 128-bit pair addition. Multiword carry propagation with no modulus, no conditional subtract, and no canonical-residue value."
+    },
+    {
+      "reference": "verified-ethereum #4599",
+      "relationship": "Closed Kraken AArch64 CCMP then CSEL sequence flag frontier. Conditional-compare flag behavior only; the safe form here deliberately uses subtract-first adds carry instead of CCMP, and no modular-addition value or failure region is stated there."
+    },
+    {
+      "reference": "verified-ethereum #3923",
+      "relationship": "Closed Kraken AArch64 conditional-select exact frontier: CSEL/CSINC/CSINV/CSNEG semantics, XZR drop, W32 zero-extend. Select semantics one instruction at a time; no composed arithmetic idiom, residue value, or overflow classification."
+    },
+    {
+      "reference": "verified-ethereum #4195",
+      "relationship": "Credited Kraken AArch64 shifted-register logical frontier: ORN/EON/BIC laws and BICS/ANDS flag forms. Logical operand forms only; no addition, conditional subtraction, or modular value."
+    },
+    {
+      "reference": "verified-ethereum #5146",
+      "relationship": "Open Kraken AArch64 unsigned interval bounds-check frontier: rebase-at-lo single comparison, closed/half-open intervals. A comparison observable for bounds checking; it returns no residue and does not compose the conditional-subtract addition sequences."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.ADD_s, SUB_s, ADDS_s, SUBS_s, CSEL, ShiftRegExpr, CondCode.interp, StatusFlags.adds/subs and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 ADD_s/SUB_s/ADDS_s/SUBS_s/CSEL semantics and searched credited, open and closed work (GitHub search modular addition conditional, conditional subtract modulus, addmod, Goldilocks add, field addition AArch64, CCMP, 2026-12-25) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped): modular addition has zero hits in credited, open or closed work; nearest lanes are the SUBS/CondCode dichotomy (#4171 credited), Barrett reduction with one conditional subtraction (#1018 open), the carry chain (#4163 credited) and closed CCMP/CSEL flag frontiers (#4599/#3923). Candidate funnel also rejected ones-complement end-around carry (closed #4949), clamp (open #5007), Morton interleave (open #4969), median-of-three (open #5178), square-and-multiply (closed #1770) and interval bounds-check (open #5146). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp ADD_s, SUB_s, ADDS_s, SUBS_s and CSEL arms, ShiftRegExpr.interp, CondCode.interp, StatusFlags.adds/subs and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.ADD_s, SUB_s, ADDS_s, SUBS_s and CSEL are the objects composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation, ShiftRegExpr and CondCode syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 modular addition: naive overflow failure and safe subtract-first form",
+  "schema_version": 3,
+  "title": "Kraken AArch64 modular addition: naive wraps wrong, safe form exact (formal)"
+}
