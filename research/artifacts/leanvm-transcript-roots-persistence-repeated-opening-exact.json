@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Verifier.Transcript"
+  ],
+  "source": "namespace Contribution\n\nopen LeanVM.Protocol.Compile LeanVM.Semantics\n\ntheorem leanvm_transcript_roots_persistence_repeated_opening_exact\n    {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)\n    (s : VerifierProgramState) (i : Nat) (ps qs : List Nat) :\n    run π (do\n      let a ← VerifierProgram.queryOpenings i ps\n      let b ← VerifierProgram.queryOpenings i qs\n      return (a, b)) s =\n    match s.roots[i]? with\n    | none => pure none\n    | some (root, height, width, row) =>\n      Bind.bind (openWith π root height width row ps s.proof) fun r1 =>\n      match r1 with\n      | none => pure none\n      | some (o1, rest1) =>\n        Bind.bind (openWith π root height width row qs rest1) fun r2 =>\n        match r2 with\n        | none => pure none\n        | some (o2, rest2) =>\n          pure (some ((o1.map (·.leaf), o2.map (·.leaf)),\n            { s with proof := rest2,\n                     read := { s.read with openings := s.read.openings ++ [o1, o2] } })) := by\n  show run π (VerifierProgram.query i ps fun a =>\n    VerifierProgram.query i qs fun b => VerifierProgram.ret (a, b)) s = _\n  cases h : s.roots[i]? with\n  | none => simp only [run, h]\n  | some entry =>\n    obtain ⟨root, height, width, row⟩ := entry\n    simp only [run, h]\n    congr 1\n    funext r\n    cases r with\n    | none => rfl\n    | some pair =>\n      obtain ⟨o1, rest1⟩ := pair\n      simp only [List.append_assoc, List.cons_append, List.nil_append]\n      congr 1\n      funext r2\n      cases r2 <;> rfl\n\n\nend Contribution\n",
+  "theorem": "Contribution.leanvm_transcript_roots_persistence_repeated_opening_exact",
+  "dependencies": []
+}
