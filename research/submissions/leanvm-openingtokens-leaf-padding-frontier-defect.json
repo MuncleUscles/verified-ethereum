@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM openingTokens/openWith leaf-padding frontier defect: full row [a,b] opens as [0,b] or rejects, exact at a = 0",
+  "claim": "Contribution.result is stated with zero custom definitions over the pinned leanVM prover opening Tree.openingTokens (Spec.Prover.Run) and verifier opening openWith (Spec.Verifier.Transcript) (leanVM@ce9d18fe, Policy v7), run in Id over an arbitrary Keccak-state function, with no hypotheses. A commitment is documented as leaves of width words, each width - row zeros then its row of row words; Tree.openingTokens is documented as the pruned opening of a tree at positions in the order the verifier reads them; and runFrom's query case gives the script the rows at the positions. But runFrom's commit case ignores the declared width and never checks that the script's matrix rows have the documented zero-padded shape: it builds the tree over the full rows, the opening tokens carry only the last row words, and openWith rebuilds each leaf as width - row zeros then those words. At height 0, width 2, row 1, position [0] and a full row [a, b] the theorem proves the exact frontier: (1) the opening tokens of any such tree are exactly [b.toBytes], the first word a is dropped; (2) openWith against the root digest of the full leaf [a, b] on those token bytes either rejects (none) or accepts with the single opening leaf [0, b] and no bytes left, for every a and b, with no hash-collision assumption (the disjunction is decided by whether the two leaf digests collide); (3) the boundary is exact: at a = 0 the same opening accepts with leaf [0, b], as documented; (4) concretely at the nonempty witness row [1, 2], no accepting opening of the token bytes ever reports leaf [1, 2], the row runFrom hands the script. So a script that commits a row whose padding words are nonzero is given that row back by runFrom while the verifier authenticates a different leaf, and the honest opening is rejected unless the padding is zero or a Keccak collision intervenes. No deployed soundness impact is claimed: the honest phases commit stack/lane rows whose padding words are zero, so the deployed verifier never sees a nonzero padding word; this is a prover/verifier contract defect at the opening entry points, proved as 0-hypothesis general laws plus a concrete nonempty witness, not a positive helper lemma.",
+  "novelty": "Race check 2026-12-24: slug absent from the 1,084 research submission slugs on upstream research (tree a6296a5); open PR search on MuncleUscles/verified-ethereum for \"openingTokens\" returned no open PR, and \"runFrom\" returned only PR #3588 (transcript lockstep conformance, different statement). Nearest credited records are different root defects: leanvm-openingtokens-alias-default-defect (positions alias mod 2^height in rows but not siblings, missing siblings fabricated as default) does not state the leaf-padding mismatch; leanvm-openwith-row-gt-width-defect is the row > width leaf shape; leanvm-openwith-position-aliasing-mod-2pow-height-defect is position aliasing; leanvm-honest-pruned-merkle-opening-complete proves completeness only under the zero-padded row-shape precondition and does not pin behaviour outside it. New here is the exact padding frontier at a nonempty position: tokens drop the padding word, the verifier leaf is [0, b] or rejection, acceptance exactly at a = 0.",
+  "prior_art": [
+    {
+      "reference": "leanvm-openingtokens-alias-default-defect (credited, research branch): openingTokens rows alias mod 2^height, missing siblings fabricated as default digest.",
+      "relationship": "Same prover entry point, different root defect: position aliasing/default fabrication. It does not state that tokens drop padding words or that openWith rebuilds a zero-padded leaf."
+    },
+    {
+      "reference": "leanvm-honest-pruned-merkle-opening-complete (credited, research branch): openWith accepts openingBytes and returns committed rows when each row is w - r zeros followed by r words.",
+      "relationship": "Complementary: completeness inside the documented row shape. This record pins the exact frontier outside that shape, which the completeness statement assumes away."
+    },
+    {
+      "reference": "leanvm-openwith-row-gt-width-defect (credited, research branch): openWith leaf shape when row exceeds width.",
+      "relationship": "Same verifier entry point, different regime: row > width. Here row < width and the defect is the prover/verifier padding mismatch."
+    }
+  ],
+  "research_direction": "Bug-hunting the leanVM prover/verifier opening contract: malformed-row behaviour at opening entry points.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Run.lean",
+        "title": "leanVM formal Spec prover run (pinned ce9d18fe)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines Tree.openingTokens and runFrom; the theorem is stated over these pinned definitions.",
+        "priority_evidence": "Policy v7 pin leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea per .open-math/open-policy.json libraries."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Transcript.lean",
+        "title": "leanVM formal Spec verifier transcript (pinned ce9d18fe)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines openWith, climbLevels, takeRowBack and Opening; the theorem is stated over these pinned definitions.",
+        "priority_evidence": "Policy v7 pin leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea per .open-math/open-policy.json libraries."
+      }
+    ],
+    "discovery_basis": "Cross-read runFrom's commit/query cases against Tree.openingTokens and openWith: width is ignored at commit, the script receives full rows at query, tokens carry only the last row words, and the verifier rebuilds zero-padded leaves; the height-0 width-2 row-1 frontier is exact at a = 0."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-openingtokens-leaf-padding-frontier-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-openingtokens-leaf-padding-frontier-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAbAe47C23c550DAb25b96C46badD5908Cd453E79",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse Spark via Muse: candidate hunt over the pinned Spec modules (three parallel area hunts), race check, theorem statement and Lean proof, local core-stub verification of the proof shape, and submission record. No other model or human proof assistance."
+  },
+  "limitations": "The defect is a prover/verifier contract mismatch outside the documented zero-padded row shape; the honest phases commit rows whose padding words are zero, so no deployed soundness or completeness impact is claimed, and significance rests on the entry-point contract (runFrom ignores width and hands the script full rows) rather than a deployed break. The theorem is pinned at height 0, width 2, row 1, one position, which is the smallest nonempty witness of the general mechanism. The proof is in Id over an arbitrary Keccak-state function; the hosted isolated Lean check is the deciding verification (local check was static plus a same-shape core stub, no Docker --lean locally)."
+}
