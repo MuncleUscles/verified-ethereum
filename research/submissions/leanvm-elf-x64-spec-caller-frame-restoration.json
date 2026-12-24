@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf x64 Spec caller-frame restoration: lower frame and untouched buffers survive a call, upper StackOk half does not",
+  "claim": "For the pinned leanVM@ce9d18fe Bridge.Elf.X64 contract vocabulary (Spec, Saved, StackOk, Mapped, BytesAt, SameOutside, rspOf, retOf, imported via Bridge.Elf.X64.Spec.Mem), with no hypotheses beyond those stated: (1) caller-frame restoration: if Spec e P Q and every Q outcome is Saved and SameOutside a write set writes m, then from any P state m with StackOk m (n+8) and (rspOf m).toNat + 16 <= 2^64 the machine inevitably returns to retOf m with RSP exactly 8 above entry, Saved, the lower caller frame Mapped (n+8 bytes below the new RSP, i.e. the caller's frame plus the return slot), the StackOk bounds n+8 <= (rspOf final).toNat and (rspOf final).toNat + 8 <= 2^64, and every caller buffer BytesAt disjoint from writes m byte-for-byte unchanged; (2) sharpness, upper half: there are m, m' with Saved m m', rspOf m' = rspOf m + 8, StackOk m 8 and the restored lower 8 bytes Mapped, yet not StackOk m' 8, because the 8 bytes above the return slot need not be mapped, so full StackOk restoration is false; (3) sharpness, wrap boundary: there are m, m' with Saved m m', rspOf m' = rspOf m + 8, StackOk m 0 and (rspOf m).toNat + 8 = 2^64, yet not 8 <= (rspOf m').toNat, so the no-wrap bound in (1) cannot be dropped; (4) locality necessity: there are m, m', a buffer and a write set with Saved and SameOutside, the buffer holding [1] before and not after, and the write set hitting the buffer, so the disjointness hypothesis in (1) cannot be dropped. Kernel-checked; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Fresh triple dedup 2026-12-25 before building: research tree 1114 submission slugs has no caller-frame/frame-restoration/stackok slug; evidence index 3825 entries (1113 credited) has no caller-frame or frame-restoration title (only credited #3641 predicate frontier mentions StackOk); local bricks index has no caller-frame/frame-restoration/stackok term; GitHub PR search returns 0 for the theorem name, 0 for caller frame restoration, 0 for frame restoration StackOk. The credited neighbour #4962 (2026-12-24, 325 pts) composes two nested Spec contracts and characterizes Spec by refinement; it does not state what a single call restores of the caller's own stack frame, and its memcpy locality is for the concrete MemcpyPost, not a generic Spec postcondition with an arbitrary write set. This bundle proves the single-call caller obligations: lower-frame Mapped restoration with StackOk bounds, generic buffer locality under SameOutside, and the two exact boundaries where restoration fails (unmapped upper half, RSP wrap at 2^64) plus necessity of buffer disjointness, each by a concrete witness. Upstream proves only Spec.apply for one call site and the GotAt transport lemmas; it never states caller-frame restoration or its sharpness.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4962 (merged and credited 2026-12-24, 325 pts): leanVM Elf x64 Spec frame composition",
+      "relationship": "Credited nested-call Spec composition with Saved and RSP+16, refinement completeness, retOf locality/realizability and MemcpyPost source/return-slot locality. Distinct: no single-call caller stack-frame restoration, no StackOk bounds or lower-frame Mapped conclusion, no generic SameOutside buffer locality for an arbitrary Spec postcondition, and no upper-half or RSP-wrap sharpness witnesses."
+    },
+    {
+      "reference": "verified-ethereum PR #4727 (open): leanVM x86-64 Spec/retOf exact entry frontier",
+      "relationship": "Open entry-side result: retOf m = 0 iff the RSP slot is unmapped or zero, retOf value, entry stop impossible, Spec antitone/monotone/vacuous. Distinct: this bundle is return-side caller-frame restoration and its failure boundaries; it claims no retOf value or entry fact."
+    },
+    {
+      "reference": "verified-ethereum PR #3641 (merged and credited): leanVM x64 contract predicates exact frontier",
+      "relationship": "Credited Mapped/BytesAt/InRange/Kept/SameOutside/Saved/StackOk predicate laws. Distinct: predicate algebra only; no Spec-level Eventually conclusion, no caller-frame restoration across a call, and no sharpness witnesses for StackOk restoration."
+    },
+    {
+      "reference": "verified-ethereum PR #4918 (open): leanVM x64 copy and fill frames, GOT transport and exact ELF label addresses",
+      "relationship": "Open concrete memcpy/memset frame and GotAt transport results. Distinct: this bundle is generic over any Spec contract whose postcondition is Saved plus SameOutside an arbitrary write set, with StackOk restoration bounds and wrap/upper-half sharpness; no memcpy/memset or GOT conclusion is claimed."
+    },
+    {
+      "reference": "leanVM@ce9d18fe formal/Bridge/Elf/X64/Basic.lean: Spec, Spec.apply, Saved, StackOk, Mapped, BytesAt, SameOutside; formal/Bridge/Elf/X64/Spec/Mem.lean",
+      "relationship": "Upstream defines the contracts and proves single-call application. Distinct: no caller-frame restoration theorem, no buffer locality across a generic Spec call, and no statement that full StackOk restoration fails at the upper half or the 2^64 wrap boundary."
+    }
+  ],
+  "research_direction": "Bridge Elf x64 function contracts: caller-frame restoration across a Spec call and its exact boundaries.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanVM formal Bridge/Elf/X64/Basic.lean and Bridge/Elf/X64/Spec/Mem.lean at pinned commit ce9d18fe",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The theorem is stated and proved directly over these pinned declarations, imported via the bundle imports array (Bridge.Elf.X64.Spec.Mem): Spec is the rustc x86-64 function contract consumed by the Bridge SphincsAsm/XmssAsm statements, and StackOk/Saved are its stack and preservation predicates.",
+        "priority_evidence": "leanVM pin ce9d18fe2679781bd3e575182234dc4372b176ea in the live verified-ethereum Policy v7 library set (live config re-fetched 2026-12-25, protocol da044c0f, policy 89c69349); Basic.lean defines Spec/Saved/StackOk with only Spec.apply as a contract lemma."
+      }
+    ],
+    "discovery_basis": "A caller reasoning across a Spec call needs to know exactly which part of its stack frame and buffers the contract restores. Saved plus Kept restores the lower frame and disjoint buffers, but the bytes above the return slot and the RSP wrap boundary are not restored; both failures have concrete witnesses, so the restoration statement is sharp."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-x64-spec-caller-frame-restoration.json",
+    "reproduce": "Bundle v2 with imports [Bridge.Elf.X64.Spec.Mem]; compile source with Lean 4.36.0 against pinned leanVM@ce9d18fe Bridge and Kraken@6930e39c (lean --trust=0, exit 0) and check #print axioms Contribution.leanvm_elf_x64_spec_caller_frame_restoration gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcc27cF16729deFb7DEBC3818b78C4a246A75d6Ec",
+    "contributions": "Statement design, proof, local Lean verification and submission by the contributor's agent pipeline.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "default"
+    }
+  },
+  "limitations": "Restoration assumes the postcondition outcome is Saved and SameOutside a stated write set, StackOk m (n+8) at entry, and (rspOf m).toNat + 16 <= 2^64; the sharpness witnesses show the upper StackOk half, the wrap bound and buffer disjointness cannot be removed, but no concrete compiled function is shown to satisfy a Spec, and GotAt or register preservation beyond Saved is not claimed."
+}
