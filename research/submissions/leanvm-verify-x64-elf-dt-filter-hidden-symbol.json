@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM verifyX64Elf ignores DT_FILTER: hidden f resolved from filtee accepted (formal)",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, verifyX64Elf accepts a 364-byte ET_DYN x86-64 image whose spec verifies a single ret function f at 0x110 and requires f in hiddenSyms (must not be exported), although PT_DYNAMIC carries DT_FILTER (tag 0x7fffffff, string offset 0 naming ./filtee.so in DT_STRTAB) alongside DT_STRTAB/DT_STRSZ/DT_NULL. Elf64.parse accepts the image, dynEntries contains (2147483647, 0), and dynsym is empty, so the hiddenSyms check passes vacuously. Under the ELF gABI, DT_FILTER makes the dynamic loader resolve symbols for the filter object from the filtee, so the certified-hidden f can be supplied by ./filtee.so; parseDynamic records or rejects several dynamic tags (DT_TEXTREL, DT_REL, DT_RELR, PLT forms) but never inspects DT_FILTER.",
+  "novelty": "First DT_FILTER result on this track: same-day searches of open (561), merged and closed verified-ethereum titles and open leanEthereum/leanVM PRs/issues found no DT_FILTER/filtee claim; nearest credited work is #3956 (relocations rewriting DT_HASH to manufacture a hiddenSyms export), a different mechanism (relocation writes vs loader symbol-resolution redirection with no relocation and no dynsym). This is a re-derived salvage of closed #3863, which died terminal-invalid on a lean4lean kernel timeout with a 1024-byte witness and was never merit-judged; the witness here is rebuilt smaller (364 bytes) with the acceptance and parse facts split into separate decide+kernel declarations so no single declaration reduces the whole verification.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/Elf64.lean parseDynamic; formal/Bridge/Elf/X64/BinaryBridge.lean verifyX64ElfBytes hiddenSyms check",
+      "relationship": "Pinned parser and verifier the theorem is stated over; parseDynamic's tag loop has no DT_FILTER arm and verifyX64ElfBytes checks hiddenSyms only against parsed dynsym."
+    },
+    {
+      "reference": "ELF gABI, Dynamic Section: DT_FILTER (0x7fffffff) specifies a filter object whose symbols are resolved from the filtee named by the string-table offset",
+      "relationship": "Normative loader semantics that make acceptance contradict the hiddenSyms guarantee."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3863 (terminal-invalid, lean4lean deterministic timeout, no merit verdict)",
+      "relationship": "Earlier attempt at this root defect; disclosed for honesty. This bundle is independently re-derived with a smaller witness and staged kernel lemmas, not a copy."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF verifier soundness: certified hidden symbols must not be resolvable through loader redirection the parser ignores",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64.lean at the pinned commit",
+        "relationship": "parseDynamic tag handling examined; DT_FILTER absent.",
+        "priority_evidence": "Live verified-ethereum policy pin for Bridge library.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Closed-PR salvage analysis 2026-12-24: classified 758 closed-unmerged others' PRs (392 jury, 194 mechanical, 172 no-tracker); #3863 was mechanical-only (kernel timeout). Re-checked the defect at the current pin ce9d18fe (no DT_FILTER handling in Elf64.lean), rebuilt a minimal witness from the ELF layout, and verified acceptance by evaluation before proving."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-x64-elf-dt-filter-hidden-symbol.json",
+    "reproduce": "Build Bridge.Elf.X64.BinaryBridge olean at pinned leanVM, compile artifact source (staged decide+kernel lemmas), print axioms Contribution.result; gate-replica verified-ethereum before signing."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the salvageable root defect from closed-PR failure analysis, re-derived a minimal 364-byte witness at the current pin, staged the kernel proof to avoid the lean4lean timeout that killed the earlier attempt, and collision-checked open/merged/closed titles plus upstream.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Single dynamic-tag omission in the Elf64 parser family, so significance is capped at 1 under the track objective; the loader consequence (filtee symbol resolution) is gABI semantics, not formalized in the pinned code. The witness has no dynsym, which is exactly why the hiddenSyms check is vacuous; a fix rejecting DT_FILTER (and DT_AUXILIARY) in parseDynamic would close it."
+}
