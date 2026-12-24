@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse accepts a static ET_EXEC whose __rela_iplt symtab range hides an IRELATIVE entry targeting a certified GOT slot (formal)",
+  "claim": "At leanVM@ce9d18fe, Elf64.parseDynamic guards a static ET_EXEC (no PT_DYNAMIC) only by inspecting section headers: it rejects SHT_REL/SHT_RELR and non-empty allocated (or .rela.dyn/.rela.plt-named) SHT_RELA sections, on the stated assumption that only the section headers can show there are none of the IRELATIVE records static startup applies. That is false: static startup enumerates the link-time symbols __rela_iplt_start..__rela_iplt_end, and Elf64.parse already collects .symtab before parseDynamic, but the guard never looks at it. The 584-byte witness is a static x86-64 ET_EXEC (RX PT_LOAD at 0x400000, RW PT_LOAD at 0x401200, one non-executable PT_GNU_STACK, no PT_DYNAMIC, section headers for .symtab/.strtab only, no SHT_RELA header) whose .symtab defines __rela_iplt_start = 0x401230 and __rela_iplt_end = 0x401248, with one R_X86_64_IRELATIVE entry (type 37) at file offset 0x230, r_offset = 0x4000F0, r_addend = 0x4000F8. Elf64.parse accepts it with relas = [] and dynsym = [], loadSegmentsDisjoint and hasNonExecStack true, isExecNonWritable 0x4000E8 1 true, noRelasInRange 0x4000F0 8 true, and resolveGotSlot 0x4000F0 certifying the slot as holding 0x4000E8 untouched. Static startup instead calls the resolver at 0x4000F8 and stores its result at 0x4000F0, so the certified slot is relocation-targeted and unverified resolver code runs first. Fix: thread the collected symtab into the static guard and reject (or parse into relas) a non-empty __rela_iplt range in a no-PT_DYNAMIC ET_EXEC.",
+  "novelty": "First record that the static-ET_EXEC guard in Elf64.parseDynamic can be bypassed through the .symtab __rela_iplt_start/__rela_iplt_end range it never inspects, with no SHT_RELA section header present at all. Dedup 2026-12-24: GitHub PR and issue search in MuncleUscles/verified-ethereum for \"rela_iplt\", \"__rela_iplt_start\" and \"static ET_EXEC IRELATIVE symtab\" all returned 0 hits; no local submission slug contains iplt. Neighbouring roots disclosed in prior_art are distinct mechanisms (disguised SHT_RELA header, dynamic relaWidth whitelist, dummy PT_DYNAMIC, e_shentsize stride, extended e_shnum, ignored DT_INIT family).",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum merged PR #3287 Elf64.parse accepts a disguised SHT_RELA IRELATIVE in a static ET_EXEC (SHF_ALLOC clear, e_shstrndx out of range)",
+      "relationship": "Closest neighbour: same static guard and IRELATIVE payload, different root -- there a SHT_RELA section header exists but is disguised by flags/name; here there is no SHT_RELA header at all and the entry is enumerated only through the .symtab __rela_iplt symbols the guard never reads."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3251 Elf64.relaWidth whitelists R_X86_64_IRELATIVE / R_AARCH64_IRELATIVE",
+      "relationship": "Dynamic-table IRELATIVE handling; this witness has no PT_DYNAMIC and the entry never enters relas."
+    },
+    {
+      "reference": "verified-ethereum closed PR #4204 dummy PT_DYNAMIC disables the static ET_EXEC relocation-section guard",
+      "relationship": "Bypass via a dummy dynamic table; here no PT_DYNAMIC exists and the bypass is symtab-vs-section-headers."
+    },
+    {
+      "reference": "verified-ethereum closed PR #4154 e_shentsize=128 strides over the rela section",
+      "relationship": "Entry-size stride hiding a section; here entry sizes are canonical and there is no rela section to hide."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3228 Elf64.parse hides the section table under ELF extended e_shnum numbering",
+      "relationship": "Section-table hiding; here the section table is plain, fully parsed, and simply not where startup looks."
+    },
+    {
+      "reference": "verified-ethereum closed PR #3402 Elf64.parse ignores DT_INIT, DT_FINI and DT_PREINIT_ARRAY",
+      "relationship": "Ignored loader entry points, rejected on merit; this claim is anchored instead to the relocation-completeness contract in the guard's own comment and to noRelasInRange/resolveGotSlot certifying a specific slot that is in fact relocation-targeted."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4544 Kraken x86-64 parser accepts memory destination for paddd/vpaddd (own prior session)",
+      "relationship": "Own credited session 1; different subsystem and root (Kraken AVX destination type vs Elf64 static relocation guard)."
+    }
+  ],
+  "research_direction": "leanVM Elf64 static-ET_EXEC relocation completeness: symtab __rela_iplt range hidden from parseDynamic guard",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64 parser after session 1 credited (#4544) and after the two backup candidates prepared 2026-12-23 were both claimed by others (SHA-NI ymm/zmm PR #4842 open; DecodeArm MOVZ symbolic PR #3969 closed). The parseDynamic comment states the static guard's contract and its false assumption that only section headers can show there are no startup IRELATIVE records; parse collects .symtab (collectSymtab) before parseDynamic but the guard signature receives only (bs, ehdr, phdrs, shdrs). Built a minimal 584-byte static ET_EXEC witness with the IRELATIVE entry enumerated only by __rela_iplt_start/__rela_iplt_end symtab symbols and verified locally in Lean 4.36.0 against Bridge.Elf.Binary.Elf64 compiled from the policy pin ce9d18fe (file identical to the local wave2 checkout): parse accepts, relas/dynsym empty, GOT slot certified, symtab range and entry fields as claimed; axioms [propext, Classical.choice, Quot.sound], no sorry/native_decide. Dedup 2026-12-24 as in novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-static-rela-iplt-symtab-hidden.json",
+    "reproduce": "Run pnp check on the submission (imports Bridge.Elf.Binary.Elf64 in the artifact imports array; source has zero import lines; root statement uses only pinned declarations). Locally verified in verifier assembly form (module + public import Bridge.Elf.Binary.Elf64 + source) with Lean 4.36.0 against Elf64.lean at leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, exit 0 in about 13 s; #print axioms Contribution.result is [propext, Classical.choice, Quot.sound]; proof is decide +kernel over the concrete 584-byte witness, no sorry/native_decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB5AFEa6bF044D616bC048859df4D00cEa992F836",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Elf64 static-ET_EXEC relocation guard, found it inspects only section headers while static startup enumerates IRELATIVE records through the __rela_iplt symtab symbols parse already collects, built the minimal witness, ran dedup against neighbouring Elf64 roots, and formalized the acceptance plus certified-slot discrepancy over the pinned declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner).",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The witness is a malformed/inconsistent ELF: a real linker emits a .rela.iplt section header alongside these symbols. That is the stated malformed-payload hunt area, and the guard's purpose is precisely to not trust section headers alone. The certified slot lies in the RX segment, so the startup store faults rather than silently overwriting; the claim is that the slot is relocation-targeted and resolver code runs first, not a silent value swap. It does not claim the pinned leanSPHINCS/leanXMSS binaries contain such a range."
+}
