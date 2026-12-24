@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf X64 symbolic initial-memory load exact frontier: split, 8-byte truncation, byte extraction, bound, frame",
+  "claim": "Anchored Lean 4.36 formalization over the pinned Elf X64 symbolic executor's initial-memory load NativeRustcX64.Sym.Env.load / Env.base / byteOf (Elf/X64/Sym/Basic.lean, leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2), public-imported through Elf.X64.RepMovs. Env.load is what Sym.eval gives a .load atom and what memByte/loadSym fall back to for unwritten bytes: the n little-endian bytes of env.mem0 at region r's base plus off, as a 64-bit value. Pinned code proves soundness of loads against Kraken memory (Match.load_mem0/loadSym) but no decomposition, width, or frame characterization of Env.load itself. EnvLoadFrontier.result proves the exact frontier: (1) split: for n+m<=8, (env.load r off (n+m)).toNat = (env.load r off n).toNat + 256^n * (env.load r (off+n) m).toNat -- a wide initial load is exactly its low part plus the shifted high part, no overlap or gap; (2) 8-byte truncation: for 8<=n, env.load r off n = env.load r off 8 -- bytes past the eighth are silently dropped by the 64-bit reading, so a wider symbolic load never sees them; (3) byte extraction: for t<n<=8, byteOf (env.load r off n) t is exactly the mem0 byte at base+off+t (none read as 0), the byte memByte returns for an unwritten address; (4) sharp bound: (env.load r off n).toNat < 256^(min n 8) for every n; (5) frame: loads agreeing on region base and on every mem0 byte of the window are equal, so only the window bytes matter. No region-size, mappedness, or disjointness hypothesis anywhere.",
+  "novelty": "GitHub API search 2026-12-24 rechecked (repo:MuncleUscles/verified-ethereum is:pr, open+closed): 'EnvLoad' 0, 'Env.load' 0, 'byteOf' 0, 'mem0' 1 (own open #4753 write-overlay, mentions mem0 fallthrough only). No pinned theorem decomposes Env.load by split, truncation width, byte extraction, or frame. Distinct from own closed #4751 MovsKept/stepString (merit rejected 2026-12-24, distinct register-keeping family), closed #4752 storeBytes write-write (proof check failed, distinct), #4753 findWrite/firstOverlap write overlay (which bytes a load reads from symbolic writes, not the initial-memory load value itself), credited #3968 MemFrame / rejected #4463 MemSub (concrete Kraken Mem framing/containment via Elf.MemMono), credited #4461 movsqIter, and closed #3604 bytesOf mappedness-erasure (bytesOf of a value, not Env.load of mem0). Avoided per checklist 41/42/48: Common.Fast.Arith, condSym, MemSub/MemFrame/movsqIter/repMovsq/MovsKept/stepString/storeBytes-aliasing/write-overlay/quadratic/sigma families; imports restricted to Elf.X64.RepMovs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4753",
+      "relationship": "Open, in judging (this pipeline): Elf X64 symbolic write-overlay findWrite/firstOverlap exact frontier, imports [Elf.X64.RepMovs]. Which symbolic write a load reads, not the Env.load initial-memory value decomposition/truncation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4751",
+      "relationship": "Closed 2026-12-24 merit rejected 0 pts: Elf X64 MovsKept/stepString exact frontier, imports [Elf.X64.RepMovs], verification passed. Rep-movsq register-keeping, not initial-memory Env.load decomposition/truncation; distinct family."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3968",
+      "relationship": "Credited (merged 2026-12-21, 150 pts): Elf MemFrame composition/store/load frontier over concrete Kraken Mem, imports [Elf.MemMono]. Concrete memory framing, not symbolic Env.load over env.mem0."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3604",
+      "relationship": "Closed (merged 2026-12-19): bytesOf mappedness-erasure exact frontier. Byte extraction from a 64-bit value, not the Env.load split/8-byte-truncation/frame frontier."
+    }
+  ],
+  "research_direction": "Elf X64 symbolic executor memory safety: Env.load initial-memory split, 8-byte truncation, byte extraction and frame exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "GitHub API 2026-12-23, repo:MuncleUscles/verified-ethereum is:pr (open+closed): 'EnvLoad' 0, 'Env.load' 0, 'byteOf' 0, 'mem0' 1 (own open #4753 write-overlay, fallthrough mention only), 'loadSym' 1 (#4753), 'memByte' 1 (#4753). Closest families disclosed in prior_art (#4753 open write-overlay, #4751 open MovsKept, #3968 credited MemFrame, #3604 closed bytesOf) and avoided; no MemSub/MemFrame/movsqIter/repMovsq/MovsKept/stepString/storeBytes-aliasing/write-overlay/quadratic/sigma/Fast.Arith/condSym content. shiftCount (#4549 open), BSWAP (#3422/#3563 closed), partial-register (#3796 open) checked and avoided this round. Rechecked 2026-12-24: Env.load/EnvLoad/byteOf/envload open+closed 0, mem0 open only own #4753."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-x64-envload-exact-frontier.json",
+    "reproduce": "Hosted Wave2 Policy v7 Lean verification, imports [Elf.X64.RepMovs] (leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Kraken@6930e39c710ac5e5307612e985f97520858023ab); Env/Env.load/Env.base/byteOf (Sym/Basic), ofBytes_natCast (Sym/Bytes), natOfBytes_div (Sym/Slots) and Int.ofBytes_append (Kraken/ToBytes via Kraken.Mem) are public-imported through the RepMovs chain. Locally compiled 2026-12-23 against a stub assembly of the verbatim pinned Int.ofBytes/Nat.ofBytes/Int.ofBytes_append (Kraken/ToBytes), Env/Env.base/Env.load/byteOf (Sym/Basic), ofBytes_natCast (Sym/Bytes), natOfBytes_div (Sym/Slots), with Reg64/StatusFlags stubbed and DataMem abstracted to its get? byte function (proof uses mem0 only through get?): lean --trust=0 exit 0, axioms [propext, Quot.sound]. Triviality 0/5 (35/35 basic-tactic attempts fail). No import lines/macro/syntax/notation/elab/private theorem/sorry/native_decide/bv_decide in source; no unfold of match definitions (checklist 42). Run pnp check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7EB480005AeA8015fFA3C425Ceb0a3713cB38d75",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after credited-ledger and open/merged PR deduplication; wrote and locally verified the Lean 4.36 proof, checked axioms, and prepared this submission with AI assistance."
+  },
+  "limitations": "Exact frontier of the pinned Env.load/Env.base/byteOf on arbitrary environments only: split at n+m<=8, truncation to the first 8 bytes, byte extraction, the 256^(min n 8) bound, and window frame. It does not reprove Match.load_mem0/loadSym soundness against Kraken MachineData, memByte/findWrite write selection, region well-formedness (Env.WF/WFRo), or mappedness of mem0 bytes; unmapped bytes read as 0 exactly as Env.load defines. The 8-byte truncation is stated as the pinned semantics, not claimed as an upstream bug."
+}
