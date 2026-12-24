@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized both AArch64 ceiling-division idioms at the Kraken pin for both widths: the naive sub rt,rb,rone; add rt,ra,rt; udiv rt,rt,rb sequence (unit register rone) returns c with c = 0 iff a = 0 or b = 0 or a.toNat + b.toNat - 1 >= 2^w.bits, i.e. numerator overflow silently yields zero, and otherwise c is the exact ceiling with fiber, uniqueness and safe-form laws; the safe udiv rt,ra,rb; msub rs,rt,rb,ra; subs xzr,rs,xzr; csinc rt,rt,rt,eq sequence always returns the least k with a.toNat <= k.toNat * b.toNat for b != 0, including the overflow region, and the two idioms agree iff a = 0 or (b != 0 and no overflow). The XZR-temporary identity collapse is stated as a successor clause.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, registers ra/rb/rone/rt/rs, continuations next/jmp, values a, b read from ra/rb, rone reading 1, t = a + (b - 1), c = if b = 0 then 0 else t / b, q = if b = 0 then 0 else a / b, r = a - q * b, k = if r = 0 then q else q + 1, in 28 clauses: (1) Naive successor: pairwise distinct non-XZR ra/rb/rone/rt end with rt = c and no other state change; XZR rt collapses the sequence to the identity. Value: c.toNat = ((a.toNat + b.toNat - 1) % 2^w.bits) / b.toNat, and c = 0 iff a = 0 or b = 0 or 2^w.bits <= a.toNat + b.toNat - 1 (overflow returns zero, sharp at a = b = 2^w.bits - 1 and at a = 2^w.bits - 1 with b.toNat >= 2, while b = 2^w.bits - 1 with a = 1 gives c.toNat = 1, and b = 1 gives c = a). In the no-overflow regime c is the exact ceiling: a.toNat <= c.toNat * b.toNat, (c.toNat - 1) * b.toNat < a.toNat, the fiber characterization c.toNat = m iff (m - 1) * b.toNat < a.toNat <= m * b.toNat, uniqueness of the least such m, c.toNat = a.toNat / b.toNat + (1 if a.toNat % b.toNat != 0), exact-division c.toNat * b.toNat = a.toNat when b.toNat divides a.toNat, c.toNat = 1 and 1 <= c.toNat iff conditions, and a.toNat <= c.toNat * b.toNat iff no overflow. (2) Safe successor: pairwise distinct non-XZR ra/rb/rt/rs running UDIV rt,ra,rb; MSUB rs,rt,rb,ra; SUBS xzr,rs,xzr; CSINC rt,rt,rt,eq end with rt = k, rs = r and status StatusFlags.subs r r 0. For every b != 0, including overflow, k.toNat = a.toNat / b.toNat + (1 if a.toNat % b.toNat != 0), a.toNat <= k.toNat * b.toNat and k.toNat = 0 or (k.toNat - 1) * b.toNat < a.toNat, so k is always the least ceiling. The idioms agree, k = c, iff a = 0 or (b != 0 and a.toNat + b.toNat - 1 < 2^w.bits); at b = 0 the safe form returns if a = 0 then 0 else 1 while the naive form returns 0.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-ceil-division-safe-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; each instruction is unfolded once through Operation.interp (SUB_s/ADD_s shifted-register forms at LSL 0, UDIV, MSUB, SUBS_s flag write, CSINC with CondCode.EQ on the SUBS zero flag), register readback/other-register lemmas at both widths give the successor forms, and every value clause reduces to the Nat ceiling lemma for ((A + B - 1) % N) / B with A, B < N: zero exactly in the zero-dividend, zero-divisor and overflow regimes, least-k fiber bounds otherwise, plus the safe quotient/remainder correction k.toNat = A / B + (A % B != 0)."
+  },
+  "kind": "lemma",
+  "limitations": "The naive sequence is stated in register form with a unit register reading 1 (sub rt,rb,rone) rather than the sub-immediate encoding; the value frontier depends only on the register reads. The safe sequence requires pairwise distinct non-XZR ra/rb/rt/rs; other aliasing forms of the safe sequence are not characterized. No DecodeArm encoding acceptance, no signed ceiling division, and no claim that any specific deployed program contains either idiom: the theorem is the exact audit criterion (differ iff overflow, or b = 0 with a != 0) and the proved drop-in replacement. At b = 0 neither idiom computes a ceiling; both zero-divisor values are stated exactly.",
+  "novelty": "Topic three questions. (i) Strongest precedent: credited #3827 classifies the single UDIV/SDIV quotient (zero divisor 0, INT_MIN/-1 wrap) but composes no ceiling idiom; closed #4459 is the UDIV/MSUB divmod remainder pair, a different observable with no ceiling, least-k, overflow-zero trichotomy or CSINC correction. (ii) Independent addition: first exact naive-vs-safe ceiling-division frontier at the pin: the naive (a+b-1)/b sequence returns 0 iff a = 0, b = 0 or a+b-1 overflows the width, with fiber/uniqueness laws in the no-overflow regime and the XZR-temporary identity collapse; the safe UDIV/MSUB/SUBS/CSINC sequence is proved end-to-end to always return the least k with a <= k*b for b != 0, and k = c iff a = 0 or (b != 0 and no overflow), so the exact region where existing naive sizing code silently returns a zero count is classified and a verified replacement is given. (iii) Downstream user: ceiling sizing computations (bytes to words, limbs, pages) in PQ verifier and Ethereum buffer code, where an overflowed numerator returning 0 is a zero-allocation bug; the differ-iff is the audit criterion for naive-idiom sites.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #3827",
+      "relationship": "Credited Kraken AArch64 SDIV/UDIV exact frontier: single-instruction quotient classification, zero divisor gives 0, INT_MIN/-1 wraps, Euclidean quotient equation. It does not compose SUB/ADD/UDIV or UDIV/MSUB/SUBS/CSINC, state any ceiling value, the overflow-returns-zero trichotomy, least-k safe form, or when two idioms differ."
+    },
+    {
+      "reference": "verified-ethereum #4459",
+      "relationship": "Closed Kraken AArch64 divmod frontier: UDIV/SDIV then MSUB recovers the unique remainder, zero divisor and INT_MIN/-1 exceptions. Remainder observable only; no ceiling correction step, no naive (a+b-1)/b numerator overflow, no least-k characterization and no naive-vs-safe equivalence region."
+    },
+    {
+      "reference": "verified-ethereum #4994",
+      "relationship": "Open Kraken x86-64 MULX+SHR division by a constant under the Granlund-Montgomery bound. Constant-divisor magic multiplication on a different ISA; no variable-divisor ceiling idiom, overflow trichotomy or safe replacement sequence."
+    },
+    {
+      "reference": "verified-ethereum #4175",
+      "relationship": "Credited Kraken AArch64 widening/high multiply frontier: SMULH/UMULH/SMADDL/UMADDL/SMSUBL/UMSUBL reconstruction and wrap iff conditions. Multiply-accumulate values only; MSUB here is one step of the safe ceiling sequence, whose quotient/remainder/flag correction and least-k value it does not state."
+    },
+    {
+      "reference": "verified-ethereum #4464",
+      "relationship": "Credited Kraken AArch64 semantics equal the ARM ARM for DecodeBitMasks moves, EXTR and related operand forms. Encoding/operand conformance; no division idiom composition, ceiling value or overflow behavior."
+    },
+    {
+      "reference": "verified-ethereum #4195",
+      "relationship": "Credited Kraken AArch64 shifted-register logical frontier: ORN/EON/BIC laws and BICS/ANDS flag forms, one instruction at a time. It does not compose SUB_s/ADD_s/UDIV or SUBS/CSINC into a ceiling computation or state any quotient value."
+    },
+    {
+      "reference": "verified-ethereum #4837",
+      "relationship": "Open Kraken AArch64 overflow-free average frontier: AND/EOR/ADD-shift leaves unsigned and signed floor average. A different overflow-avoidance idiom (mean of two words); no division, ceiling, least-k or zero-divisor behavior."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean and Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.SUB_s, ADD_s, UDIV, MSUB, SUBS_s, CSINC, ShiftRegExpr, CondCode.interp, StatusFlags.subs and MachineData.setRegOrZr."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 SUB_s/ADD_s/UDIV/MSUB/SUBS_s/CSINC semantics and searched credited, open and closed work (GitHub search ceil division, divmod, euclidean modulo, quotient remainder MSUB, 2026-12-25) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped): ceil division has zero hits in credited, open or closed work; nearest lanes are the single-quotient frontier (#3827 credited), the closed divmod remainder pair (#4459), division by a constant (#4994 open) and the overflow-free average idiom (#4837 open). Candidate funnel also rejected CLS (closed #4095), MADD/MSUB (closed #4113, open #4912), MULX (credited #3564), CLZ idioms (open #4880/#4863, closed #4794) and PADDD lanes (credited #3490). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp SUB_s, ADD_s, UDIV, MSUB, SUBS_s and CSINC arms, ShiftRegExpr.interp, CondCode.interp, StatusFlags.subs and MachineData.setRegOrZr imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.SUB_s, ADD_s, UDIV, MSUB, SUBS_s and CSINC are the objects composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation, ShiftRegExpr and CondCode syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 ceiling division: naive overflow-zero frontier and safe least-k form",
+  "schema_version": 3,
+  "title": "Kraken AArch64 ceiling division: naive zero on overflow, safe form least k (formal)"
+}
