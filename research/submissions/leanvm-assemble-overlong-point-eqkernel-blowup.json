@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Aggregate.assemble overlong child point: value gate passes at 64 coordinates, claim does not Hold, eqKernel has 2^64 entries outside nodeBudget",
+  "claim": "Theorem AssemblePointLength.result is stated directly over the pinned leanVM definitions Aggregate.guestBytecode/bytecodeVars (Spec.Aggregate), Verifier.multilinearEval/eqKernel/BytecodeClaim.Holds (Spec.Verifier.Multilinear/Lib) and Node.nodeWeight/nodeBudget (Spec.Guest.Node) at leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, with no candidate-defined declaration in the statement and a single import. It proves, for the concrete 64-coordinate zero point with claimed value 0: (1) the point has length 64 while bytecodeVars = 23 (guestBytecode has 2^23 entries: 16 slots over the guest program's 2^19 instructions); (2) 0 = multilinearEval (guestBytecode.map ofK) point, i.e. exactly the value-equality gate Aggregate.assemble applies to every child (children.all (fun (_, proof) => proof.deferredClaim.bytecodeValue = multilinearEval (guestBytecode.map ofK) proof.deferredClaim.bytecodePoint)) passes for this malformed child; (3) the claim does not BytecodeClaim.Hold guestBytecode, the length-and-value condition AggregateProof.verify decides and assemble never checks; (4) (eqKernel point).length = 2^64, the equality kernel Guest.Batch.proveWith builds from a carried point before zipWith truncation, so one malformed child forces 2^64 kernel entries inside assemble; (5) nodeWeight 1 0 0 0 0 <= nodeBudget, so the size budget assemble checks does not count the carried point length at all. The proof is by induction: foldPairs at least halves a table, folding a point shrinks it by 2^point.length (so an overlong point exhausts the 2^23 table and headD defaults to 0), and eqKernel doubles per coordinate. This is a malformed-payload / resource-bound defect at the aggregation entry point: assemble's invalidChild gate is value-only, so the length check that verify performs on the receiving side is missing on the assembling side, and the work it then does is unbounded by nodeBudget.",
+  "novelty": "Searched 25 Dec 2026 10:07 WIB, minutes before submission. Open-PR phrase searches on MuncleUscles/verified-ethereum: 'assemble bytecodePoint length' 0 open, 'nodeWeight point length' 0 open / 0 merged, 'multilinearEval overlong point' 0 open / 0 merged, 'eqKernel blowup' 0/0. Neighbours found and differentiated: open PR #5151 (batching prover proveWith has no point-length gate, carried weight vanishes at p ++ [1], batchWith rejects) is the prover-side truncation claim; it does not state assemble's value-only child gate, the overlong-point eval collapse to 0, the 2^64 eqKernel size, or the nodeBudget bypass. Closed unmerged PRs #3270/#3360 claimed the empty deferred point passing assemble's value check at the previous pin; this is the opposite, overlong direction with a resource consequence, not the empty-point claim. Code search is weak here (submissions live on the research branch), so open/merged PR phrase search was the primary gate.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L317-L356",
+      "relationship": "Pinned Aggregate.assemble: nodeWeight/nodeBudget check, then the value-only children.all gate on deferredClaim (no point-length check), then child reading and Guest.Batch.prove. The defect site."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L58-L84",
+      "relationship": "Pinned Guest.Batch.proveWith: weightOf builds eqKernel of each carried point (length 2^point.length) before zipWith against the 2^vars table truncates it."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Lib.lean#L144-L155",
+      "relationship": "Pinned BytecodeClaim and BytecodeClaim.Holds: 2^point.length = bytecode.length and value equality; AggregateProof.verify decides both, assemble only the value half."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Node.lean#L163-L167",
+      "relationship": "Pinned nodeWeight/nodeBudget: counts children, blob rows, signatures and child claims only; carried point length is not a term."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5151",
+      "relationship": "Open: batching prover carried-point truncation (proveWith point-length gate). Differentiated in novelty: prover-side weight vanishing vs assemble-side value gate + eqKernel blowup + budget bypass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3360",
+      "relationship": "Closed unmerged: empty deferred point passes assemble value check (previous pin). Opposite direction; no overlong eval collapse, kernel size, or budget statement."
+    }
+  ],
+  "research_direction": "Malformed-payload and resource-bound defects at the leanVM aggregation entry point (Aggregate.assemble / Guest.Batch.proveWith), under the bug-hunting priority.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean",
+        "title": "leanVM aggregation API",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Defines assemble, guestBytecode, bytecodeVars, AggregateProof.verify and Guest.Batch.proveWith imported unchanged.",
+        "priority_evidence": "Upstream file at the pinned leanVM commit ce9d18fe2679781bd3e575182234dc4372b176ea of the current policy."
+      }
+    ],
+    "discovery_basis": "Fresh candidate chosen 25 Dec 2026 after refreshing pins (protocol/client da044c0, admission open, leanVM pin ce9d18fe2679781bd3e575182234dc4372b176ea) and scouting Spec/Security/Bridge/Kraken-facing areas; byteWindows, Elf64 GOT/rela, openWith alias, parseData .p2align, panic-suffix traps, batching hints frontier and empty-batch claims were all already claimed or upstream-proved and were dropped. The bundle was compiled locally against the pinned leanVM checkout (Spec.Aggregate chain, Lean 4.36.0, exit 0, axioms exactly propext/Quot.sound; the generated Spec/Data modules absent from git were stubbed locally with empty values, which the proof does not use: only guestProgram.logSize = 19 and the bytecodeWords length formula matter) before submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assemble-overlong-point-eqkernel-blowup.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-assemble-overlong-point-eqkernel-blowup.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9fC93Be67fe42C2AbF4ad2587480Fa5208729a0B",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate search across Spec/Security/Bridge, novelty gates, Lean proof (foldPairs halving induction, point-fold shrinkage, eqKernel doubling) and bundle prepared by the contributor's agent (Babu) in a Muse session, 25 Dec 2026."
+  },
+  "limitations": "Gate-level witness, honestly bounded: the theorem proves the malformed 64-coordinate claim passes assemble's value-equality gate, does not Hold, and forces a 2^64-entry eqKernel outside nodeBudget; it does not kernel-prove a full assemble acceptance, which additionally needs a child proof passing freshPoint (readAnnouncedSizes/commitStack/readOod/verifyBusBalance) and announcedLayoutAndRate. Children decoded via AggregateProof.ofBytes always carry bytecodeVars-length points; the malformed path is direct AggregateProof construction, the input invalidChild exists to reject. No soundness break of AggregateProof.verify is claimed: the receiver-side length check is present; the defect is assemble-side work unbounded by its own budget."
+}
