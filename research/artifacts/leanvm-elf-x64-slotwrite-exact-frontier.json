@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Elf.X64.RepMovs"
+  ],
+  "source": "/-! Elf X64 symbolic slotWrite/storeSlots exact frontier (Elf.X64.RepMovs, leanVM@1dc25498). -/\n\nnamespace SlotWriteFrontier\n\nopen NativeRustcX64 NativeRustcX64.Sym\n\ntheorem result :\n    (∀ [Labels] (env : Env) (ws : List Write) (r o s n : Nat) (x v : Sym) (X k : Nat),\n      x.eval env = BitVec.ofNat 64 X → X < 2 ^ 64 → k < 2 ^ 64 →\n      (X = k → (slotWrite ws r o s n x v k).v.eval env = v.eval env) ∧\n      (X ≠ k → (slotWrite ws r o s n x v k).v.eval env =\n        (loadSym ws r (o + s * k) n).eval env)) ∧\n    (∀ (S : SState) (r o s n B : Nat) (x v : Sym),\n      (S.storeSlots r o s n x v B).mem.length = B + S.mem.length ∧\n      (∀ k, k < B → (S.storeSlots r o s n x v B).mem[k]? =\n        some (slotWrite S.mem r o s n x v k))) := by\n  refine ⟨?_, ?_⟩\n  · intro _ env ws r o s n x v X k hx hX hk\n    have hev : (slotWrite ws r o s n x v k).v.eval env =\n        if X = k then v.eval env else (loadSym ws r (o + s * k) n).eval env := by\n      change (mkIte (mkCmp .eq .W64 x (.lit k)) v (loadSym ws r (o + s * k) n)).eval env = _\n      rw [eval_mkIte, eval_mkCmp]\n      change (if (low .W64 (x.eval env) == low .W64 (BitVec.ofNat 64 k)) then\n        v.eval env else (loadSym ws r (o + s * k) n).eval env) = _\n      rw [low_W64, low_W64, hx, ofNat_beq hX hk]\n      by_cases h : X = k <;> simp [h]\n    refine ⟨fun h => by rw [hev]; simp [h], fun h => by rw [hev]; simp [h]⟩\n  · intro S r o s n B x v\n    refine ⟨?_, ?_⟩\n    · change ((List.range B).map (slotWrite S.mem r o s n x v) ++ S.mem).length = _\n      simp\n    · intro k hk\n      change (((List.range B).map (slotWrite S.mem r o s n x v)) ++ S.mem)[k]? = _\n      rw [List.getElem?_append_left (by simp [hk])]\n      simp [hk]\n\nend SlotWriteFrontier\n",
+  "theorem": "SlotWriteFrontier.result",
+  "dependencies": []
+}
