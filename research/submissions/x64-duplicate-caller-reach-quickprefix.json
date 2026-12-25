@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies misses caller-reached second copy: call+jmp enter unchecked copy, gate []",
+  "claim": "Theorem Contribution.result over pinned leanVM@ce9d18fe Bridge.Elf.X64.BinaryBridge, root statement match-free with no candidate-defined declarations. A kernel-checked 194-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) holds two copies of push rax; call *(%rcx); ret (bytes 50 FF 11 C3) at 0xB0 and 0xB4, a call rel32 at 0xB8 and a jmp rel32 at 0xBD, both targeting 0xB4. Elf64.parse accepts the file, verifyX64Elf accepts the checked copy at 0xB0, x64ProgramAt certifies both copies, and x64QuickPrefix of the first two proved instructions is the literal [0x50, 0xFF, 0x15] although the canonical register-indirect memory call is FF 11. Hence x64FuncCopies returns [], x64DuplicateCopies returns [] and findX64FuncInLoads returns none, while x64CallersOf lists exactly [0xB8, 0xBD] into the unchecked second copy 0xB4 and [] into the checked copy 0xB0: every direct caller edge in the file reaches the copy the duplicate gate cannot see, and none reaches the checked one.",
+  "novelty": "Credited #5326 exhibits the call-mem quick-prefix miss for call *(%rbx) and credited #5188 the nopalign prefilter miss; both state as a limitation that no caller reaching the second copy is formalized, and credited #3891 (alternate FF /6 encoding) likewise leaves reachability separate. This witness closes that stated limitation for a different memory operand (rcx, FF 11): it composes the duplicate gate with x64CallersOf, showing two direct edges of both kinds the caller gate recognizes (call rel32 and jmp rel32) entering exactly the unchecked copy and no edge entering the checked copy, plus findX64FuncInLoads none. Credited #4159 characterizes the prefilter bytesStartsWith/firstX64Instrs only, with no copy enumeration or caller claim; closed #4956 and credited #3634 concern caller-gate blind spots (conditional/rel8 edges, GOT slot truncation), not a caller-reached duplicate the duplicate gate misses.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned Bridge.Elf.X64.BinaryBridge: x64QuickPrefix, x64FuncCopies, x64DuplicateCopies, x64CallersOf, verifyX64Elf"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5326",
+      "relationship": "Credited call-mem quick-prefix miss (rbx); limitations state no caller reaching the second copy is formalized"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5188",
+      "relationship": "Credited nopalign prefilter miss; same caller-reachability limitation"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3891",
+      "relationship": "Credited alternate-encoding duplicate miss; reachability left separate"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4159",
+      "relationship": "Credited scan prefilter frontier; no copy enumeration or caller claim"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4956",
+      "relationship": "Closed x64CallersOf conditional/rel8 blind spots; different edges, no duplicate composition"
+    }
+  ],
+  "research_direction": "leanVM x86-64 duplicate-copy gate reachability",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned source: Bridge.Elf.X64.BinaryBridge",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned BinaryBridge supplying x64QuickPrefix/x64FuncCopies/x64DuplicateCopies/x64CallersOf/verifyX64Elf.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679781bd3e575182234dc4372b176ea; double collision check 2026-12-26 (gh search issues --include-prs: x64QuickPrefix, quick prefix call mem, duplicate copies caller reachable, x64CallersOf): nearest credited #5326/#5188 state the caller-reachability limitation this closes, #3891 reachability separate, #4159 prefilter only, closed #4956 caller blind spots."
+      }
+    ],
+    "discovery_basis": "Reading pinned x64QuickPrefix: its push rax; call (.mem _) arm returns literal [0x50,0xFF,0x15] for every memory operand, so a canonical register-indirect call (FF 11 for rcx) fails bytesStartsWith at every offset and x64FuncCopies/x64DuplicateCopies report no copies. Placing call rel32 and jmp rel32 edges into the second copy makes x64CallersOf list exactly those edges into the unchecked copy and none into the checked copy. Root statement match-free, no candidate definitions. Collision-checked 2026-12-26 against credited, open and closed records."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-caller-reach-quickprefix.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend import Bridge.Elf.X64.BinaryBridge (leanVM@ce9d18fe Bridge), run lean --trust=0; Contribution.result checks, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Identified the caller-reachability limitation stated by the credited duplicate-copy misses, designed the 10-conjunct witness composing verifyX64Elf, x64ProgramAt, x64FuncCopies, x64DuplicateCopies, findX64FuncInLoads and x64CallersOf on a call *(%rcx) program with call and jmp edges into the unchecked copy, and wrote the kernel-checked proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "One concrete program (push rax; call *(%rcx); ret) and one static ET_EXEC file; other non-RIP-relative call-mem operands share the quick-prefix mechanism but are not exhibited. Caller reachability is shown through x64CallersOf's own direct-edge scan (call/jmp rel32, no exclusions), which its documentation calls an accident gate: it shows the file holds those edges into the unchecked copy, not that a deployed binding's execution takes them. No claim about GOT-indirect or conditional edges."
+}
