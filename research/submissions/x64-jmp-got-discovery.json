@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "scanX64Func never records a jmp *sym@GOTPCREL tail jump: checkLinkedElfX64 rejects a verifyX64Elf-accepted program (formal)",
+  "claim": "At pinned leanVM@ce9d18fe2679 (Bridge.Elf.X64.BinaryBridge), scanX64Func records GOT slots/callees from call rel32, call *sym@GOTPCREL(%rip), lea, and RIP-relative mov/add/sub/xor/or/and/cmp/movzx/movsx, but has no arm for jmp *sym@GOTPCREL(%rip) (FF 25). One existential theorem over a concrete 209-byte static ET_EXEC x86-64 ELF (one R+X PT_LOAD at 0xB0, non-exec PT_GNU_STACK) proves all of: Elf64.parse accepts it; the single proved function foo at 0xB0 is jmp *foo@GOTPCREL(%rip) (slot 0xC0) followed by ret, with spec.gotSyms = [\"foo\"]; scanX64Func returns .ok ([6,1], [], [], []) -- no call and no GOT slot recorded; verifyX64Elf with the correct layout (gotAddrs = [(\"foo\",0xC0)]) returns .ok (); resolveGotSlot 0xC0 = .ok 0xB0, the label-table address of foo; yet checkLinkedElfX64 with the entry hint (\"entry\",0xB0) is not ok, because discovery builds a layout with an empty GOT table and the jmp then fails to match. A PLT tail call through the GOT is the standard linked form of a tail call to an external or interposable function, so a proved program using it cannot be certified by the self-discovering entry point even though the validator itself accepts it. Fix: record jmp (.mem _) GOT references in scanX64Func exactly as call (.mem _) already is.",
+  "novelty": "Novelty search 2026-12-25: GitHub code searches 'jmp gotSlot' and 'scanX64Func' in MuncleUscles/verified-ethereum returned 0 hits; pull-request searches 'jmp GOT scanX64Func', 'tail call scanX64Func', 'scanX64Func jmp', 'jmp GOTPCREL' and 'FF 25 GOT discover' returned no covering submission. Nearest neighbours are distinct root causes: the merged GOT-slot-omitted-from-gotSyms witness (call through a slot the spec does not list, verifyX64Elf accepts), the merged rodata-discovery defects (cmovcc/test/imul/adc/sbb RIP-relative .rodata refs not recorded), and the merged GOT/tail-call/caller defects (x64FuncCopies prefilter blindness, jmp rel32 tail-call omission in x64IsOtherWrapper, x64CallersOf slot clamping). None covers the jmp *sym@GOTPCREL(%rip) discovery arm or the resulting checkLinkedElfX64 rejection of a verifyX64Elf-accepted program. The dated search is evidence of track novelty, not a claim that all related literature has been exhausted.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream scanX64Func, discoverX64ElfLayout, checkLinkedElfX64 and verifyX64Elf. The artifact imports these definitions directly; scanX64Func's pattern match records call (.mem _) GOT references via recordGot/extractGotAddrRef but has no jmp (.mem _) arm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4813",
+      "relationship": "Earlier submission by this contributor on a distinct defect (verified code overlapping PT_DYNAMIC), closed at stage 1 on a kernel timeout with no credit. This submission is a different root cause with a deliberately lightweight proof: explicit byte/ELF literals, split rfl/decide lemmas, local compile about 6s and leanchecker kernel replay about 4s."
+    }
+  ],
+  "research_direction": "Pinned leanVM x86-64 linked-ELF discovery: GOT reference recording in scanX64Func.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies scanX64Func/discoverX64ElfLayout/checkLinkedElfX64/verifyX64Elf in formal/Bridge/Elf/X64/BinaryBridge.lean, whose scan pattern match omits jmp (.mem _).",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly on a concrete 209-byte ET_EXEC image, proving parse acceptance, the empty scan result, verifyX64Elf acceptance with the correct layout, GOT resolution to the label address, and checkLinkedElfX64 rejection with the entry hint supplied.",
+        "title": "Pinned leanVM x86-64 BinaryBridge linked-ELF validator and discovery"
+      }
+    ],
+    "discovery_basis": "Prior-art search on 2026-12-25: GitHub code searches 'jmp gotSlot' and 'scanX64Func' in MuncleUscles/verified-ethereum returned 0 hits; pull-request searches 'jmp GOT scanX64Func', 'tail call scanX64Func', 'scanX64Func jmp', 'jmp GOTPCREL' returned no covering submission. Upstream leanVM is pinned at ce9d18fe2679781bd3e575182234dc4372b176ea by Policy v7."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-jmp-got-discovery.json",
+    "reproduce": "Run pnp check research/submissions/x64-jmp-got-discovery.json for the static bundle check, and the hosted Lean verification after the signed claim; locally the proof was checked with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at leanVM@ce9d18fe2679 (compile about 6s, leanchecker kernel replay about 4s), depending only on propext, Classical.choice and Quot.sound. The witness bytes and parsed File are explicit literals and the proof is split into small rfl/decide lemmas, avoiding a single large kernel decide."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect identification, witness construction, Lean proof, novelty search, local verification and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Completeness defect only: checkLinkedElfX64 rejects a program verifyX64Elf accepts; no unchecked code is certified. The witness is a static ET_EXEC with the GOT slot holding the label address in the file; the same scan omission applies to ET_DYN, where the slot would be filled by an R_X86_64_RELATIVE relocation, but that variant is not separately formalized here. Direct jmp rel32 tail calls and RIP-relative .rodata discovery omissions are separate, already-credited defects and are not claimed here."
+}
