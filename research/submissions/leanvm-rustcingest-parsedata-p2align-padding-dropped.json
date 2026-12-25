@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData silently drops intra-item .p2align padding (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems collects a data label body as the lines after the label up to its .size line, and Ingest.ingestScheme calls Ingest.parseData on that body for every referenced data label, using the result as that label's rodata contents in the ingested program. In parseData one match arm discards .p2align, .type, .section and the empty directive alike, mapping each to pure (). .p2align is semantically active inside a data item: .p2align 3 between two bytes makes the assembler insert zero padding up to the next 8-byte boundary. The theorem proves, for every dataSize table and every label, that the body .ascii \"a\", .p2align 3, .ascii \"b\" ingests as Except.ok #[Datum.bytes #[97, 98]], two bytes, although an 8-aligned label with that body lays out in the assembler as the nine bytes #[97, 0, 0, 0, 0, 0, 0, 0, 98]; every later byte of the item therefore sits at the wrong offset in the ingested program, and a read at label+1 returns 98 where the binary holds 0, with no error. The explicit-padding control body .ascii \"a\", .zero 7, .ascii \"b\", which represents the same nine assembler bytes, ingests correctly as Except.ok #[Datum.bytes #[97, 0, 0, 0, 0, 0, 0, 0, 98]], so the loss is the dropped alignment directive, not a normalisation of the item contents. By contrast .align 8 after the same two bytes is rejected with an error whenever dataSize \".align\" = none, as in both architecture tables, and in function bodies the x86-64 adapter converts .p2align k into a retained .align directive: alignment is preserved in code and rejected in data under one spelling, but silently dropped in data under the other. A fix would emit the alignment padding, or reject intra-item .p2align the way .align is rejected.",
+  "novelty": "Checked 2026-12-26 against research head 68d429bce478 (1222 credited slugs) and 491 open PRs: no credited slug and no open PR states dropped intra-item .p2align padding; keyword p2align is absent from both lists. Earlier closed attempts at this root (PRs 3548, 4423, 4664, 4948, 5148) all stopped at verification before merit review, most recently PR 5148 on an untrusted generated declaration, and their tracker text invites a fixed resubmission; this bundle is a fresh kernel-checked proof (ascii witness for every dataSize table, explicit .zero control, .align rejection contrast) compiled locally against the pinned source. Credited parseData neighbours are different roots: ascii-tab-literal (tab preprocessing inside quotes) and unescaped-quote (quote termination); open PR 5433 is the .ascii comma-list root. The dropped .section switch root was merit-rejected in PR 4928 and is deliberately not claimed here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the .p2align/.type/.section/empty match arm returns pure (), while .ascii, .zero and sized directives emit Datum bytes; the theorem evaluates exactly this function."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L181",
+      "relationship": "Pinned Ingest.dataItems: a data label body is every line after the label up to .size, so an intra-item .p2align line reaches parseData as part of the body."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+      "relationship": "Pinned Ingest.ingestScheme: top-level scheme ingestion calls parseData on each referenced data label body and uses the result as rodata, so the missing padding shifts the ingested item bytes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/X64.lean#L30-L40",
+      "relationship": "Pinned x86-64 adapter: in function bodies .p2align k is converted to a retained .align directive, the contrast showing alignment is meant to be preserved, not dropped."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata byte fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose .p2align arm silently discards alignment padding; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level scheme ingestion entry point feeding data bodies to parseData.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.RustcIngest.Core source at leanVM@ce9d18fe2679 (dataItems, parseData, ingestScheme) and the x86-64 adapter's bodyDirective. Noted the .p2align arm of parseData returns pure () although intra-item alignment changes assembler byte layout, while .zero padding is emitted and .align is rejected. Checked novelty on 2026-12-26 against research 68d429bce478, 1222 credited slugs and 491 open PRs, including the closed verification-failed attempts at this root. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge.RustcIngest.Core, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv, no native_decide; proof machinery follows the credited parseData ascii-tab submission."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-p2align-padding-dropped.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-p2align-padding-dropped.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The witness body, the explicit-padding control body and the .align rejection are visible in the theorem statement; evaluating Ingest.parseData on the witness and control bodies gives the two-byte and nine-byte Datum arrays stated."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the dropped .p2align arm in Ingest.parseData in the pinned source, traced its dataItems and ingestScheme call sites, constructed the ascii witness body with its explicit .zero padding control and .align rejection contrast, checked novelty against credited slugs, open PRs and the closed verification-failed attempts on 2026-12-26, and compiled the kernel-checked proof locally against the pinned Bridge.RustcIngest.Core with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for the concrete three-line witness and control bodies and the .align rejection, for every dataSize table and label; it does not characterize every alignment exponent or body shape. Committed rustc assembly currently places data .p2align before labels, not inside bodies, so this is a latent fail-open defect on assembler-valid input rather than a corruption of the present artifacts; rodata tables registered in a statement would mismatch ELF bytes at verify time, while unregistered rodata is silently wrong in the model. The assembler layout statement assumes the label is 8-aligned, as .p2align 3 before such a label provides."
+}
