@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 BF16 round-to-nearest-even from Float32 bits: explicit 12-instruction sequence, NaN/quiet frontier (formal)",
+  "claim": "At pinned Kraken 6930e39c (Kraken.AArch64.Semantics), for every Labels instance, span, MachineData s and continuations, there exist t, x and y with x the Float32 bits in W0 of s and y = (if |x| > 0x7f800000 then (x >>> 16) ||| 0x40 else (x + (0x7fff + ((x >>> 16) &&& 1))) >>> 16), such that the explicit twelve-instruction W32 sequence in the root statement (orr w3,wzr,w0; ubfm w2,w0,#16,#16; movz w1,#0x7fff; add w2,w2,w1; add w0,w0,w2; ubfm w0,w0,#16,#31; and w4,w3,#0x7fffffff; movz w5,#0x7f80,lsl#16; subs wzr,w4,w5; ubfm w6,w3,#16,#31; orr w6,w6,#0x40; csel w0,w6,w0,hi), composed through Operation.interp, reaches next t with t.regs.X0 the zero-extension of y and t.dmem = s.dmem. Frontier for that same y, hypothesis-free: y is a bf16 NaN (|y| > 0x7f80, i.e. exponent all ones and mantissa nonzero) iff x is a Float32 NaN (|x| > 0x7f800000); and y is never a signalling NaN (the quiet bit 0x40 is always forced on NaN results, even when the Float32 mantissa is entirely in the discarded low half).",
+  "novelty": "Dedup 2026-12-25, rechecked 2026-12-26 (bf16/bfloat16 code search still 0 hits outside this PR) in MuncleUscles/verified-ethereum: code search for bfloat16, bf16, float16 and \"round to nearest\" each returned 0 hits. No prior entry states a bfloat16 conversion, a round-to-nearest-even integer sequence, or its NaN/quiet frontier over Kraken AArch64 Operation.interp. The prior Float transport work (PR #5162) is a different root: it transports Float values, it does not classify this AArch64 instruction sequence or the bf16 rounding frontier. This is a compact restatement of the same sequence in an earlier revision of this PR (#5346), whose verification stopped on the 32 KB statement limit without a merit judgement or credit; the attainability and tie-to-even clauses of that oversized statement are dropped here, and the result value is bound once so the rendered statement is far below the limit.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #5162: Float transport",
+      "relationship": "Different root and layer: transports Float values; no AArch64 instruction sequence, no bfloat16 rounding, no NaN-quieting frontier."
+    },
+    {
+      "reference": "Kraken.AArch64.Semantics Operation.interp at Kraken pin 6930e39c (ORR_s/UBFM/MOVZ/ADD_s/AND_i/SUBS_s/ORR_i/CSEL arms, CondCode.HI, StatusFlags.subs)",
+      "relationship": "Pinned implementation anchored in the root statement; the pin has no floating-point/BFCVT operation, so the conversion is an integer-instruction sequence whose NaN/quiet frontier is proved here."
+    },
+    {
+      "reference": "IEEE 754 / Arm bfloat16 round-to-nearest-even conversion semantics (BFCVT family)",
+      "relationship": "Normative rounding and NaN-quieting behaviour that the sequence implements; stated as documented external semantics, not formalized beyond the bit-level frontier in the root statement."
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken AArch64 semantics exact frontier: floating-point bit conversion by integer instruction sequence",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab",
+        "title": "Kraken AArch64 syntax and Operation.interp semantics",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; they state no bfloat16 conversion or rounding theorem.",
+        "priority_evidence": "Dedup 2026-12-25 in MuncleUscles/verified-ethereum: bfloat16/bf16/float16/\"round to nearest\" code search 0 hits each; prior Float transport PR #5162 is a different root; PR #5346 (same sequence, oversized statement) stopped on the statement limit, not judged on merit, no credit."
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-25 (bfloat16/bf16/float16/round-to-nearest 0 hits; PR #5162 Float transport distinguished). Read the pinned Kraken AArch64 Syntax/Semantics arms for ORR_s, UBFM (evalUBFM), MOVZ, ADD_s, AND_i, SUBS_s (StatusFlags.subs, CondCode.HI = C && !Z, i.e. unsigned >), ORR_i and CSEL, and assembled the standard add-0x7fff-plus-LSB round-to-nearest-even sequence with an explicit NaN-quieting select. Compact restatement after PR #5346 stopped on the 32 KB statement limit: input and result are bound once (existential x, y) and the attainability/tie clauses are dropped; no candidate-defined symbol appears in the statement. Local compile: import Kraken.AArch64.Semantics + source, Lean 4.36.0, exit 0 with -DwarningAsError=true, no sorry; #print axioms Contribution.result = propext, Classical.choice, Quot.sound; canonical rendered statement estimated at about 19,070 B by replicating the verifier export renderer over the elaborated type."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-bf16-rne-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/kraken-aarch64-bf16-rne-exact-frontier.json --lean. Locally: Lean 4.36.0 with LEAN_PATH at the pinned Kraken .lake build, file = import Kraken.AArch64.Semantics + artifact source, exit 0 in about 9s wall, -DwarningAsError=true clean; canonical rendered statement about 19,070 B, below the 32,768 B limit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x98976c07bb81887d85ecb90ea9fdb8ec18690d65",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the 12-instruction AArch64 BF16 round-to-nearest-even sequence with NaN quieting over the pinned Kraken semantics, stated its execution and NaN/never-signalling frontier with no hypotheses and with the result value bound once to keep the rendered statement small, and proved it kernel-checked (Lean 4.36.0, axioms propext/Classical.choice/Quot.sound only).",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Frontier of the stated integer-instruction sequence over pinned Kraken Operation.interp only: Kraken has no BFCVT/floating-point operation at this pin, so no claim about a hardware FPU instruction, FPSR flags, or flush-to-zero/denormal modes. The root statement pins the next state only through X0 and dmem (other registers and flags are fixed by the proof but not stated), and states the NaN/quiet clauses for the result value y bound in the same statement. NaN payload is preserved only in the top half with the quiet bit forced; low-half payload bits are discarded. Attainability of bf16 patterns and the exact-tie-to-even clause, present in the oversized earlier revision of this PR, are not claimed here."
+}
