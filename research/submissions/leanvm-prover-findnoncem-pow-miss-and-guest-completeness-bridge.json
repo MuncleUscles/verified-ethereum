@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Permutation-call accounting, duplex-block injectivity, lazy random-function PoW-miss (< 2^-369), Q-query completeness, and grindProofOfWork acceptance",
+  "claim": "LeanVmFindNonceBridge.result, over seven pinned baseline imports (five from leanVM@ce9d18fe and two from VCVio@de1c84d6, zero custom definitions in the statement), proves four linked results.\n\n1. Duplex-input injectivity and exact StateM Nat call counts: For every F : KeccakState -> KeccakState and sp : Sponge with sp.pending.length <= rateScalars, duplexInput (absorb (m := Id) F sp (nonceOf i.1) dsPowNonce) is injective on i : Fin (2^64) in both partial-buffer (sp.pending.length < rateScalars) and post-flush (sp.pending.length = rateScalars) regimes. For every F, pub : Digest256, sp, and b n c : Nat, running searchM (m := StateM Nat) (fun s m => (F s, m + 1)) b sp n c from seedCnt of spongeSeedWith (m := StateM Nat) on bytecodeWords guestProgram and pub returns (none, 493449 + sc * c) when searchM (m := Id) F b sp n c = none, or (some (nonceOf (n + k.1)), 493449 + sc * (k.1 + 1)) for some k : Fin c when it returns some (nonceOf (n + k.1)), where sc = 2 if sp.pending.length = rateScalars else 1 (493449 seed calls at c = 0).\n\n2. Conditional lazy random-function PoW-miss bound (< 2^(-369)): In VCVio's lazy random-function model KeccakState ->_o KeccakState (distinct from the invertible random-permutation model of Security/LeanVmCompleteness.lean), for every sp with sp.pending.length <= rateScalars (covering both sp.pending.length < rateScalars and sp.pending.length = rateScalars) and every query cache satisfying forall s0 : KeccakState and k : Fin grindTries, cache (dk s0 k) = none (so in the full-buffer regime, candidates are uncached over every possible post-flush state s0, even if duplexInput sp is cached, not just one realized 2^25 set), plus dk s0 k != duplexInput sp for all s0 and k when sp.pending.length = rateScalars and duplexInput sp is uncached, the event probability that findNonceM at Whir.queryGrindingBits = 17 returns none is strictly below ENNReal.ofReal (2^(-369)).\n\n3. Adaptive Rpm.Comp completeness bound (< 2^(-128)): In Rpm.Comp, for every pub, sp, b n c Q : Nat, and adv : KeccakState -> Option E -> CompletenessAdversary with QueryCostAtMost Rpm.permutationCallCost Q, whenever Q + sc * c <= 2^189 (total QueryCostAtMost <= 2^189 + 493449), LeanVM.Completeness implies completenessExperiment on spongeSeedWith (bytecodeWords guestProgram) pub >>= fun seed => searchM b sp n c >>= fun res => adv seed res yields a rejected CompletenessChoice.Valid choice with probability < 1 / 2^128.\n\n4. Instrumented verifier grindProofOfWork-to-sampleChallenge composition: For every F, st : VerifierProgramState, b > 0, x : E, and rest : Bytes with st.sponge.ground = none, st.proof = x.toBytes ++ rest, and findNonceM (m := Id) F b st.sponge = some x, Compile.run (m := StateM Nat) (fun s m => (F s, m + 1)) on VerifierProgram.bind (VerifierProgram.grindProofOfWork b) (fun _ => VerifierProgram.sampleChallenge) from 0 returns (some (c1, stFin), sc), clearing pending and ground, leaving rest, appending x to read.scalars, in sc calls.",
+  "novelty": "This submission proves four linked results for the Wave 2 160-bit 3-limb leanVM specification at commit ce9d18fe2679781bd3e575182234dc4372b176ea, keeping previously credited powOk accepting-word cardinality, deterministic search minimality, and upstream guest-completeness corollaries private or omitted.\n\n1. Duplex-input injectivity and cumulative call accounting: Proves lane-level injectivity of duplexInput (absorb ...) on Fin (2^64) across both pending-buffer regimes, computes the exact 493448 + 1 = 493449 Keccak calls of spongeSeedWith on bytecodeWords guestProgram (logSize = 19, via a ByteArray.toList.loop length proof for versionTag), and proves exact StateM Nat call counts (493449 + sc * c on miss, 493449 + sc * (k + 1) on hit) plus internal Rpm.Free.QueryCostAtMost bounds for spongeSeedWith (493449) and searchM (sc * c).\n\n2. Tighter conditional lazy random-function PoW-miss bound (< 2^(-369)): Proves internally by induction over a VCVio KeccakState ->_o KeccakState query cache that for all b <= 64 and n + c <= 2^64, searchM misses with exact probability (1 - 2^(-b))^c in both buffer regimes, combined with an elementary rational chain showing (1 - 2^(-17))^(2^25) < 2^(-369), sharpening the 2^(-320) arithmetic bound in upstream Complete/Rom.lean for this lazy random-function simulation of findNonceM.\n\n3. Adaptive Rpm.Comp completeness (< 2^(-128)) and instrumented verifier handshake: Composes the 493449-call guestProgram seeding and sc * c-call searchM RPM budgets with an adaptive Q-query CompletenessAdversary (Q + sc * c <= 2^189) under LeanVM.Completeness to prove rejection < 1 / 2^128, and proves the 24-byte takeScalar round-trip and exact sc-call StateM Nat execution of grindProofOfWork b >>= sampleChallenge, certifying zero extra permutation calls on sampleChallenge.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Run.lean",
+      "relationship": "Defines nonceOf, searchM, grindTries, and findNonceM with a comment noting miss probability <= 2^(-320) at Whir.queryGrindingBits = 17. Here we prove exact StateM Nat call counts, Rpm.Comp QueryCostAtMost upper bounds, and a strict < 2^(-369) miss bound in the VCVio lazy random-function model, explicitly distinct from the random-permutation model."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Transcript.lean",
+      "relationship": "Defines Sponge, rateScalars, dsPowNonce, duplexInput, absorb, absorbNonce, powOk, challengeOf, VerifierProgram.grindProofOfWork, VerifierProgram.sampleChallenge, and Compile.run. Here we prove duplexInput injectivity on Fin (2^64) and instrumented StateM Nat grindProofOfWork-to-sampleChallenge composition."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Security/LeanVmCompleteness.lean",
+      "relationship": "Defines Completeness, CompletenessAdversary, completenessExperiment, and completenessBound in the lazily sampled random-permutation model Rpm.Comp. Here we compose guestProgram seeding (493449 calls), searchM, and a Q-query adversary under Completeness (< 1 / 2^128) while separating Rpm.Comp from the random-function PoW-miss bound."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Protocol/EndToEnd/Complete/Rom.lean",
+      "relationship": "Upstream proof establishing (1 - 2^(-17))^(2^25) <= 2^(-320) (missProb_pow_le) in upstream ROM completeness. Here we tighten the elementary rational bound to < 2^(-369) directly on the VCVio lazy random-function simulation of findNonceM over KeccakState ->_o KeccakState."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Corollaries.lean",
+      "relationship": "Upstream proof composing GuestExecutionComplete with LeanVM.Completeness into GuestProverComplete. We intentionally do not re-export that guest-completeness composition here and focus on guestProgram 493449-call seeding, searchM call accounting, lazy random-function PoW-miss bounds, and verifier grind acceptance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/2fdfea47703821feefe341de334828ef2fcb878c/research/submissions/leanvm-powok-grinding-saturation-64-collapse.json",
+      "relationship": "Merged prior work proving powOk accepting-word cardinality 2^(64 - min bits 64) and 64-bit saturation on an earlier leanVM pin. We keep accepting-word cardinality strictly private as an internal lemma rather than exporting it as a headline conjunct."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/2fdfea47703821feefe341de334828ef2fcb878c/research/submissions/leanvm-exact-grinding-amplification.json",
+      "relationship": "Merged prior work counting random-permutation completions for single-round grinding on the earlier 128-bit b813e679 pin. Here we target the 160-bit 3-limb ce9d18fe specification with exact StateM Nat call counts and Rpm.Comp QueryCostAtMost upper bounds (493449 guestProgram seed calls plus searchM), a VCVio lazy random-function < 2^(-369) bound on findNonceM, adaptive completeness < 2^(-128), and instrumented verifier grind acceptance."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/2fdfea47703821feefe341de334828ef2fcb878c/research/submissions/leanvm-absorbnonce-grind-step-exact.json",
+      "relationship": "Merged prior work characterizing a single absorbNonce step on the earlier b813e679 pin. Here we prove Wave 2 ce9d18fe multi-try searchM and guestProgram 493449-call accounting, duplexInput injectivity on Fin (2^64), VCVio lazy random-function findNonceM miss bound < 2^(-369), adaptive completeness < 2^(-128), and exact sc-call grindProofOfWork-to-sampleChallenge verifier execution."
+    }
+  ],
+  "research_direction": "Call accounting, lazy random-function PoW-miss bounds, adaptive completeness, and verifier grind acceptance in leanVM.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Standalone formal discovery and proof of duplexInput injectivity, exact 493449-call guestProgram seeding and searchM call accounting, a conditional VCVio lazy random-function < 2^(-369) PoW-miss bound for findNonceM, adaptive Rpm.Comp completeness < 2^(-128) composition, and exact sc-call grindProofOfWork-to-sampleChallenge verifier acceptance for leanVM at commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-prover-findnoncem-pow-miss-and-guest-completeness-bridge.json",
+    "reproduce": "pnp check research/submissions/leanvm-prover-findnoncem-pow-miss-and-guest-completeness-bridge.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861d3258b98449a9444f35d5aefebe",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formal discovery and Lean 4 proofs developed with AI assistance against the pinned verified-ethereum leanVM and VCVio specifications."
+  },
+  "limitations": "First, the strict < 2^(-369) proof-of-work miss bound is proved in the VCVio lazy random-function model (KeccakState ->_o KeccakState) under the buffer invariant sp.pending.length <= rateScalars (covering both sp.pending.length < rateScalars and sp.pending.length = rateScalars) and the universal freshness hypothesis forall s0 : KeccakState and k : Fin grindTries, cache (dk s0 k) = none (so in the full-buffer regime, candidate blocks must be uncached across every possible post-flush state s0, even when duplexInput sp is already cached, rather than only one realized 2^25 candidate set), plus dk s0 k != duplexInput sp for all s0 and k when sp.pending.length = rateScalars and duplexInput sp is uncached. This random-function model differs fundamentally from the lazily sampled invertible random-permutation model (Rpm.Comp) in Security/LeanVmCompleteness.lean and does not by itself discharge the random-permutation miss remark in Spec/Prover/Run.lean or prove behavior for deterministic keccakF1600. Second, duplexInput injectivity requires sp.pending.length <= rateScalars. Third, verifier grindProofOfWork-to-sampleChallenge composition requires 0 < b, st.sponge.ground = none, and st.proof = x.toBytes ++ rest. Fourth, the < 1 / 2^128 adaptive completeness bound is proved relative to LeanVM.Completeness in Rpm.Comp at commit ce9d18fe2679781bd3e575182234dc4372b176ea and does not prove Rust-to-Lean equivalence or replace upstream LeanVM/Corollaries.lean."
+}
