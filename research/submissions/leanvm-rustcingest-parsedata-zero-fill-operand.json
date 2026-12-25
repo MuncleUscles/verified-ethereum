@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData rejects the .zero fill operand: .zero 4,255 is bad .zero, .zero 4 ingests four zero bytes (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems collects a data label body as the lines after the label up to its .size line, Ingest.ingestScheme calls Ingest.parseData on the body collected for every referenced data label and uses the result as that label rodata contents, and Ingest.dataItemsOf emits those contents as byteArray directives in the generated program. The .zero arm of parseData reads the whole argument as one natural number and emits that many zero bytes, with no fill operand. The assembler .zero directive takes an optional fill value: .zero 4,255 emits four bytes of value 255, and LLVM spells it exactly that way, including the line .zero 4,255 in both pinned committed rustc assembly files, in debug data no core function references. The theorem gives that concrete body: it ingests as Except.error \".Ltable: bad .zero 4,255\", so a referenced rodata item containing the fill form fails the whole scheme ingestion. The plain contrast body .zero 4 ingests as Except.ok #[Datum.bytes #[0, 0, 0, 0]] and the theorem proves the two bodies differ, so the rejection is the fill operand, not the directive or the count. GNU as assembles .zero 4,255 to ff ff ff ff and .zero 4 to four zero bytes. The existential dataSize is the constant none function, which matches the .zero arm: the arm fires regardless of dataSize, and both architecture dataSize tables give none for .zero. A fix would split the argument on the comma and emit the count copies of the fill byte, defaulting the fill to zero.",
+  "novelty": "Checked 2026-12-26 against fresh research 07e3918645cf with 1228 submissions: the slug is absent, no submission states a .zero fill operand, and the open parseData PRs are the dropped intra-item .p2align padding and the comma-separated .ascii literal list collapse. The ascii-tab root is tab preprocessing corrupting a quoted literal, the ascii-list root is a literal list read as one literal, and the unescaped-quote root is quote checking accepting malformed literals. This root is different: the .zero arm parses its whole argument as one natural, so the valid count-and-fill form that LLVM emits, and that the pinned committed assembly already contains in debug data, is rejected as a bad .zero instead of ingesting the filled bytes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the .zero arm applies String.toNat? to the whole argument and replicates zero bytes, so a count-and-fill argument has no parse."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L181",
+      "relationship": "Pinned Ingest.dataItems: a data label body is the lines after the label up to its .size line with only line ends trimmed, so a .zero fill line reaches parseData unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L571-L585",
+      "relationship": "Downstream Ingest.ingestScheme: parseData is applied to every referenced data label and an error there fails the scheme ingestion."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L754-L770",
+      "relationship": "Downstream Ingest.dataItemsOf: each Datum.bytes of the rodata contents is emitted as a Kraken byteArray directive in the generated program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/rustc/asm/signatures-x86_64.s#L5603",
+      "relationship": "Pinned committed rustc assembly: LLVM spells the fill form .zero 4,255 here and at the matching aarch64 line, in debug data no core function references."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata byte fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose .zero arm reads the whole argument as one natural number.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/rustc/asm/signatures-x86_64.s#L5603",
+        "title": "Committed rustc assembly .zero fill line",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The exact .zero 4,255 spelling LLVM emits, present in the pinned corpus in debug data.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Ingest.parseData at leanVM@ce9d18fe2679: the .zero arm is the only arm whose argument is a bare count, parsed with String.toNat? on the whole remainder. Swept the pinned committed assembly data directives and found .zero 4,255 in both architecture files, the LLVM count-and-fill spelling, in debug data that parseData never reaches because no core function references that label. Checked the assembler semantics with GNU as 2.42 locally: .zero 4,255 assembles to ff ff ff ff and .zero 4 to four zero bytes. Checked novelty on 2026-12-26 against fresh research as recorded in the novelty field. Compiled locally with Lean 4.36.0 against Bridge.RustcIngest.Core rebuilt from the pinned source, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide; printed bundle declarations reference String.splitOnAux.eq_1 and the upstream Ingest.parseData match equation among generated equation lemmas."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-zero-fill-operand.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-zero-fill-operand.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The fill body, the plain contrast body and both parseData results are visible in the theorem statement; GNU as assembles the fill body to four 255 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse read the pinned Ingest.parseData .zero arm and its dataItems, ingestScheme and dataItemsOf downstream chain, swept the pinned committed assembly and found LLVM spells .zero 4,255 in both architecture files, verified with GNU as that the fill form assembles to four 255 bytes while the plain form gives four zero bytes, checked novelty against fresh research on 2026-12-26, proved the concrete fill body errors and the plain body ingests by computing the tab replacement through a character map model and the space split through a fuel-bounded mirror of splitOnAux, and compiled the kernel checked proof with no cbv and no native_decide locally against the pinned source with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete .zero count-and-fill body and its plain count contrast; it does not characterize every argument form a data body can contain. The .zero 4,255 line in the pinned committed assembly sits in debug data that no core function references, so current ingestion never reaches it; the defect proved here is that the same valid LLVM form in a referenced rodata item fails ingestion instead of giving the filled bytes. No claim is made that a currently referenced rodata item contains the fill form."
+}
