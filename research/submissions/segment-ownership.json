@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM CPU dispatch — exclusive frame and heap ownership, seed placement and shared-page read isolation",
+  "claim": "For the dispatch split at 5 + floor(i*(n-6)/segments), each segment receives at least eight iterations. The reservation and equal-growth reach checks separate every frame interval from every heap interval. Every cell in the clipped dispatch ranges belongs to exactly one segment and its page lies within reserve(reach). In-place argument seeds belong to their segment. At any other segment that cell is next or foreign, excluding an overlay fallback read of the shared page. A next cell belongs precisely to the successor if present and to no segment after the final cut. All raw ranges and seed addresses pass native runAt and cellAt.",
+  "novelty": "The result connects the actual integer split, reserve endpoint, filtered minimum par_lo and overlay predicates. It derives ownership across both kinds from the pre-loop heap boundary, proves exact next-frame routing including the last segment, and rules out a second direct writer or a shared-page fallback reader at an owned address. Empty clipped ranges and zero heap growth are allowed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1143",
+      "relationship": "Earlier affine predictor work treats adjacent frame and heap intervals separately and explicitly excludes cross-kind separation. This theorem covers combined ownership and the actual routing guards."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4432",
+      "relationship": "Our replay result handles event equations for non-held cells, not the ownership of the next frame or shared-page branch selection."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Our serial stop proof checks cursor scheduling. This proof concerns physical cell routing across concurrent segments."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5511",
+      "relationship": "Our witness fill works after execution. Dispatch concerns the live executor and concurrent frame and heap regions."
+    }
+  ],
+  "research_direction": "Verify the shared page routing contract in the pinned segmented CPU executor under its dispatch guards.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Use the reserved end of the last frame to separate cross-kind ownership, then use the least nonempty clipped start to classify every foreign access to an owned cell.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L215-L245",
+        "title": "CPU run",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use the segment-count formula, frame reservation, growth equality, reach guard and cut calculation.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L291-L329",
+        "title": "CPU dispatch",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Model the minimum start of nonempty ranges, seed placement and next range. Lines 531-558 supply slot and over routing.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L570-L579",
+        "title": "Memory reserve",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Compare the page number to the inclusive reserve endpoint using PAGE_LOG 16.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L357-L364",
+        "title": "Lean executor",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use the imported runAt and cellAt functions for the actual frame, heap and argument address checks.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/segment-ownership.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/segment-ownership.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa transcribed the dispatch arithmetic and routing conditions, proved the integrated ownership and native bounds theorem and prepared an independent Rust model."
+  },
+  "limitations": "Value-level Rust transcription with Nat arithmetic for representable inputs and intermediates. fp is iteration 2 frame start. Equal heap growth in iterations 0 and 1 gives nf0+2*growth at iteration 2. Assumes the displayed dispatch guards. No proof of predictor acceptance, argument values, rollback, pointer validity, concurrency primitives or whole-execution equivalence. The native Lean references are the executor limit and address checks."
+}
