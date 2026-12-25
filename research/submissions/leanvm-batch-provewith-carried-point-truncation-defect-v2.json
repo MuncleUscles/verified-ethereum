@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM batching prover carried-point truncation: proveWith has no point-length gate, carried weight vanishes at p ++ [1], batchWith rejects",
+  "claim": "Over the pinned Spec.Aggregate/Spec.Guest.Batching (leanEthereum/leanVM@ce9d18fe2679), BatchProveWithCarriedTruncation.result proves for every permutation pi, vars, bytecode and children: (1) proveWith emits hints with exactly vars sumcheck messages and a deferred claim at exactly vars coordinates, with no hypothesis on the children's claim point lengths; (2) batchWith returns none for every hints value as soon as some child's carriedClaim point length differs from vars, by its explicit gate; (3) the prover's per-child weight table truncates the carried term to nothing at carriedPoint = freshPoint ++ [1]: zipWith (fun x y => x + y) ((eqKernel p).map (a * .)) ((eqKernel (p ++ [1])).map (b * .)) = (eqKernel p).map (a * .) for every point p and lambda pair (a, b), because the first half of eqKernel (p ++ [1]) is the identically zero (1 + 1) half in characteristic two and zipWith drops the nonzero tail; (4) the verifier side still charges the carried value in full: batchedClaim [c] [(a, b)] = a * freshValue + b * carriedValue. Aggregate.assemble checks a child's carried value against the bytecode polynomial at its point but never checks that point's length against bytecodeVars before calling Guest.Batch.prove, so such a child reaches the prover through the supported aggregation entry point, its carried weight is silently truncated away in the sumcheck the prover runs, and the resulting hints are rejected unconditionally by batchWith. The defect is the missing point-length gate in proveWith together with the zipWith weight truncation; batchWith's gate is the normative contract the prover side fails to mirror.",
+  "novelty": "Crowding check 2026-12-25 against merged research head 928ba59 and open PRs: v2 slug absent, no open Onefine8 PR. Supersedes own failed PR #5151 (proof-invalid at hosted Lean checker 2026-12-25, terminal, no retry): same statement, proof repaired (statement projection parenthesised, zip_trunc_zero tail via map_append, eqKernel append applied without map_append, Common.FieldLaws import).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean",
+      "relationship": "Pinned proveWith/prove/assemble definitions: proveWith builds the weight by zipWith of eqKernel tables with no point-length gate, and assemble checks the carried value but not its point length before calling prove. The defect characterized here lives in these clauses."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Batching.lean",
+      "relationship": "Pinned batchWith/batchedClaim definitions: batchWith's explicit gate requires both claim point lengths to equal vars, and batchedClaim charges fresh and carried values at their lambda powers. This is the normative contract proveWith fails to mirror."
+    },
+    {
+      "reference": "Closed PR #3703 leanVM guest batching prover has no maxRecursions guard",
+      "relationship": "Nearest neighbour: child-count guard asymmetry and vars-shaped prover output above 16 children, rejected on merit. Ours is the carried point-length gate with the exact eqKernel zipWith truncation vanishing at p ++ [1] versus batchedClaim, not the count guard or output shape alone."
+    },
+    {
+      "reference": "research/submissions/leanvm-batch-hints-honest-root-completeness.json",
+      "relationship": "Credited completeness of honest hints under the guards, including both point lengths equal to vars. It assumes exactly the precondition whose absence in proveWith is the defect here and states no truncation law outside it."
+    }
+  ],
+  "research_direction": "leanVM recursive aggregation batching interface defects: prover/verifier gate asymmetry and weight-table truncation at the aggregate entry point",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean",
+        "title": "leanVM Spec.Aggregate",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned proveWith, proveRounds, prove and assemble definitions formalized here.",
+        "priority_evidence": "Policy v7 pinned leanVM commit ce9d18fe2679 predates this proof; inspected 2026-12-24."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Batching.lean",
+        "title": "leanVM Spec.Guest.Batching",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned batchWith, batchedClaim, lambdaPowers and ChildClaims definitions formalized here.",
+        "priority_evidence": "Policy v7 pinned leanVM commit ce9d18fe2679 predates this proof; inspected 2026-12-24."
+      }
+    ],
+    "discovery_basis": "Read pinned Spec/Aggregate.lean proveWith (zipWith eqKernel weight, no gate) against Spec/Guest/Batching.lean batchWith (explicit point-length gate) and assemble (carried value checked, point length unchecked) on 2026-12-24. Searched merged research head 28714c5, open PRs and code search for the slug, proveWith and carried truncation; nearest neighbours recorded in novelty and prior_art. Local search only, jury deduplication is authoritative."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-batch-provewith-carried-point-truncation-defect-v2.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-batch-provewith-carried-point-truncation-defect-v2.json --lean for the pinned isolated six-checker verification; selected theorem BatchProveWithCarriedTruncation.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x22a44351E1adF09E5cfD53E5285558Bf17cA5c8f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse (Meta AI) selected the carried-point truncation candidate, checked novelty against the merged tree at research head 28714c5, open PRs and the closed prover-guard PR #3703, read the pinned Aggregate/Batching sources, and wrote the Lean proof and submission record. No credited dependency is used."
+  },
+  "limitations": "Interface/completeness defect, not a soundness break of the deployed batch: batchWith's gate rejects these hints, so no false deferred claim is accepted; the harm is that assemble can feed prove a child whose carried point length is unchecked, the prover silently truncates its carried weight term (exactly to zero at p ++ [1]) while batchedClaim still charges the carried value, and aggregation then fails at the guest batching step. The theorem is stated at the proveWith/batchWith interface for every permutation; it does not formalize the full assemble-to-guest execution, whose carried-point length omission is cited from the pinned source. Other length mismatches truncate by the same zipWith mechanism but only the p ++ [1] vanishing is proved exactly."
+}
