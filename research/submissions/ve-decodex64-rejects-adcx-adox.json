@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 rejects every encodable ADCX/ADOX: mandatory 66/F3 prefix killed before 0F 38 F6 dispatch, matchX64Program none (formal)",
+  "claim": "Cross-component conformance defect at pinned leanVM@ce9d18fe Bridge.Elf.Binary.DecodeX64: Kraken Operation.adcx/Operation.adox are scalar instructions (Kraken/X64/Syntax.lean:209-210, widths >= 32 bits) whose semantics the pinned SDM-conformance work covers, and x64InstrMatches matches them by equality shortcut, but decodeX64Instr rejects every encodable form. Witness byte texts adcx64 = 66 48 0F 38 F6 C1 (adcx %rcx,%rax) and adox64 = F3 48 0F 38 F6 C1 (adox %rcx,%rax), objdump-verified: at every pc/vaddr the 32-bit forms 66 0F 38 F6 C0 and F3 0F 38 F6 C0, both 64-bit forms, and the memory form 66 48 0F 38 F6 01 (adcx (%rcx),%rax) all decode to none; the sibling 48 11 C8 (adc %rcx,%rax) decodes to exactly that Kraken instruction with length 3; and one-instruction Kraken programs adcx %rcx,%rax and adox %rcx,%rax fail matchX64Program (the top-level matcher used by verifyX64Elf/checkLinkedElfX64) against their correctly linked bytes, while the adc program matches with size list [3]. Root cause: the prefix dispatch in DecodeX64.lean:269-272 allows 0x66 only before mov m16 opcodes 0x89/0xC7 and :287-290 allows 0xF3 only before rep movs 0xA4/0xA5, so the mandatory ADCX/ADOX prefixes die as disallowed prefix bytes and never reach the 0F 38 F6 dispatch. A proved Kraken program using adcx/adox (LLVM/rustc carry-chain code for u128/bignum on ADX targets) therefore cannot be certified against its linked bytes today.",
+  "novelty": "Novelty checked 2026-12-25 against research 67f4b73 by git grep over research/submissions: '0F 38' and 'mandatory prefix' hit only kraken-x64-adx-byte-word-unencodable, the opposite direction (parser accepts W8/W16 ADCX/ADOX the encoding cannot express; its claim states the correct 66 0F 38 F6 encoding but no decoder-rejection statement). 'adcx'/'adox' hits are semantics/parser/frontier records (flag-isolation, sdm-scalar-conformance, mulx-aliasing), none stating decodeX64Instr rejects the encoding. matchX64Program hits are the per-family decoder-completeness records (push-imm/pop-mem, movsxd, group3-test, rcl/rcr, string-ops PR #3727); the ADX mandatory-prefix collision is not among them. Distinct mechanism: the opcode's own mandatory prefix is killed by prefix dispatch, not an unknown opcode, and it is the exact complement of the credited byte/word-unencodable record.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned prefix dispatch (0x66 only mov16, 0xF3 only rep movs) that rejects ADCX/ADOX mandatory prefixes; matchX64Program top-level matcher."
+    },
+    {
+      "reference": "research/submissions/kraken-x64-adx-byte-word-unencodable.json",
+      "relationship": "Opposite direction: parser accepts unencodable W8/W16 ADCX/ADOX. This witness: decoder rejects encodable W32/W64 forms."
+    },
+    {
+      "reference": "research/submissions/kraken-x64-adcx-adox-flag-isolation-exact.json",
+      "relationship": "ADCX/ADOX flag semantics only; no decoder statement."
+    },
+    {
+      "reference": "research/submissions/kraken-x64-sdm-scalar-conformance.json",
+      "relationship": "Semantics of 28 flag-writing operations incl. adcx/adox are in the conformance TCB; decoder gap is cross-component."
+    },
+    {
+      "reference": "research/submissions/decodex64-push-imm-pop-mem-rejected.json",
+      "relationship": "Same decoder-completeness family, different opcode family (push imm/pop mem)."
+    },
+    {
+      "reference": "research/submissions/leanvm-x64-decoder-rejects-movsxd.json",
+      "relationship": "Same family, movsxd rejection; ADX mandatory-prefix mechanism distinct."
+    }
+  ],
+  "research_direction": "leanVM Bridge DecodeX64 completeness: ADCX/ADOX mandatory-prefix rejection vs Kraken operation set and matchX64Program",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Defect sweep 2026-12-25 after own #5297 jury rejection closed the assemble family and an Elf64 rela candidate was killed pre-submit as an exact duplicate by novelty grep. Scout ranked DecodeX64 ADCX/ADOX first after git-grep novelty against research 67f4b73 (0F 38 only hits the opposite-direction byte/word record); an earlier string-ops candidate was killed by the same grep (PR #3727). Encodings objdump-verified; statement formalized as a 9-component tuple equality proved by rfl, compiled locally clean against Bridge.Elf.Binary.DecodeX64 (axioms propext/Classical.choice/Quot.sound, zero candidate-generated _private declarations)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-decodex64-rejects-adcx-adox.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ve-decodex64-rejects-adcx-adox.json --lean; locally compiled with Lean 4.36.0 against leanVM@ce9d18fe Bridge.Elf.Binary.DecodeX64, axioms only propext, Classical.choice, Quot.sound, environment dump shows zero candidate-generated _private declarations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3E4c7057bFa098db267Ea5a4B8223e57B261626F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Agent-authored (supri, Muse Spark) under janusz direction: duplicate scouting over research artifacts and open PRs, statement design, Lean proof (chain saturation frontier, split law, digit invisibility), local verification against pinned Spec, and submission record. No credited dependency is used."
+  },
+  "limitations": "Decoder-completeness defect, not a soundness break: no wrong instruction is accepted, encodable ADCX/ADOX are refused. Not shown that the currently pinned rustc asm emits adcx/adox (same limitation as the credited push-pop/movsxd records), and RustcIngest has no adcx arm yet, so the gap proven here is decoder+matcher; ingest support would be follow-up. MULX deliberately excluded: it is VEX-encoded and VEX rejection is explicitly documented. Same broad family as credited per-opcode decoder-completeness records; the mandatory-prefix-collision mechanism and exact complementarity to kraken-x64-adx-byte-word-unencodable are the distinct content."
+}
