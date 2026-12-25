@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 same dead label, two call targets: matchX64Program accepts bytes no single label placement realizes (formal)",
+  "claim": "Contribution.result over pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeX64: matchX64Program accepts the 10 bytes E8 FB0F0000 E8 F61F0000 at vaddr 0x1000 against the two-instruction proved program call trap; call trap, with lookupLabel and lookupGot everywhere none and allowExt exactly the label trap, returning .ok [5,5]. The pinned decoder decodeX64Instr reads the first call target as the absolute address 8192 and the second as 12288, and no single placement p of the label trap equals both. So the program-level matcher certifies a byte slice in which two call sites of one external dead (panic) label land at different addresses: no linked placement of that label realizes the accepted bytes, yet the matcher, which checks each external site independently with no cross-site state, accepts. In verifyX64ElfBytes this is the deployed configuration for dead panic labels: allowExt holds for them, they are absent from the label table, and the same panic label is called from many sites in the pinned rustc assembly, so one site can be redirected to an arbitrary address while the rest point at the real panic entry and the ELF still verifies against the proved program.",
+  "novelty": "Live GitHub search 2026-12-25 repo:MuncleUscles/verified-ethereum: 'dead label call' 0 hits, 'matchX64Program call trap' only closed #4358 (end-to-end soundness, not this statement), 'deadLabels allowExt' only closed #5212 (linked-ELF spec frontier). Closest prior: closed unmerged #3608/#3865 single-site external-label wildcard (one site, placement freedom by design), closed unmerged #4689 external-label addend inconsistency (ext vs ext+8 reaching one target, the dual), merged #3391 jcc hex-label collision. None states the joint two-site inconsistency: two call sites of the same external label accepted with decoded targets 8192 and 12288, which no single label placement realizes. The delta is exactly the cross-site constraint the matcher lacks; single-site wildcarding alone is not claimed new.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3608",
+      "relationship": "Closed unmerged single-site const-matcher external-label wildcard; one site only, no joint two-site inconsistency"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4689",
+      "relationship": "Closed unmerged external-label addend inconsistency, ext and ext+8 reaching one target; dual shape, not same label at two targets"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3391",
+      "relationship": "Merged DecodeX64 jcc hex-label collision via equality shortcut; different mechanism and label kind"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5212",
+      "relationship": "Closed leanSPHINCS x64 linked-ELF spec frontier fixing external symbols; no matcher acceptance witness"
+    }
+  ],
+  "research_direction": "leanVM Bridge DecodeX64 program-matcher soundness for external dead panic labels at deployed verifyX64ElfBytes configuration",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM x86-64 decoder and matchX64Program",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned matcher and decoder formalized directly; targetMatches/constMatches external-label arm read at the pin",
+        "priority_evidence": "Pinned commit ce9d18fe source fetched 2026-12-25 and byte-identical to local formal tree for DecodeX64/DecodeArm/Elf64; two-site same-label acceptance not stated upstream."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "verifyX64ElfBytes linked-ELF verifier",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Deployed entry point: lookupLabel from codeFns+rodata label table, spec.allowExt passed to matchX64Program per function",
+        "priority_evidence": "Source read 2026-12-25; dead panic labels are external to the label table by construction."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/NativeRustcX64/Rodata/Names.lean",
+        "title": "deadLabels panic entries",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Dead labels are the panic entries the proved code calls, placeable anywhere in a linked ELF",
+        "priority_evidence": "Source read 2026-12-25; pinned rustc assembly calls the same slice_index_fail label at many sites."
+      }
+    ],
+    "discovery_basis": "Verified slot refill attack 2026-12-25 after #5277 terminal proof-invalid; Bridge DecodeX64/Arm soundness scout, witness kernel-checked against closure rebuilt from pinned sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-same-dead-label-two-call-targets.json",
+    "reproduce": "Bundle v2 imports [Bridge.Elf.Binary.DecodeX64], theorem Contribution.result. Assembled compile Lean 4.36.0 --trust=0 -DwarningAsError against oleans rebuilt from pinned leanVM@ce9d18fe DecodeX64/Elf64 and Kraken@6930e39c Syntax closure; axioms propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD026558CEE0e60137D5873868df8f0bdA1D3F2b4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "PR author: ridhitaakhtee-collab. Own work: two-site same-dead-label matcher acceptance witness and placement impossibility over pinned DecodeX64."
+  },
+  "limitations": "Concrete two-site witness at the deployed allowExt/lookup configuration, x86-64 only; the AArch64 matcher has the same per-site external arm but is not claimed here (the two Kraken Syntax modules cannot be imported together). Single-site external wildcarding is by design for panic entries and is not claimed as a defect; the defect is the missing cross-site consistency for one label. No claim about ELF-level checks beyond matchX64Program acceptance inside verifyX64ElfBytes."
+}
