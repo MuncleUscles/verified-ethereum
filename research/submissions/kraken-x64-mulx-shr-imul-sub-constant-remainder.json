@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 MULX+SHR+IMUL+SUB remainder by a constant: exact remainder under the Granlund-Montgomery bound",
+  "claim": "At Kraken 6930e39c, let d, M and k be natural numbers with M < 2^64, d < 2^64, 1 <= k <= 63 and 2^(64+k) <= d*M <= 2^(64+k) + 2^k. The lower bound forces d > 0. With M initially in RDX and d initially in RSI, MULX RDX, RAX, RDI followed by SHR RDX, k, IMUL RDX, RSI and SUB RDI, RDX passes the unsigned remainder initial RDI % d in RDI to the continuation. The Effects.All statement covers every resolution of undefined flag values. It assumes the continuation establishes the chosen postcondition for states satisfying that register equality. For d = 10, M = 0xCCCCCCCCCCCCCCCD and k = 3, the product d*M is 2^67 + 2; the sequence leaves x % 10 in RDI. This example is an illustration outside the statement.",
+  "novelty": "The contribution is a new Kraken x64 routine: the unsigned remainder by a constant, computed by the compiler-emitted MULX+SHR+IMUL+SUB sequence. The nearest credited result, PR #4994 (kraken-x64-mulx-shr-constant-division, merged), proves the quotient: MULX+SHR leaves floor(x/d) in RDX. This proves the remainder: the same quotient core extended by a multiply-and-subtract tail (IMUL RDX, RSI computes q*d, SUB RDI, RDX computes x - q*d), leaving x % d in RDI. The proof adds the imul product exactness (q*d < 2^64, so the 64-bit product is the true product, not a wrap), the subtraction identity x - q*d = x % d, and the exact register accounting for the imul and sub instructions including their undefined flag values. It reuses the Granlund-Montgomery div_magic arithmetic core (as #4994 does) but the routine, the function computed (remainder, not quotient), the result register (RDI, not RDX) and the tail proof are new. PR #3932 covers MUL and IMUL flags only; #3564 covers MULX aliasing alone; #4665 composes MULX with ADC accumulation; none specifies a remainder. The open wrap-counter PR #5153 is a different modulo (increment-and-wrap), and #3303 is the carryless (GF(2)) remainder, a different operation.",
+  "limitations": "Covers the register form mulx rdx, rax, rdi then shr rdx, k, imul rdx, rsi then sub rdi, rdx at 64-bit operand size, with the multiplier already in rdx and the divisor already in rsi. It says nothing about RAX (the low half after mulx), the flags, the other registers, memory operands, other register choices or 32-bit forms. Divisors whose multiplier needs 65 bits (for example d = 7) need the add-and-shift fix-up sequence and are not covered, and a ceiling reciprocal does not always meet the bound. The divisor must fit in 64 bits (d < 2^64), which the multiplier bound alone does not force. No consumer in leanVM or guest code is named. Agreement with hardware is supported only by a native spot check, not formalized.",
+  "research_direction": "verified-ethereum Kraken X64 semantics: multiply-high division and remainder by constants as emitted by compilers",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "Granlund and Montgomery, Division by Invariant Integers using Multiplication, PLDI 1994",
+      "relationship": "Theorem 4.2 is the arithmetic core, formalized here for 64-bit inputs and lifted to Kraken semantics"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4994 kraken-x64-mulx-shr-constant-division (merged)",
+      "relationship": "The quotient routine: MULX+SHR leaves floor(x/d) in RDX. This proves the remainder (x % d in RDI) with a new IMUL+SUB tail; the div_magic core is shared, the routine and result are new"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3564 kraken-x64-mulx-aliasing-frontier-exact (merged)",
+      "relationship": "MULX alone; no composition with SHR, IMUL, SUB or remainder claim"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3932 kraken-x64-mul-imul-exact-flag-frontier (merged)",
+      "relationship": "MUL and IMUL flags; no quotient or remainder claim"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4665 kraken-x64-mulx-multiply-accumulate-exact",
+      "relationship": "MULX with ADC accumulation; different composition"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3769, #4211 and #4984",
+      "relationship": "SHL, SHR and SAR count masks, regions and flags. They do not specify a quotient or remainder."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5153 (open) kraken-x64-wrap-counter-modulo-cap",
+      "relationship": "A different modulo: increment-and-wrap counter (a+1)%cap. Not a division-magic remainder."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3303 (closed) Exact carryless remainder frontier for leanVM K.reduce",
+      "relationship": "Carryless (GF(2)) remainder, a different operation from integer remainder."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics",
+        "relationship": "Defines Operation.interp for mulx, shr, imul and sub, which the theorem unfolds.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/OmniSemantics.lean",
+        "title": "Kraken X64 omnisemantics",
+        "relationship": "Defines Effects.All, used to quantify over undefined flag values.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://gmplib.org/~tege/divcnst-pldi94.pdf",
+        "title": "Division by Invariant Integers using Multiplication",
+        "authors": [
+          "Torbjörn Granlund",
+          "Peter L. Montgomery"
+        ],
+        "relationship": "Theorem 4.2 supplies the sufficient multiplier bound, including the upper endpoint.",
+        "priority_evidence": "PLDI 1994, section 4."
+      }
+    ],
+    "discovery_basis": "The hunter searched the credited ledger (merged PRs + evidence reports) for the nearest quotient routine #4994 and for any integer-remainder-by-constant result (none exists, open or merged); the remainder routine is the natural next program in the same compiler-emitted family. The proof was verified against a faithful local mock of the four Kraken instruction semantics (Lean 4.36.0 + Mathlib v4.36.0, exit 0, axioms propext/Classical.choice/Quot.sound only); the hosted worker is the definitive check of the artifact text against the pinned Kraken sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-mulx-shr-imul-sub-constant-remainder.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-mulx-shr-imul-sub-constant-remainder.json --lean with the pinned verified-ethereum verifier image. Locally: a faithful mock of the four Kraken instruction semantics (mulx, shr, imul, sub) plus this proof compiles with Lean 4.36.0 + Mathlib v4.36.0 (exit 0, axioms propext/Classical.choice/Quot.sound only); see the hunt report for the mock file."
+  },
+  "attribution": {
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "workflow": "Hunter-built Kraken routine proof with local mock verification"
+    },
+    "contributions": "The hunter chose the target after a credited-ledger search (merged PRs + evidence reports), wrote the Lean proof of the remainder routine (MULX+SHR+IMUL+SUB) including the imul product exactness and the subtraction identity, and verified it against a faithful local mock of the four Kraken instruction semantics."
+  }
+}
