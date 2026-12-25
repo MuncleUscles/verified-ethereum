@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 Porter-Duff alpha blend exact frontier: divide-by-255 identity, round-to-nearest quotient, exact endpoints",
+  "claim": "At pinned Kraken 6930e39c, Operation.interp has an exact Porter-Duff alpha compositing frontier quantified over all Labels/MachineData/span/continuations, foreground a in X1, background b in X2 and opacity c in X3 (each <= 255, one 8-bit channel), 255 in X4 and 128 in X5: sub x7,x4,x3; mul x8,x1,x3; mul x9,x2,x7; add x10,x8,x9; add x11,x10,x5; lsr x12,x11,#8; add x13,x11,x12; lsr x14,x13,#8. Every graphics consumer blending an 8-bit channel must evaluate round((a*c + b*(255-c))/255) exactly: the endpoints c=0 and c=255 must reproduce b and a bit-exactly, which a plain >>8 shift does not, so compositors use the exact divide-by-255 identity ((t+128)+((t+128)>>8))>>8 = (t+127)/255 for t = a*c+b*(255-c) <= 255*255. X7 is the exact complement weight 255-c, X8/X9 the exact channel products, X10 the exact weighted sum t, and X14 the exact blended channel: X14 = (t+127)/255, the round-to-nearest quotient, with sharp error bound 255*X14 <= t+127 and t <= 255*X14+127 and X14 <= 255. The endpoints c=0/c=255 and the a=b case reproduce the channel bit-exactly, the result lies between the two channels (min a b <= X14 <= max a b), swapping the channels with complemented opacity gives the same result, and data memory is preserved.",
+  "novelty": "New exact frontier: no prior entry proves Porter-Duff alpha compositing or the exact divide-by-255 identity over Kraken AArch64. Dedup 2026-12-26 in verified-ethereum: slug exact 0, 'porter-duff kraken' 0, 'compositing kraken' 0, 'alpha blend kraken aarch64' 0, '\"divide by 255\" kraken' 1 unrelated closed leanVM walk issue; 'alpha kraken' hits are RGB565 #5497 (open, 5/6/5 field codec), Speck128 #5522 and unrelated. Neighbours distinct: #5492 Q16.16 fixed-point multiply (queued, rescaling by 2^16 with half-ulp bias, not division by the non-power-of-two 255 with endpoint exactness), #5497 RGB565 codec (open, field packing), #5514 Unix timestamp (queued, UDIV/MSUB clock chain), #5405 CIDR mask containment (merit-rejected routine Boolean composition). Mechanism here is the graphics consumer layer: an eight-instruction SUB/MUL/ADD/LSR sequence whose shift-add correction term ((t+128)>>8) makes the quotient exactly round-to-nearest division by 255 on the full t <= 255*255 range, with endpoint/idempotence/between-channels/channel-swap characterizations a downstream compositor relies on.",
+  "prior_art": [
+    {
+      "reference": "Porter & Duff (1984) Compositing Digital Images, SIGGRAPH: source-over alpha compositing, out = fg*alpha + bg*(1-alpha) per channel; 8-bit channels scale alpha to 0..255 so the blend divides by 255",
+      "relationship": "normative consumer semantics proved exactly, including endpoint reproduction and round-to-nearest quotient"
+    },
+    {
+      "reference": "Exact divide-by-255 identity ((t+128)+((t+128)>>8))>>8 = (t+127)/255 for t <= 255*255, standard in graphics libraries (Skia/AGG-style 8-bit blending) as the exact replacement for division by 255",
+      "relationship": "normative consumer identity proved exactly on its full range, with sharp error bound"
+    },
+    {
+      "reference": "Arm ARM SUB (shifted register), MUL (MADD with XZR), ADD (shifted register), LSR (ORR shifted register) semantics",
+      "relationship": "normative semantics composed exactly"
+    },
+    {
+      "reference": "Kraken.AArch64.Semantics Operation.interp SUB_s/MADD/ADD_s/ORR_s arms at Kraken 6930e39c",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #5492 Q16.16 fixed-point multiply round-to-nearest (queued)",
+      "relationship": "different root: fixed-point rescaling by 2^16 with half-ulp rounding, not exact division by 255 with endpoint exactness for alpha compositing"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken AArch64 semantics exact frontier: Porter-Duff alpha compositing divide-by-255 for graphics consumer code",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "Pinned upstream; Kraken.AArch64.Semantics Operation.interp SUB_s/MADD/ADD_s/ORR_s arms are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "Saturated families avoided (subs/csel exact-frontier classification: UTF-8 class #5340, SemVer #5383, circular-distance #5181, interval intersection #5249, bounds-checked select #5144 merit-rejected; LEB128 #5260, capped-grant #5315, buddy-block #5318 merit-rejected; CIDR #5405 merit-rejected routine Boolean mask composition with no downstream consumer; Hamming #5464, BCD #5465, Q16.16 #5492, Unix timestamp #5514 queued; Morton #4969, magic divmod-by-10 #5507, Simon128 #5239, ChaCha #5251, SplitMix64 #5391, Galois LFSR #5504, IBAN mod-97 #5505 occupied; pair128, MULX, widening, ones-complement, carry-save, Euclid, minmax, LEA, REV, PRFM, VPADDD, AVX, decode-reject, byte-permutation merit-rejected or occupied; pinned Kraken Operation has no CRC/LSE/XADD/PDEP arms; base64 #5490, Adler #5495, RGB565 #5497 already have recent PRs). Chose graphics consumer layer: Porter-Duff alpha compositing with the exact divide-by-255 identity, a normative downstream spec (endpoint reproduction, round-to-nearest) that a >>8 approximation violates. Dedup 2026-12-26: slug/porter-duff/compositing/alpha-blend searches 0. Read pinned Kraken AArch64 Semantics SUB_s/MADD/ADD_s/ORR_s arms. Local assembly compile: pinned Syntax+Semantics through Operation.interp plus source, Lean 4.36.0 --trust=0 exit 0, stdout/stderr 0 bytes, no sorry/native_decide/bv_decide, no own defs (private theorems only); 1 quantified component with 14 clauses, fallen 0/1 by design (needs the eight-instruction evaluation and the divide-by-255 identity)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-alpha-blend-div255-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the Porter-Duff alpha blend divide-by-255 frontier (exact complement weight, channel products, weighted sum t, round-to-nearest quotient (t+127)/255 with sharp error bound, exact endpoints c=0/c=255, a=b idempotence, between-channels bound, channel-swap symmetry, dmem preservation), proved the eight-instruction SUB/MADD/ADD/ORR evaluation and the divide-by-255 identity on the full t <= 255*255 range, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the Operation.interp eight-instruction sequence at W64 above for one 8-bit channel a,b,c <= 255, with 255 in X4 and 128 in X5. Porter-Duff consumer wording is documented external fact stated in the claim, not formalized; premultiplied-alpha variants, gamma-correct blending, 16-bit channels and multi-channel packing are out of scope. Local assembly stubs Directive/Executable/Mem with pin usage signatures."
+}
