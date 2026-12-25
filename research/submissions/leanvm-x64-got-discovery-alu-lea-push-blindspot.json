@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM x86-64 GOT discovery blind spot: scanX64Func discards GOT references from ALU/lea/push RIP-relative operands (formal)",
+  "claim": "Contribution.result, anchored on NativeRustcX64.BinaryBridge.scanX64Func and its extractors extractGotAddrRef/extractRipAddrRef/extractX64LabelAddend at pinned leanVM@ce9d18fe (the discovery scan behind discoverX64ElfLayout/checkLinkedElfX64, which records callees, GOT slots and .rodata references from a linked function), proves two quantified halves. First, for every label, nextPc and displacement, a matched RIP-relative gotSlot operand pair is seen exactly by the GOT extractor (some (lbl, nextPc+disp)), is invisible to the .rodata extractor, and carries no label addend -- so the reference is extractable and the blind spot is the scan dispatch, not the extractor. Second, for every label and every ELF file with a single PT_LOAD segment at 0x10000, concrete scans of add/sub/cmp/lea/push RIP-relative GOT operands (slot at 0x10100) followed by ret all return the correct instruction sizes with empty call, GOT and .rodata lists: scanX64Func records a GOT reference only for call mem and mov, discards the GOT component for the ALU family, extracts only .rodata for lea, and records nothing for push and every other opcode. A proved program whose only GOT reference is such an operand is therefore discovered with no GOT slot, so checkLinkedElfX64 fails with missing GOT slot on a binary verifyX64Elf accepts under the correct layout -- a completeness defect of the self-discovering entry point in the GOT dimension.",
+  "novelty": "Collision scout 2026-12-25, plain-phrase gh search over merged+open+closed verified-ethereum PRs: 'GOT discovery scanX64Func', 'scanX64Func GOT' and 'GOT slot discovery' all 0 hits; merged-slug census (1169 submissions) has no GOT-discovery or scanX64 slug, only the two .rodata discovery defects. Neighbours distinct and disclosed: merged leanvm-x64-rodata-discovery-defects (scanX64Func ignores cmovcc/test/imul/adc/sbb RIP-relative .rodata references; .rodata dimension, different opcode set and extractor component -- this claim is the GOT component the ALU branch explicitly discards, plus lea/push); closed #3787 classified the extractors alone (label-addend fiber, GOT/RIP acceptance, mutual exclusion) without the scan dispatch or any scanX64Func witness, and was not merged. No merged or open contribution states that scanX64Func drops GOT references from ALU/lea/push operands.",
+  "prior_art": [
+    {
+      "reference": "Pinned leanVM@ce9d18fe Bridge.Elf.X64.BinaryBridge: scanX64Func, extractGotAddrRef, extractRipAddrRef, extractRmRefs, extractOpRefs, discoverX64ElfLayout, checkLinkedElfX64; Bridge.Elf.Binary.DecodeX64 decodeX64Instr; Kraken.X64.Syntax gotSlot operands",
+      "relationship": "The pinned scan, extractors, decoder and discovery callers are upstream; the GOT-dimension blind-spot classification, extractor frontier statement and five scan witnesses are new."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum merged leanvm-x64-rodata-discovery-defects",
+      "relationship": "Adjacent discovery-completeness defect in the .rodata dimension for cmovcc/test/imul/adc/sbb; distinct dimension (GOT vs .rodata), opcode family (ALU/lea/push vs cmovcc/test/imul/adc/sbb) and mechanism (discarded extractor component vs missing branch)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3787 (closed) Exact frontier of x86-64 ELF reference extraction",
+      "relationship": "Extractor-only frontier, not merged; this claim adds the scanX64Func dispatch behaviour and concrete scan witnesses that turn the extractor fact into a discovery completeness defect."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF discovery completeness: GOT slot discovery in scanX64Func",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Extension: the pinned scanX64Func dispatch and extractors are upstream; the new step is the quantified GOT-dimension completeness defect with extractor frontier plus five concrete scan witnesses.",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-got-discovery-alu-lea-push-blindspot.json",
+    "reproduce": "pnp format + pnp check research/submissions/leanvm-x64-got-discovery-alu-lea-push-blindspot.json at the current protocol pin, then hosted preflight / hosted Lean in the Policy v7 verifier. Locally the artifact source compiles with Lean 4.36.0 --trust=0 -DwarningAsError=true against a stub of the pinned declarations copied verbatim where unfolded, axioms [propext, Classical.choice, Quot.sound], triviality 0 by fixed-tactic self-test (simp/decide/omega/rfl all fail), canonical pp.all non-whitespace 13197 bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: anchored GOT-discovery blind-spot classification, extractor frontier, concrete scan witnesses for five opcode families, formalization, and duplicate check."
+  },
+  "limitations": "Proves the extractor frontier for every label/displacement and the scan result for the five concrete opcode witnesses at the pinned commit; it does not formalize discoverX64ElfLayout/checkLinkedElfX64 end-to-end (the missing-GOT-slot failure is read off the pinned discovery code), nor whether current proved programs emit ALU/lea/push GOT operands. Completeness of discovery is the claimed effect, not a verification bypass: verifyX64Elf with an explicit layout is unaffected."
+}
