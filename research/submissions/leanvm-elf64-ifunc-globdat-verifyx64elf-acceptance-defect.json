@@ -1,0 +1,46 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf accepts STT_GNU_IFUNC dynsym resolver via GLOB_DAT: loader-called unverified ud2 beside certified ret function",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.X64.BinaryBridge\"] (pinned leanVM@ce9d18fe2679, src https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean). Acceptance defect at the supported linked-ELF validator NativeRustcX64.BinaryBridge.verifyX64Elf: it certifies the proved foo function (single ret at 0x1F0) in a 4104-byte ET_DYN x86-64 image, yet the same image carries a defined .dynsym entry of type STT_GNU_IFUNC (st_info 0x1A) whose st_value 0x200 holds unverified ud2 bytes in the PF_X && !PF_W segment, referenced by an R_X86_64_GLOB_DAT relocation into a writable GOT slot at 0x1000. Under the System V gABI the dynamic linker calls an IFUNC resolver during relocation processing and uses its return value as the symbol value, so unverified code runs at load time in an accepted binary. Neither Elf64.parse nor verifyX64Elf reads the symbol type: dynsym is consulted only for hiddenSyms name exclusion, relocations only for overlap with verified code/rodata and checked GOT slots. Kernel-checked: verifyX64Elf = ok, dynsym infos [0,0x1A], values [0,0x200], relas [(0x1000,1,6)], resolver slice exactly [0x0F,0x0B].",
+  "novelty": "First kernel-checked witness on this track at the current pin that verifyX64Elf certifies a proved function in an image whose defined STT_GNU_IFUNC dynsym resolver is invoked by the loader through an ordinary GLOB_DAT relocation. Distinct from credited IRELATIVE handling (rela type whitelist in relaWidth; here the relocation type is the passive GLOB_DAT and the missing dimension is the symbol type, so the fix is rejecting defined IFUNC dynsym entries or relocations referencing them, not touching relaWidth) and from DT_INIT/DT_FINI parse-only ignores (those never reached the top-level validator with a certified function and a relocation the loader processes before RELRO). A prior IFUNC attempt (#3466) stopped proof-invalid on checker resources and was never judged on merit; this witness is rebuilt smaller with a nonempty certified spec. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned verifyX64Elf/verifyX64ElfBytes check list anchored at: machine, disjoint PT_LOAD, non-exec stack, hiddenSyms dynsym exclusion, PF_X && !PF_W code with exact decoded match, rodata, checked GOT resolution. No symbol-type check. The IFUNC witness is this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parse/parseDynamic/relaWidth: GLOB_DAT whitelisted as passive 8-byte write regardless of referenced symbol type; Sym.info parsed but only Sym.bind defined, no type accessor. Credited IRELATIVE defect (#3251) and jury-rejected DT_INIT family (#3402) disclosed and distinguished in novelty."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF loader-called-code completeness: dynsym symbol types versus verifyX64Elf acceptance.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "BinaryBridge: verifyX64Elf validator",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the witness image is original here.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679781bd3e575182234dc4372b176ea from the Policy v7 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Policy v7 bug-hunt over Bridge/Elf/X64/BinaryBridge.lean verifyX64ElfBytes at leanVM@ce9d18fe: audited every dynsym/relocation consultation (hiddenSyms name check, noRelasInRange, resolveGotSlot for gotSyms) against loader-called mechanisms; symbol type is never read. Dedup 2026-12-25: open PR search IFUNC total 0; all-PR IFUNC total 1 (#3466 closed proof-invalid, never merit-judged); evidence index (3974 entries) IFUNC/ifunc count 0, #3251 IRELATIVE credited and #3402 DT_INIT rejected distinguished; research submissions+artifacts for this slug both 404."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-ifunc-globdat-verifyx64elf-acceptance-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.X64.BinaryBridge\"] at pinned leanVM@ce9d18fe2679 in verifier-assembled form (import Init + imports + source); audit Contribution.result. Locally compiled against the real pinned BinaryBridge dependency chain built from pinned sources (17 modules incl. Kraken X64 WP/Semantics), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Canonical statement bytes measured 7878 by replicating the pnp semantics() renderer over the kernel Expr (no self definitions in statement). Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the unchecked STT_GNU_IFUNC symbol-type gap in the pinned verifyX64Elf validator and formalized the 4104-byte ET_DYN witness with a certified ret function; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The loader-call semantics of STT_GNU_IFUNC are gABI/glibc behaviour, not formalized in the pinned model; the statement kernel-checks validator acceptance plus the IFUNC dynsym entry, its executable resolver bytes, and the GLOB_DAT relocation into a writable GOT slot. Elf64 single-mechanism significance cap may apply. Hosted checker still required; re-dedup before use."
+}
