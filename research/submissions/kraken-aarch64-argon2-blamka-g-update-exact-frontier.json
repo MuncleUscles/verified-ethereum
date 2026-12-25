@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 Argon2 BlaMka G update exact frontier: UMADDL/ADD/ADD/ADD is a+b+2*lo32(a)*lo32(b)+x (formal)",
+  "claim": "Exact Argon2 BlaMka modified-addition update frontier at Kraken@6930e39c710a through the pinned AArch64 Operation.interp. RFC 9106 defines Argon2's compression mixing G on 64-bit words with the BlaMka addition G(a,b) = a + b + 2*trunc32(a)*trunc32(b) (mod 2^64), and the first update of a G step is a := G(a,b) + x for a message word x. For every state s with X0 = a, X1 = b, X3 = x, the four-instruction sequence UMADDL X2,W0,W1,XZR; ADD X2,X0,X2 LSL 1; ADD X2,X2,X1; ADD X0,X2,X3 runs to the continuation on the state with X2 = a + 2*lo32(a)*lo32(b) + b and X0 = a + 2*lo32(a)*lo32(b) + b + x (all mod 2^64, lo32 the zero-extended low 32 bits), status flags and memory untouched. The widening UMADDL on the W registers is what makes the truncated product exact in 64 bits with no overflow loss. Selected theorem KrakenAArch64Argon2BlaMka.kraken_aarch64_argon2_blamka_g_update_exact.",
+  "novelty": "On 2026-12-25 I refreshed the three coverage gates: local candidate slugs (no argon/blamka slug), the local bricks snapshot (argon, blamka, umaddl, maddl all occur 0 times), and GitHub open+merged PR search over title and body (argon2 0 hits; blamka 0; argon 0; RFC 9106 0; UMADDL 4 hits, all closed, nearest closed #4175 widening/high-multiply interp frontier and closed #4681 SMADDL dot-product accumulate, disclosed). Nearest by family: in-judging #5235 (Speck128 ARX round), #5239 (Simon128 Feistel round), #5280 (SplitMix64 finalizer), #5294 (PCG32 XSH-RR output), closed #5142 (AES xtime, merit-rejected), open #5287 (BLAKE2b G ADD/EOR/EXTR round, the unmodified addition Argon2 replaces). None states the BlaMka modified addition, its truncated-half product, or the UMADDL/ADD-LSL realization. New here as a standalone exact record: the Argon2 G first update as a pinned Kraken AArch64 instruction sequence with exact final state. Frontier connection: the verified-ethereum track pins Kraken AArch64 semantics for the machine-code bridge; pinning which instruction sequences realize named KDF mixing updates exactly, including the widening truncated product that distinguishes BlaMka from plain BLAKE2 addition, with no flag or memory side effect, is the sequence-level conformance the bridge consumes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Operation.interp UMADDL/ADD_s arms, ShiftRegExpr.interp LSL arm, MachineData and register get/set definitions used unchanged through the import."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+      "relationship": "Operation constructors UMADDL/ADD_s, ShiftRegExpr and RegOrZr W32/W64 registers used unchanged."
+    },
+    {
+      "reference": "https://www.rfc-editor.org/rfc/rfc9106.html",
+      "relationship": "RFC 9106 Argon2: BlaMka modified addition G(a,b)=a+b+2*trunc32(a)*trunc32(b) and the G mixing step whose first update a:=G(a,b)+x is realized."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4175",
+      "relationship": "Closed: SMULH/UMULH/SMADDL/UMADDL widening/high multiply interp frontier. Single-instruction semantics, no BlaMka sequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5287",
+      "relationship": "Open: BLAKE2b G ADD/EOR/EXTR round with plain addition. Argon2's BlaMka product term is exactly what differs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5280",
+      "relationship": "In judging: SplitMix64 Stafford finalizer EOR/MADD sequence. Full-width multiply avalanche, no truncated-half product."
+    }
+  ],
+  "research_direction": "Exact Kraken AArch64 Argon2 BlaMka G modified-addition update instruction sequence",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics, pinned",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Operation.interp UMADDL/ADD_s arms and ShiftRegExpr.interp LSL arm the sequence is proved against, read at the pinned commit.",
+        "priority_evidence": "Pinned commit 6930e39c710a predates this submission; read on 2026-12-25."
+      },
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc9106.html",
+        "title": "RFC 9106 Argon2",
+        "authors": [
+          "A. Biryukov",
+          "D. Dinu",
+          "D. Khovratovich",
+          "S. Josefsson"
+        ],
+        "relationship": "BlaMka G modified addition definition realized by the sequence.",
+        "priority_evidence": "RFC 9106 published 2021, predates this submission."
+      }
+    ],
+    "discovery_basis": "Argon2's BlaMka addition a+b+2*trunc32(a)*trunc32(b) is built for exactly this hardware shape: the truncated product is one widening UMADDL on W registers (exact in 64 bits), doubling is the LSL 1 shifted operand of the first ADD, and the remaining adds fold in b and the message word x. Four instructions, no flags. Dedup refreshed 2026-12-25 (see novelty): no slug, brick or PR states this sequence."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-argon2-blamka-g-update-exact-frontier.json",
+    "reproduce": "pnp check research/submissions/kraken-aarch64-argon2-blamka-g-update-exact-frontier.json --lean with the track-pinned tools (Policy v7). Selected theorem KrakenAArch64Argon2BlaMka.kraken_aarch64_argon2_blamka_g_update_exact. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x668de695b5C5fD5646D1Bb3b51362217Fd2C94e7",
+    "contributions": "Chose the target, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder. The Kraken AArch64 semantics definitions are upstream's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The first update of one Argon2 G step only: it does not prove the remaining rotations/xors of G, the permutation P, the compression function, or any memory-hardness property. a, b, x are hypotheses on X0/X1/X3; X2 is overwritten as the product temporary and X0 receives the result, status flags and memory untouched. Arithmetic is mod 2^64 as in RFC 9106."
+}
