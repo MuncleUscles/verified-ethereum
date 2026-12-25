@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyArmElf accepts a hidden AArch64 helper exported in .dynsym under alias and interior names (formal)",
+  "claim": "Concrete 720-byte ET_DYN EM_AARCH64 witness proved in the kernel. The spec checks f at 0x20180 (BL helper; RET) and helper at 0x20188 (MOVZ X0, 0; MOVZ X0, 42; RET), with hiddenSyms = [helper]. verifyArmElf accepts the exact layout [0x20180, 0x20188]. The parsed .dynsym is exactly the null symbol, a defined global FUNC evil at 0x2018C, and a defined global FUNC alias at 0x20188. The alias exports the hidden helper itself under another name, and evil exports its interior second instruction MOVZ X0, 42, skipping the first checked instruction. The hidden-symbol gate is name-only: notExportedInDynsym compares nameBytes against helper and never binds defined .dynsym values against the checked code ranges in the layout, so a loader or dlsym caller resolves both names into the hidden checked function while every structural, permission, relocation, decode, and hidden-name check passes. Binding defined .dynsym symbol values against hidden and interior code ranges, or requiring the export surface to match intended entry points, closes it.",
+  "novelty": "Live duplicate check 2026-12-25: evidence index 4018 entries, terms alias export, interior export, mid-function, dlsym, and dynsym export had no same-root hit; paged PR searches for dynsym alias hiddenSyms, verifyArmElf dynsym interior, notExportedInDynsym alias, hidden symbol under another name, defined symbol inside verified code, and export mid function all returned 0. Distinct from credited hidden-export parser defeats #3296 (DT_HASH nchain truncation), #3265 (DT_STRSZ truncation), and #3956 (relocation rewrites DT_HASH), where the hidden name itself is present but parser counting or hashing hides it; here the parser reads the full .dynsym exactly and the gate still passes because it checks names only. Distinct from rejected exact frontier #4133 for notExportedInDynsym bind and undefined handling, which states the helper predicate in isolation and does not bind exports to verified code ranges at the verifyArmElf entry point. Distinct from duplicate-copy gates, which count copies of a whole program and do not inspect the dynamic export surface.",
+  "limitations": "Bridge loader-acceptance soundness characterization at the verifyArmElf entry point. A jury may argue hiddenSyms is a name list by design and a deliberate alias export is a link decision; the interior export at helper+4 is the sharp part, since no intended entry point sits inside a checked function, and both exports are proved in the statement from the parsed .dynsym. No claim is made about symtab-only aliases, which a loader does not resolve.",
+  "research_direction": "Linked-ELF bridge soundness: dynamic export surface binding for verified AArch64 code.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3296",
+      "relationship": "Credited DT_HASH nchain truncation hiding a hiddenSyms export; parser count defect, not name-only export binding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3265",
+      "relationship": "Credited DT_STRSZ truncation bypassing hiddenSyms export checks; string table defect, not alias or interior values."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4133",
+      "relationship": "Rejected notExportedInDynsym exact frontier for bind and undefined handling; helper predicate only, no code-range binding."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3296",
+        "title": "leanVM Elf64.parseSysvHashCount trusts DT_HASH.nchain, letting ET_DYN hide a glibc/musl-exported hiddenSyms function from verifyX64Elf",
+        "authors": [
+          "unknown"
+        ],
+        "relationship": "Credited hidden-export defeat by parser truncation; this witness needs no truncation and reads the full dynsym.",
+        "priority_evidence": "Public credited PR 3296 in the verified-ethereum repository, read in the live evidence index this run."
+      }
+    ],
+    "discovery_basis": "Source audit of verifyArmElfBytes and notExportedInDynsym at leanVM ce9d18fe: the hidden gate compares dynsym nameBytes only, while lay.codeAddrs and program sizes are available in the same validator and never compared with defined dynsym values. Concrete ET_DYN witness built with a full DT_HASH, DT_SYMTAB, DT_STRTAB dynamic segment and kernel-checked verifyArmElf and parsed dynsym projection."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyarmelf-dynsym-alias-interior-hidden-helper-export.json",
+    "reproduce": "Replay Contribution.result in the artifact source with the listed imports."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Produced by an AI coding agent run by the PR author, the contributor of record. The agent audited the verifyArmElf hidden-symbol gate against the dynamic export surface, built the concrete ET_DYN witness, and formalized verifyArmElf and parsed .dynsym acceptance in Lean."
+  }
+}
