@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 zigzag codec exact frontier: shl/sar/xor encode and shl/sar/shr/xor decode are exact inverses at W64 and W32, INT_MIN maps to all-ones",
+  "claim": "At Kraken@6930e39c710a, composing explicit Operation values through Operation.interp in Kraken.X64.Semantics: the five-instruction encode mov rax,rcx; shl rax,1; mov rdx,rcx; sar rdx,63; xor rax,rdx maps every x:BitVec 64 in rcx to rax=(x<<<1)^^^(if x.msb then -1 else 0), rdx=if x.msb then -1 else 0, with exactly the closing xor status (cf=of=false) and the four undefined layers of shl/sar/xor pinned in the Effects equality, so the input sign bit becomes the output low bit (nonnegative to even, negative to odd). Appending the five-instruction decode mov rdx,rax; shl rdx,63; sar rdx,63; shr rax,1; xor rax,rdx in the same composition recovers rax=x exactly for every 64-bit x including INT_MIN, -1, 0 and the positive maximum, rdx ending as the original sign mask, xor status over x, ten undefined layers pinned: the codec is a bijection with no exceptional input at either end of the signed range. Sharply, encode x=-1 iff x=BitVec.intMin 64 (the one input whose doubling wraps to zero), encode x=0 iff x=0, and encode is injective. The W32 pair (eax/ecx/edx, sar edx,31, decode shl/sar 31) likewise recovers every t:BitVec 32 exactly and zero-extends, clearing the upper halves of rax and rdx, with 32-bit xor status and ten analogous undefined layers. All ten Operation values at each width are explicit in the statement itself.",
+  "novelty": "Track searches on 2026-12-25 for zigzag, kraken-x64-zigzag, protobuf zigzag kraken, signed encode decode kraken x64, shl sar xor encode, intMin all-ones kraken, zigzag encode and zigzag decode returned exactly one hit: #1769 (closed), a zigzag signed wire codec for leanVM/transcript values - different entry point, mechanism and model, no Kraken x64 instruction composition. No Kraken zigzag claim exists. Nearest roots are different: our #5160 (open, checker-limit) is x64 signum classification sar/neg/sar/sub, blind at INT_MIN, not a codec; our credited #4966 is abs mov/neg/cmovs; #4972 (rejected merit) is AArch64 saturating add; #5224 (open) is AArch64 xorshift PRNG, which burned our xorshift draft. None states an encode/decode pair chained in one Effects equality, the INT_MIN-to-all-ones characterization, or injectivity of the zigzag map in the pinned Kraken x64 semantics.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/X64/Semantics.lean (Operation.interp mov/shl/sar/shr/xor arms)",
+      "relationship": "The pinned code under discussion: the theorem composes its operations exactly as defined there, including sar/shl undefined af/of layers at count 63/31 and W32 zero-extension on register writes."
+    },
+    {
+      "reference": "This track #1769 (closed) zigzag signed wire codec for leanVM/transcript values",
+      "relationship": "Only zigzag hit in the track; different root - transcript wire values, not a composition of Kraken x86-64 instructions through Operation.interp, and closed without merge."
+    },
+    {
+      "reference": "This track #3837 and #4966 (merged/credited) Kraken x64 frontiers, bundle imports [Kraken.X64.Semantics, Kraken.X64.Parser]",
+      "relationship": "Baseline evidence that both imports exist in the isolated verifier image; #4966 abs idiom and #3837 rsp-index addressing are different roots from this codec."
+    }
+  ],
+  "research_direction": "Kraken x86-64 idiom frontier: exact composition semantics of multi-instruction codec sequences, including undefined-flag layers and range-end behaviour.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Kraken x64 semantics directly (Operation.interp mov/shl/sar/shr/xor arms, shift-count masking, undefined af/of choices, W32 zero-extension) and composed the standard zigzag encode/decode pair through it, chaining decode directly after encode in one Effects equality so the roundtrip, the INT_MIN-to-all-ones frontier and injectivity are stated, not just the encode map. For prior art I searched this track on 2026-12-25 for zigzag/encode/decode terms (only #1769, leanVM transcript, closed) and checked signum #5160, abs #4966, saturating-add #4972 and xorshift #5224 for different roots. No code was copied from any unmerged PR. I verified the bundle locally against the pinned modules built with Lean 4.36.0, including the axiom list (numbers in evidence)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-zigzag-encode-decode-roundtrip-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-zigzag-encode-decode-roundtrip-frontier.json --lean against Kraken@6930e39c710a (imports Kraken.X64.Semantics and Kraken.X64.Parser, the same pair as credited #3837/#4966). Locally the same source compiles clean on Lean 4.36.0 in about 5 seconds with no sorry and only small concrete decide (shift counts, beq/lt facts, INT_MIN value), axioms [propext, Classical.choice, Quot.sound], triviality probe fallen 0/6, source 26638 bytes. The proof uses per-instruction step lemmas for mov/shl/sar/shr/xor at W64 and W32 plus bit-level encode/decode inverse lemmas, keeping kernel work light."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Composed the ten-instruction zigzag encode/decode pair (shl/sar/xor encode, shl/sar/shr/xor decode) through the pinned Kraken x64 Operation.interp at both W64 and W32, proved the exact encode map with sign bit to low bit, the exact roundtrip for every input including INT_MIN, the INT_MIN-to-all-ones and zero characterizations, injectivity, exact final registers/status including all ten undefined layers, W32 upper-half clearing, and scoped novelty against the leanVM transcript zigzag #1769 and signum/abs/saturating/xorshift neighbours. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The theorem is about the pinned Kraken semantics at Operation.interp level: it proves what the composed operations compute in the model for all states, not that a particular assembler accepts every spelling or that the encoding layer round-trips these forms. It covers the zigzag codec in rax/rcx/rdx (eax/ecx/edx at W32) with the stated scratch registers; other register choices, memory operands, and protobuf/varint byte serialization on top of the zigzag map are not claimed."
+}
