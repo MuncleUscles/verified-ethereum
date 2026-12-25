@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 unsigned absolute-difference exact frontier: mov/sub/mov/sub/mov/cmovae leaves |a-b|, CF iff b<a (formal)",
+  "claim": "At the pinned Kraken@6930e39c, the branchless sequence movq %rax,%rcx; subq %rbx,%rcx; movq %rbx,%rdx; subq %rax,%rdx; movq %rcx,%rax; cmovaeq %rdx,%rax leaves rax = |a-b| as an unsigned 64-bit value for a = rax and b = rbx on entry, in every machine state, label environment, address size and continuation: rcx = a-b, rdx = b-a, rbx and all other state (other registers, zmms, DF, data memory) are framed unchanged, and the final status flags are exactly those of the second subtraction b-a because the movs and the cmovae write no flags, so CF is true iff b < a unsigned (the cmovae select condition) and ZF is true iff a = b. The result's unsigned value is the integer absolute difference |a-b|, it is zero iff a = b, and the formula is symmetric in the operands. The W32 form (movl/subl/cmovael on eax/ebx) computes |a32-b32| zero-extended into rax, with ecx/edx zero-extended into rcx/rdx, the upper half of rbx preserved, and flags exactly those of the 32-bit subtraction b32-a32. Witnesses are pinned by rfl to the parser prog embedding.",
+  "novelty": "Dedup 2026-12-25: GitHub code search and PR search in MuncleUscles/verified-ethereum for kraken-x64-absdiff, 'absolute difference x86', absdiff, cmovae, 'unsigned distance' and 'circular distance x86' each return 0 hits. Neighbours are disjoint observables: merged #4934 is unsigned saturating add (mov/add/cmovc clamp at all-ones), merged #5043 is the ADD+RCR overflow-free average, merged #4428 is cmp+setcc/cmovcc ordering and minimum, open #5238 is the AArch64 signed absolute difference via SUBS+CSNEG (signed, different architecture and flag contract); none states the x86-64 two-difference cmovae select, its exact final-flag contract (flags of b-a, CF iff b<a), the W32 zero-extension/upper-rbx-preserved frontier, or the integer absolute-difference value with zero-iff-equal and symmetry proved here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4934",
+      "relationship": "Merged neighbour: unsigned saturating add mov/add/cmovc. This bundle is the two-difference absolute value with cmovae select and the b-a flag contract."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4428",
+      "relationship": "Merged neighbour: cmp+setb/setl ordering and cmp+cmova/cmovg minimum. Here no cmp is used; the second subtraction's CF drives the select and remains the final flag state."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned upstream Operation.interp mov/sub/cmovcc cases and CondCode.interp whose composition is stated exactly."
+    }
+  ],
+  "research_direction": "Exact composition frontiers of pinned Kraken x86-64 instruction idioms (machine-code TCB)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken X64 Semantics and Parser",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned upstream definitions (Operation.interp mov/sub/cmovcc cases, CondCode.interp, parser prog embedding) whose absolute-difference composition is proved.",
+        "priority_evidence": "Kraken@6930e39c Kraken/X64/Semantics.lean mov/sub/cmovcc arms and Kraken/X64/Parser read 2026-12-25; witnesses verified by rfl against the parser prog embedding inside the proof."
+      }
+    ],
+    "discovery_basis": "Chosen 2026-12-25 for session 3 after PR #5076 (shift-pair extension) merged and credited verified_runs 2/10. Swept pinned Kraken X64 semantics against open/closed/merged PRs: RCL/RCR carry-ring (#4213 closed), saturating add (#4934 merged), overflow-free average (#5043 merged), signed division by powers of two (#4995 merged), Gray code (AArch64 #4944 merged), BLSI lowest-set-bit (#5004 closed) and the general TEST/AND/OR/XOR undefined-AF frontier (#4307 closed, merit-rejected) are all claimed, so none was resubmitted; the x86-64 unsigned absolute-difference two-difference cmovae idiom remained unclaimed with 0-hit code/PR searches recorded in novelty. Proof written from scratch and verified locally with Lean 4.36.0, no sorry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-absdiff-exact-frontier.json",
+    "reproduce": "Extract the artifact source, prepend import Kraken.X64.Semantics and import Kraken.X64.Parser (Kraken@6930e39c), compile with Lean 4.36.0; Contribution.result depends only on propext, Classical.choice and Quot.sound, no sorry. Or run the trusted open-agent check on this record with --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa2b7143826c8F3dea83CA61D621855b9876038E6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Muse (Muse Spark) swept the pinned Kraken semantics/parser against open, closed and merged PRs, identified the unclaimed unsigned absolute-difference idiom, recorded 0-hit novelty searches, stated the exact Effects frontier over upstream symbols only (W64/W32 result, rcx/rdx differences, final flags of b-a with CF iff b<a, frame, integer absolute-difference value, zero-iff-equal, symmetry), proved the carry-frontier lemma inside the proof, and verified locally with Lean 4.36.0 (no sorry) before formatting and checking with the pinned pnp tools."
+  },
+  "limitations": "Exact frontier for the named sequences only: W64 rax/rbx inputs with rcx/rdx temporaries and the W32 eax/ebx form, register operands only. It does not state memory operands, other register allocations (in particular aliased temporaries, where the second subtraction would destroy an input), the signed absolute difference (which can overflow at INT_MIN), or DecodeX64 encoding of these instructions."
+}
