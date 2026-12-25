@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 unsigned divmod by 3 without UDIV: MOVZ/MOVK magic 0xAAAAAAAAAAAAAAAB, UMULH and LSR 1 give exact quotient, MSUB exact remainder",
+  "claim": "At Kraken@6930e39c710a, the pinned Kraken AArch64 subset has UDIV, but the constant-divisor sequence compilers emit instead is fully encodable and composed through Operation.interp in Kraken.AArch64.Semantics: movz x2,#0xAAAB; movk x2,#0xAAAA,lsl#16; movk x2,#0xAAAA,lsl#32; movk x2,#0xAAAA,lsl#48 (x2=M=0xAAAAAAAAAAAAAAAB); movz x4,#3; umulh x3,x1,x2; orr x3,xzr,x3,lsr#1; msub x0,x3,x4,x1. The key identity no single instruction states is 3*M=2^65+1, so floor(M*x/2^65)=floor(x/3) for every 64-bit x with no correction and no range-end exception, x=2^64-1 included. For every labels instance, state, span and continuations there are q r such that the composition equals next applied to the state with X2=0xAAAAAAAAAAAAAAAB, X4=3, X3=q, X0=r, all other registers, status and memory untouched, jmp never taken; and sharply q.toNat=(X1).toNat/3, r.toNat=(X1).toNat%3, (X1).toNat=3*q.toNat+r.toNat with r.toNat<3, so (q,r) is the unique unsigned divmod-by-3 pair. The eight Operation values are explicit in the statement itself, composed through Operation.interp. No UDIV/SDIV instruction appears anywhere in the sequence.",
+  "novelty": "Track searches on 2026-12-25 for AArch64 magic division, AArch64 divide by constant, Kraken magic constant division, the literal AAAAAAAAAAAAAAAB, AArch64 unsigned division constant frontier and the slug returned no claim. Nearest neighbours are different roots: #4459 (closed) is divmod via UDIV/SDIV then MSUB with a variable register divisor and divisor-zero/INT_MIN exceptions; this sequence uses no division instruction at all, constant divisor 3, magic UMULH. #5156 (open) is signed div8 bias-asr, a power-of-two divisor with sign bias. #5185 (open) is ceiling division; #5198 (open) is checked multiply back-division; #4175 (closed) is the single-step SMULH/UMULH widening frontier, not a divmod composition; #3827 (closed) is single-step SDIV/UDIV. None states the magic identity or floor(M*x/2^65)=x/3. Our credited #3586 (cset AL/NV alias), open #5178 (signed median-of-three) and open #5160 (x64 signum) are different roots.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/AArch64/Semantics.lean (Operation.interp MOVZ/MOVK/UMULH/ORR_s/MSUB arms)",
+      "relationship": "The pinned code under discussion: the theorem composes its operations exactly as defined there, including UMULH as extractLsb' 64 64 of the 128-bit product, whose bridge to floor(M*x/2^64) is proved, not definitional."
+    },
+    {
+      "reference": "This track #4459 (closed) UDIV/SDIV+MSUB divmod; #5156 (open) signed div8; #5185 (open) ceiling division; #5198 (open) checked multiply; #4175 (closed) SMULH/UMULH single-step frontier",
+      "relationship": "Nearest neighbours; different roots - variable-divisor division instruction, power-of-two signed division, ceiling division, overflow check and one-step widening multiply, none states a magic-constant divmod composition."
+    },
+    {
+      "reference": "This track #4233 (merged) ADR/ADRP page-selector frontier, bundle imports [Kraken.AArch64.Semantics]",
+      "relationship": "Baseline evidence that the single import Kraken.AArch64.Semantics exists in the isolated verifier image."
+    }
+  ],
+  "research_direction": "Kraken AArch64 idiom frontier: exact composition semantics of multi-instruction arithmetic sequences the subset does not provide natively.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Kraken AArch64 semantics directly (Operation.interp MOVZ/MOVK/UMULH/ORR_s/MSUB arms, UMULH as extractLsb' 64 64 over the Int product) and composed the standard magic-constant division-by-3 sequence through it: 3*0xAAAAAAAAAAAAAAAB=2^65+1 makes floor(M*x/2^65) exactly floor(x/3) on the whole 64-bit range, which the proof establishes as its core arithmetic lemma, and MSUB then gives the exact remainder. For prior art I searched this track on 2026-12-25 for magic-division/divide-by-constant terms and the magic literal, and checked the nearest neighbours #4459, #5156, #5185, #5198, #4175 and #3827 for different roots. No code was copied from any unmerged PR. I verified the bundle locally against the pinned modules built with Lean 4.36.0, including the axiom list (numbers in evidence)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-unsigned-divmod-three-magic-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-unsigned-divmod-three-magic-frontier.json --lean against Kraken@6930e39c710a (single import Kraken.AArch64.Semantics, the same import as merged #4233). Locally the same source compiles clean on Lean 4.36.0 in about 7 seconds with no sorry and no large decide, axioms [propext, Classical.choice, Quot.sound], triviality probe fallen 0/1, source 5198 bytes. The proof proves the magic identity floor(M*x/2^65)=x/3 for x<2^64, bridges UMULH extractLsb' to floor(M*x/2^64), then unfolds the eight Operation.interp steps with simp only plus per-field congruence (full simp over MOVZ/MOVK assembly was avoided after it produced a kernel deep-recursion proof term locally)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Composed the eight-instruction unsigned divmod-by-3 magic sequence (MOVZ/MOVK assembly of 0xAAAAAAAAAAAAAAAB, UMULH, LSR 1, MSUB) through the pinned Kraken AArch64 Operation.interp with no division instruction, proved the magic identity 3*M=2^65+1 gives the exact quotient floor(x/3) for every 64-bit x with no correction, the exact remainder, uniqueness of the (q,r) pair, exact final state and full preservation of other registers/status/memory, and scoped novelty against UDIV divmod, div8, ceiling-division and single-step UMULH neighbours. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The theorem is about the pinned Kraken semantics at Operation.interp level: it proves what the eight composed operations compute in the model for all states, not that a particular assembler accepts every spelling or that the encoding layer round-trips these forms. It covers unsigned 64-bit divmod by the constant 3 of X1 into quotient X3 and remainder X0 with X2/X4 as scratch; signed division, other divisors, 32-bit W-register forms and division by a variable register are not claimed. The result values q r are existential in the statement and pinned by the div/mod equations rather than named by closed forms."
+}
