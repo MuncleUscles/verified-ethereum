@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized leanVM's KECCAK input construction keccakInput in both val and non-val modes: exact acceptance iff (limb 2 zero everywhere; under val the pre-splice state bytes 42-81 zero and both value slots' tail bytes 20-31 zero; without val both slots zero), the six spliced lanes 5-10 replacing input bytes 42-61 and 62-81 with the two slots' 20-byte values, preservation of every other lane, sharp failure of each guard, and the executeWith step consequence.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "For leanVM Spec.LeanIsa.keccakInput at the pinned checkout, with s the state the thirteen state cells hold (stateOfCells in layout f.odd) and slot cells 13-16, in 26 clauses: (1) Acceptance frontier both modes: under val, an accepted keccakInput f cells forces every cell's limb 2 is zero, lane 5 of s has zero bytes 2-7, lanes 6-9 of s are zero, lane 10 of s has zero bytes 0-1, and each value slot's bytes 20-31 are zero (second cell limb 0 high 32 bits and limb 1 zero); without val, acceptance forces limb 2 zero everywhere and all four slot cells zero, and the input is exactly s; every guard group is sharp, with any violation admitting no accepted input. (2) Splice: under val the permuted input's lanes 5-10 are exactly lane5(s) with slot 0 limb 0 shifted into bytes 2-7, then the two 20-byte slot values crossing lanes 6-9 at the 42/62 byte seams, and lane10(s) with the second slot's bytes 16-19 in bytes 0-1; lane 0 is preserved. So input bytes 42-61 are the first slot's value and bytes 62-81 the second slot's, byte-for-byte at the lane level, with no other state byte changed. (3) Sharpness: any nonzero limb 2, nonzero pre-splice byte in 42-81, nonzero slot tail, or (without val) nonzero slot cell makes keccakInput none. (4) Step semantics: executeWith on a KECCAK instruction whose seventeen read cells fail keccakInput is none regardless of output cells; with accepted input t and no placed write it returns regs.next iff the written output cells are cellsOfState (keccakF1600 t); the placed-write mode is not characterized here.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-keccak-val-splice-step-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result. Proof: keccakInput is characterized once per mode by guard case split into an if-then-else over the exact guard conjunction and the six Vector.set lane writes; lane readback lemmas for Vector.set (self/other/past-end) give the spliced lanes and preservation; executeWith clauses unfold the KECCAK arm once with the readCells/keccakInput hypotheses. Compiled locally with Lean 4.36.0 (lake env lean in formal/Spec), no sorry."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem is about the pinned Lean specification definitions (Spec.LeanIsa.keccakInput/executeWith, Spec.Verifier.Layout valueAt/valueColumn), not a proof that any Rust executor or verifier implementation agrees with them; Rust agreement is tested upstream, not proved here. Byte-level splice is stated at lane granularity (lanes 5-10 formulas plus guard windows), which determines every byte but is not phrased as a List UInt8 equality. readCells itself is taken as a hypothesis (its seventeen-cell frontier is separate work, open #3371); the step clauses quantify over an arbitrary reader. No claim about Keccak-f1600 correctness or the random-permutation assumption.",
+  "novelty": "Topic three questions. (i) Strongest precedent: merged #4907 gives the val-guard frontier only for zero value slots in a parity-chaining setting and explicitly scopes out nonzero slots; closed #4010 claimed an exact splice but was withdrawn by its author after an anti-farming rules update, never merged or credited, with no step-level consequence. (ii) Independent addition: both-mode guard necessity split per component with per-guard sharp failures, all six spliced lanes and outside-lane preservation, and the end-to-end executeWith semantics (input failure kills the step, none-place success iff against keccakF1600 of exactly the spliced input), in one root statement. Open #5221 is the Layout inputWords fiber (virtual columns), closed #3307 is a second-slot tail defect note (bytes 80-81) with no acceptance iff or lane formulas, closed #3616 treats keccakInput as a black box in a step iff, closed #4757 explicitly leaves the val splice uncharacterized, and credited #415 is the older thirteen-read KECCAK acceptance contract and #3698/#3314 cover the 13-cell roundtrip and slot-limb columns, none stating seventeen-cell val acceptance or spliced lanes. (iii) Downstream user: auditing guest hash-input construction (two 20-byte values spliced at bytes 42/62) and executor/verifier agreement on val-mode KECCAK steps; the iff is the exact criterion for when the step accepts and what state is permuted.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4907",
+      "relationship": "Merged KECCAK chaining parity dichotomy and val-guard frontier for cells written by a previous KECCAK output plus four zero value slots. It explicitly scopes out nonzero value slots and placed/two modes, and states no spliced lane formulas, no both-mode acceptance iff from arbitrary seventeen cells, and no executeWith consequence."
+    },
+    {
+      "reference": "verified-ethereum #5221",
+      "relationship": "Open KECCAK inputWords exact fiber: the verifier Layout virtual input words determine flag bits, input state bytes 42-81 and partial-fill bits. Column-level fiber, not Spec.LeanIsa.keccakInput acceptance from seventeen memory cells, spliced lanes, guard sharpness or step acceptance."
+    },
+    {
+      "reference": "verified-ethereum #4010",
+      "relationship": "Closed, author-withdrawn after an anti-farming rules update, never merged or credited: claimed state-cell inverses, exact guarded input splice and placed writes. This bundle adds the executeWith end-to-end none-place iff, per-guard sharp failure clauses."
+    },
+    {
+      "reference": "verified-ethereum #3616",
+      "relationship": "Closed KECCAK step exact acceptance iff with keccakInput as a black box (seventeen cells read, input accepted, write-mode output check); verification stopped on statement hygiene. It does not expand keccakInput guards, spliced lanes, fibers or the Layout bridge."
+    },
+    {
+      "reference": "verified-ethereum #4757",
+      "relationship": "Closed placedBytes exact window and placed-mode step acceptance; its limitations explicitly state the keccakInput value-slot splice is not characterized. Placed output bytes only, no input acceptance or lanes 5-10."
+    },
+    {
+      "reference": "verified-ethereum #3698",
+      "relationship": "Credited KECCAK thirteen-cell layout exact: stateOfCells/cellsOfState roundtrip, fiber is limb 2 plus the dummy limb. State-cell layout only; no value slots, acceptance guards, splice or step semantics."
+    },
+    {
+      "reference": "verified-ethereum #3307",
+      "relationship": "Closed unmerged defect note: val-mode second value slot tail bytes 80-81 never reach the permutation input. Single defect observation; no both-mode acceptance iff, no six spliced lane formulas, no guard sharpness, no executeWith step consequence. This root determines exactly which slot bytes land in lanes 5-10 and which tail bytes are guarded zero."
+    },
+    {
+      "reference": "verified-ethereum #415",
+      "relationship": "Credited exact memory-read and acceptance contract for leanISA KECCAK in the older Statement.LeanIsa formulation: thirteen input reads available and enabled output cells matching the packed Keccak-f[1600] result across one/two/thirteen-cell output modes. It does not state the current seventeen-cell keccakInput acceptance guards, the nonzero val-mode splice of two 20-byte values at bytes 42/62 into lanes 5-10, slot-tail sharpness, placed-write value semantics (not characterized here)."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned leanVM Spec (LeanIsa KECCAK input/step, Verifier Layout value windows, LIMITATIONS.md) and searched credited, open and closed work: local corpus verified-ethereum.json (credited 1065/open 604, fetched 2026-12-24, partial with 3 ambiguous open submissions skipped) plus live GitHub title/body search including closed PRs on 2026-12-25 for keccakInput, climbSteps, levelHints, mapLocalTokens, byteWindows/valueWindows, HashSig.frame, CostMachine, lazyPermutation, DaDigestHeld, assemble and executor objects. Ten-candidate funnel: climbSteps bridge (closed #1612/#3066/#4285/#5019), levelHints malformed emission (dense neighbours, heavy proof), tokenizer (open #5106), windows (multiple closed), frame truncation (closed #3525/#4044), CostMachine and RPM lanes (merged/open coverage), DA free challenge (merged #4507), assemble defects (open #5145/#5151) all eliminated; keccakInput val splice plus step consequence survived with nearest neighbours #4907/#5221 open, #4010 closed-withdrawn, #3616/#4757 closed. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Local pinned checkout HEAD 1dc254984ed1ec6e8256bced8fe210871df777e2; Spec.LeanIsa built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/LeanIsa.lean",
+        "relationship": "keccakInput, stateOfCells, cellsOfState, readCells, executeWith, placedBytes and outputValue imported directly; code and license remain upstream's.",
+        "title": "leanVM LeanIsa specification (pinned checkout)"
+      },
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Same pinned checkout; Spec.Verifier.Layout is imported for the layout context of the value windows.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Verifier/Layout.lean",
+        "relationship": "valueAt/valueColumn layout definitions imported directly; code and license remain upstream's.",
+        "title": "leanVM verifier Layout (pinned checkout)"
+      }
+    ]
+  },
+  "research_direction": "leanVM KECCAK val-mode input splice: exact guards, lanes and step acceptance",
+  "schema_version": 3,
+  "title": "leanVM KECCAK val splice exact: guards, lanes 5-10, step acceptance (formal)"
+}
