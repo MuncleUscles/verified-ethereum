@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "armCallersOf misses -fno-plt callers: adrp x16, entry; add x16, x16, :lo12:entry; blr x16 edge unreported",
+  "claim": "At leanVM@1dc254984ed1, ArmCallersOfFnoPlt.result gives a kernel-checked 196-byte static ET_EXEC AArch64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) whose verified entry program at 0xB0 is a single ret and whose bytes at 0xB4 are the canonical -fno-plt address-materialisation call sequence adrp x16, entry; add x16, x16, :lo12:entry; blr x16; ret. verifyArmElf accepts the entry, matchArmProgram certifies the caller words against that program with entry resolved to 0xB0, and scanArmRefs scans the caller recording the materialised address (\"entry\", 0xB0). Yet armCallersOf elf 0xB0 [(0xB0, 4)] returns []: its indirect arm only recognises the GOT form adrp xN; ldr xM, [xN, #imm]; blr/br xM, never the -fno-plt form that materialises the callee address itself with adrp+add and calls through that register, so a caller edge into the verified entry point outside the excluded entry range is invisible to the gate.",
+  "novelty": "Kernel-checked witness isolating the -fno-plt address-materialisation blind spot of the pinned AArch64 caller gate: armCallersOf pattern-matches direct b/bl edges and the GOT indirect form adrp+ldr+blr/br, and never correlates an adrp+add pair materialising the callee address with a following blr through that register. Distinct from the conditional direct-branch miss (single-instruction branches), the GOT caller defects (register-31 confusion, first-LDR-only lookahead, excluded-window bleed, negative-page clamping: all inside the adrp+ldr GOT form), and the ADRP-relax duplicate-copy bypass. Here matchArmProgram and scanArmRefs both certify/record the caller sequence while armCallersOf reports no caller.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Arm/BinaryBridge.lean armCallersOf/scanArmRefs/verifyArmElf",
+      "relationship": "Pinned gate under audit: armCallersOf scans executable PT_LOAD segments for b/bl direct edges and adrp+ldr+blr/br GOT edges only, while scanArmRefs records the adrp+add materialised address."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeArm.lean matchArmProgram/armInstrMatches",
+      "relationship": "Certifies the caller words as adrp/add/blr/ret with the entry label resolved to 0xB0; the caller sequence semantics are not in dispute, only the caller gate edge patterns."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4610 (open) Five AArch64 GOT caller-gate soundness and completeness defects in armCallersOf",
+      "relationship": "Closest open caller-gate bundle, but all five defects are inside the adrp+ldr GOT form (rn/rt=31, negative-page clamping, excluded-window bleed, first-LDR-only); none is the adrp+add -fno-plt form."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5038 (closed) armCallersOf misses conditional direct-branch entry edges",
+      "relationship": "Same gate, but single-instruction conditional direct branches; this witness has no direct branch, the edge is adrp+add+blr."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3637 (closed) Three AArch64 GOT caller-scanner defects in armCallersOf",
+      "relationship": "GOT-form defects including first-LDR-only lookahead; this witness contains no GOT load at all."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3409 (closed) DecodeArm & Arm.BinaryBridge TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass",
+      "relationship": "ADRP-relax duplicate-gate bypass (nop+adr form); this witness is the unrelaxed adrp+add form against the caller gate, not the duplicate gate."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5472 (open) x64CallersOf misses -fno-plt GOT callers",
+      "relationship": "x86-64 analogue (mov GOT load; call *%rax) on a different architecture and gate; the AArch64 -fno-plt form materialises the address with adrp+add and is missed by armCallersOf for a distinct pattern-set reason."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5020 (closed) verifyArmElf accepts ADRP/LDR/BLR through a GOT slot with unchecked RELATIVE rela",
+      "relationship": "Verify-side GOT-slot acceptance; here verification and matching succeed and only the caller gate misses the edge."
+    }
+  ],
+  "research_direction": "Caller-gate bug-hunt at the armCallersOf and verifyArmElf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Audited the pinned armCallersOf edge patterns against canonical AArch64 code generation: direct b/bl and adrp+ldr+blr/br GOT forms are recognised, the -fno-plt adrp+add+blr address-materialisation form is not; constructed a minimal ET_EXEC witness and checked it against verifyArmElf/matchArmProgram/scanArmRefs.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM Bridge AArch64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines armCallersOf, scanArmRefs and verifyArmElf; this bundle exhibits a concrete accepted ELF whose -fno-plt adrp+add+blr caller edge scanArmRefs records but armCallersOf reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy; armCallersOf indirect arm is the adrp+ldr GOT pattern only."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM AArch64 decoder and program matcher at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "matchArmProgram certifies the caller words against the adrp/add/blr/ret program with entry resolved to 0xB0.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1; ADRP/ADD_e label matching arms in armInstrMatches."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/arm-callersof-fno-plt-adrp-add-blr.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/arm-callersof-fno-plt-adrp-add-blr.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.Arm.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/Arm/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 7s real; #print axioms ArmCallersOfFnoPlt.result lists only propext, Classical.choice, Quot.sound; declaration audit shows no congr_simp among new declarations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the -fno-plt address-materialisation blind spot in the pinned AArch64 caller gate, constructed the 196-byte ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete caller sequence (adrp x16, entry; add x16, x16, :lo12:entry; blr x16; ret) in a static ET_EXEC file; the theorem shows parse/verifyArmElf acceptance of the entry, matchArmProgram certification and scanArmRefs recording of the caller, and armCallersOf returning [] outside the excluded entry range. It does not formalize other register choices, br tail forms, or dynamic-loader variants of the same mechanism."
+}
