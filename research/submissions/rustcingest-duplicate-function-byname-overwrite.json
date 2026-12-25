@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest duplicate function symbol: ingestScheme byName fold keeps only the second body, first xmss_verify unreachable by name (formal)",
+  "claim": "For the pinned leanVM rustc ingestion (Bridge.RustcIngest.Core at leanVM ce9d18fe), Ingest.ingestScheme indexes the functions Ingest.functions returns by the fold fns.foldl (fun m f => m.insert f.name f) {} and resolves every called name, the scheme entry included, through that table alone. Neither Ingest.functions nor the fold checks that function names are distinct. This submission proves the exact frontier: for every two ingested functions a and b that share a name but have different lines, the byName table over #[a, b] resolves that name to b and never to a, so the first body is unreachable by name; and this happens for the scheme entry itself, since xmss_verify is Ingest.entryOf \"xmss\" with Ingest.shortName value XmssVerify, yet two same-named entry bodies (indices 0 and 1, different lines) index to the second one only. Assembly defining one symbol twice is exactly the malformed input a duplicate check would reject; instead the first definition is silently shadowed in the index every later lookup uses. Upstream states no distinctness law for the names Ingest.functions returns and no last-wins law for the byName fold.",
+  "novelty": "Anti-duplicate search over merged, open and closed contributions on this track (gh search 2026-12-26, plain phrases: duplicate function symbol RustcIngest / byName fold overwrite / ingestScheme duplicate / same symbol twice assembly / first body unreachable ingest / duplicate symbol ingestScheme / Ingest.functions duplicate) returned no PRs. Nearest neighbours are different loci in the same file: open #3461 (parseZeroAligns silently overwrites duplicate symbol entries in the zero-padding table) and open #4123 (dataItems silently overwrites a duplicate data label). Those concern the alignment table and the data-item map; neither states or implies the function-index frontier proved here, which is about Ingest.AsmFn values, the entry symbol xmss_verify, and the byName fold ingestScheme resolves calls through. The trap-selection deduplication merged as #5322 is about panic suffixes, not function names.",
+  "prior_art": [
+    {
+      "reference": "Bridge.RustcIngest.Core (Ingest.functions, Ingest.ingestScheme, Ingest.entryOf, Ingest.shortName)",
+      "relationship": "Upstream defines function discovery, the byName index fold and entry resolution, but states no distinctness requirement on function names and no law for which same-named body the index keeps; this submission proves the second body wins and the first is unreachable by name, including for the xmss_verify entry."
+    },
+    {
+      "reference": "open #3461 / open #4123 (duplicate entries in parseZeroAligns and dataItems)",
+      "relationship": "Those are duplicate-overwrite defects in the zero-padding table and the data-item map of the same module. This submission is the function table: a different map, a different value type (AsmFn bodies), and the scheme entry point; neither neighbour implies this frontier."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest ingestion: duplicate function symbols and the byName index",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean",
+        "title": "leanVM rustc assembly ingestion core",
+        "authors": [
+          "upstream contributors"
+        ],
+        "relationship": "Defines Ingest.functions, Ingest.ingestScheme with its byName fold, Ingest.entryOf and Ingest.shortName at the pinned revision named in the track policy.",
+        "priority_evidence": "Pinned revision named in the track policy (leanVM ce9d18fe2679781bd3e575182234dc4372b176ea)."
+      }
+    ],
+    "discovery_basis": "Concrete defect witness and exact frontier of pinned upstream definitions, checked against merged, open and closed corpus on posting day."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rustcingest-duplicate-function-byname-overwrite.json",
+    "reproduce": "lake env lean on the artifact source with the pinned stack; #print axioms shows only standard axioms."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and proof authored for this submission.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "States the exact last-wins frontier of the byName fold expression ingestScheme uses and exhibits the entry-symbol instance; it does not formalize Ingest.functions on a concrete duplicate-label assembly text (the while-loop discovery is not unfolded), does not decide whether a later short-name distinctness check rejects a given duplicate assembly, and does not cover the parseZeroAligns or dataItems duplicate maps of #3461 and #4123."
+}
