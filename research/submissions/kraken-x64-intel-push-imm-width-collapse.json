@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x64 Intel printer drops push immediate width: pushw $7 and pushq $7 both print as push 7",
+  "claim": "At Kraken@6930e39c, pushw $7 and pushq $7 are both encodable, parser-produced x64 programs with different semantics: Operation.interp for push subtracts w.bytesv from rsp and stores w bytes, so the first moves rsp by 2 and stores a word while the second moves it by 8 and stores a quadword (GNU as encodes them 66 6a 07 and 6a 07). The kernel-checked theorem shows the Intel printer collapses them: for every constant expression e and every pair of widths, (Operation.push (.imm e)).toStr is the same at both widths, because Operation.toStr renders .push src as \"push {src}\" and an immediate carries no register name or WORD PTR/QWORD PTR marker to recover the width from. Both parser-produced programs print (map ToString.toString, exactly what the att2intel executable emits after its .intel_syntax noprefix header) as the identical Intel text [\"push 7\"], although the programs are distinct and Width.W16.bytes = 2 while Width.W64.bytes = 8. GNU as assembles that printed push 7 as the quadword form 6a 07, so converting pushw $7 through att2intel silently changes the instruction; the AT&T printer does not have the defect (toATT gives \"pushw $7\" vs \"pushq $7\", suffixing the mnemonic as its header promises for operands that may not determine the width). The fix is to print the width for immediate pushes in Intel syntax, e.g. push WORD PTR 7 for the 16-bit form, which GNU as encodes 66 6a 07.",
+  "novelty": "Novelty checked 2026-12-25 in MuncleUscles/verified-ethereum: research slug census (1174 submissions on origin/research) has no intel-push or push-imm-width slug, and GitHub PR searches for \"push imm intel\" and \"att2intel\" returned 0 results. Nearest neighbours are different roots: kraken-x64-push-pop-unencodable-widths is about the parser accepting unencodable pushb/pushl widths, whereas both widths here (W16/W64) are encodable and parser-produced and the defect is in the Intel printer Operation.toStr; kraken-x64-push-pop-rsp-self-reference-exact is about push/pop rsp semantics, not printing. Closed Intel-printer PRs #4332 (before/after-current-instruction and GOT slot spellings) and #4911 (vmovName) concern values outside the parser image; both witnesses here are inside the parser image and encodable, which is exactly the gap those rejections left.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/PrintIntel.lean (Operation.toStr .push case), Kraken/X64/PrintATT.lean (toATT), Kraken/X64/Semantics.lean (Operation.interp .push), Att2Intel.lean",
+      "relationship": "The pinned printer, semantics and att2intel executable under test: toStr drops the push operand width for immediates, interp subtracts w.bytesv from rsp, and att2intel prints toString output under an .intel_syntax noprefix header."
+    },
+    {
+      "reference": "x86-64 PUSH imm8/imm32 encoding with 66h operand-size prefix: pushw $7 = 66 6a 07, pushq $7 = 6a 07; GNU as .intel_syntax noprefix assembles \"push 7\" as 6a 07 and \"push WORD PTR 7\" as 66 6a 07 (verified locally 2026-12-25)",
+      "relationship": "Normative contract: the two source programs encode differently and the printed Intel text re-assembles to only the quadword form, so the conversion changes the instruction."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research/submissions/kraken-x64-push-pop-unencodable-widths.json",
+      "relationship": "Nearest credited neighbour, different root: parser acceptance of unencodable push/pop widths, whereas here both widths are encodable and the Intel printer collapses them."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4332 and PR #4911 (closed Intel-printer claims)",
+      "relationship": "Prior Intel-printer defects outside the parser image (before/after spellings, GOT slots, vmovName); disclosed to distinguish this in-image, encodable push-immediate collapse."
+    }
+  ],
+  "research_direction": "Bug-hunting in the Kraken x64 Intel printer at the pinned Policy v7 stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken x64 parser, Intel/AT&T printers and semantics",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; PrintIntel, PrintATT, Parser and Semantics were read and compiled at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Read the pinned Kraken x64 Intel printer, compared each width-carrying operand form with the AT&T printer, and tested immediate push at W16 vs W64 against GNU as encodings."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-intel-push-imm-width-collapse.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-intel-push-imm-width-collapse.json --lean against Kraken@6930e39c (Kraken.X64.Parser, Kraken.X64.PrintIntel, Kraken.X64.PrintATT, Kraken.X64.Semantics). Locally the source compiles on Lean 4.36.0 with axioms [propext], no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29624CE0A7377Cca2b607217359cc6427dBDB795",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the Intel-printer push-immediate width collapse in the pinned Kraken x64 printer, isolated the encodable pushw/pushq witnesses, and proved parser production, identical Intel output, distinct AT&T output and the byte-width difference by kernel reduction. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "The theorem covers immediate push operands, the one push form whose width no register name or PTR marker recovers; register and memory pushes print their width. The Intel printer carries no documented round-trip property of its own (unlike PrintATT); the claim rests on the att2intel executable, which prints this output under .intel_syntax noprefix for assembly, and on both witnesses being encodable and parser-produced. It does not patch the printer."
+}
