@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData reads leading-zero data numerals as decimal: .byte 010 ingests 10, .long 0777 ingests 777, .zero 010 ingests ten zeros (formal)",
+  "claim": "At pinned leanVM ce9d18fe2679, Ingest.parseData (Bridge/RustcIngest/Core.lean) parses data-directive arguments with String.toInt? and the .zero count with String.toNat?, both decimal, while GNU/LLVM assemblers read leading-zero integer literals as octal. The theorem proves, for a dataSize table with .byte=1 and .long=4 (the x86-64 table's values): .byte 010 ingests as byte 10, exactly as plain decimal .byte 10 does, where the assembler emits 8; .long 0777 ingests as 777 (bytes 9,3,0,0), where the assembler emits 511 (255,1,0,0); .zero 010 ingests ten zero bytes, where the assembler reserves eight; .byte 08 is accepted as 8, where the assembler rejects it as invalid octal; and Ingest.splitAddend reads the label addend in adrp x0, .Lfoo+010 as 10, where the assembler means the octal offset 8. By contrast Ingest.unescape decodes the string escape \\010 in base 8 as byte 8, so ingestion is internally inconsistent about leading-zero numerals. Downstream ingestScheme uses parseData results as rodata contents emitted as byteArray directives, so generated rodata silently differs from the assembly with no error.",
+  "novelty": "New defect family for RustcIngest ingestion: leading-zero numeral radix. GitHub code search for octal in this repo returns zero, PR search for parseData shows no leading-zero item, and the slug is absent from the research branch (checked 2026-12-25). The closest prior items are distinct roots: PR #5119 merged is a literal tab inside an .ascii string rewritten to a space; PR #4678 closed is Kraken's x86-64 instruction parser reading $010 immediates as decimal, a different parser and layer from RustcIngest rodata ingestion; PR #4913 closed is hex constants rejected; PR #3499 closed is unescape octal-escape truncation. No credited or open work states that parseData/.zero/splitAddend read leading-zero numerals decimally against the assembler's octal convention, nor the internal inconsistency with unescape's base-8 escapes.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5119 (merged): RustcIngest parseData rewrites a literal tab inside an .ascii string to a space",
+      "relationship": "Same entry point, different root: tab preprocessing inside string literals, not numeral radix in data arguments, .zero counts, or label addends."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4678 (closed): Kraken x86-64 leading-zero literals read as decimal, $010 executes as 10",
+      "relationship": "Different parser and layer: Kraken instruction immediates, not RustcIngest parseData/splitAddend rodata ingestion; disclosed for the shared assembler-octal convention."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3499 (closed): RustcIngest unescape octal escapes truncate mod 256",
+      "relationship": "String-escape decoding; here unescape's correct base-8 reading is the contrast clause, not the defect."
+    }
+  ],
+  "research_direction": "RustcIngest assembly ingestion fidelity: numeral radix in data directives and label addends.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scouted Bridge/RustcIngest at leanVM ce9d18fe2679 after jury rejected a layout/codec target; assembler convention verified locally with GNU as and clang 23 (.byte 010 -> 08, .long 0777 -> ff010000, .zero 010 -> 8 zeros, .byte 08 rejected as invalid octal). Dedup 2026-12-25: slug absent from research submissions/artifacts, code search octal zero hits, PR search parseData/leading-zero shows only distinct roots #5119/#4678/#4913/#3499."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-leading-zero-octal.json",
+    "reproduce": "Lean 4.36.0 exit 0, axioms propext/Classical.choice/Quot.sound only, compiled locally against the actual pinned Bridge.RustcIngest.Core oleans (leanVM ce9d18fe2679) in the verifier's assembled Candidate.lean form (import Init + Bridge.RustcIngest.Core + Mathlib.Tactic + source); trusted worker reruns isolated Lean plus six checkers on the signed PR. Assembler side checked with GNU as and clang: .byte 010 assembles to 08, .long 0777 to ff010000, .zero 010 reserves 8 zeros, .byte 08 is an invalid-octal error."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6CbC9c2c2a9A52eB4E5081d0B310876B2BA7f107",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Scouted Spec, Schemes, and Bridge/RustcIngest/Elf/Security in parallel for a genuine bug/soundness target after a layout/codec rejection, rejected already-claimed defects, verified the assembler octal convention with GNU as and clang, collision-checked slug/code/PR searches, and stated and proved the parseData/.zero/splitAddend leading-zero decimal-reading defect with the unescape base-8 contrast clause."
+  },
+  "limitations": "Proves the ingestion-side readings for concrete valid assembler lines; the assembler's octal values are documented from GNU as/clang behaviour, not formalized in Lean. Pinned rustc assembly currently emits plain decimal numerals, so this is a valid-input ingestion defect rather than a divergence observed in the pinned build; any leading-zero numeral reaching ingestion (hand-written or differently generated assembly) silently changes rodata bytes, .zero lengths, and label addends."
+}
