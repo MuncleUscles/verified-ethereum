@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Verifier.Multilinear",
+    "Common.FieldLaws",
+    "Mathlib.Tactic"
+  ],
+  "source": "/-!\nExact tensor factorization of the equality table `eqKernel` over a\nconcatenated point: the low coordinates `p` form the inner tensor\nfactor and the high coordinates `q` the outer one, in list order.\n-/\n\nnamespace Contribution\n\nopen LeanVM.Parameters LeanVM.Protocol.Verifier\n\nlemma fold_eqKernel (q : List E) (out : List E) :\n    q.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) out =\n      (eqKernel q).flatMap fun b ↦ out.map (· * b) := by\n  induction q generalizing out with\n  | nil => simp [eqKernel]\n  | cons r q ih =>\n    rw [List.foldl_cons, ih]\n    have hker : eqKernel (r :: q) =\n        (eqKernel q).flatMap fun b ↦ [(1 + r) * b, r * b] := by\n      have h1 : eqKernel (r :: q) =\n          q.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) [1 + r, r] := by\n        simp [eqKernel, List.foldl_cons]\n      rw [h1, ih]\n      simp\n    rw [hker]\n    simp [List.flatMap_assoc, List.map_append, List.map_map]\n\ntheorem eqKernel_concat_tensor_exact (p q : List E) :\n    eqKernel (p ++ q) = (eqKernel q).flatMap fun b ↦ (eqKernel p).map fun a ↦ a * b := by\n  have h : eqKernel (p ++ q) =\n      q.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) (eqKernel p) := by\n    simp [eqKernel, List.foldl_append]\n  rw [h, fold_eqKernel]\n\nend Contribution\n",
+  "theorem": "Contribution.eqKernel_concat_tensor_exact",
+  "dependencies": []
+}
