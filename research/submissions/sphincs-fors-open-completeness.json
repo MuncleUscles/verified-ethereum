@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Formal leanVM fors_open refinement, cross-tree FORS address injectivity, and end-to-end fors_open -> fors_recover completeness against EthLib",
+  "research_direction": "leanSPHINCS signing-side refinement: certify fors_open merkle_levels, cross-tree FORS index injectivity, and fors_open -> fors_recover completeness.",
+  "claim": "Closes the signing-side and address-injectivity gaps explicitly left open by `leansphincs-fors-recover-trace` for `leanEthereum/leanVM@d3228718` `crates/lean_sphincs/src/fors.rs` (L34-106) and `ethereum/EthLib@212d502f` `EthLib/Cryptography/Sphincs/Fors.lean` (L37-164) over all 24 FORS trees of height 10 (`1024` leaves/tree). `SphincsForsOpenCompleteness.result` proves in zero-import Lean 4.36: (1) **FORS node-index refinement, cross-tree injectivity, and 24,576 ceiling (`fors_idx_refines_and_injective`)**: Rust `(c <<< (10 - z)) + j` equals EthLib `c * 2^(10 - z) + j`, distinct valid `(c, j)` pairs at the same height `z` (`j < 2^(10 - z)`) never collide across trees (`c1 = c2 ∧ j1 = j2`), and every legal index with `c < 24` satisfies `rustNodeIdx c z j < 24576`; (2) **Iterative `merkle_levels` refinement (`rust_level_eq_ethlib_node`)**: `leanVM`'s bottom-up `merkle_levels` array construction (`fors.rs` L68-76, using `fors_secret` index `(c <<< 10) + j`) equals EthLib's recursive `Merkle.node` (`Fors.lean` L86-88) at every tree `c`, height `z`, and node `j`; (3) **End-to-end `fors_open` -> `fors_recover` completeness & public-key refinement (`fors_open_recover_completeness`)**: for every PRF/leaf/node oracle and extensional 24-tree root aggregator `rootsH` (`T_k`), (a) `rustForsOpenKey = ethlibForsKey`, and (b) for every valid leaf selection `leaves` (`∀ c < 24, leaves c < 1024`), passing the exact opening `(prf ((c <<< 10) + leaves c), levels[z][(leaves c >>> z) ^^^ 1])` emitted by `fors_open` into `fors_recover` (`path_fold`) unconditionally recovers `ethlibForsKey` (and hence equals `rustForsOpenKey`).",
+  "novelty": "Credited `leansphincs-fors-recover-trace` refines only the verifier-side `fors_recover` / `path_fold` loop against EthLib `treeRecover` / `Merkle.climb`, and explicitly states in its limitations and prior_art that it provides 'no proof of ... signing' and 'not a new address injectivity theorem'. This submission directly closes both gaps by formalizing the signing-side `fors_open` (`merkle_levels` + `(s >>> z) ^^^ 1` sibling extraction) against EthLib `Merkle.node` / `forsKey`, proving unconditional cross-tree FORS node-index injectivity (`rustNodeIdx c1 z j1 = rustNodeIdx c2 z j2 -> c1 = c2 /\\ j1 = j2`) and the `< 24576` bound, and proving end-to-end `fors_open -> fors_recover` roundtrip completeness for arbitrary hash oracles. Complements our merged PR #302 (`sphincs-hash-framing-rust-refinement`, `hash.rs` L80-139). Locally verified in zero-import Lean 4.36.0 (`0.46s`, zero warnings, axioms `[propext, Classical.choice, Quot.sound]`).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leansphincs-fors-recover-trace.json",
+      "relationship": "Credited verifier-side refinement of `fors_recover` and `path_fold` hash traces; explicitly excludes signing (`fors_open` / `merkle_levels`), `fors_open -> fors_recover` completeness, and cross-tree address injectivity, all three of which are proved here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/fors.rs",
+      "relationship": "Pinned Rust implementation of `fors_node_adrs`, `fors_secret`, `merkle_levels`, `fors_open` (`(s >> z) ^ 1`), and `fors_recover` refined and proved complete here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Fors.lean",
+      "relationship": "Pinned EthLib FORS specification (`forsTreeIndex`, `forsNode`, `forsKey`, `forsSign`, `forsRecover`)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/302",
+      "relationship": "Contributor's merged formal refinement of `lean_sphincs/src/hash.rs` (`th`, `th_digests`, `prf`, `prf_msg`, `h_msg`); supplies the underlying hash layer abstracted here."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/fors.rs",
+        "title": "leanVM lean_sphincs fors.rs",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Exact Rust `fors_open`, `merkle_levels`, `fors_node_adrs`, and `fors_recover` routines formalized here.",
+        "priority_evidence": "Pinned commit d3228718 on leanVM."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Fors.lean",
+        "title": "EthLib Cryptography.Sphincs.Fors",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Exact EthLib FORS specification (`forsTreeIndex`, `forsNode`, `forsKey`).",
+        "priority_evidence": "Pinned commit 212d502f on EthLib."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leansphincs-fors-recover-trace.json",
+        "title": "leanVM leanSPHINCS FORS recovery refines EthLib: ordered hash trace, 265 calls, 268 permutations and 240 path visits",
+        "authors": [
+          "CaptainTee"
+        ],
+        "relationship": "Verifier-side FORS recovery refinement whose explicit signing-side and address-injectivity gaps are closed here.",
+        "priority_evidence": "Merged on verified-ethereum research branch before this submission."
+      }
+    ],
+    "discovery_basis": "Read `leansphincs-fors-recover-trace.json`, `leanVM@d3228718` `crates/lean_sphincs/src/fors.rs`, and `EthLib@212d502f` `Fors.lean` on 2026-12-07. Identified `fors_open` (`merkle_levels` + `(s >>> z) ^^^ 1` path generation), cross-tree FORS node-index injectivity, and `fors_open -> fors_recover` completeness as unformalized gaps, and proved all three in zero-import Lean 4.36.0 (`0.46s`, zero warnings)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-fors-open-completeness.json",
+    "reproduce": "Run `pnp check research/submissions/sphincs-fors-open-completeness.json` or `lean --trust=0` on the extracted Lean source; selected theorem is `SphincsForsOpenCompleteness.result` with axioms `[propext, Classical.choice, Quot.sound]`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4a529400832AB51aBed9d03477Ff3f5E25abDfb9",
+    "contributions": "Formalized `fors_open` (`merkle_levels` + bitwise sibling path extraction), proved cross-tree FORS node-index injectivity and `< 24576` range bound, and proved end-to-end `fors_open -> fors_recover` completeness against EthLib `forsKey` in zero-import Lean 4.36.0."
+  },
+  "limitations": "Abstracts the underlying hash/PRF primitives (`prf`, `leafH`, `nodeH`, `rootsH`) over `Nat` (their exact Keccak-256 framing is refined separately in PR #302) and models Rust `usize`/`u32` bitwise operations over `Nat`. Does not prove cryptographic unforgeability, Rust compiler soundness, or the verifier-side hash-trace permutation count (already proved in `leansphincs-fors-recover-trace`)."
+}
