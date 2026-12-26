@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Prove the leanVM 32-row JUMP writer reproduces all 14 witness columns in any block order",
+  "claim": "Given only witness? prog input t = some w, JFill.result obtains the run and replays integer memory and fetch counters across all instructions. Each JUMP contributes 12 trace and operand cells including the four counts encoded as powers of g. The two-pass writer fills the last two cells with one inversion per live block.\n\nFor n JUMPs, w.rows[4] = n. All ceil(n/32) live blocks have 1 to 32 rows and a nonzero product to invert. At most 2^21 such blocks fit the admitted size. After zero padding to h = 2^log2Ceil(n), all 14 columns equal global columns 59 through 72 of w and both jumpConstraints vanish on every row.\n\nIn any order of the ceil(h/32) physical blocks, the clipped writes permute the padded output zipped with absolute row indices. For each column, any schedule containing the same writes, even reordered or repeated individually, takes an arbitrary h-cell array to that column of w.",
+  "novelty": "The CPU defers the JUMP inverse to table fill. The proof tracks W as a temporary prefix product of nonzero conditions. One reverse scan overwrites W and recovers the previous inverse accumulator, including mixed zero and nonzero conditions. A separate replay connects integer counters to multiplicative witness tags even for aliased operands.\n\nThis connects the new writer to the run and actual layout. With 65 jumps, three blocks require inversions but four get written. With no jumps the sole padding row still gets written. A partial schedule invariant proves that each touched position already has its final value and every untouched one retains its initial value.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/605",
+      "relationship": "At b813e679 StableTables.fill_conforms assumes counts and fitted windows, uses 64-row stages and a direct inverse in jump_tail. Here the 32-row writer shares one inversion, derives counts and height, and allows arbitrary write order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/598",
+      "relationship": "The integer replay calls rowIn for non-counter fields. This replay feeds an independent two-pass writer. See also #1600 and #5400 for counts."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/Witness.lean#L1765-L1790",
+      "relationship": "Upstream witness?_spec connects the executable Lean witness to WitnessSpec. The new correspondence covers deferred inversion and physical block writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/452",
+      "relationship": "Checks two equations on a supplied row. See #3284 and #514 on flushes. Here both equations hold on the full emitted table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4574",
+      "relationship": "Identifies memory values sufficient for replay. Here the replay reconstructs counts and computes the JUMP windows."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4626",
+      "relationship": "Places supplied columns on the stack. Here the result is their content and the writes before placement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5546",
+      "relationship": "My earlier result concerns sizing. Here the cap limits inversions in a proof about every written value."
+    }
+  ],
+  "research_direction": "Prover conformance for deferred JUMP inversion and parallel table writes",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/tables.rs#L470-L526",
+        "title": "JumpTable::fill and FillCtx::runs",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Two passes, W reuse and field placements. Lines 154–197 define the clipping and padding algorithm.",
+        "priority_evidence": "Pinned implementation ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/605",
+        "title": "Stable prover opcode table fill",
+        "authors": [
+          "Lord-Bogdanoff"
+        ],
+        "relationship": "Earlier 64-row writer comparison.",
+        "priority_evidence": "Public result at b813e679."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/598",
+        "title": "Stable prover integer lookup counters",
+        "authors": [
+          "Lord-Bogdanoff"
+        ],
+        "relationship": "Earlier counter replay comparison.",
+        "priority_evidence": "Public result at b813e679."
+      }
+    ],
+    "discovery_basis": "I compared Spec, cpu/execute.rs lines 1377–1395, the upstream witness proofs, public open and closed research PRs and #605’s source. I found no proof joining this two-pass writer and arbitrary schedules to the actual witness. Search may miss unindexed work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-jump-writer.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-jump-writer.json --lean with the pinned tools. Inspect JFill.result, sweep, runAll, cover, progress, dispatch and allWindows."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex with evgk transcribed the writer, proved replay, the two-pass invariant, indexed writes and column equality, and compared examples to Rust. The algorithms and specification are upstream."
+  },
+  "limitations": "Hand transcription of the observable algorithm using the Spec’s encoded instructions, address resolution, memory image and field operations. Counts are natural numbers and buffers are logical cells. Rust execution, machine arithmetic, raw memory, threading, other table fills and full prover equivalence remain outside the theorem. The Lean witness must succeed."
+}
