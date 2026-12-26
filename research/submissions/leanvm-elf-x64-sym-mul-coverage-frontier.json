@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf X64 symbolic executor multiplication coverage is exact: mul iff width is not W8, imul at every width, imul1/mulx never (formal)",
+  "claim": "At leanVM@ce9d18fe2679 with Kraken@6930e39c, Kraken's Operation has four multiplication forms: one-operand unsigned mul, one-operand signed imul1, two/three-operand imul, and BMI2 mulx, and Kraken's Operation.interp defines all four. The Elf X64 symbolic executor NativeRustcX64.Sym.stepOp dispatches only two of them. The theorem proves the exact bidirectional frontier. Unsupported side, for every operand (register or memory) and every symbolic state: stepOp (imul1 src) = none at every width, stepOp (mulx hi lo src) = none at every width, and stepOp (mul src) = none at W8, where Step.mul returns none outright because the 8-bit form writes AX. Supported side: a register mul is executable from some symbolic state if and only if its width is not W8, so W16/W32/W64 mul are followable and W8 mul is not, with no state able to rescue the 8-bit form; and two-operand and three-operand register imul are executable from some state at every width, W8 included. A census of the neighbouring carry/rotate/flag forms adcx, adox, rcl, rcr, cld and std shows each is likewise rejected for every operand and state. Concrete witnesses pin the supported semantics: mul rbx at W64 on the state with every register lit 6 falls through with RAX = lit 36, RDX = lit 0 (the high half) and CF = OF = lit false, and three-operand imul rax, rbx, 7 on the same state falls through with RAX = lit 42 and all four flags unknown, exactly as the executor documents. Honest scope: the executor header documents that an instruction form it does not know yields none, and the committed x86-64 rustc assembly contains no mul, imul or mulx at all, so this is not a corruption of present code; it is the exact semantic-vs-symbolic capability boundary deciding which multiplication forms any future basic block may contain if a contract proof is to step over it symbolically.",
+  "novelty": "Checked 2026-12-26 against research head ba25ffa47054 (1254 credited submissions) and open PRs: no credited slug and no open PR states the symbolic executor's multiplication coverage; searches for imul1, mulx and stepOp in credited slugs and open PR titles are empty. Credited neighbours are Kraken-semantics results, a different layer: kraken-x64-mul-imul-exact-flag-frontier and kraken-x64-mulx-aliasing-frontier-exact characterise Operation.interp flag/aliasing behaviour, not which forms Sym.stepOp can follow. Open PRs 5555 and 5557 are Elf X64 symbolic memory-access admission frontiers, a different root (address resolution, not instruction-form dispatch).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Sym/Exec.lean#L853-L895",
+      "relationship": "Pinned Sym.stepOp dispatch: arms for imul (two/three-operand) and mul, catch-all none for every other form including imul1, mulx, adcx, adox, rcl, rcr, cld, std; the theorem evaluates exactly this function."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Sym/Exec.lean#L758-L780",
+      "relationship": "Pinned Step.imul and Step.mul/mulW: imul writes the low product with flags unknown at any width; mul returns none at W8 and otherwise writes RAX/RDX low/high halves with CF = OF = high-half-nonzero."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Sym/Exec.lean#L5-L17",
+      "relationship": "Pinned executor header: none where the executor cannot follow an instruction form it does not know; flags of IMUL and of MUL but CF/OF become unknown. The honest-scope basis for the claim."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean#L193-L253",
+      "relationship": "Pinned Kraken Operation constructors: mul, mulx, imul1 and imul are distinct forms (imul1/imul comment), alongside adcx, adox, rcl, rcr, cld, std."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean#L629-L830",
+      "relationship": "Pinned Kraken Operation.interp defines mul, mulx, imul1 and imul semantically, so the gap is symbolic-executor coverage, not undefined semantics."
+    }
+  ],
+  "research_direction": "leanVM Elf X64 symbolic executor coverage: exact instruction-form frontiers versus Kraken semantics",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Sym/Exec.lean#L853-L895",
+        "title": "NativeRustcX64.Sym.stepOp",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned symbolic-executor dispatch whose multiplication arms and catch-all the theorem characterises exactly; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean#L193-L253",
+        "title": "Kraken Operation",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned instruction-form type supplying mul, imul1, imul and mulx; reached through Elf.X64.Sym.Exec's imports.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710a predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Elf/X64/Sym/Exec.lean stepOp dispatch and Step.mul/Step.imul at leanVM@ce9d18fe2679 (file blob identical to the local clone) and Kraken's Operation constructors at 6930e39c. Noted imul1 and mulx have no dispatch arm and Step.mul rejects W8, while imul runs at every width. Checked novelty on 2026-12-26 against research ba25ffa47054, 1254 credited submissions and open PRs, including the credited Kraken mul/mulx semantics neighbours and open symbolic-access PRs 5555/5557. Grepped the committed x86-64 rustc assembly: no mul, imul or mulx. Compiled the artifact locally with Lean 4.36.0 against the pinned Elf.X64.Sym.Exec (lake build of that module, Kraken 6930e39c), axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv, no native_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-x64-sym-mul-coverage-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-elf-x64-sym-mul-coverage-frontier.json --lean against leanVM@ce9d18fe2679 (import Elf.X64.Sym.Exec). The all-state none statements, the mul width iff, the imul witnesses and the two concrete executions (RAX 36/RDX 0, RAX 42) are visible in the theorem statement."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the missing imul1/mulx dispatch arms and the W8 rejection in Step.mul in the pinned source, traced Kraken's four multiplication forms and their semantics, constructed the exact bidirectional frontier theorem with all-state rejection, the mul width iff, imul witnesses at every width, the adcx/adox/rcl/rcr/cld/std census and concrete RAX/RDX/flag witnesses, checked novelty against credited slugs and open PRs on 2026-12-26, and compiled the kernel-checked proof locally against the pinned Elf.X64.Sym.Exec with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The iff is stated for register-form mul (rbx) and the imul witnesses use register/immediate operands; memory operands can additionally fail on address resolution, which is the separate access-admission frontier, while the rejection side is proved for arbitrary operands and states. The committed x86-64 rustc assembly contains no mul, imul or mulx, and the executor documents unknown forms as none, so this is an exact capability boundary for future code and proof planning, not a defect corrupting present artifacts. Flag behaviour is pinned only in the two concrete witnesses, not characterised for arbitrary symbolic operands."
+}
