@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 Goldilocks multiply-reduce exact frontier: fifteen instructions compute (a*b) mod (2^64 - 2^32 + 1) for every 64-bit a and b, no UDIV (formal)",
+  "claim": "At the pinned Kraken AArch64 semantics, the fifteen-instruction sequence mul x2,x0,x1; umulh x3,x0,x1; add x4,xzr,x3,lsr #32; and x5,x3,#0xffffffff; movz x6,#0xffff; movk x6,#0xffff,lsl #16; subs x2,x2,x4; sub x7,x2,x6; csel x2,x7,x2,cc; mul x5,x5,x6; adds x2,x2,x5; add x7,x2,x6; csel x2,x7,x2,cs; adds x7,x2,x6; csel x2,x7,x2,cs computes exactly (a*b) mod p in X2 for the Goldilocks prime p = 2^64 - 2^32 + 1 = 18446744069414584321, for every 64-bit a and b, every state, span and continuations, with no UDIV. Writing eps = 2^32 - 1, so 2^64 = p + eps, the full 64x64 product is formed by MADD low and UMULH high, the high word is split at 32 bits, and three corrections are each classified exactly: the borrow correction subtracts eps exactly when lo < hi_hi, the carry correction adds eps exactly when t0 + hi_lo*eps reaches 2^64, and the final ADDS carry is exactly pre >= p, in which case pre + eps wraps to pre - p. The statement gives res = (a*b) mod p, res < p, and res = 0 iff p divides a*b, for all inputs, not only canonical field elements, with lo, hi, hi_hi, hi_lo, t0, t1, pre and res all defined explicitly in the statement lets. Final status is exactly the last ADDS flags, final X3 = hi, X4 = hi_hi, X5 = t1, X6 = eps, X7 = pre + eps and X2 = res are stated exactly, data memory and every other register are unchanged, and jmp is never taken. All fifteen Operation values are explicit in the statement.",
+  "novelty": "Duplicate check 2026-12-25, rechecked at filing: live PR searches returned 0 for Goldilocks reduction Kraken and Goldilocks field AArch64, and the evidence index had 0 title hits for goldilocks, babybear, poseidon and poly1305. Neighbouring ground is different and occupied: BLAKE2b G open #5287, Ascon #5337, SipRound #5267, ChaCha quarter round credited 900 #5251, Simon128 credited 475 #5239, Speck128 rejected #5235. Distinct from credited UMULH widening #4175, which forms a widening product but states no modular reduction, and from the Mersenne fold #5380, which folds one input modulo 2^61 - 1 and never forms a 64x64 product or splits a high word. Distinct from SWAR byte-lane addition #5127 and interval bounds-check #5146, which state no field arithmetic. The root mechanism, Solinas reduction of a full 64x64 product modulo 2^64 - 2^32 + 1 with borrow, carry and final canonicalization corrections each classified exactly, is not covered by any credited result found. Resubmission 2026-12-26: first head invalidated on checker limit only (nanoda stack overflow, tracker 8086865387, not judged on merit); this head is the same theorem with every large-literal decide removed, shallow shared bound lemmas, register abbreviations in the statement and let ascriptions dropped. No new ground claimed.",
+  "limitations": "Exact frontier for this fixed prime p = 2^64 - 2^32 + 1 and 64-bit inputs at the pinned Kraken semantics; no claim for other fields, wider inputs, or constant-time behaviour beyond the branchless CSEL selections stated. Goldilocks Solinas reduction is a known technique; the contribution is the complete machine-level frontier at the pinned semantics, including the full product, the high-word split, the three exact correction dichotomies, canonical residue for all inputs, the zero fibre iff p divides a*b, and exact final flags and registers. A jury may price known field arithmetic in Kraken notation lower; that risk is disclosed, not hidden.",
+  "research_direction": "Kraken AArch64 exact frontiers for branchless arithmetic idioms: field multiply-reduce without division.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5251",
+      "relationship": "Credited ChaCha quarter round frontier; cipher round, no field reduction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5239",
+      "relationship": "Credited Simon128 round frontier; cipher round, no field reduction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5127",
+      "relationship": "Credited SWAR byte-lane parallel addition frontier; lane addition, no modular reduction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5146",
+      "relationship": "Credited unsigned interval bounds-check frontier; interval test, no field arithmetic."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4175",
+      "relationship": "Credited UMULH widening frontier; forms a widening product, states no modular reduction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5380",
+      "relationship": "In-queue Mersenne fold modulo 2^61 - 1; single-input fold, no 64x64 product or high-word split."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5287",
+      "relationship": "Open BLAKE2b G frontier; cipher mixing step, different ground."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5127",
+        "title": "Kraken AArch64 SWAR byte-lane parallel addition exact frontier",
+        "authors": [
+          "unknown"
+        ],
+        "relationship": "Credited Kraken AArch64 exact-frontier shape at the same pinned semantics; different root mechanism.",
+        "priority_evidence": "Public credited PR 5127 in the verified-ethereum repository, read in the live evidence index this run."
+      }
+    ],
+    "discovery_basis": "For p = 2^64 - 2^32 + 1 and eps = 2^32 - 1, 2^64 = p + eps and 2^96 = -1 modulo p, so a 128-bit product lo + hi*2^64 with hi split at 32 bits reduces to lo - hi_hi + hi_lo*eps modulo p. The sequence was built from MADD, UMULH, ADD shifted-register, AND-immediate, MOVZ, MOVK, SUBS, SUB, ADDS and CSEL at the pinned Kraken semantics and proved by Nat reduction arithmetic with omega after BitVec toNat conversion, with explicit mod elimination and cleared contexts to keep the kernel check fast."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-goldilocks-mul-reduce-exact-frontier.json",
+    "reproduce": "Replay Contribution.result in the artifact source with the listed imports."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Produced by an AI coding agent run by the PR author, the contributor of record. The agent designed the fifteen-instruction Goldilocks multiply-reduce sequence, formalized its exact frontier in Lean at the pinned Kraken AArch64 semantics, and ran the duplicate, canonical and compile gates."
+  }
+}
