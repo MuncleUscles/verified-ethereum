@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Classified every field combination of the conditional-compare arm of NativeRustc.Binary.Arm.decodeArmWord at the pinned leanVM/Kraken commits, closing the gap credited #4314 states in its limitations (single witness sf=1, op=1, cond=EQ, nzcv=0, x0/x1; no field classification). In section bits[28:25]=1101 with bit28=1, the arm fires iff bits[24:21]=0010, bit29=1, bit10=0, bit4=0; bit11 selects immediate form (bits[11:10]=10) versus register form (bits[11:10]=00, unallocated in the architecture), bit30 selects CCMP versus CCMN, bit31 selects W64 versus W32, the cond field is total over all 16 codes with injective decodeCond, decodeCond is none at every code from 16 up and some only below 16, rn/rm/imm5/nzcv fields are exact and every register field below 31 decodes to a real register. The encodable register form (bits[24:21]=0100) is rejected for every other field combination, as are bit29=0, bit10=1, bit4=1 and every bits[24:21]!=0010 guard failure; capstone iff: under the section and bit29, decode accepts iff bits[24:21]=0010, bit10=0 and bit4=0, with the accepted instruction identified by the acceptance clauses. Also word distinct from NOP in section.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At the pinned leanVM commit (Bridge.Elf.Binary.DecodeArm, Kraken 6930e39c), for every pc and 32-bit word, in 23 clauses: (1) Acceptance: bits[28:25]=1101, bits[24:21]=0010, bit29=1, bit10=0, bit4=0 give decodeArmWord = CCMP_imm when bit11=1 and bit30=1, CCMN_imm when bit11=1 and bit30=0, CCMP_reg when bit11=0 and bit30=1, CCMN_reg when bit11=0 and bit30=0, with width W64 iff bit31=1 else W32, rn = decodeRegOrZr of bits[9:5], rm/imm5 from bits[20:16], nzcv = bits[3:0], cc = decodeCond of bits[15:12]. (2) Condition field: bits[15:12] < 16, decodeCond total, injective and surjective on 0..15, none from 16 up, some only below 16. (3) Field ranges imm5, rn < 32, nzcv, cond, opcode and section fields < 16, bits[30:29] and bits[11:10] < 4; section implies bit28=1, bit29=1 implies bits[30:29] != 0; every register field below 31 decodes to a real register. (4) Rejection: the encodable register form bits[24:21]=0100 with bit29=1 is rejected for all remaining fields; bit29=0, bit10=1, bit4=1 and bits[24:21] != 0010 each reject under the section with bit29=1 where stated. (5) Capstone: under bits[28:25]=1101 and bit29=1, decodeArmWord accepts iff bits[24:21]=0010, bit10=0 and bit4=0, the accepted instruction being the CCMP/CCMN form identified in (1); section words are not NOP.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/decodearm-ccmp-ccmn-field-classification.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; each clause unfolds decodeArmWord once and simplifies under the field hypotheses (section bits[28:25] routes past the immediate, branch and load/store sections, bit28 excludes the logical and add/sub register arms, the conditional-compare guard then decides), condition totality and injectivity are 16-case analyses of decodeCond by definitional reduction, rejection clauses simplify every later arm guard to false."
+  },
+  "kind": "lemma",
+  "limitations": "Classification of the conditional-compare arm of decodeArmWord only: no claim about Kraken CCMP/CCMN semantics once decoded (credited/closed #3709 covers flag behaviour), no claim that any specific deployed binary or proved program contains conditional compares, and no classification of other decoder arms. The statement is the exact audit criterion for matchArmProgram, which decodes ELF words through decodeArmWord: encodable register-form bytes never match a proved CCMP_reg/CCMN_reg program, while unallocated bits[11:10]=00 bytes do. Guard hypotheses are stated as bit/bits field equations exactly as the decoder tests them.",
+  "novelty": "Topic three questions. (i) Strongest precedent: credited #4314 exhibits one witness (sf=1, op=1, cond=EQ, nzcv=0, x0/x1) of register-form rejection and unallocated acceptance and states in its limitations that it does not classify every conditional-compare field combination; closed #3709 classifies Kraken CCMP/CCMN flag semantics once decoded; open #5355 classifies Kraken parser immediate validators checkCcmpImmediate/checkNzcvFlags for assembly text. (ii) Independent addition: the universal field classification #4314 leaves open: acceptance iff bits[24:21]=0010, bit29=1, bit10=0, bit4=0 in section, all four constructors selected by bit11/bit30, both widths by bit31, cond totality, injectivity and surjectivity over all 16 codes, exact rn/rm/imm5/nzcv fields, universal rejection of the encodable register form and of every guard failure, and the capstone acceptance iff. (iii) Downstream user: ELF verification through matchArmProgram and the verifyArmElf entry points, where this is the exact criterion deciding which conditional-compare bytes can match a proved program.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4314",
+      "relationship": "Credited DecodeArm CCMP defect witness: register form 0xFA810800 rejected, immediate form accepted, unallocated 0xFA410000 accepted as register compare, at sf=1, op=1, cond=EQ, nzcv=0, x0/x1. Its limitations state it does not classify every field combination; this piece is that universal classification."
+    },
+    {
+      "reference": "verified-ethereum #3709",
+      "relationship": "Closed Kraken AArch64 conditional compare exact frontier: CCMP/CCMN flag dichotomy, nzcv and immediate semantics once an instruction exists. Semantics of the decoded operation, not which ELF words decode to it."
+    },
+    {
+      "reference": "verified-ethereum #5355",
+      "relationship": "Open Kraken AArch64 immediate encoding gates: parser validators checkCcmpImmediate (imm <= 31) and checkNzcvFlags (nzcv <= 15) for assembly text elaboration. Different object: text gates, not decodeArmWord acceptance over machine-word fields, and no register-form or unallocated-form classification."
+    },
+    {
+      "reference": "verified-ethereum #4164",
+      "relationship": "Credited DecodeArm PRFM/PRFUM prefetch-hint exact frontier: another decoder arm classified by field combinations. Different arm and encodings; no conditional compare."
+    },
+    {
+      "reference": "verified-ethereum #4351",
+      "relationship": "Credited DecodeArm register/extend decoders exact frontier: acceptance iff field bound, SP/XZR fibers for the register field decoders. Component decoders only; no instruction-arm acceptance classification."
+    },
+    {
+      "reference": "verified-ethereum #3723",
+      "relationship": "Credited DecodeArm rejects every widening and high multiply: completeness rejection family for the DP-3-source class. Different encoding class; no conditional compare acceptance or unallocated acceptance."
+    },
+    {
+      "reference": "verified-ethereum #3888",
+      "relationship": "Credited DecodeArm HINT NOP-space exact classification: only NOP accepted in that space. Different encoding space; conditional-compare section words are proved here to be non-NOP and classified."
+    },
+    {
+      "reference": "leanVM Bridge/Elf/Binary/DecodeArm.lean at ce9d18fe2679, Kraken Kraken/AArch64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: decodeArmWord conditional-compare arm, bits/bit field extraction, decodeCond, decodeRegOrZr and the CCMP_imm/CCMN_imm/CCMP_reg/CCMN_reg constructors."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the limitations of credited #4314, which explicitly leave every conditional-compare field combination unclassified, and the pinned decodeArmWord source; searched credited, open and closed work (GitHub search CCMN, conditional compare decoder, unallocated accepted decoder Arm, decodeArmWord classification, 2026-12-25) plus the refreshed local corpus (credited 1065/open 604, fetched 2026-12-24): only #4314 touches this decoder arm, nearest are Kraken semantics #3709 (closed), parser immediate gates #5355 (open) and other-arm classifications #4164/#3888/#4351 (credited). Candidate funnel also rejected fnLabelName collision (closed #4067/#4511), transcript back reader (closed #1396/#1083), DT_GNU_HASH parsing (closed #3545/#4071), DecodeX64 missing-opcode census (single-opcode swarm), K endomorphisms moving g (closed #3566/#2112), AvxDst memory destinations (same root defect), identity-pi Merkle heights (closed #4435) and AggregateClaims acceptance (open #4697). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679 is the leanVM pin in the current Policy v7 objective; Bridge.Elf.Binary.DecodeArm built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/leanVM/blob/ce9d18fe2679/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "decodeArmWord, bits, bit, decodeCond and decodeRegOrZr imported directly; code and license remain upstream's.",
+        "title": "leanVM AArch64 ELF word decoder (pinned ce9d18fe2679)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation CCMP_imm/CCMN_imm/CCMP_reg/CCMN_reg, CondCode, RegWidth and RegOrZr syntax definitions imported via DecodeArm; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "DecodeArm CCMP/CCMN conditional-compare arm: exact field classification, encodable register form rejected",
+  "schema_version": 3,
+  "title": "DecodeArm CCMP/CCMN exact: encodable register form rejected, unallocated accepted (formal)"
+}
