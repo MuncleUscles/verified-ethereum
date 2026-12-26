@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm DP-1src exact frontier: REV32/REV width dichotomy, RBIT/REV16/CLZ/CLS decode, sharp opcode/Rm rejection, matcher separates REV32 from REV",
+  "claim": "DecodeArmDp1srcRevClzExact.result is an exact classification of the AArch64 data-processing 1-source class at the pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeArm surface (decodeArmWord and the top-level matchArmProgram), with no candidate definition in the statement. Kernel-checked at every pc, for clang-assembled encodings: rbit x1,x2 (0xDAC00041) and rev16 w3,w4 (0x5AC00483) decode to Kraken RBIT W64 and REV16 W32; the byte-reverse width dichotomy is exact on one register pair: rev32 x5,x6 (0xDAC008C5, opcode 000010, sf=1) decodes to REV32 W64, rev x5,x6 (0xDAC00CC5, opcode 000011, sf=1) decodes to REV W64, and rev w5,w6 (0x5AC008C5, opcode 000010, sf=0) decodes to REV W32, matching Arm ARM C6.2.231/C6.2.232 where opcode 000010 is REV32 only at sf=1 and REV at sf=0, while opcode 000011 is REV only at sf=1; clz x7,x8 (0xDAC01107) and cls w7,w8 (0x5AC01507) decode to CLZ W64 and CLS W32. The frontier is sharp at every pc: the sf=0 opcode-000011 word 0x5AC00CC5 (the unallocated mirror of rev x5,x6) is rejected, the opcode-000110 word 0xDAC018C5 is rejected, and setting the reserved Rm field (bits[20:16]=1) in the rev32 encoding, 0xDAC108C5, is rejected, so acceptance does not leak outside the allocated DP-1src space (sf, bits[30:21]=1 0 11010110, Rm=00000, opcode in {000000,000001,000010,000011,000100,000101} with the sf constraint above). Top-level consequence at every vaddr, label table, external-label allowance and ADRP-relaxation flag: matchArmProgram certifies the linked slice [rev32 x5,x6; ret] against the proved Kraken program [REV32 X5 X6, RET X30] with .ok (), and rejects the slice [rev x5,x6; ret] against that same program, so the matcher never confuses the 32-bit-lane byte reverse with the full 64-bit byte reverse. This is the decoder surface a proved Kraken AArch64 program using RBIT/REV16/REV32/REV/CLZ/CLS (bit-reversal and leading-zero normalization in the hash/signature guests) is certified against its linked bytes through.",
+  "novelty": "Checked 2026-12-27: slug decodearm-dp1src-rev-clz-exact absent from research branch (404) and GitHub PR search for the slug returns 0; PR search 'DecodeArm REV32 REV CLZ' returns 1 closed record on Kraken RBIT+REV semantics (per-byte bit-reversal commutation), not decoder acceptance; 'DecodeArm DP-1src REV CLZ CLS' returns 0. Nearest neighbours classify logical-immediate acceptance and CCMP/CCMN encodings, not the DP-1src class or the REV32/REV sf dichotomy at the decodeArmWord/matchArmProgram surface.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5012",
+      "relationship": "Closed: Kraken AArch64 RBIT+REV semantics, per-byte bit-reversal orders commute. This record is the decoder surface: which DP-1src words decodeArmWord accepts as RBIT/REV16/REV32/REV/CLZ/CLS, the sf width dichotomy, sharp rejection outside the allocated space, and matchArmProgram separating REV32 from REV."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3417",
+      "relationship": "Closed: DecodeArm logical-immediate (DecodeBitMasks) acceptance frontier. Different encoding class (DP-immediate logical) and function; this record classifies DP-1src register instructions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5580",
+      "relationship": "Open: DecodeArm CCMP/CCMN encodable form rejected, unallocated accepted. Different DP-register subclass (conditional compare); no overlap with DP-1src opcode/Rm/sf classification here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5301",
+      "relationship": "Closed: DecodeArm load-literal LDR/LDRSW rejection. Completeness defect in load/store class; this record is an exact acceptance/rejection frontier for DP-1src with matcher separation of REV32 vs REV."
+    }
+  ],
+  "research_direction": "leanVM DecodeArm decoder exact-frontier at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeArm.lean (decodeArmWord, matchArmProgram)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://developer.arm.com/documentation/ddi0602/latest/",
+        "title": "Arm Architecture Reference Manual, A64 instruction set (REV, REV32, RBIT, REV16, CLZ, CLS encodings)",
+        "authors": [
+          "Arm Ltd"
+        ],
+        "relationship": "Normative encodings: DP-1src class sf/op/S=1 0 11010110 Rm=00000 opcode Rn Rd; opcode 000010 is REV32 at sf=1 and REV at sf=0, opcode 000011 is REV at sf=1 only.",
+        "priority_evidence": "Arm ARM A64 DP-1src encoding table."
+      }
+    ],
+    "discovery_basis": "Reading the DP-1src dispatch in decodeArmWord (bit28, bit30, not bit29, bits[24:21]=0110, bits[20:16]=0, opcode match with sf cases for REV32/REV): the sf-dependent opcode meanings and the reserved-Rm/unallocated-opcode rejection boundary had no exact record; encodings verified by assembling rbit/rev16/rev32/rev/clz/cls/ret with clang --target=aarch64-linux-gnu and reading back the words."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-dp1src-rev-clz-exact.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodearm-dp1src-rev-clz-exact.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned leanVM@ce9d18fe DecodeArm module under Lean 4.36.0 --trust=0 (exit 0, standard axioms, pp.all statement 8953 bytes, no _private/splitter/xorLane in source or pp.all statement)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The classification is stated on representative clang-assembled encodings quantified over pc/vaddr/tables/flags, with sharp rejection neighbours for the sf=0 opcode-000011 mirror, opcode 000110 and nonzero reserved Rm field; it does not quantify over all register pairs or all 2^32 words. Semantics of RBIT/REV/CLZ/CLS execution are Kraken's, not re-proved here; this record pins the decoder/matcher surface those semantics are certified through."
+}
