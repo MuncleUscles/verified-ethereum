@@ -1,0 +1,44 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "AI-assisted: limitation/bug hunt over pinned leanVM Bridge/Elf (1dc25498), anti-duplication search across MuncleUscles/verified-ethereum (open and closed), reading of Elf64.lean parseDynamic/File.lazyBindWords/File.bindsNow/relaWidth, concrete ELF witness construction (validated with readelf), Lean formalization compiled with --trust=0 on GitHub Actions (run 50534395543, axioms [propext, Classical.choice, Quot.sound]), and this record. Self-contained: no dependency imported, no other contributor code copied.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Bug witness: pinned Elf64 parser (Bridge.Elf.Binary.Elf64, leanVM 1dc25498) accepts an ET_DYN x86-64 ELF with a lazy R_X86_64_TLSDESC relocation (descriptor 0x1000, symIdx 1 'tlsvar', addend 0) in the DT_JMPREL table, bindsNow = false, DT_TLSDESC_GOT = 0x1010 and DT_TLSDESC_PLT (0x6ffffef6) = 0x320, where 0x320 holds unverified executable bytes (90 90 c3) inside the RX PT_LOAD. The parser defines DT_TLSDESC_GOT but has no DT_TLSDESC_PLT constant: the parseDynamic tag loop silently ignores the tag, and File.lazyBindWords models only the DT_TLSDESC_GOT word ([0x1010] here), never the PLT stub address. Under glibc lazy TLSDESC binding the loader writes each descriptor's entry as load_bias + DT_TLSDESC_PLT, so the first TLS descriptor access calls the stub at 0x320, code that no spec, codeFn, GOT or rodata check ever binds. relaWidth accepts the TLSDESC record (16-byte descriptor) and loadSegmentsDisjoint holds, so nothing in the parse path rejects the unchecked code pointer.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-elf64-tlsdesc-plt-unchecked-stub.json",
+    "kind": "formal",
+    "reproduce": "Lean: pnp check the submission and compile the artifact source with imports Bridge.Elf.Binary.Elf64 prepended against leanVM 1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge (Lean 4.36.0, --trust=0); GitHub Actions inescz-cyber/ethpq-compile-check run 50534395543 exit 0, axioms [propext, Classical.choice, Quot.sound]. Witness ELF structure cross-checked with readelf -l -d -r --use-dynamic (TLSDESC_PLT 0x320, TLSDESC_GOT 0x1010, PLT relocation R_X86_64_TLSDESC offset 0x1000)."
+  },
+  "kind": "lemma",
+  "limitations": "x86-64 ET_DYN witness with one lazy TLSDESC relocation: it proves parse accepts DT_TLSDESC_PLT pointing at unverified executable bytes with bindsNow=false, lazyBindWords = [DT_TLSDESC_GOT word] only, relaWidth = some 16 and loadSegmentsDisjoint; glibc lazy descriptor-entry semantics (entry = load_bias + DT_TLSDESC_PLT, stub tail-calls the resolver through DT_TLSDESC_GOT) are the documented TLSDESC ABI contract, not formalized here. With immediate binding the descriptor is resolved eagerly and the stub is not used, which is exactly why the witness carries no bind-now flags. musl resolves TLSDESC descriptors eagerly, so the claim is framed on the glibc lazy path the parser's own lazyBindWords models. The same missing DT_TLSDESC_PLT handling exists on the AArch64 path by source inspection (R_AARCH64_TLSDESC), not by a second witness.",
+  "novelty": "Search-first 2026-12-20 MuncleUscles/verified-ethereum live: slug total 0, 'DT_TLSDESC_PLT' total 0, 'TLSDESC_PLT' total 0, 'TLSDESC' total 2 (#3729 lazy DT_JMPREL RELATIVE provenance, #3582 relocation-range width frontier; both different mechanism and fix). Here the defect is an ignored dynamic tag carrying a code pointer: DT_TLSDESC_GOT is modeled in lazyBindWords while its pair DT_TLSDESC_PLT, the stub every lazy TLSDESC descriptor entry points at, is neither parsed nor bound to any verified code range. Fix differs: reject DT_TLSDESC_PLT, or require the stub to lie inside a certified codeFn/code range and model it alongside lazyBindWords.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3729",
+      "relationship": "RELATIVE relocation only in the lazy DT_JMPREL table certifies a GOT slot via resolveGotSlot that lazy binding never writes. Related lazy-binding family but different mechanism: there relocation-table provenance is lost; here a whole dynamic tag (DT_TLSDESC_PLT) carrying the lazy descriptor stub address is ignored while its pair DT_TLSDESC_GOT is modeled."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3582",
+      "relationship": "Relocation-range gate exact frontier over relaWidth, including TLSDESC width 16. Different defect: width accounting for where relocations write; here the write width is correct and accepted, and the unchecked object is the code stub address in DT_TLSDESC_PLT."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3484",
+      "relationship": "PT_TLS segment handling frontier. Different mechanism: TLS segment layout versus the lazy TLSDESC descriptor stub pointer in PT_DYNAMIC."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Bug hunt 2026-12-19/20 over pinned leanVM Bridge/Elf: Elf64.lean defines DT_TLSDESC_GOT (0x6ffffef7) with no DT_TLSDESC_PLT (0x6ffffef6) constant, the parseDynamic tag loop ignores unknown tags, File.lazyBindWords collects only DT_PLTGOT GOT[1]/GOT[2] and the DT_TLSDESC_GOT word, and relaWidth accepts R_X86_64_TLSDESC as a 16-byte descriptor write; no check binds the DT_TLSDESC_PLT stub address to verified code.",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "leanVM ELF bridge bug: DT_TLSDESC_PLT ignored, lazy TLSDESC descriptor entry stub at unverified executable bytes",
+  "schema_version": 3,
+  "title": "leanVM ELF TLSDESC bug: DT_TLSDESC_PLT ignored, lazy TLSDESC descriptor stub points at unverified executable bytes, bindsNow=false (formal)"
+}
