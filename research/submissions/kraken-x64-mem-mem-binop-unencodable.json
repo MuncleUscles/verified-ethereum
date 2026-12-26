@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts memory-to-memory movq/addq/cmpq (%rax), (%rbx): unencodable forms execute (formal)",
+  "claim": "Kraken's x86-64 parser elaborates every binary ALU/move mnemonic (x64_bin_op: add/adc/sub/sbb/mov/movabs/xor/and/or/cmp/test) with the source as a general Operand and the destination as RegOrMem, with no check that at most one operand is memory, so movq (%rax), (%rbx), addq (%rax), (%rbx) and cmpq (%rax), (%rbx) elaborate although no x86-64 encoding has two memory operands. For the pinned Kraken@6930e39c semantics (Operation.interp, imported via Kraken.X64.Semantics), for every state, program position, continuations and 8-byte values x at (%rax) and y at (%rbx) with neither address wrapping: (1) movq (%rax), (%rbx) demands read access then write access and reaches the continuation with registers and status unchanged and memory at (%rbx) replaced by x, a memory-to-memory copy; (2) addq (%rax), (%rbx) demands read, read, then write access and stores x+y at (%rbx) with ZF exactly when x+y is zero in 64 bits, a two-memory read-modify-write; (3) cmpq (%rax), (%rbx) demands two read accesses, writes nothing, leaves registers and memory unchanged, and sets ZF exactly when y-x is zero in 64 bits. Kernel-checked; axioms propext, Classical.choice, Quot.sound.",
+  "novelty": "Fresh triple dedup 2026-12-26 before building: evidence index 4346 entries has no mem-mem, memory-to-memory or theorem-name entry; bricks 1136 has none; GitHub PR search returns 0 for the theorem name and 0 for mem-mem movq, and a scan of 487 open PR titles (newest #5689) contains no such piece. The 72h credited neighbour #5536 (2026-12-26, 225 pts) is the memory-destination two-operand imulq, where one operand is still a register; #4544 (credited 325) is the AVX paddd/vpaddd memory destination. This bundle is the scalar binary-operation family where both operands are memory and no register operand exists at all: mov copies memory to memory, add read-modify-writes across two memory locations, and cmp compares two memory locations, each pinned by its exact access-demand sequence and final state. Upstream Kraken defines only the per-operation semantics and the parser operand categories; it never states that the two-memory forms elaborate or what they execute.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #5536 (merged and credited 2026-12-26, 225 pts): Kraken x86-64 parser accepts memory-destination two-operand imulq %rax, (%rbx)",
+      "relationship": "Credited unencodable imul with a register source and memory destination. Distinct: this bundle has no register operand; both source and destination of the scalar binop family (mov/add/cmp) are memory, with read/write access-demand sequences."
+    },
+    {
+      "reference": "verified-ethereum PR #4544 (merged and credited, 325 pts): Kraken x86-64 parser accepts memory destination for paddd/vpaddd",
+      "relationship": "Credited AVX vector memory-destination forms. Distinct: scalar GPR binops with two memory operands, not vector register-to-memory."
+    },
+    {
+      "reference": "verified-ethereum PR #4486 (merged and credited, 225 pts): Kraken x86-64 operand evaluation order exact frontier",
+      "relationship": "Credited source-first vs destination-first evaluation order for add/adc/and/xor. Distinct: no parser-acceptance or unencodability claim, and no two-memory mov/cmp execution statement."
+    },
+    {
+      "reference": "Kraken@6930e39c Kraken/X64/Parser/Syntax.lean (x64_bin_op) and Parser/Elab.lean (elabInstr binop arm); Kraken/X64/Semantics.lean Operation.interp",
+      "relationship": "Upstream elaborates binop source as Operand and destination as RegOrMem independently and defines the semantics. Distinct: no upstream statement that both-memory forms elaborate or of their access sequence and final state."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser/semantics conformance: unencodable operand combinations that elaborate and execute.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken X64 Parser Syntax/Elab and Semantics at pinned commit 6930e39c",
+        "authors": [
+          "kevaundray contributors"
+        ],
+        "relationship": "The theorem is stated and proved directly over the pinned Operation.interp, RegOrMem.mem, AddrExpr and Effects declarations, imported via the bundle imports array (Kraken.X64.Semantics); the parser operand categories are x64_bin_op with Operand source and RegOrMem destination.",
+        "priority_evidence": "Kraken pin 6930e39c710ac5e5307612e985f97520858023ab in the live verified-ethereum Policy v7 library set (live config re-fetched 2026-12-26, protocol da044c0f, policy 89c69349)."
+      }
+    ],
+    "discovery_basis": "x86-64 encodings allow at most one memory operand, but the parser elaborates binop source and destination independently, so the two-memory forms elaborate and the semantics executes them as load/store sequences that no linked binary can contain."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-mem-mem-binop-unencodable.json",
+    "reproduce": "Bundle v2 with imports [Kraken.X64.Semantics]; compile source with Lean 4.36.0 against pinned Kraken@6930e39c (lean --trust=0, exit 0) and check #print axioms Contribution.kraken_x64_mem_mem_binop_unencodable gives exactly propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcc27cF16729deFb7DEBC3818b78C4a246A75d6Ec",
+    "contributions": "Statement design, proof, local Lean verification and submission by the contributor's agent pipeline.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "default"
+    }
+  },
+  "limitations": "The statement covers W64 mov/add/cmp with base-register addressing (%rax) source and (%rbx) destination, mapped 8-byte values at both addresses and no address wrap; the other binop mnemonics and widths elaborate by the same parser arm but are not separately stated, and no claim is made about DecodeX64 matching these forms against linked bytes."
+}
