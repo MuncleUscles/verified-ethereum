@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 code proved alone at one address keeps its contract in every leanVM Host that places it, if its address matters only for jumps to its own labels",
+  "claim": "leanVM states a machine-code contract about a `Host`: a whole program, laid out in memory, that contains the function. Kraken's AArch64 examples prove `straightlineStep` facts about a few instructions that are the whole program. `LinkOnce.alone_to_linked` turns proofs of the second kind into facts of the first kind, over Kraken@6930e39c and leanVM@ce9d18fe. A and B are any AArch64 Hosts; think of A as the code alone and of B as the linked program.\n(1) `Eventually (straightlineStep A) post s` implies `Eventually (step1 A) post s`, for every post and s. leanVM's contracts use `step1`.\n(2) Let each instruction of A be in B at the same address, followed by the same address, with the same meaning under both label tables. Then `Eventually (step1 A) post s` implies the same for B. If post accepts every state whose pc is not at an instruction of A, the two are equivalent.\n(3) Let k be such that (a) directive j of A is directive k+j of B, except that B may have any instruction where A has a data word of nonzero size, a hole; (b) each label of A is, at its place k+j, the first of its name in B; (c) what an instruction of A does depends on its address and on the label table only through jumps to labels of A. Nothing relates the addresses or the instruction sizes of A and B. Then for every assertion R on index and data, every start j up to the end of A, and all data m:\n- if A from directive j reaches a directive i, or the end, with R i, then B from k+j reaches k+i with R i;\n- if R accepts all data at the holes and at the end, the converse holds;\n- if A from its first directive, for every m with P m, reaches the place of a `ret` (X30) of B with X30 unchanged and Q m, then B has leanVM's contract `Spec` with P and Q at the address of directive k.\nSo one proof, with numbers for addresses, gives the contract at every address of every such program.\nTo apply it, the bundle has: a check for (c) that evaluates, proved sound; for any code F, the Host of F alone, with a hole at each instruction that fails the check; `holed_sits` and `holed_free`, which derive (a), (b) and (c) from leanVM's `Placed F k`; `chain_steps`, which starts a run from a theorem about nested `Operation.interp`; the evaluated fact that leanVM's pinned `memset` and `memcpy` have one hole each, their `ret`; and two examples proved alone and lifted to every Host: a loop that adds the numbers from X0 down to 1, at the addresses 0 to 24, and Kraken's register exchange, from a `straightlineStep` proof. A dependent submission has to use `alone_to_linked` itself in its proof; the shortcut `everywhere` hides it from the official dependency check.",
+  "novelty": "New is the transfer of an execution proof from code alone to a copy of the code at another address inside a larger Host, under conditions on the code and its labels only, and from there to leanVM's `Spec`. Directive j of the code corresponds to directive k+j of the Host. I found no theorem in Kraken, leanVM or this ledger that does this, or that turns runs of `straightlineStep` into runs of `step1`.\nThe proof rests on two facts about all AArch64 operations of Kraken, proved here by cases: each is monotone in its two continuations, and each uses its address and the label table only through the constants, the literal and the jump target it names. The converse in (3) also needs that an instruction of B in the address range of A is one of A or stands at a hole or at the end, although labels and empty data take no space.\nNearest results, all with other hypotheses:\n#4555 (credited) proves, for any family of functions, that two Hosts agree on steps at the placed instructions and on strict runs. It assumes matching placements in both directions, equal directive addresses and equal label tables. (2) needs a one-way match of instructions, their current and next addresses and their meaning; (3) changes the addresses.\n#4201 (credited) changes the load bias of a whole linked ELF with the same program, and transfers runs, under conditions on midpoints, between a program and its copy with relaxed ADRP/ADD pairs at the same addresses. (3) moves a fragment into another program and treats ADRP as a hole.\n#4353 (credited) says when a cached layout can be shifted behind a prefix. It is about layouts, not runs.\n#4677 (invalid in the ledger) shows for one x86-64 step that neither step function determines the other. (1) is about AArch64 runs and one direction.\n#3882 (credited) gives laws of `Placed`, and #5466 (open) compares x86-64 label tables under append; neither is about execution.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/OmniSemantics.lean",
+      "relationship": "Defines `Effects.All`, `step1` and `straightlineStep` for AArch64. No theorem relates the two step functions."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/Basic.lean",
+      "relationship": "Defines `Spec`, `retOf` and `Placed`, the vocabulary of leanVM's AArch64 contracts. `Host` and its one-directive step, which the proof uses, are in Host.lean next to it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4555",
+      "relationship": "Credited. Its surrounding-code part is for any family of functions: agreement of two Hosts with placements matched both ways, equal directive addresses and equal label tables. The 14 pinned functions are the subject of its first two parts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4201",
+      "relationship": "Credited. Changes the load bias of a linked ELF with the same program, and transfers runs between a program and its copy with relaxed ADRP/ADD pairs, at equal addresses and under conditions on midpoints."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4677",
+      "relationship": "Invalid in the ledger. One x86-64 step: `step1` and `straightlineStep` do not determine each other. Nothing about runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3882",
+      "relationship": "Credited. Laws of `Placed` and `labelFirst`: first occurrence, shadowing, append. Nothing about execution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4353",
+      "relationship": "Credited. When a cached layout can be shifted behind a prefix: exactly when the instruction sizes agree. About layouts, not runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5118",
+      "relationship": "Credited, by another author. An eight-instruction theorem in nested `Operation.interp`. A local test outside the bundle lifts it to `Spec` in every Host with this result. Not a dependency."
+    }
+  ],
+  "limitations": "No leanVM function gets a new contract here. For `memset` and `memcpy` the bundle shows that the rule applies to the whole function; it does not prove a contract for them, and leanVM already has one in every Host.\n(3) does not cross a hole. Calls, returns, indirect branches, jumps out of the code, ADR, ADRP, and loads and constants that name a label are holes, and a run through one needs a step of its own. The pinned `keccak_f`, `update`, `finalize` and `hash` have such instructions besides their `ret`; I evaluated the check on them outside the bundle.\n(1) has no converse here. The converse in (2) needs a postcondition that accepts every state outside A's instructions, and the one in (3) an assertion that accepts all data at the holes and at the end of A.\n(3) needs each label of the code to be the first of its name in the linked program, as leanVM's `Placed` does. The check for (c) is sound and may reject an instruction that meets (c).\nA and B are Hosts, so in each of them two directives at one address are at one offset. The Host of code alone is built for code of less than 2^64 bytes with instructions of 4 bytes.\nAArch64 only. The x86-64 module of Kraken declares the same names, and x86-64 is not claimed.\nNothing is said about ELF bytes, the linker, the loader, data memory set up by them, timing or side channels, and no item of LIMITATIONS.md is closed. Kraken's semantics as a model of the processor stays trusted.",
+  "research_direction": "Proof rules for AArch64 machine code: from Kraken facts about code alone to leanVM contracts in linked programs",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, designed the statement, wrote the Lean proof, ran the checks and drafted this record, at the direction of the contributor. The semantics, `Eventually` and the step functions are by the Kraken contributors. `Host`, `Spec` and `Placed` are by the leanVM contributors.",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-alone-to-linked.json",
+    "reproduce": "Run pnp check research/submissions/kraken-aarch64-alone-to-linked.json --lean with the pinned verified-ethereum configuration. The declaration is LinkOnce.alone_to_linked."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/Basic.lean",
+        "title": "leanVM: contracts of compiled AArch64 functions",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported; defines the contracts that part (3) concludes.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Examples/Examples.lean",
+        "title": "Kraken: AArch64 examples",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "The form of proof about code alone. The register exchange of example 2 is its program `swap`, proved again here without Kraken's tactics.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab."
+      }
+    ],
+    "discovery_basis": "Compared the form of Kraken's AArch64 examples with the form of leanVM's contracts at the pins, looked for a theorem that leads from one to the other in Kraken, leanVM and this ledger, found none, and proved it."
+  }
+}
