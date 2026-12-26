@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_DEBUG: loader r_debug write overwrites RELRO slot resolveGotSlot certifies (formal)",
+  "claim": "Concrete defect at the pinned leanVM@1dc254984ed1 Elf64 entry points: parseDynamic has no DT_DEBUG (21) case, so a 476-byte ET_EXEC x86-64 image with PT_INTERP whose only dynamic entry is DT_DEBUG = 0x4011d4 is accepted by Elf64.parse with empty relas/dynsym, dynEntries = [(21, 0x4011d4)], loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable at the entry 0x4001cc, isReadOnly over PT_DYNAMIC, noRelasInRange over code and slot, inRelro over the slot, and runsWithoutLoader = false, while resolveGotSlot 0x4011d4 = Except.ok 0xcccccccccccccccc certifies the slot's file value. Under the psABI DT_DEBUG contract glibc's loader stores its r_debug address into the DT_DEBUG d_ptr slot with no relocation record, overwriting the certified value before RELRO protection.",
+  "novelty": "New mechanism: DT_DEBUG is a loader-written word with no relocation record, distinct from the lazy-binding GOT[1]/GOT[2]/DT_TLSDESC_GOT words lazyBindWords accounts and from every ignored-tag defect so far (DT_NEEDED/DT_INIT/DT_FINI_ARRAY/DT_AUDIT load or call other code; DT_RELACOUNT applies out-of-table relocations). Here nothing is loaded or called: the loader's own r_debug store silently replaces a value resolveGotSlot certifies, and the checker's only DT_DEBUG awareness is rejecting GOT slots overlapping PT_DYNAMIC itself, never the d_ptr target.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum #3320 (elf64-relacount-past-relasz, merged)",
+      "relationship": "DT_RELACOUNT past DT_RELASZ applies an out-of-table RELATIVE relocation overwriting a certified GOT slot; different tag and mechanism (relocation application, not the DT_DEBUG r_debug store), and its image is ET_DYN with an in-table relocation."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3365 (Elf64.parse ignores DT_NEEDED, open)",
+      "relationship": "Ignored DT_NEEDED makes the loader load an unchecked library; it does not treat DT_DEBUG or any loader write into a certified slot."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3402 (Elf64.parse ignores DT_INIT/DT_FINI/DT_PREINIT_ARRAY, open)",
+      "relationship": "Ignored loader-called entry points; DT_DEBUG neither calls nor loads code, it is a silent 8-byte store over a certified value."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean parseDynamic/resolveGotSlot/lazyBindWords",
+      "relationship": "Upstream dynamic-entry loop has no DT_DEBUG case and resolveGotSlot mentions DT_DEBUG only for PT_DYNAMIC overlap; lazyBindWords accounts GOT[1]/GOT[2]/DT_TLSDESC_GOT but not the DT_DEBUG target. This result is the concrete accepted image showing the gap."
+    }
+  ],
+  "research_direction": "leanVM Elf64 loader-surface soundness: DT_DEBUG target as an unaccounted loader-written word at parse/resolveGotSlot.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Dedup 2026-12-19: GitHub search in MuncleUscles/verified-ethereum for DT_DEBUG, r_debug, RUNPATH, RPATH each total_count 0; DT_INIT/DT_FINI total 2 (open #3402 entry points, #3440 filter/auxiliary), DT_NEEDED total 7 (open #3365 etc.), distinguished in prior_art. Witness constructed locally and read back with readelf: ET_EXEC, entry 0x4001cc, PT_INTERP /lib64/ld-linux-x86-64.so.2, dynamic section DEBUG 0x4011d4 then NULL."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-debug-overwrites-certified-slot.json",
+    "reproduce": "Run pnp check on the submission and artifact pair; the artifact source is a concrete ByteArray witness whose parse, structural checks, dynEntries and resolveGotSlot equalities are proved by rfl against the pinned Bridge.Elf.Binary.Elf64 definitions (leanVM@1dc254984ed1)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x75DF70d06e0709BFB501Ff7a6fCEB0eC91Ac4fc4",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the DT_DEBUG gap in pinned Elf64.parseDynamic/resolveGotSlot, deduplicated against open and merged ignored-tag defects, constructed the minimal ET_EXEC witness image, and proved acceptance plus slot certification by kernel reduction."
+  },
+  "limitations": "Shows parse and the structural/GOT checks accept and certify despite DT_DEBUG aimed at the slot; the loader store itself is the psABI/glibc DT_DEBUG contract cited in the claim, not a Lean model of ld.so. It does not claim the slot is reachable code, only that its certified value is not the value the loader leaves."
+}
