@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 Q16.16 fixed-point multiply round-to-nearest exact frontier: half-ulp bias, remainder, tie-up flag",
+  "claim": "At pinned Kraken 6930e39c, Operation.interp has an exact Q16.16 fixed-point multiply frontier quantified over all Labels/MachineData/span/continuations, a,b in X1,X2 (each < 2^24, so the Q32.32 product and rounding addition cannot wrap), 32768 in X3 and 65536 in X4: mul x7,x1,x2; add x8,x7,x3; lsr x13,x8,#16; lsr x9,x7,#16; msub x10,x9,x4,x7; sub x11,x13,x9; mul x12,x13,x4. Q16.16 is the fixed-point representation DSP/audio/graphics consumer code uses on cores without floating point: values are scaled by 2^16, the product is Q32.32, and adding half an ulp before shifting back by 16 turns truncation into round-to-nearest with ties rounding up. X13 is the exact rounded product (a*b+32768)/65536, X9 the exact truncated product (a*b)/65536, X10 the exact discarded remainder (a*b)%65536, X11 the exact round-up flag (rounded minus truncated, <= 1, and 1 exactly when the remainder reaches half an ulp), and X12 the exact rescaled result. The rescaled result is within half an ulp of the true product on both sides, ties (remainder exactly 32768) round up, exact products (remainder 0) stay exact, the rounded result fits in 32 bits and lies between the truncated result and truncated+1, the product decomposes as truncated*65536+remainder, and data memory is preserved.",
+  "novelty": "New exact frontier: no prior entry proves Q16.16 fixed-point multiplication or half-ulp rounding over Kraken AArch64. Dedup 2026-12-26 in verified-ethereum: slug exact 0, Q16.16 0; 'fixed-point kraken' 11 hits are least-fixed-point/Salsa20 fixed-point-iff and unrelated (no fixed-point arithmetic), 'rounding kraken aarch64' 4 hits include #5346 BF16 round-to-nearest-even float conversion (open, different representation and mechanism: exponent/mantissa repacking, not fixed-point scaling). Neighbours distinct: #5465 packed BCD decimal adjust and #5464 Hamming syndrome (queued), #5383 SemVer packing, #5405 CIDR mask (queued), #5340 UTF-8 class (merit-rejected), #4665 MULX and #4558 pair128 (merit-rejected, wide multiply accumulation). Mechanism here is fixed-point rescaling: Q32.32 product, half-ulp bias addition, logical shift back, remainder recovery by MSUB and a round-up flag, with a nearest-within-half-ulp error contract.",
+  "prior_art": [
+    {
+      "reference": "Q16.16 fixed-point arithmetic: values scaled by 2^16, product is Q32.32 and is shifted right 16; adding 0x8000 (half an ulp) before the shift gives round-to-nearest, ties up, halving worst-case error versus truncation",
+      "relationship": "normative consumer semantics proved exactly, including the half-ulp error bound and tie behaviour"
+    },
+    {
+      "reference": "Arm ARM MUL (MADD with XZR), ADD (shifted register), LSR (ORR shifted register), MSUB and SUB (shifted register) semantics",
+      "relationship": "normative semantics composed exactly"
+    },
+    {
+      "reference": "Kraken.AArch64.Semantics Operation.interp MADD/ADD_s/ORR_s/MSUB/SUB_s arms at Kraken 6930e39c",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #5346 BF16 round-to-nearest-even from Float32 bits (open)",
+      "relationship": "different root: floating-point format conversion with exponent/mantissa handling, not fixed-point Q16.16 scaling or half-ulp bias"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken AArch64 semantics exact frontier: Q16.16 fixed-point multiplication for DSP/audio/graphics consumer code",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "Pinned upstream; Kraken.AArch64.Semantics Operation.interp MADD/ADD_s/ORR_s/MSUB/SUB_s arms are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "Saturated families avoided (subs/csel exact-frontier classification: UTF-8 class #5340, circular-distance #5181, interval intersection #5249, bounds-checked select #5144 merit-rejected; LEB128 #5260, capped-grant #5315, buddy-block #5318, BCD #5465 queued, Hamming #5464 queued, SemVer #5383 queued, CIDR #5405 queued, pair128 #4558, MULX #4665, widening dot-product, ones-complement, carry-save, Euclid, minmax, LEA, REV, PRFM, VPADDD, AVX, SHA256MSG, decode-reject, byte-permutation merit-rejected or occupied; pinned Kraken Operation has no CRC/LSE/XADD/PDEP arms). Chose numeric-representation consumer layer: Q16.16 fixed-point multiply with half-ulp rounding, a mechanism distinct from decimal adjust (base-10) and float conversion. Dedup 2026-12-26: slug exact 0, Q16.16 0, fixed-point kraken hits are least-fixed-point/Salsa20/unrelated, rounding kraken aarch64 hits include BF16 conversion #5346 only. Read pinned Kraken AArch64 Semantics MADD/ADD_s/ORR_s/MSUB/SUB_s and ShiftRegExpr.interp arms. Local assembly compile: pinned Syntax+Semantics through Operation.interp plus source, Lean 4.36.0 --trust=0 exit 0, stdout/stderr 0 bytes, no sorry/native_decide/bv_decide, no own defs (private theorems only); 1 quantified component with 10 clauses, fallen 0/1 by design (needs the seven-instruction rescaling chain and rounding algebra)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-q1616-fixed-point-multiply-round-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the Q16.16 fixed-point multiply round-to-nearest frontier (exact rounded/truncated products, discarded remainder, round-up flag with half-ulp iff, rescaled result, two-sided half-ulp error bound, tie-up and exactness, 32-bit fit, product decomposition), proved the seven-instruction MADD/ADD/ORR/MSUB/SUB evaluation and rounding algebra, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the Operation.interp seven-instruction sequence at W64 above for unsigned Q16.16 operands a,b < 2^24 (so the Q32.32 product and half-ulp addition cannot wrap and the rounded result fits 32 bits), with 32768 in X3 and 65536 in X4. Q16.16 consumer wording is documented external fact stated in the claim, not formalized; signed Q16.16 and wider operands needing UMULH are out of scope. Local assembly stubs Directive/Executable/Mem with pin usage signatures."
+}
