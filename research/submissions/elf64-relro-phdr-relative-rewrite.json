@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 resolveGotSlot certifies RELRO GOT slot while RELATIVE rela rewrites writable RELRO phdr p_type",
+  "claim": "Elf64RelroPhdrRewrite.result is a soundness defect at the pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.Elf64 surface (parse, File.inRelro, File.resolveGotSlot, File.relaTouches), with no candidate definition in the statement. A concrete 512-byte ET_DYN x86-64 ELF with PT_INTERP parses successfully: its only PT_LOAD is RW and covers the whole file including the program-header table at e_phoff=64, the fourth phdr (file offset 64+3*56=232) is PT_GNU_RELRO covering [0,4096), and resolveGotSlot certifies the writable GOT slot at 320 as RELRO-covered with value 4660 from its R_X86_64_RELATIVE relocation, while inRelro 320 8 = true and runsWithoutLoader = false. The same file carries a second R_X86_64_RELATIVE relocation at r_offset=232, exactly the p_type field of the PT_GNU_RELRO phdr, with addend 0; noRelasInRange 232 8 = false; in general, any x86-64 file whose relas contain a RELATIVE entry at 232 has noRelasInRange 232 8 = false, every such entry touches [232,240) but no 8-byte range starting at or after 240 (in particular not the slot at 320), and its relaWidth is exactly 8, covering the phdr p_type and p_flags words. Per the x86-64 psABI, R_X86_64_RELATIVE writes B+A (load bias plus addend) and PT_GNU_RELRO is the region the dynamic loader makes read-only after relocations; glibc relocates first and then scans the in-memory program headers (l_phdr/AT_PHDR, here inside the writable PT_LOAD) for PT_GNU_RELRO to protect. The eager RELATIVE write therefore replaces p_type with the page-aligned load bias (never 0x6474e552, and 0 if the bias is 0) before protection, so no PT_GNU_RELRO header remains to mprotect and the certified GOT slot stays writable, although the file snapshot checked by parse/inRelro/resolveGotSlot still shows the RELRO header. Nothing in parse or resolveGotSlot requires the phdr table to lie outside writable PT_LOAD ranges or forbids relocations targeting phdr fields.",
+  "novelty": "Checked 2026-12-25, rechecked 2026-12-26 (slug paths on research still 404, no open PR with this slug): slug elf64-relro-phdr-relative-rewrite absent from research branch (404); GitHub PR search in MuncleUscles/verified-ethereum for 'RELRO phdr p_type RELATIVE' (0), 'writable phdr RELRO relocation' (0) and 'resolveGotSlot phdr rewrite' (2, the AT_PHDR-coverage and RELRO-overspan records below). Nearest neighbours do not state a relocation rewriting a program-header field in a writable PT_LOAD before RELRO protection.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3487",
+      "relationship": "Closed: parse never checks a PT_LOAD covers e_phoff, so AT_PHDR can fall back to the image base. Here the phdr table is covered, by a writable PT_LOAD, and an eager RELATIVE relocation rewrites the PT_GNU_RELRO phdr p_type field in memory before the loader protects RELRO."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3638",
+      "relationship": "Closed: PT_GNU_RELRO overspans an unmapped page so inRelro/resolveGotSlot certify a slot the loader dies protecting. Here the RELRO range is mapped and page-contained; the defect is the header itself being relocated away in writable memory."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4377",
+      "relationship": "Open: verifyX64Elf accepts PT_GNU_RELRO covering verified code, loader mprotect strips execute permission. Different direction and entry: here RELRO protection never happens because p_type is overwritten, leaving a certified GOT slot writable."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5167",
+      "relationship": "Closed: writable DT_JMPREL lets an eager RELATIVE rewrite a JUMP_SLOT r_offset onto the certified GOT slot. Here the relocation target is not a relocation table but the program-header table, and the rewritten field disables RELRO protection itself."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3818",
+      "relationship": "Open: writable .dynsym lets a RELATIVE entry enlarge a COPY symbol st_size before the loader copies. Same snapshot-vs-loader-mutation theme, different metadata: this record rewrites the PT_GNU_RELRO phdr p_type, with no COPY relocation or dynsym involved."
+    }
+  ],
+  "research_direction": "leanVM Elf64 loader-write / RELRO certification frontier at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/Elf64.lean (parse, File.inRelro, File.resolveGotSlot, File.relaTouches)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://refspecs.linuxfoundation.org/elf/gabi4+/ch5.pheader.html",
+        "title": "System V gABI, Program Header (PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_GNU_RELRO)",
+        "authors": [
+          "Linux Foundation"
+        ],
+        "relationship": "Normative segment semantics: PT_LOAD maps file bytes with p_flags permissions, PT_GNU_RELRO is made read-only after relocations are processed.",
+        "priority_evidence": "gABI program-header chapter, PT_GNU_RELRO description."
+      },
+      {
+        "reference": "https://gitlab.com/x86-psABIs/x86-64-ABI",
+        "title": "System V Application Binary Interface, AMD64 Architecture Processor Supplement (R_X86_64_RELATIVE)",
+        "authors": [
+          "x86-64 psABI contributors"
+        ],
+        "relationship": "Normative relocation formula: R_X86_64_RELATIVE writes B + A, the load bias plus the addend, at r_offset.",
+        "priority_evidence": "x86-64 psABI relocation types table."
+      }
+    ],
+    "discovery_basis": "Reading File.resolveGotSlot/File.inRelro: both consult the parsed phdr snapshot and the relocation list only for entries touching the GOT slot; no check keeps the phdr table out of writable PT_LOAD ranges or forbids relocations whose r_offset lands on a phdr field. A 512-byte ET_DYN witness (readelf-verified layout) places the phdr table in the sole RW PT_LOAD and aims a RELATIVE relocation at the PT_GNU_RELRO phdr p_type field (e_phoff+3*56=232), while the slot at 320 resolves through its own RELATIVE entry."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-relro-phdr-relative-rewrite.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/elf64-relro-phdr-relative-rewrite.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned leanVM@ce9d18fe Elf64 module under Lean 4.36.0 --trust=0 (exit 0, standard axioms, pp.all statement 11699 bytes, no _private/splitter/xorLane or generated .eq_ constants in the pp.all proof-term print)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The witness is a crafted minimal ET_DYN, not a linker-produced binary: a real linker places the phdr table in a read-only PT_LOAD, so the defect needs an image whose phdr table is writable (which parse accepts) or a future layout change. The loader argument follows glibc order (relocate, then scan in-memory l_phdr for PT_GNU_RELRO and mprotect); a loader that snapshots phdrs before relocating, or maps the phdr page read-only regardless of PT_LOAD flags, would not be affected. The theorem certifies the parser-side facts (parse acceptance, inRelro, resolveGotSlot, relaTouches); the loader write itself is the psABI/gABI normative step stated in the claim, not a Lean model of ld.so."
+}
