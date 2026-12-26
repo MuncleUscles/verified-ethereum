@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM AArch64 stripped discovery is order-dependent: single-pass fallback never rescans a wrapper after its callee is located (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 (Bridge/Elf/Arm/BinaryBridge.lean), ArmDiscoveryOrder.result exhibits one stripped ET_EXEC EM_AARCH64 ELF (220 bytes, no section headers, no symtab, one PF_R|PF_X PT_LOAD at 0x100C0 holding 28 code bytes, non-executable PT_GNU_STACK) and two proved programs: wrapper B = bl A; ret and callee A = add x0,x0,#1; add x0,x0,#2; ret. The segment holds B at 0x100C0 calling A at 0x100D0, a second copy of B's shape at 0x100C8 calling 0x100E0, and A uniquely at 0x100D0. The theorem proves armFuncCopies for B with no known callee is exactly [0x100C0, 0x100C8], with A known at 0x100D0 is exactly [0x100C0], and for A is exactly [0x100D0]; verifyArmElf accepts spec [B,A] at layout [0x100C0,0x100D0]; yet checkLinkedElfArm on spec [B,A] with no hints errors 'could not locate AArch64 function B', while checkLinkedElfArm on the reversed spec [A,B] succeeds with layout [0x100D0,0x100C0]. Root cause: discoverArmElfLayout's stripped fallback makes a single pass in spec order and never rescans a function skipped earlier once a later function resolves its callee, unlike its own scanKnown loop which iterates codeFns.length+1 rounds. Duplicate wrapper copies differing only in callee are the documented other-scheme wrapper shape (armIsOtherWrapper), so a stripped binary holding both schemes' wrappers fails certification purely from spec order.",
+  "novelty": "Search log 2026-12-26: GitHub code search for discoverArmElfLayout in MuncleUscles/verified-ethereum returned 0 hits; PR searches 'arm discovery order', 'stripped fallback single pass', 'discoverArmElfLayout order' and 'could not locate AArch64 function' returned no PRs. On upstream/research, discoverArmElfLayout occurs only in leanvm-arm-rodata-discovery-defects (scanArmRefs omission of LDRB/ADR rodata references), leanvm-arm-tbz-adrp-relax-tailcall-defects, and leanvm-verify-arm-elf-accepts-unaligned-code; none states order-dependence or the single-pass fallback. findArmFuncInLoads/scanKnown/roMap have no submission hits. This is the first witness that the fallback's one pass, combined with armFuncCopies accepting any call target for an unknown callee, makes checkLinkedElfArm reject a verifyArmElf-accepted stripped ELF depending only on spec.codeFns order. The dated searches are evidence of track novelty, not exhaustive literature novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned upstream definitions anchored at: discoverArmElfLayout (single-pass stripped fallback over spec.codeFns, scanKnown iterating codeFns.length+1 rounds), armFuncCopies (callsOk accepts any target for a callee absent from fnMap), findArmFuncInLoads (unique copy only), checkLinkedElfArm and verifyArmElf. The witness, order contrast and copy censuses are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-arm-rodata-discovery-defects.json",
+      "relationship": "Nearest credited neighbour: scanArmRefs omits LDRB/ADR rodata references during discovery. Different mechanism: here every reference is scanned correctly; the failure is the fallback never rescanning B after A is located later in the same pass."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-verify-arm-elf-accepts-unaligned-code.json",
+      "relationship": "Neighbouring verifyArmElf/checkLinkedElfArm witness (unaligned code acceptance). Different defect: acceptance of a bad layout there, rejection of a good layout here depending on spec order."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF AArch64 discovery completeness: stripped fallback fixed-point behaviour.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies discoverArmElfLayout, armFuncCopies, findArmFuncInLoads, checkLinkedElfArm and verifyArmElf in formal/Bridge/Elf/Arm/BinaryBridge.lean.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly; the 220-byte stripped witness and the order contrast are constructed here.",
+        "title": "Pinned leanVM AArch64 BinaryBridge discovery and verification definitions"
+      }
+    ],
+    "discovery_basis": "Audit 2026-12-26 of pinned Bridge/Elf/Arm/BinaryBridge.lean: scanKnown iterates to a fixed point (codeFns.length+1 rounds) but the stripped fallback below it loops once over spec.codeFns, and armFuncCopies' callsOk treats an unknown callee as matching every call target, so a duplicated wrapper shape is non-unique exactly until its callee is located. Duplicate searches recorded in novelty found no order/single-pass result on the track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-discovery-order-single-pass.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-arm-discovery-order-single-pass.json for the static bundle check; hosted Lean verification runs after the signed claim. Locally the identical source compiled with Lean 4.36.0 against Bridge.Elf.Arm.BinaryBridge at leanVM@ce9d18fe2679 in about 19s, leanchecker kernel replay of the compiled module about 15s including imports, axioms propext, Classical.choice, Quot.sound only, no sorry. pnp check --lean could not run locally (trusted Lean image differs from policy image pin), as in prior runs."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit, witness construction, statement and proof, novelty search, local Lean verification, assembly and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Completeness defect only: checkLinkedElfArm rejects a good stripped ELF depending on spec order; no unsound acceptance is claimed, and verifyArmElf itself is correct on the witness. With .symtab present, entry hints, or the callee listed before the wrapper, discovery succeeds, as the reversed-order clause proves. The witness is a minimal two-function spec, not a full sphincs/xmss scheme spec; the mechanism (duplicate wrapper shape plus unknown callee) is the documented other-scheme wrapper situation, but no claim is made that a currently shipped scheme spec hits it."
+}
