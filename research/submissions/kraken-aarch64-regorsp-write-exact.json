@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 RegOrSp write exact frontier: readback, W32 zero-extend vs W64 truncate, frame, identity iff (formal)",
+  "claim": "One theorem, Contribution.regOrSpWrite_exact, over the pinned Kraken@6930e39c AArch64 register-file primitives Reg64s.setRegOrSp, Reg64s.getRegOrSp and Reg64s.getRegOrSp64 (Kraken/AArch64/Semantics.lean), referenced directly in the root statement, for every register-file state s, every register-or-SP operand a b : XRegOrSp (so SP/WSP is included as a genuine storage cell, unlike XZR), and all values v u : BitVec 64, x : BitVec 32: (1) readback at both widths: writing v at W64 and reading W64 returns v, writing x at W32 and reading W32 returns x; (2) cross-width laws are exact and asymmetric: a W32 write zero-extends, so the full 64-bit read afterwards is x.zeroExtend 64 with toNat exactly x.toNat, hence below 2^32, while a W64 write read at W32 truncates to v.take 32 with toNat exactly v.toNat % 2^32, and a W32 read is always the low-32 take of the 64-bit read; (3) frame: writing a at either width leaves the 64-bit read of every distinct operand b unchanged; (4) last write wins at the state level: W64-then-W64, W32-then-W64 and W64-then-W32 writes to the same operand equal the second write alone; (5) identity is exact: a W64 write is a no-op iff v equals the current 64-bit value, and a W32 write is a no-op iff x.zeroExtend 64 equals it, so a W32 write that preserves a value with any high bit set is impossible. This is the register-write contract every AArch64 ADD/SUB/AND/ORR/EOR immediate and load destination in Kraken (RegOrSp destinations) bottoms out in.",
+  "novelty": "Upstream Kraken/AArch64/Semantics.lean defines Reg64s.setRegOrSp (W64 full write, W32 zero-extending write), Reg64s.getRegOrSp (take of the 64-bit read) and Reg64s.getRegOrSp64 with no stated lemmas. Checked 2026-12-26 by GitHub search in MuncleUscles/verified-ethereum: setRegOrSp 0 hits, getRegOrSp 1 hit (closed #4200, LDP/STP pair-transfer frontier, which merely uses the read), WSP 2 hits (closed #3775 leanVM DecodeArm defect and #4286 mov-to-SP zero defect, neither states the write contract), RegOrZr 3 hits (nearest closed #4900, XZR/WZR state-independence of register operands -- the zero-register dual, not the SP write frontier). Distinct from all of these: this root theorem is the exact frontier of the SP-including register write itself -- readback at both widths, the asymmetric cross-width laws (W32 write zero-extends with toNat preserved and below 2^32; W64 write read at W32 is exactly the low-32 residue), frame for distinct operands at both widths, state-level last-write-wins across width changes, and exact no-op iff conditions at both widths. Root statement references pinned Kraken Reg64s.setRegOrSp/getRegOrSp/getRegOrSp64 (targetRoot Kraken) directly, with no self-defined notions, no match/if-let and no proof terms in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/AArch64/Semantics.lean",
+      "relationship": "Defines Reg64s.setRegOrSp/getRegOrSp/getRegOrSp64 (lines 109-135) with no stated lemmas. This result proves their exact readback, cross-width, frame, last-write-wins, identity and injectivity frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4900",
+      "relationship": "Closed: AArch64 register-operand state-independence, XZR/WZR is the only constant register operand. Distinct: that characterizes the zero-register read side; this characterizes the SP-including write side (setRegOrSp), including W32 zero-extension, frame and no-op iff conditions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4200",
+      "relationship": "Closed: AArch64 LDP/STP/LDPSW pair-transfer frontier. Distinct: a load/store-pair result that merely uses getRegOrSp; it states no setRegOrSp write laws."
+    }
+  ],
+  "research_direction": "Exact frontier of Kraken AArch64 Reg64s.setRegOrSp/getRegOrSp: cross-width readback, frame, last-write-wins, identity and injectivity.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "2026-12-26: ve local reserve rebuild after kraken-bitvec-take-drop was submitted (#5585) and kraken-mem-loadint credited. Scanned pinned Kraken@6930e39c surfaces, GitHub-searched candidate families in MuncleUscles/verified-ethereum (ofLanes/lane, ternaryLogic, packedBinOp, mapLanes, shuffleBytes/Dwords, blendWords, alignBytes, cpop, isAligned, Sha256 ch/maj, sseBinOp, CondCode, Reg.base/offset, StatusFlags.ofNat, from_hash, evalUBFM/SBFM/BFM, maskOfLen -- all occupied); setRegOrSp returned 0 hits and getRegOrSp 1 incidental hit. Proof: 64-bit read-after-write same/distinct operand lemmas by case analysis on XRegOrSp/XReg, state extensionality from all 64-bit reads, cross-width laws from zeroExtend/take toNat normal forms. No import lines in artifact source, no self-defined notions or proof terms in the root statement. Verified locally lean --trust=0 exit 0 against Kraken@6930e39c AArch64 oleans built from the pinned source, clean axioms.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "title": "Kraken.AArch64.Semantics at the pinned Policy v7 commit",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/AArch64/Semantics.lean",
+        "relationship": "Defines the AArch64 register-file write/read primitives whose exact frontier is proved here.",
+        "priority_evidence": "Pinned Kraken@6930e39c per verified-ethereum-config Policy v7; Kraken/AArch64/Semantics.lean lines 109-135 define getRegOrSp64/setRegOrSp64/getRegOrSp/setRegOrSp with no lemmas."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-regorsp-write-exact.json",
+    "reproduce": "With Lean 4.36.0 and Kraken@6930e39c on LEAN_PATH: compile the bundle source with import Kraken.AArch64.Semantics (lean --trust=0); it checks with exit code 0 and #print axioms Contribution.regOrSpWrite_exact reports only propext, Classical.choice and Quot.sound. Locally verified 2026-12-26 against AArch64 oleans built from the pinned kraken-6930e39c source."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Scanned pinned Kraken surfaces at Policy v7 pins, rejecting occupied lane/ofLanes, ternaryLogic, packedBinOp, mapLanes, shuffle/blend/align, cpop, Sha256 ch/maj, sseBinOp, CondCode, StatusFlags.ofNat, from_hash and bitfield families by GitHub search; identified Kraken AArch64 Reg64s.setRegOrSp/getRegOrSp as unstated upstream (setRegOrSp 0 search hits); proved exact readback at both widths, asymmetric cross-width zero-extend/truncate laws with exact toNat forms, frame, state-level last-write-wins across widths and no-op iff conditions; verified locally lean --trust=0 exit 0, clean axioms."
+  },
+  "limitations": "This characterizes Kraken's AArch64 RegOrSp register-file write/read primitives themselves at Kraken@6930e39c. It does not address the RegOrZr (XZR/WZR) write path, whose dropped-write behavior is a separate frontier, nor any particular instruction semantics built on these primitives."
+}
