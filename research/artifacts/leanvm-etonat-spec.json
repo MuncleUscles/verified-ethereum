@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Multilinear",
+    "Mathlib.Tactic"
+  ],
+  "source": "import Statement.Verifier.Multilinear\nimport Mathlib.Tactic\n\nnamespace EToNatConformance\n\nopen LeanVM.Protocol.Verifier\n\n/-- `eToNat` reads the two limbs of an `E` value as one 128-bit integer:\n    the value stays below `2 ^ 128`, the low limb is recovered modulo\n    `2 ^ 64`, and the high limb by division by `2 ^ 64`. -/\ntheorem result :\n    ∀ e : E,\n      eToNat e < 2 ^ 128 ∧\n      eToNat e % 2 ^ 64 = kToNat (e.limb 0) ∧\n      eToNat e / 2 ^ 64 = kToNat (e.limb 1) := by\n  intro e\n  have h0 : kToNat (e.limb 0) < 2 ^ 64 := BitVec.isLt _\n  have h1 : kToNat (e.limb 1) < 2 ^ 64 := BitVec.isLt _\n  have h64 : (0 : ℕ) < 2 ^ 64 := by positivity\n  unfold eToNat\n  refine ⟨?_, ?_, ?_⟩\n  · have hle : kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1)\n        ≤ (2 ^ 64 - 1) + 2 ^ 64 * (2 ^ 64 - 1) :=\n      Nat.add_le_add (Nat.le_sub_one_of_lt h0)\n        (Nat.mul_le_mul (le_refl _) (Nat.le_sub_one_of_lt h1))\n    have e1 : (2 : ℕ) ^ 64 * (2 ^ 64 - 1) = 2 ^ 128 - 2 ^ 64 := by\n      rw [mul_tsub, mul_one, ← pow_add]\n    have hle2 : (2 : ℕ) ^ 64 ≤ 2 ^ 128 :=\n      Nat.pow_le_pow_right (by norm_num) (by norm_num)\n    have hcalc : (2 ^ 64 - 1 : ℕ) + 2 ^ 64 * (2 ^ 64 - 1) < 2 ^ 128 := by omega\n    exact lt_of_le_of_lt hle hcalc\n  · rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]\n  · have hdiv : (kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1)) / 2 ^ 64\n        = kToNat (e.limb 0) / 2 ^ 64 + kToNat (e.limb 1) :=\n      Nat.add_mul_div_left _ _ h64\n    rw [hdiv, Nat.div_eq_of_lt h0, zero_add]\n\nend EToNatConformance\n",
+  "theorem": "EToNatConformance.result",
+  "dependencies": []
+}
