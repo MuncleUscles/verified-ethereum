@@ -1,0 +1,78 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA commitment binding: LeanDa.merkleRoot binds its first 2^d leaves and LeanDa.commitCells binds the committed matrix, up to a position-tied Keccak collision",
+  "claim": "Root theorem Slice1.result is stated directly over the pinned upstream declarations LeanDa.merkleRoot, LeanDa.keccakOver, LeanDa.blobRoot, LeanDa.commitCells, LeanDa.countDigest, LeanDa.paddedCell and LeanDa.cellBytes (leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Spec/Schemes/LeanDa.lean, imported via defining module Spec.Schemes.LeanDa) and LeanVM.Protocol.KeccakHash.digestBytes (formal/Spec/Keccak.lean), with no hypotheses beyond the row bound r <= maxRows. It proves, for every permutation pi : KeccakState -> KeccakState (in particular pi = keccakF1600): (1) merkleRoot_binds: if two leaf functions have equal depth-d merkleRoot values, then they agree on the first 2^d leaves, or there is a position-tied Keccak collision (Slice1.TiedCollision): the colliding pair is the pair of 64-byte preimages digestBytes(left) ++ digestBytes(right) that the two trees hash at one named Merkle node (some level k < d, node i). This is the converse direction of the credited leanvm-leanda-merkle-split-exact-frontier (#3386)'s depend, which #3386 does not prove. (2) commitCells_binds: if two matrices with r, r' <= maxRows have equal commitCells values, then r = r' and their padded cells agree everywhere, or there is a position-tied Keccak collision (Slice1.CommitCollision): the colliding pair is exhibited at one of the four places the two commitments hash - the outer hash (row-tree root against countDigest), a node of the row tree, a node of some row's blob tree, or the bytes of one cell. The proof is a two-tier composition: the outer merkleRoot at depth logMaxRows = 5 over blobRoots plus countDigest (whose injectivity forces r = r'), then a per-row merkleRoot at depth 7 over cell digests, then cellBytes injectivity at the leaves. This closes the gap the credited leanda-membership-soundness-exact-bound (#3629)'s research_direction names (\"next, commitment binding\").",
+  "novelty": "New: (1) the binding direction of the LeanDA commitment tree over the pinned declarations: #3386 proves only dependence (equal leaves imply equal roots) and the half-split identity; the converse (equal roots imply equal leaves or a Keccak collision) is proved here for the first time, for every pi and every depth. (2) the two-tier commitCells composition with countDigest injectivity (equal commitments force equal row counts) and padded-row handling, which no existing proof covers. (3) the collision disjunct is position-tied, not the naive existential form: the naive disjunct (exists a b, a != b and keccakOver pi a = keccakOver pi b) is true by counting alone, since keccakOver maps List UInt8 into the finite Digest256 = Vector UInt64 4, so it says nothing about the commitments - the counting argument made in #4661's submission (leanda-commitment-determines-the-matrix, PowerVANO). This submission adopts #4661's position-tied shape over slice 1's own pin (leanVM@1dc25498) and representations (Fin-indexed cells with paddedCell), so every collision exhibited is a pair of byte strings the two commitments actually hash at the same position; the strengthened statement is strictly stronger than the naive form (every position-tied collision is a naive collision, not vice versa). Dedup 2026-12-25 evening against the merged corpus and open/closed PRs in MuncleUscles/verified-ethereum (research branch head 1ee92c00cf29ddcb87f99e33c7bed02101db195a; 49 merged / 133 new open / 99 closed unmerged since the morning sweep): no merged artifact states binding over LeanDa.merkleRoot/commitCells in either the naive or the position-tied form; the closest neighbour #3957 (merged 2026-12-21, head d04511676efefe2a90bd00c61863c19a803a83e6) proves binding only conditionally, under an `agree` hypothesis (equal hashes at the 13 opening steps imply equal inputs, i.e. collisions assumed away), over its own self-defined check/verify predicates at a different pin (leanVM@ce9d18fe), and never states the unconditional collision-disjunct form over merkleRoot/commitCells; #4661 itself closed unmerged 2026-12-23 on a packaging error with no resubmission as of this sweep. Neighbouring credited Merkle-binding proofs (leanvm-pruned-merkle-opening-binding, leanvm-pcs-merkle-commitment, leanda-verify-cell, and eip8479-guest-to-cell-opening's bindOpening) are over prover trees, abstract hashes, or self-defined models, not the pinned LeanDa declarations; node-da-digest-tree-binding-bounded binds the 64-byte DA-claim digest through the statement tree with the matrix layer carried by an opaque parameter. Reused: the pinned definitions themselves and #3386's tree structure.",
+  "limitations": "The collision disjunct is position-tied to the two computations' own hashed inputs (a Merkle node preimage, the outer hash, a row-tree node, a blob-tree node, or one cell's bytes), which is strictly stronger than the naive existential form, but binding is still up to a Keccak collision, not unconditional equality. The statement covers matrices with r <= maxRows only; rows past maxRows are outside commitCells' intended domain. It does not prove adaptive-challenge soundness over LeanDa.membershipChallenge, nor the MatrixWitness.Opens corollary (two Opens witnesses against one root with different matrices); those remain open. The result is pinned to leanVM@1dc25498; it holds for every pi, so it is not tied to keccakF1600.",
+  "research_direction": "LeanDA security in the guest (LIMITATIONS.md line 13): adaptive-challenge soundness over pinned LeanDa.membershipChallenge; the Opens corollary bridging cellsOfRows to commitCells; a bounded collision refinement for the disjunct.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Schemes/LeanDa.lean",
+      "relationship": "Pinned source definitions: merkleRoot, keccakOver, blobRoot, commitCells, countDigest, paddedCell, cellBytes, maxRows, logMaxRows, cellsPerRow. Root theorem stated directly over them, imported unchanged via Spec.Schemes.LeanDa."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Keccak.lean",
+      "relationship": "Pinned digestBytes, imported unchanged via Spec.Keccak."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3386",
+      "relationship": "Credited #3386 (leanvm-leanda-merkle-split-exact-frontier): proves depend (agreement on the first 2^d leaves forces equal roots) and the half-split identity over the same pinned merkleRoot/keccakOver. It states no binding direction; the converse proved here is new."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3629",
+      "relationship": "Credited #3629 (leanda-membership-soundness-exact-bound): membership soundness over pinned dualCodewordAt/innerProduct and guest Opens. Its limitations explicitly exclude the binding of the commitment, and its research_direction names 'next, commitment binding' \u2014 the gap closed here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3957",
+      "relationship": "Merged #3957 (ve-w3-leanda-encoding-opening-spec, head d04511676efefe2a90bd00c61863c19a803a83e6, merged 2026-12-21): 7+5-level Merkle opening binding, but only conditionally - its binding theorem concludes r = n /\\ x = y /\\ p = q under an `agree` hypothesis (equal hashes at the 13 opening steps imply equal inputs), over its own self-defined check/verify predicates at leanVM@ce9d18fe. It never states unconditional binding over merkleRoot/commitCells with an explicit collision disjunct."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4661",
+      "relationship": "Closed-unmerged #4661 (leanda-commitment-determines-the-matrix, PowerVANO, head 181b5271, closed 2026-12-23 on a packaging error - exporter namespace `end` mismatch, no resubmission as of the 2026-12-25 evening sweep): states the commitCells binding over pin ce9d18fe with a position-tied collision disjunct and argues the naive disjunct is true by counting alone and content-free. This submission adopts its position-tied shape over slice 1's own pin (leanVM@1dc25498) and representations, and proves both the commitCells half and the standalone merkleRoot half, which #4661 never states."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4149",
+      "relationship": "Open #4149 (leanvm-quantum-merkle-binding): post-quantum (QROM) Merkle binding for leanVM WHIR/PCS openings. Different scheme; zero mentions of merkleRoot/commitCells."
+    },
+    {
+      "reference": "Merged leanvm-pruned-merkle-opening-binding, leanvm-pcs-merkle-commitment, leanda-verify-cell and eip8479-guest-to-cell-opening artifacts",
+      "relationship": "Credited Merkle-binding proofs over the PCS prover tree, abstract hashes, Rust verify_cell transcriptions, or self-defined models \u2014 not over the pinned LeanDa.merkleRoot/commitCells declarations."
+    },
+    {
+      "reference": "Merged node-da-digest-tree-binding-bounded artifact",
+      "relationship": "Binds the 64-byte DA-claim digest through the statement tree, with the matrix/commitment layer carried by the opaque parameter opens. It never mentions LeanDa.merkleRoot, commitCells, blobRoot or cellBytes."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12604",
+      "relationship": "EIP-8479 specification draft ('Add EIP: Post-Quantum PeerDAS'), open, head 3df20cb6045184b5f318669485b306d32a95f289 (last updated 2026-12-13). The LeanDA commitment specified there is the object of this proof; the spec is a moving draft, head re-checked 2026-12-21."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Schemes/LeanDa.lean",
+        "title": "LeanDA specification (merkleRoot, blobRoot, commitCells, countDigest)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned definitions at 1dc254984ed1ec6e8256bced8fe210871df777e2; root theorem stated directly over LeanDa.merkleRoot/keccakOver/blobRoot/commitCells/countDigest/paddedCell/cellBytes imported via defining module Spec.Schemes.LeanDa.",
+        "priority_evidence": "Wave 2 Policy v7 pin at leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2; definitions re-read at that commit."
+      }
+    ],
+    "discovery_basis": "Dedup sweeps 2026-12-20, 2026-12-21, 2026-12-25 morning and 2026-12-25 evening (merged + open PRs in MuncleUscles/verified-ethereum, research branch head 1ee92c00cf29ddcb87f99e33c7bed02101db195a; evening window 49 merged / 133 new open / 99 closed unmerged): no merged artifact states merkleRoot/commitCells binding in the naive or the position-tied form; closest neighbour #3957 merged 2026-12-21 with binding conditional on agree; #4661 closed unmerged 2026-12-23 with no resubmission. Recheck competition immediately before pushing/claiming."
+  },
+  "attribution": {
+    "wallet": "0x894aC386ff8bC91c65ba6E63765fFff5aC9Ba0c6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Produced by Muse (AI agent) working for the wallet owner (salvadorortega996-wq): target selection against the merged corpus and open/closed PRs at the fresh pin, proof, and local verification. No human-authored proof text was copied; the only transcribed material is the pinned upstream definitions, credited above."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-merkle-commitment-binding.json",
+    "reproduce": "pnp check research/submissions/leanda-merkle-commitment-binding.json --lean"
+  }
+}
