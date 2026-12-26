@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser accepts adrp x0, :lo12:main: mismatched relocation always writes zero (formal)",
+  "claim": "At Kraken@6930e39c, the AArch64 parser accepts adrp x0, :lo12:main: the adrp grammar takes the generic constant operand and elabConst elaborates a :lo12: relocation to ConstExpr.lo12 without checking that the relocation matches the mnemonic (checkAdrpOffset only validates numeric immediates). The canonical pair is adrp with the page relocation plus add with :lo12:; clang --target=aarch64-linux-gnu rejects adrp x0, :lo12:main with 'page or gotpage label reference expected' while accepting adrp x0, main / add x0, x0, :lo12:main. Contribution.result proves the semantics annihilates the mismatched form in every machine state, for every label address and instruction position: ConstExpr.interp for .lo12 keeps only bits [11:0], Operation.interp for .ADRP masks with ~~~0xFFF, so x0 is always written 0. The controls adrp x0, :pg_hi21:main and adrp x0, main in the same tuple write the label page address. All three witnesses are pinned to the parser's own prog embedding by rfl in the proof, so the operations are exactly what the parser produces for that assembly text. A proved Kraken program can thus form an address on the null page through text no assembler accepts.",
+  "novelty": "First record that Kraken's AArch64 parser accepts a :lo12: relocation on adrp and that Operation.interp then always writes zero, with the :pg_hi21: and plain-label page controls in the same theorem. Dedup 2026-12-26: gh search prs in MuncleUscles/verified-ethereum for 'adrp lo12', 'lo12 adrp' and 'relocation position' all return 0 hits; research-branch submission slugs (1,250) contain no adrp-lo12 slug (nearest decodearm-adrp-relax-eval-position, kraken-aarch64-adr-adrp-page-selector-frontier, leanvm-decodearm-lo12-matcher-asymmetry, all decoder/selector topics distinguished in prior_art). This is a top-level parser-entry defect with a concrete existential witness under the policy Kraken bug-hunt priority, not a helper classification: the verified artefact and any binary assembled from the same text part ways at the first such instruction, silently addressing page zero.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum research slug kraken-aarch64-adr-adrp-page-selector-frontier (ADR/ADRP page selector frontier)",
+      "relationship": "Abstract ADR/ADRP selector semantics at encodable operands. It does not state that the parser accepts a :lo12: relocation on adrp, nor that the result is identically zero; here the defect is parser acceptance of the mismatched relocation, pinned to the prog embedding."
+    },
+    {
+      "reference": "verified-ethereum research slug leanvm-decodearm-lo12-matcher-asymmetry (DecodeArm lo12 matcher)",
+      "relationship": "Binary decoder matcher asymmetry for lo12 encodings. Here the entry point is the Kraken assembly parser/elaborator and the semantics of the accepted text, not DecodeArm decoding."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4497 Kraken x86-64 parser accepts byte cmove/cmovne: unencodable 8-bit CMOVcc executes in the semantics",
+      "relationship": "Same parser-accepts-unencodable family, different architecture, mnemonic, grammar category and root cause: x64 width inference. Here AArch64 relocation-position validation is missing in elabConst callers, and the semantic effect is annihilation to zero rather than execution of an unencodable width."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Parser/Syntax.lean (adrp grammar, generic constant operand), Kraken/AArch64/Parser/Elab.lean (elabConst, elabAdrOp, checkAdrpOffset), Kraken/AArch64/Semantics.lean (ConstExpr.interp lo12/pg_hi21, Operation.interp ADRP)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.AArch64.Parser and Kraken.AArch64.Semantics (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser bug-hunt: mismatched :lo12: relocation on adrp accepted and annihilated to zero",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken AArch64 parser grammar and elaborator looking for a top-level entry defect in relocation handling: adrp takes the generic constant operand, elabConst maps :lo12: to ConstExpr.lo12 with no mnemonic/relocation pairing check, and checkAdrpOffset only validates numeric immediates. Verified locally that the parser embedding accepts adrp x0, :lo12:main (and the :pg_hi21:/plain controls) elaborating to the exact Operation.ADRP terms in the proof, that clang --target=aarch64-linux-gnu rejects the witness with 'page or gotpage label reference expected' while accepting adrp x0, main plus add x0, x0, :lo12:main, and dedup 2026-12-26 as in novelty. Anchor modules Kraken.AArch64.Parser and Kraken.AArch64.Semantics verified present at the policy Kraken pin 6930e39c710ac5e5307612e985f97520858023ab under policy prefix Kraken."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-adrp-lo12-zero.json",
+    "reproduce": "Run pnp check on the submission (imports Kraken.AArch64.Parser and Kraken.AArch64.Semantics in the artifact imports array; source has zero import lines; root statement uses only pinned declarations). Locally verified in verifier assembly form (module + public imports + source) against a checkout of Kraken at the policy pin 6930e39c, Lean 4.36.0 --trust=0 exit 0; #print axioms Contribution.result is [propext, Classical.choice, Quot.sound]; no sorry/native_decide. Assembler contrast: clang --target=aarch64-linux-gnu rejects 'adrp x0, :lo12:main' with 'page or gotpage label reference expected', while 'adrp x0, main' + 'add x0, x0, :lo12:main' assembles."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x85DC96AB363fB7B5f620Ab37E4b2d462C5b58d61",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Kraken AArch64 parser relocation handling, found adrp accepting a mismatched :lo12: relocation with no pairing check in elabConst, verified the witness parses and is annihilated to zero against the :pg_hi21:/plain page controls, checked clang rejection, ran dedup, and formalized the universal zero equation over the pinned declarations with the parser embedding pinned by rfl. AI-assisted (Muse Spark via Muse harness, directed by wallet owner).",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The theorem exhibits parser acceptance plus the exact zero semantics for adrp with a :lo12: label relocation and the two page controls; other mismatched relocation positions sharing the elabConst path are not claimed here (one root defect, one award), and it does not claim deployed leanVM assembly uses :lo12: on adrp."
+}
