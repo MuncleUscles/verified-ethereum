@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 XTEA cycle exact frontier: fifteen-instruction shift-xor-add Feistel cycle with delta sum update, explicit inverse (formal)",
+  "claim": "Exact XTEA cycle frontier at Kraken@6930e39c710a through Operation.interp. For every Labels instance, program range p, MachineData s and continuations next/jmp, with X0=v0, X1=v1, X2=sum, X3=keyA, X4=keyB read at W32, the fifteen-operation sequence ORR X7,WZR,X1 LSL 4; EOR X7,X7,X1 LSR 5; ADD X7,X7,X1; ADD X8,X2,X3; EOR X7,X7,X8; ADD X0,X0,X7; MOVZ X8,#0x79B9; MOVK X8,#0x9E37 LSL 16; ADD X2,X2,X8; ORR X7,WZR,X0 LSL 4; EOR X7,X7,X0 LSR 5; ADD X7,X7,X0; ADD X8,X2,X4; EOR X7,X7,X8; ADD X1,X1,X7 calls next exactly once on the state whose X0, X1, X2 are the XTEA encipher-cycle outputs v0+(((v1<<4)^(v1>>5))+v1)^(sum+keyA), v1+(((v0'<<4)^(v0'>>5))+v0')^(sum+0x9E3779B9+keyB) and sum+0x9E3779B9 (v0' the updated v0), zero-extended, X7/X8 hold the second term and sum+0x9E3779B9+keyB, and status, data memory and every other register are unchanged. A second theorem inverse_result proves the ten-operation inverse sequence SUB/MOVZ/MOVK/SUB/ORR/EOR/ADD/ADD/EOR/SUB restores v0, v1, sum exactly, so the cycle is a permutation of the three words for fixed key words. Selected theorem KrakenAarch64XteaCycle.result.",
+  "novelty": "Checked 2026-12-26 three ways: local novelty index (xtea: 0 hits), credited ledger (no xtea entry), and live GitHub search of MuncleUscles/verified-ethereum (xtea: 0 PRs; research-branch tree has no xtea slug). Nearest prior cards are other cipher-round sequences, each a different primitive: merged ChaCha quarter-round #5251 (rotate-based ARX, EXTR rotations 16/12/8/7, no sum/key words), merged Simon128 round #5239 (AND-of-rotations Feistel word), closed Speck128 round #5235 (rotate-add-xor), closed x86-64 Salsa20 quarter-round #5360 (different architecture and primitive). None states an XTEA cycle: the shift-xor mixing function ((x<<4)^(x>>5))+x, the two Feistel halves sharing the updated v0, the 0x9E3779B9 delta sum update built by MOVZ/MOVK between the halves, or its inverse sequence. Frontier connection: Kraken is a target root in Policy v7 and AArch64 Operation.interp is the semantics the Elf/DecodeArm bridge consumes; this pins a complete XTEA encipher cycle, with its key-sum coupling and delta schedule step, as an exact state transformer.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Operation.interp, ShiftRegExpr.interp, MachineData and register get/set definitions used unchanged through the import."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+      "relationship": "Operation constructors ADD_s/SUB_s/ORR_s/EOR_s/MOVZ/MOVK, ShiftType and RegOrZr registers used unchanged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5251",
+      "relationship": "Merged ChaCha quarter-round sequence (ADD/EOR/EXTR rotations). Different cipher: rotate-based, no shift-xor mixing, no sum or key words, no delta update."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5239",
+      "relationship": "Merged Simon128 round word (AND of rotations). Different Feistel core and no second half, sum update or inverse sequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5235",
+      "relationship": "Closed Speck128 ARX round (EXTR/ADD/EOR). Rotate-add-xor round; no XTEA shift-xor function or delta schedule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5360",
+      "relationship": "Closed x86-64 Salsa20 quarter-round. Different architecture and primitive; no XTEA cycle."
+    }
+  ],
+  "research_direction": "Exact Kraken AArch64 XTEA encipher cycle: shift-xor-add Feistel halves, delta sum update, explicit inverse",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics, pinned",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Operation.interp ADD_s/SUB_s/ORR_s/EOR_s/MOVZ/MOVK arms and ShiftRegExpr.interp LSL/LSR arms the sequence is proved against, read at the pinned commit.",
+        "priority_evidence": "Pinned commit 6930e39c710a predates this submission; read on 2026-12-26."
+      }
+    ],
+    "discovery_basis": "Read Kraken AArch64 Operation.interp and ShiftRegExpr.interp: a shifted-register operand gives (v<<4) and (v>>5) directly, ORR from WZR materializes the shift, and MOVZ/MOVK build the XTEA delta 0x9E3779B9, so the fifteen-operation sequence is exactly one XTEA encipher cycle with key words supplied in X3/X4. Dedup checked 2026-12-26 (see novelty)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-xtea-cycle-exact-frontier.json",
+    "reproduce": "pnp check research/submissions/kraken-aarch64-xtea-cycle-exact-frontier.json --lean with the track-pinned tools (Policy v7). Selected theorem KrakenAarch64XteaCycle.result. Locally the assembled source compiles against a verbatim stub of the pinned definitions with Lean 4.36.0 --trust=0, exit 0, axioms propext and Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x94dB2628107d998df76B61DF3fB10b2a41B7ca35",
+    "contributions": "Chose the target, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder. The Operation.interp definition is upstream's.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "One XTEA encipher cycle only, with the two key words keyA=k[sum&3] and keyB=k[(sum+delta)>>11&3] supplied in registers: it does not prove the key-word selection from a four-word key, the 32-cycle iteration, or deciphering beyond the stated inverse sequence. Neighbouring cards cover the ChaCha (#5251) and Simon128 (#5239) rounds and the closed Speck128 (#5235) and Salsa20 (#5360) rounds; this record is the XTEA cycle itself."
+}
