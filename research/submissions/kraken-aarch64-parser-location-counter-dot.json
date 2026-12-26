@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser treats location-counter `.` as a label: `b .`/`adr x0, .` execute at the environment value, not the instruction (formal)",
+  "claim": "At Kraken@6930e39c the AArch64 parser's identifier token admits `.` and its constant elaborator maps every identifier to ConstExpr.label with no location-counter case, so `b .` elaborates to B (.label \".\") and jumps to Labels.label \".\", and `adr x0, .` elaborates to ADR x0 (.label \".\") and writes (Labels.label \".\").toBitVec to x0, for every label environment, machine state and instruction position. In GNU assembly `.` is the location counter: `b .` is the canonical self-loop with branch offset 0 targeting the branch's own address, and `adr x0, .` loads the adr instruction's own address. The label-environment value is independent of position: under the constant environment both witnesses execute at -1 at every position. Contribution.result pins both witnesses and the boundary controls `b sym`, `adr x1, sym`, `b #0`, `adr x2, #0` to the parser's own prog embedding by rfl, proves the executed jump target and adr write, proves the exact frontier (executed target equals the instruction address p.lower iff Labels.label \".\" = p.lower), exhibits a concrete environment where both witnesses execute at -1 regardless of position, and proves the controls execute as the assembler encodes them: named labels through the environment and zero offsets relative to the current instruction.",
+  "novelty": "First record that Kraken's AArch64 parser misclassifies the location-counter symbol `.` as an ordinary label and executes the wrong target/address for valid assembly text. Dedup 2026-12-26: research-branch ledger 1248 submission slugs has no location-counter/dot slug; GitHub issue+PR search in verified-ethereum for 'aarch64 location counter dot', 'kraken aarch64 adr dot' and 'location-counter aarch64 parser' all return 0, 'aarch64 branch dot self' returns only an unrelated Montgomery REDC frontier PR; GitHub code search for 'location-counter' returns 0. Nearest neighbours are distinguished in prior_art. This is a top-level parser-entry wrong-result defect with concrete witnesses and boundary controls pinned in the same program: the assembler's own-address symbol is resolved through the label environment instead of the program counter.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #4054 Kraken AArch64 undefined branch label silently steps to -1",
+      "relationship": "An undefined named label resolving to -1 in the step function. Here `.` is a defined assembler symbol with fixed meaning (the current location); the parser elaboration itself misclassifies it as a label, so even a complete label environment gives the wrong target unless it coincidentally maps \".\" to the instruction address. No undefined-label resolution is involved."
+    },
+    {
+      "reference": "verified-ethereum closed PR #4958 Kraken AArch64 branch to an undefined label steps to -1",
+      "relationship": "Same undefined-label family as #4054, in the environment construction. Here the defect is upstream in the parser constant elaborator and affects adr as well as branches; the executed value is whatever the environment says for \".\", proved for every environment with the exact p.lower frontier."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4233 Kraken AArch64 ADR/ADRP page-selector frontier",
+      "relationship": "ADR/ADRP target-value and page-mask semantics over arbitrary ConstExpr targets. Here the semantics is used unchanged; the defect is which ConstExpr the parser produces for the location-counter text `.`."
+    },
+    {
+      "reference": "verified-ethereum merged PR #5087 Kraken x86-64 parser misclassifies label-difference RIP displacement b-a(%rip)",
+      "relationship": "Same parser-misclassification family on x86-64: a constant displacement rebased by after_current_instruction. Here the AArch64 constant elaborator has no location-counter case at all, so `.` becomes a label lookup instead of before_current_instruction; different architecture, mechanism and witnesses."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/Parser.lean (asmIdentToken), Kraken/AArch64/Parser/Elab.lean (elabConst), Kraken/AArch64/Semantics.lean (ConstExpr.interp, evalBranchTarget, Operation.interp ADR/B)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.AArch64.Semantics and Kraken.AArch64.Parser (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser bug-hunt: location-counter `.` misclassified as ordinary label, wrong branch target and adr value executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited Kraken AArch64 parser constant elaboration against GNU assembler location-counter semantics, excluding covered parser families (undefined/duplicate labels, symbol immediates, ADR/ADRP page selection, logical-immediate widths). asmIdentToken admits '.' as an identifier and elabConst maps every identifier to ConstExpr.label with no '.' case, so `b .`/`adr x0, .` resolve through the label environment instead of the program counter, while named-label and zero-offset controls agree with GNU as. Parser acceptance and execution pinned against pinned Kraken@6930e39c sources compiled locally with Lean 4.36.0; axioms propext/Classical.choice/Quot.sound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-parser-location-counter-dot.json",
+    "reproduce": "Run pnp check research/submissions/kraken-aarch64-parser-location-counter-dot.json --lean. Selected theorem Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf1b7897e211EAfAaf05365e700aC367af0d0Ee15",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and proved the Kraken AArch64 parser misclassification of the location-counter symbol `.` as an ordinary label, the wrong executed branch target and adr write, the exact Labels.label \".\" = p.lower frontier, a concrete -1 environment, and the boundary controls."
+  },
+  "limitations": "Witnesses are the `b .` and `adr x0, .` forms pinned in the parser embedding; the execution equations cover every label environment, machine state and instruction position. Assembler behaviour is stated against GNU as AArch64 location-counter semantics, not formalized inside Lean; the iff component formalizes exactly when the executed target coincides with the assembler's. Whether a program may also define a label literally named `.` is not addressed: the witnesses define no such label, matching assembler text where `.` already denotes the current location."
+}
