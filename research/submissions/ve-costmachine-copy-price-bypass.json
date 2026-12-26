@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "CostMachine budget bypass: input/output copy unbounded-limb Nat at flat price 1, budget 3 outputs N+1 limbs for all N (formal)",
+  "claim": "Price-model defect at pinned leanVM@ce9d18fe Security.CostMachine: the trusted prices are stated to give the KnowledgeSoundness/extractor budgets their meaning, with a step costing what a 64-bit machine pays counted in 64-bit limbs (operations pay operand/result limbs, load/store pay address limbs). But Instruction.input and Instruction.output copy an arbitrary Nat at flat price 1 regardless of its limb count (CostMachine.lean Instruction.step). Concrete witness for every N: the 3-instruction program [input 0, input 1, output 1] of Program.size 3 run through CostMachine.output with budget 3 on input [2^(64*N)] returns some [2^(64*N)], a number with limbs = N+1. So a fixed budget of 3 and fixed program size 3 bound neither the limbs read nor the limbs written: one output number can carry unboundedly many limbs. This is the exact complement of the credited extractor budget ceiling, which bounds the COUNT of output numbers by budget; the size in limbs of each copied number is unbounded at constant price, undercutting the write-down intuition behind the budget semantics. load/store likewise copy values priced only by address limbs (not formalized here).",
+  "novelty": "Novelty checked 2026-12-26 against research 9263e8b by git grep over research/submissions: 'input limbs', 'price bypass', 'Instruction.output', 'Instruction.input', 'copy price', 'underpriced', 'budget bypass' all 0 hits. 'costmachine' hits 12 records; nearest leanvm-extractor-budget-memory-ceiling bounds the count of output numbers (3*2^logMemorySize+2) within budget, not limbs per copied number; leanvm-costmachine-shift-price-frontier prices shifts exactly; extractor-input-exact-fiber and loss-constants do not touch input/output copy pricing. No record states the flat-price unbounded-limb copy.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM ce9d18fe2679781bd3e575182234dc4372b176ea formal/Security/CostMachine.lean",
+      "relationship": "Pinned price model: operations pay limbs, load/store address limbs, input/output flat 1 copying arbitrary Nat."
+    },
+    {
+      "reference": "research/submissions/leanvm-extractor-budget-memory-ceiling.json",
+      "relationship": "Bounds count of output numbers within budget; this witness shows limbs per output number unbounded at budget 3, the complementary hole."
+    },
+    {
+      "reference": "research/submissions/leanvm-costmachine-shift-price-frontier.json",
+      "relationship": "Exact shift pricing; copy pricing untouched."
+    },
+    {
+      "reference": "research/submissions/leanvm-extractor-input-exact-fiber.json",
+      "relationship": "Extractor input fiber; no copy-price statement."
+    },
+    {
+      "reference": "research/submissions/leanvm-extractor-loss-constants.json",
+      "relationship": "Extractor loss constants; no input/output limb pricing."
+    }
+  ],
+  "research_direction": "leanVM Security CostMachine price model: flat-price input/output copy of unbounded-limb Nat vs extractor budget semantics",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Impact-first defect sweep 2026-12-26 after jury rejections of variant/completeness candidates (#5297, #5450) and a scout round that parked expOf (kernel baby-table obstruction), constMatches (matcher variant) and decodeExecution aliasing (framing). CostMachine copy pricing ranked first: novelty git-grepped clean against research 9263e8b, statement is a forall-N budget bypass through the top-level CostMachine.output used by extractorComputedBy, proof rfl + Nat.log2_two_pow + omega, compiled locally clean (axioms propext/Classical.choice/Quot.sound, zero candidate-generated _private declarations)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-costmachine-copy-price-bypass.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ve-costmachine-copy-price-bypass.json --lean; locally compiled with Lean 4.36.0 against leanVM@ce9d18fe Security.CostMachine, axioms only propext, Classical.choice, Quot.sound, environment dump zero candidate-generated _private declarations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x3E4c7057bFa098db267Ea5a4B8223e57B261626F",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Agent-authored (supri, Muse Spark) under janusz direction: duplicate scouting over research artifacts and open PRs, statement design, Lean proof (chain saturation frontier, split law, digit invisibility), local verification against pinned Spec, and submission record. No credited dependency is used."
+  },
+  "limitations": "Price-model/abstraction defect, not a deployed extractor break: real extractor inputs are structured encodings (lanes below 2^64, bytes, list lengths) and decodeExecution truncates limbs to UInt64, so a giant input Nat is not shown reachable from the deployed encoding. The flat 1 falls under the documented 'any other step 1' clause; the defect is that copying is not an 'other step' on a 64-bit machine when the copied value has unbounded limbs, so the budget does not bound write-down size as the price rationale claims. load/store value-copy pricing (address limbs only) is noted but not formalized. Fix direction: price input/output (and load/store copies) by limbs of the copied value."
+}
