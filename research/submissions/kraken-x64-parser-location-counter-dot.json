@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser treats location-counter . as a label: jmp/call/je . and mov $. - foo execute at the environment value, not the instruction",
+  "claim": "Theorem Contribution.result over pinned Kraken@6930e39c x86-64 parser and semantics, root statement match-free with no candidate-defined declarations. In GNU assembly `.` is the location counter: `jmp .` and `call .` branch to their own address, `je .` jumps to its own address when taken, and `movq $. - foo, %rax` loads the distance from foo to the mov itself (verified against GNU as/objdump: jmp . encodes offset -2, lea .(%rip) loads its own address, $. - foo is the position). Kraken's identifier token admits `.` and its constant elaborator maps every identifier to ConstExpr.label with no location-counter case, although ConstExpr.before_current_instruction exists. The theorem pins the elaborations of jmp ./call ./je ./movq $. - foo by rfl to label \".\" forms (controls jmp sym likewise), proves the immediate $. - foo interp is label \".\" - label \"foo\", independent of the instruction position p, with exact frontier: it equals the assembler's p.lower - label \"foo\" iff label \".\" = p.lower; proves the jmp/call target through RelRegOrMem.interp is exactly the environment value label \".\" (control: label \"sym\"), with self-loop frontier target = p.lower iff label \".\" = p.lower, so no label environment makes `jmp .` a self-loop at two distinct placements; and proves taken je . jumps via Operation.interp to label \".\", not to its own address.",
+  "novelty": "Credited #5624 proves the AArch64 form (b ./adr x0, .). This is the x86-64 surface, which no credited, open or closed record covers (gh search 2026-12-27: location counter x86, location-counter): the x86-64 parser shares the identifier token but the executed forms differ - jmp/call go through RelRegOrMem.rel with the after_current_instruction subtraction, je carries the label directly in Operation.jcc, and the position-dependent immediate idiom $. - foo (the standard size computation) has no AArch64 counterpart in #5624 and is proved position-independent here with its exact frontier. Credited #5087 covers label-difference RIP displacement b-a(%rip), a different operand form; this piece makes no RIP-relative claim. A proved x86-64 program using the GAS self-loop or size idiom therefore executes in Kraken at whatever the label environment assigns to \".\", silently, at every placement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5624",
+      "relationship": "Credited AArch64 location-counter defect: b ./adr x0, . execute at the label environment value; x86-64 forms and the $. - foo immediate idiom not covered"
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5087",
+      "relationship": "Credited x86-64 label-difference RIP displacement defect b-a(%rip); different operand form, excluded here"
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710a/Kraken/Parser.lean",
+      "relationship": "Pinned Kraken identifier token admits `.` as an assembly identifier"
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser conformance",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710a/Kraken/Parser.lean",
+        "title": "Pinned source: Kraken parser",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned asmIdentToken and x86-64 constant elaborator map `.` to ConstExpr.label.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710a; double collision check 2026-12-27 (gh search issues: location counter x86, location-counter, Kraken x64 parser label; corpus credited/open statement scan): AArch64 form credited #5624, RIP label-difference credited #5087, no x86-64 location-counter result."
+      }
+    ],
+    "discovery_basis": "Fresh merge #5624 (AArch64 location counter, 2026-12-26) prompted checking the shared identifier token on the x86-64 parser: jmp/call/je . and movq $. - foo all elaborate to label \".\" forms by rfl, although ConstExpr.before_current_instruction exists. GNU as/objdump confirms the assembler semantics (self-loop, position-valued $. - foo). RelRegOrMem.interp and Operation.interp give the executed targets; frontiers are exact iff label \".\" = p.lower. Root statement match-free, no candidate definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-parser-location-counter-dot.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend imports Kraken.X64.Parser and Kraken.X64.Semantics (Kraken@6930e39c), run lean --trust=0; Contribution.result checks, axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Identified the x86-64 location-counter elaboration defect, proved jmp/call/je . and movq $. - foo execute at the label environment value with exact self-loop and size-idiom frontiers and the two-placement impossibility.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Parser/semantics model only: it does not claim rustc or the ingested leanSPHINCS/leanXMSS assembly ever emits a bare `.` operand, nor that the label environment of any deployed layout assigns \".\" a wrong value; it proves the elaboration and executed target for every environment, state and placement, and that no single environment value is correct at two placements. The RIP-relative form lea .(%rip) is excluded: label-difference RIP displacement is credited #5087's territory. GNU assembler behaviour is cited from as/objdump encoding, not formalised."
+}
