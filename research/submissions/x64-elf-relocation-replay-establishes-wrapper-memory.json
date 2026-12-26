@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "From accepted ELF relocation records to initialized Kraken GOT and read-only memory for both x86-64 checked verifiers",
+  "claim": "Take either full (.all) x86-64 leanSPHINCS or leanXMSS specification, raw bytes accepted by verifyX64Elf with layout l and their successful Elf64.parse result f. Shift all code, table and GOT addresses by a natural bias b, keeping instruction sizes. Require structuralOk on that layout, b = 0 for ET_EXEC or b divisible by 4096 for ET_DYN, and each shifted PT_LOAD memory end <= 2^64. Starting from any memory, store each load segment in program header order with its file bytes and zero tail. The entry state has the memory obtained by replaying the parsed relocations in any order, using an immutable snapshot of the records and symbol sizes. At b + offset, RELATIVE stores the sum of b and the signed addend in eight bytes. Other records store arbitrary record-indexed payloads of exactly their x86-64 relaWidth. Each positive-width write must fit in one loaded segment. Require separation of distinct declared slots only when both have empty touching lists. (1) Each checked code or read-only data section in rawSections retains its file slice of the declared length at its shifted address without wrapping, with all code entry addresses still aligned to 16 bytes. (2) Under mkX64Host on the shifted layout, the shared round constants have the expected bytes and each declared GOT slot holds its host label in eight little-endian bytes, does not wrap and is apart from every other declared slot. (3) If the slots and constants are apart from the stack-plus-return interval (20056 bytes for leanSPHINCS, 7352 for leanXMSS), the state satisfies GotAt with no extra areas and the selected WrapperReadOnlyBuf for the constants. Given the corresponding X64.Theorems record, checkedErrorCode = none, StackOk, return word at RSP and wrapper read-only buffers for the sized key, message and signature at RDI, RDX and R8, full-memory Kraken execution from the selected checked entry eventually returns to the supplied PC. RSP advances by eight and RAX is zero if the corresponding verifier accepts and one otherwise. Memory outside the frame is unchanged, mapped bytes remain mapped, and the callee-saved registers, zmms and direction flag are preserved.",
+  "novelty": "Replay establishes the initial memory that the full-memory wrappers require, rather than just resolving a word in the file. For each checked range, the proof identifies the store that supplies its bytes and shows that no later store changes them. Page separation protects file slices from later loads. Filtering for relocations that touch the range controls replay even when other writes overlap one another. The width proof handles empty NONE writes, 16-byte TLSDESC and symbol-sized COPY. Static words use the unsigned little-endian decoder. Equality modulo 2^64 handles a high sign bit even after translation. The first instruction of each GOT target forces positive section size, so distinct entry labels have distinct targets. Overlap involving a relocated slot would force the same target through the touching record. This leaves only static pairs for the caller. The proof connects these facts directly to both checked executions. The checked sections retain their file bytes after replay, with the 16-byte code alignment from 063c8f12 preserved by the allowed shift. No novelty is claimed for alignment. The private sorting-permutation helpers insertPerm and namesPerm (lines 527-544) and the pairwise-disjointness argument in flatGeometry (lines 631-655) are independently derived specializations of facts in 6d7e57b1 and fd5dba51, respectively. No novelty is claimed for either ingredient.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md#L9-L86 and https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/Mem.lean#L32-L86",
+      "relationship": "leanVM identifies the trusted loader and the initialization obligations for slots and constants. Kraken supplies the memory stores and indexed byte retrieval used to model replay."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean#L136-L194 and https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean#L768-L907",
+      "relationship": "BinaryBridge defines the byte checks. Elf64 defines which relocations touch a range and how to resolve a slot. Replay uses these checks to control writes to watched intervals. The shifted layout must separately pass the structural check."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/6d7e57b124b0817c791aedac4ed3e91c568673ff/research/submissions/leanvm-elf-sortbyvaddr-alldistinct-exact.json",
+      "relationship": "Proves that sortByVaddr returns a permutation of its input. The private insertPerm and namesPerm helpers (lines 527-544) independently derive a specialization for labels in the flattened program. No novelty is claimed for the sorting-permutation argument."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/fd5dba51e0283d4d7b232e76ecc736597a4c04a8/research/submissions/leanvm-flat-sections-pairwise-disjoint.json",
+      "relationship": "Proves pairwise disjointness from the adjacent checks in flatSecsOk and also covers the sorting permutation. The private flatGeometry helper (lines 631-655) independently derives a specialization using List.Pairwise alongside section sizes. No novelty is claimed for this disjointness argument."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/d4ffde17f251ce39fbdd16f332a02ea680fbf06b/research/submissions/leanvm-x64-linked-elf-every-load-bias.json",
+      "relationship": "Handles layout translation and confined theorems. Here shifted structural validity is a premise, not a conclusion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/063c8f126e6d663280a130b605530935e8bd8911/research/submissions/ve-x64-elf-byte-execution-soundness.json",
+      "relationship": "Proves 16-byte code alignment in the original file, connects file checks to byte execution and resolves GOT slots at file level. Here the allowed shift retains that alignment as part of preserving checked sections, and replay establishes the actual bytes in Kraken memory."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/425cf86b46de448152f5befae3db03ceff879355/research/submissions/ve-x64-got-preserved-by-verified-run.json",
+      "relationship": "Preserves slots through execution assuming GotAt initially. Replay establishes that initial predicate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/e323c9fe997826a3c53430647495626583d160ce/research/submissions/leanvm-x64-got-restrict-memory-exact-frontier.json",
+      "relationship": "Restricts an already initialized memory. Neither restriction nor an input GotAt is needed here."
+    }
+  ],
+  "research_direction": "Discharge loader assumptions in the machine-code boundary of formal/LIMITATIONS.md for the x86-64 leanVM signature verifiers",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I compared the pinned Bridge and Kraken interfaces with the cited merged research records at base 3a81832945791dbfc2aa608ed8ad465ca5560caf. I developed the replay and entry separation proofs directly against those interfaces. This search is not a priority claim beyond the material examined."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-elf-relocation-replay-establishes-wrapper-memory.json",
+    "reproduce": "Run pnp check research/submissions/x64-elf-relocation-replay-establishes-wrapper-memory.json --lean with the pinned verified-ethereum Policy v7 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Developed the relocation replay invariant, derived both wrapper memory conditions and composed them with the pinned checked execution statements with AI assistance."
+  },
+  "limitations": "Replay uses an immutable metadata snapshot, not a live system loader. It never rereads a later addend from a writable relocation table (f1a92e3d and f9dcb096) or a COPY width from a modified dynamic symbol table. It does not model Linux, lazy binding, extra loader writes, page permissions or concurrent changes. Only the checked regions are claimed independent of order. Static pairs need explicit spacing. The shifted host runs Kraken instructions, not a new byte-fetch semantics. Pinned leanVM witnesses exhibit compatible wrapper entry states on linked layouts, and theorems_hold supplies each execution record. The record and caller conditions remain premises for execution, and the witnesses do not establish all replay assumptions. There is no claim about malformed wrapper arguments, hardware faults or cryptographic security."
+}
