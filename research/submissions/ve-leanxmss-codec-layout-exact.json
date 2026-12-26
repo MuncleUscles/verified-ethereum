@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanXMSS at ce9d18fe: the signature codec round-trips exactly, pinning the big-endian leaf index and the P-then-root public key (formal)",
+  "research_direction": "EIP-8288/8504 aggregation conformance: the exact wire format of the leanXMSS keys and signatures the aggregate binds, at this pin.",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, the leanXMSS wire codec of Spec/Schemes/LeanXmss.lean is pinned exactly, with no hypotheses, for every PublicKey, Signature and Message. (1) The public key is its parameter followed by its root, twenty bytes each, and the two accessors concatenate back to the key's forty bytes: at this commit PublicKey.parameter is the first n bytes (take) and PublicKey.root the last n (drop), the P-then-root order. (2) The signature holds 2264 bytes and its four windows have the lengths the layout declares: a four-byte index, a twenty-byte randomizer, eighty chain values of twenty bytes, and a path of thirty-two siblings of twenty bytes. (3) The codec is lossless on the nose: writing the leaf index back with bigEndian 4 and concatenating the randomizer, the flattened chain values and the flattened path returns the signature's bytes unchanged, so the accessors partition the signature exactly and nothing is dropped or double-read. (4) The leaf index is exactly a thirty-two bit quantity, below 2^32 for every signature. (5) The reading of the index window is pinned, not merely stated: the big-endian reading this commit takes and the reversed reading agree on four bytes if and only if the outer pair and the inner pair each agree, so the two readings coincide only on the palindromes. (6) digestInput, the preimage Ver hashes, is 124 bytes for every signature, key and message. Clause 3 is the content: it is the round-trip law for the codec as this commit defines it, and it fixes both the big-endian index and the P-then-root key order at once.",
+  "novelty": "The leanXMSS codec CHANGED at this pin, and this is the first exact round-trip law for the codec as it now stands. Against the previous pin (1dc254984ed1) Spec/Schemes/LeanXmss.lean flipped the public key from root-then-P to P-then-root, swapping the take/drop bodies of PublicKey.root and PublicKey.parameter, and flipped the leaf index from LE_32 to BE_32, replacing ofBigEndian (take 4).reverse with ofBigEndian (take 4). The nearest prior classification of this codec, #3739, is stated over b813e679 and so describes the little-endian reading this commit no longer takes; clause 5 is exactly the statement that separates the two readings, and it shows they agree only on palindromic index windows. Credited work at this pin covers the scheme's behaviour rather than its wire format: #3963 proves keygen, the level-10 cache and least-trial signing complete against Ver, #3531 proves honest-signing completeness, and #3277 is the dual-scheme acceptance census. None of the three states the signature's reassembly law, which is what a reader implementing the codec in another language needs and what any future parser refinement has to match.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum#3739 (credited), the leanXMSS signature codec at leanVM@b813e679",
+      "relationship": "Classifies the predecessor codec. Its little-endian leaf index is not this commit's reading; clause 5 states precisely when the two readings agree."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#3963 (credited 900), leanXMSS keygen, level-10 cache and least-trial signing at this pin",
+      "relationship": "Complementary and disjoint: it proves the producer complete against Ver and serialization of the public key and cache lossless; it states no reassembly law for the signature's four windows."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#3531 (credited) and #3277 (credited), honest-signing completeness and the dual-scheme acceptance census",
+      "relationship": "Both are about acceptance of verify, over the same two modules; neither states the wire format, the index width or the index reading."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Diffed formal/Spec between the previous pin 1dc254984ed1 and ce9d18fe2679781bd3e575182234dc4372b176ea, which touches only Aggregate, Guest/Batching, Guest/Node, Guest/Prover, Prover/Prove, Prover/Run and Schemes/LeanXmss, then read Spec/Schemes/LeanXmss.lean and Spec/Schemes/HashSignatures.lean at the new pin."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-leanxmss-codec-layout-exact.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over imports Spec.Schemes.HashSignatures and Spec.Schemes.LeanXmss, no dependencies; axioms propext, Classical.choice, Quot.sound; no sorry, axiom, native_decide or self definitions in the statement."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the pin diff that located the codec change, the statement of the round-trip and palindrome clauses, and the Lean proof."
+  },
+  "limitations": "A wire-format law, not a security claim: it says nothing about the soundness of Ver, the tweakable hash, or the Merkle construction, and it does not compare the Lean codec with the Rust implementation. Clause 3 asserts the accessors partition the signature; the chain values and the path are read as fixed-size chunks, so a signature's bytes beyond the declared windows cannot exist at this length rather than being ignored. Clause 5 is about the four-byte index window alone."
+}
