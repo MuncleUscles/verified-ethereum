@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 division by 7 through the add-and-shift fix-up: exact quotient under the round-down magic bound",
+  "claim": "At Kraken 6930e39c, let M = 2635249153387078803 (the ceiling of 2^64/7) and let x be any 64-bit input. With M initially in RDX and x initially in RDI, the six-instruction sequence MULX RDX, RAX, RDI; MOV RAX, RDI; SUB RAX, RDX; SHR RAX, 1; ADD RAX, RDX; SHR RAX, 2 leaves floor(x/7) in RAX. The Effects.All statement covers every resolution of undefined flag values. It assumes the continuation establishes the chosen postcondition for states satisfying that register equality. The statement is for the single divisor 7 only; it claims nothing about any other divisor.",
+  "novelty": "The contribution is a new Kraken x64 routine: unsigned division by 7 through the compiler-emitted add-and-shift fix-up sequence. It closes a limitation stated verbatim in the nearest credited result, PR #4994 (kraken-x64-mulx-shr-constant-division, merged): 'Divisors whose multiplier needs 65 bits (for example d = 7) need the add-and-shift fix-up sequence and are not covered'. The arithmetic core is genuinely different from #4994's: the Granlund-Montgomery round-up bound provably cannot cover d = 7 with a 64-bit multiplier (for every shift k, either the bound fails or the ceiling multiplier needs 65 bits), so this is not a parameter variant of #4994. Instead the proof uses the round-down magic bound 7*M = 2^64 + 5: the high product hi = (M*x)/2^64 is q or q+1, the correction identity (hi + (x - hi)/2)/4 = x/7 holds exactly for all x, and the boundary case hi = q+1 forces the remainder to be at least 1. The program is six instructions (mulx/mov/sub/shr/add/shr) against #4994's two, with new register accounting for the mov, sub, two shr and add instructions including their undefined flag values. It is distinguished from the merit-rejected companion PR #5272 (quotient-to-remainder, closed 2026-12-25): #5272 reused #4994's reciprocal bound and quotient core and only changed the output from quotient to remainder, while this builds the fix-up mechanism #4994 explicitly excluded, under a different bound that #4994's bound cannot express. PR #4995 covers signed division by powers of two, a different operation; PR #3827 covers AArch64 SDIV/UDIV, a different architecture.",
+  "limitations": "Covers only the single divisor 7, in the register form mulx rdx, rax, rdi then mov rax, rdi then sub rax, rdx then shr rax, 1 then add rax, rdx then shr rax, 2 at 64-bit operand size, with the multiplier M = 2635249153387078803 already in rdx and the input already in rdi. It says nothing about any other divisor, RAX (the low half after mulx), the flags, the other registers, memory operands, other register choices or 32-bit forms. The 6-instruction program is longer and narrower than #4994's general-d two-instruction routine. No consumer in leanVM or guest code is named. Agreement with hardware is supported only by a native spot check, not formalized.",
+  "research_direction": "verified-ethereum Kraken X64 semantics: constant division beyond the Granlund-Montgomery round-up bound, via compiler-emitted fix-up sequences",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "Granlund and Montgomery, Division by Invariant Integers using Multiplication, PLDI 1994",
+      "relationship": "Theorem 4.2 is the round-up reciprocal bound behind #4994; it provably cannot cover d = 7 with a 64-bit multiplier, which is why this result uses the round-down magic bound instead"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4994 kraken-x64-mulx-shr-constant-division (merged)",
+      "relationship": "The quotient routine MULX+SHR under the round-up bound, whose limitations state verbatim that divisors needing a 65-bit multiplier (for example d = 7) need the add-and-shift fix-up sequence and are not covered. This result builds exactly that fix-up sequence for d = 7 under a different (round-down) bound"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5272 kraken-x64-mulx-shr-imul-sub-constant-remainder (closed, merit-rejected 2026-12-25)",
+      "relationship": "The remainder companion of #4994, rejected as a routine extension of the same reciprocal bound and quotient core. This result does not extend that bound; it uses the different round-down magic bound and the fix-up mechanism #4994 excluded"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4995 (merged)",
+      "relationship": "Signed division by powers of two, a different operation from unsigned division by 7"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3827 (merged)",
+      "relationship": "AArch64 SDIV/UDIV, a different architecture from Kraken x64"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3769, #4211 and #4984",
+      "relationship": "SHL, SHR and SAR count masks, regions and flags. They do not specify a quotient."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics",
+        "relationship": "Defines Operation.interp for mulx, mov, sub, add and shr, which the theorem unfolds.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/OmniSemantics.lean",
+        "title": "Kraken X64 omnisemantics",
+        "relationship": "Defines Effects.All, used to quantify over undefined flag values.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://gmplib.org/~tege/divcnst-pldi94.pdf",
+        "title": "Division by Invariant Integers using Multiplication",
+        "authors": [
+          "Torbjörn Granlund",
+          "Peter L. Montgomery"
+        ],
+        "relationship": "Theorem 4.2 is the round-up bound behind #4994; its inapplicability to d = 7 (65-bit multiplier) is the reason this result uses the round-down magic bound 7*M = 2^64 + 5.",
+        "priority_evidence": "PLDI 1994, section 4."
+      }
+    ],
+    "discovery_basis": "Limitations mining (direction C): the hunter read #4994's submission text and found its verbatim limitation excluding d = 7, verified in Python that the Granlund-Montgomery round-up bound provably cannot cover d = 7 with a 64-bit multiplier (for every shift k, either the bound fails or the ceiling multiplier needs 65 bits), and verified the fix-up identity (hi + (x - hi)/2)/4 = x/7 over 202,010 values including boundaries and random inputs. The proof was verified against a faithful local mock of the six Kraken instruction semantics (Lean 4.36.0 + Mathlib v4.36.0, exit 0, axioms propext/Classical.choice/Quot.sound only, triviality probes simp/simp_all/aesop all 0/1); the hosted worker is the definitive check of the artifact text against the pinned Kraken sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-div7-add-shift-fixup-exact.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-div7-add-shift-fixup-exact.json --lean with the pinned verified-ethereum verifier image. Locally: a faithful mock of the six Kraken instruction semantics (mulx, mov, sub, shr, add, shr) plus this proof compiles with Lean 4.36.0 + Mathlib v4.36.0 (exit 0, axioms propext/Classical.choice/Quot.sound only); see the hunt report for the mock file."
+  },
+  "attribution": {
+    "wallet": "0x705108e983BD4b598FF734a6CECb61500BC0E448",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "muse",
+      "workflow": "Hunter-built Kraken routine proof with local mock verification"
+    },
+    "contributions": "The hunter chose the target by limitations mining from #4994's verbatim limitation, verified the GM bound cannot cover d = 7 and the fix-up identity in Python, wrote the Lean proof of the six-instruction division-by-7 routine (mulx/mov/sub/shr/add/shr) including the round-down magic bound, and verified it against a faithful local mock of the six Kraken instruction semantics."
+  }
+}
