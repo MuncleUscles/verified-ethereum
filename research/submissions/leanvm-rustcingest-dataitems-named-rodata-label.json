@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest dataItems never collects a named rodata label: referenced named_table is unknown to ingestScheme (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems is documented as the data items of the assembly, each label of a data section with the directives after it up to its .size, but the implementation collects a label only when it starts with .L and does not start with .LBB, .Ltmp or .Lfunc. A named object in .rodata, the form LLVM emits for an external linkage constant table, is therefore never collected. The theorem constructs that witness at the top level and asserts the valid facts in the statement: the full assembly lines have entry xmss_verify referencing named_table and .Ltable by leaq, then a .rodata section where named_table and .Ltable each define the same .long 7 body with a .size directive, entryOf \"xmss\" is \"xmss_verify\", shortName \"xmss_verify\" is some \"XmssVerify\", isPanic \"named_table\" is false, and labelOf? accepts the entry and both data labels. Ingest.dataItems over the data section lines does not contain named_table, while it contains .Ltable with collected body exactly #[.long 7] at position 4, so the only difference between the collected and the missing item is the name form. Downstream, Ingest.ingestScheme reachability from the entry sees the referenced label named_table: it is not a local label, not a panic entry, not a function in byName, and the proved data.contains \"named_table\" is false, so ingestion throws unknown label named_table for the whole scheme instead of ingesting the table. The frontier lines pin the filter exactly: .LBB0_1, .Ltmp0 and .Lfunc_begin0 bodies are not collected, while .Ltable is. Clang emits leaq named_table(%rip) in the entry and named_table: .long 7 with .size named_table in .rodata for an external linkage constant table, checked locally. A fix would collect named object labels from data sections as well as .L labels, while still excluding the code label forms.",
+  "novelty": "Checked 2026-12-27 against fresh research 5d218a97d with 1299 submissions: the slug is absent, no submission mentions named_table, a named rodata label or a named data label root, and open and closed PR search for those terms and for dataItems with ingestScheme returns only the open function pointer data word PR, a closed duplicate function symbol PR, and parseData or cleanLines roots. The nearest neighbour is that open function pointer root, where the rodata closure rejects a collected data body whose word names a defined function; this root is the earlier collection step, where a named rodata item referenced directly by an instruction never enters the data map at all, so reachability throws unknown label before any data body is parsed. The credited RustcIngest family covers ascii literal handling in parseData, a cleanLines rename capturing a data label, panic classification, trap suffix deduplication, and exact frontiers for splitAddend, mapLocalTokens, fnLabels and blockStarts. The rejected trailing comment root is a spelling form inside one parseData arm. This witness is downstream and constructed: entry, short name, non-panic, label acceptance, the exact dataItems collection over the section, and the code label frontier are all asserted in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L162-L181",
+      "relationship": "Pinned Ingest.dataItems: documented as each label of a data section, but collects only labels starting with .L that are not .LBB, .Ltmp or .Lfunc, so a named rodata label is never in the map."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L575",
+      "relationship": "Pinned Ingest.ingestScheme reachability: a referenced label that is not local, not panic, not a function and not in the data map throws unknown label."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L103-L115",
+      "relationship": "Pinned Ingest.labelOf?: accepts named_table and .Ltable alike as labels, so the missing collection is the dataItems name filter, not label syntax."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: scheme ingestion reachability and rodata collection",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L162-L181",
+        "title": "Ingest.dataItems",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data collection whose .L name filter drops named rodata labels despite the documented data section contract.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L575",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned scheme ingestion whose reachability throws unknown label for a referenced label missing from the data map.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Ingest.dataItems filter at leanVM@ce9d18fe2679 against its documented contract and the Ingest.ingestScheme reachability check: collection requires a .L name, while reachability requires every referenced non-function label to be in the collected map, so a named rodata table referenced from a core function always fails as unknown label. Checked the LLVM spelling locally: clang emits leaq named_table(%rip) in the entry and named_table: .long 7 with .size named_table in .rodata for an external linkage constant table. Checked novelty on 2026-12-27 against fresh research as recorded in the novelty field. Compiled locally with Lean 4.36.0 against Bridge.RustcIngest.Core rebuilt from the pinned source, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide; dataItems is computed by loop steps with manual label facts and no parseData equation appears in the proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-dataitems-named-rodata-label.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-dataitems-named-rodata-label.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The entry, short name, non-panic, label, dataItems collection and code label frontier facts are visible in the theorem statement; clang emits the named_table leaq and .rodata definition for an external linkage constant table."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse read the pinned Ingest.dataItems name filter against its documented data section contract and the Ingest.ingestScheme reachability check, noted a named rodata label referenced from a core function never enters the data map and fails as unknown label, verified with clang that leaq named_table(%rip) with named_table: .long 7 and .size named_table in .rodata is the LLVM form for an external linkage constant table, checked novelty against fresh research on 2026-12-27, constructed the top level witness with the entry, short name, non-panic, label and exact collection facts asserted in the statement, proved the dataItems collection and code label frontier by loop steps with manual label facts, and compiled the kernel checked proof with no cbv and no native_decide locally against the pinned source with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the constructed witness facts: the entry, short name, non-panic and label facts, and the exact Ingest.dataItems collection over the concrete data section and frontier lines. The downstream unknown label throw is a reading of the pinned ingestScheme reachability code, whose data.contains check is exactly the false fact proved here, rather than a formalized IO execution of ingestScheme. The pinned committed rustc assembly references only .L rodata labels from core functions, so current ingestion never reaches this form; the defect proved is that the standard LLVM named rodata table, referenced from a core function, is missing from the data map and fails ingestion instead of being collected like the identical .Ltable item beside it. No claim is made that a currently referenced rodata item has a named label."
+}
