@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Schemes.LeanSphincs"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n/-! # leanSPHINCS layer byte counts exact split\nThe pinned `Sphincs.layerBytes` (`Spec/Schemes/LeanSphincs.lean`) is the\nbyte count of one hypertree layer's signature: counter, `chainCount`\nchain values, then the Merkle path of `layerHeights` nodes. This file\npins it exactly, with zero candidate-defined declarations in the root\nstatement: every layer is `804 + 20 * layerHeights.getD layer 0` bytes\n(the 4-byte counter plus forty 20-byte chain values, plus 20 bytes per\npath node), every layer count lies between the 804-byte floor and the\n1204-byte top layer, and every layer past the third collapses to the\n804-byte floor. Limitation: byte counts only; it says nothing about\nsignature validity. -/\nnamespace Contribution\ntheorem result :\n    (∀ layer : Nat, Sphincs.layerBytes layer =\n        804 + 20 * Sphincs.layerHeights.getD layer 0) ∧\n    (∀ layer : Nat, 804 ≤ Sphincs.layerBytes layer ∧\n        Sphincs.layerBytes layer ≤ 1204) ∧\n    (∀ layer : Nat, Sphincs.layerBytes (layer + 3) = 804) := by\n  have hfloor : ∀ layer : Nat, 3 ≤ layer → Sphincs.layerBytes layer = 804 := by\n    intro layer hlayer\n    have h : Sphincs.layerHeights[layer]? = none := by\n      apply List.getElem?_eq_none\n      simp [Sphincs.layerHeights]\n      omega\n    simp [Sphincs.layerBytes, Sphincs.chainCount, HashSig.valueBytes,\n      List.getD_eq_getElem?_getD, h]\n  refine ⟨?_, ?_, fun layer => hfloor (layer + 3) (by omega)⟩\n  · intro layer\n    simp [Sphincs.layerBytes, Sphincs.chainCount, HashSig.valueBytes]\n    omega\n  · intro layer\n    rcases layer with _ | _ | _ | layer\n    · decide\n    · decide\n    · decide\n    · rw [hfloor (layer + 3) (by omega)]\n      omega\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
