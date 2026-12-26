@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM x86-64 GOT preservation across memset: slots and return address survive the fill",
+  "claim": "For all machine states m and m', a stack depth n, protected areas and symbols, if NativeRustcX64.MemsetPre m, NativeRustcX64.MemsetPost m m' and NativeRustcX64.GotAt m n areas symbols hold at the pinned leanVM ce9d18fe, and the fill destination range (reg m .rdi, (reg m .rdx).toNat) is one of the protected areas, then reg m' .rax = reg m .rdi, BytesAt at the destination in m' is the replicated fill byte, every listed symbol's GOT slot at gotAddr still holds its label address bytes Int.toBytes 8 (Labels.label l).toBitVec.toInt in m', and the eight bytesOf at rspOf m in m' equal those in m. GotAt gives each slot non-wrapping and Apart from every protected area, MemsetPre gives the destination non-wrapping and Apart from the return address, and MemsetPost gives SameOutside the destination range; Apart plus NoWrap keep every GOT slot byte and every return-address byte outside InRange of the destination on both sides of the modular subtraction. Call sites apply the memset contract through Spec.apply and then resolve GOT slots for indirect calls, so they need exactly this joint interface. Contribution.leanvm_x64_got_memset_preservation is the root theorem.",
+  "novelty": "First joint GOT-and-memset caller interface at leanVM ce9d18fe: prior work characterizes GotAt alone (cons and area-append decomposition, slots never alias), transports GOT bytes across copy and fill frames in a section-prefix layout, or chains a memset into a memcpy. None states, from MemsetPre, MemsetPost and GotAt with the destination listed as a protected area, that the fill lands, every GOT slot still holds its label address, and the return-address bytes survive, as BytesAt and bytesOf equalities a caller can apply without unfolding SameOutside, InRange and Apart.",
+  "prior_art": [
+    {
+      "reference": "Closed leanVM Elf GotAt exact frontier: cons and area-append decomposition iff, GOT slots never alias (PR #3504)",
+      "relationship": "The GotAt predicate in isolation, with no callee contract. Here GotAt is composed with MemsetPre and MemsetPost so a memset call site keeps every slot's label-address bytes."
+    },
+    {
+      "reference": "Closed leanVM x64 copy and fill frames, GOT transport and exact ELF label addresses from section prefixes (PR #4918)",
+      "relationship": "Frame transport in a concrete section-prefix layout. Here the contract-level statement for any areas and symbols, with the destination's membership in areas as the only layout hypothesis."
+    },
+    {
+      "reference": "Closed x86-64 memset-then-memcpy chain exact frontier: fill, source, return slot and stack survive (PR #5073)",
+      "relationship": "A two-call chain with no GOT invariant. Here a single memset call joined with GotAt, preserving GOT slots as well as the return slot."
+    },
+    {
+      "reference": "Closed AArch64 memcpy/memset contracts exact (PR #3860, #3782) and x86-64 Apart/NoWrap frontier (PR #3666)",
+      "relationship": "The AArch64 contract predicates and the Apart/NoWrap predicates in isolation. Here the x86-64 NativeRustcX64 memset contract composed with the x86-64 GOT invariant, which has no AArch64 counterpart in the pin."
+    }
+  ],
+  "research_direction": "leanVM x86-64 ELF GOT invariant composed with the memset contract",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/Elf/X64/Spec/Got.lean (gotAddr, GotAt, GotAt.bytes_sameOutside) and formal/Bridge/Elf/X64/Spec/Mem.lean (bytesOf, NoWrap, Apart, reg, MemsetPre, MemsetPost) plus Bridge/Elf/X64/Basic.lean (rspOf, BytesAt, InRange, SameOutside, StackOk, Spec.apply) at leanVM ce9d18fe. Apart plus NoWrap imply every byte of an apart range lies outside InRange of the destination under modular subtraction, so SameOutside preserves GOT slot bytes and return-address bytes. Dedup 2026-12-26 via authenticated GitHub search in MuncleUscles/verified-ethereum: gotAddr 2 closed no open, GotAt 6 with nearest #3504 and #4918, MemsetPost 2 closed (AArch64), MemsetPre 1 closed, title searches for GOT preservation memset 1 closed (#4918) and global offset table memset 0 hits; local specs and credited slugs carry no got or memset record; bricks index fetch failed in earlier runs, so the bricks gate rests on the PR and credited scans plus sign-time re-scan."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-got-memset-preservation.json",
+    "reproduce": "Copy the pinned upstream declarations (Reg64, MachineData shape, rspOf, calleeSaved, Kept, Saved, Mapped, BytesAt, InRange, SameOutside, StackOk, bytesOf, NoWrap, Apart, reg, MemsetPre, MemsetPost, Labels, gotAddr, GotAt, Int.toBytes) into a stub, append the artifact source, and run lean --trust=0: exit 0, axioms [propext, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc8653EA9Bd274EF2DBd4210E641d7fB1206AFB85",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the joint GOT-and-memset caller interface of leanVM's x86-64 contracts at ce9d18fe: MemsetPre, MemsetPost and GotAt with the destination protected give RAX = destination, the replicated fill at the destination, every GOT slot's label-address bytes preserved, and the eight return-address bytes at RSP preserved."
+  },
+  "limitations": "The statement is the contract-level consequence of MemsetPre, MemsetPost and GotAt; it does not reprove that the compiled memset code satisfies its contract, requires the destination range to be listed among the GOT protected areas, and says nothing about df or the vector registers, which the contract also leaves open."
+}
