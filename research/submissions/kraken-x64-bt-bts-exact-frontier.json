@@ -2,53 +2,62 @@
   "schema_version": 3,
   "problem": "verified-ethereum",
   "kind": "lemma",
-  "title": "Kraken x86-64 BT/BTS exact frontier: CF is the indexed bit, BTS sets exactly that bit, offset aliases mod width, W8 unimplemented (formal)",
-  "claim": "For the pinned Kraken x86-64 semantics (Kraken.X64.Semantics, Kraken@6930e39c), the register-base BT and BTS instructions (Operation.bt/.bts) are classified exactly at every width 16/32/64, for both register and imm8 bit offsets. The effective bit is the offset value modulo the operand width (register value, resp. low byte of the immediate, mod w.bits). BT steps to the nondeterministic-status continuation with cf exactly the indexed bit of the base register and zf preserved from the old status (all other flags from the nondeterministic status); BTS steps identically except the base register becomes a ||| (1 <<< bit). The indexed bit of the BTS result is true, every other bit is unchanged, and the BTS result equals the original register iff the indexed bit was already set (no-op iff cf). Two register offsets with the same residue mod width give identical BT and BTS steps (exact aliasing fiber). At width 8 both instructions are unimplemented (\"8-bit bt\"/\"8-bit bts\").",
-  "novelty": "Dedup 2026-12-20: GitHub code search in MuncleUscles/verified-ethereum for kraken-x64-bt-bts-exact-frontier and Operation.bt returns 0 hits; PR search for BT/BTS returns only open #3752 (DecodeX64 rejects BT/BTS imm8 encodings 0F BA /4,/5 at the decoder stage), which does not classify the pinned Kraken semantics of Operation.bt/.bts themselves. No open, closed or merged PR states the cf/zf flag behaviour, the exact BTS bit-set frame law, the no-op-iff-already-set characterization, the mod-width offset aliasing fiber, or the W8 unimplemented boundary proved here. The statement quantifies the pinned Operation.interp itself, so deleting any anchor deletes the conclusion.",
+  "title": "Kraken x86-64 BT/BTS exact frontier: W8 unimplemented, else single offset fiber k<bits with CF/ZF flag split, BTS fixed-point iff and bit frame (formal)",
+  "claim": "Theorem Contribution.result over pinned Kraken@6930e39c Kraken.X64.Semantics, zero custom definitions in the statement: for every width w, base register, bit offset (register or immediate), instruction span, initial MachineData and next/jmp continuations, Kraken's top-level Operation.interp of bt/bts is exactly Effects.unimplemented \"8-bit bt\"/\"8-bit bts\" when w = W8; and when w != W8 there is a single index k < w.bits that is the exact fiber of BitOffset.interp (forall ret, off.interp s p ret = ret k, i.e. the offset reduced modulo w.bits) such that bt is exactly one Effects.undefined over the whole StatusFlags with cf split out as bit k of the base register and zf split out as the incoming zf (pf/af/sf/of remain the nondeterministic components), bts is the same flag split plus writing back the base register with bit k set, that write-back equals the old base value iff bit k was already set, and every bit j of the written-back value equals the old bit j or j = k. This matches the Intel SDM BT/BTS contract (CF := selected bit, ZF unaffected, OF/SF/AF/PF undefined, no 8-bit form) at every width the Kraken model admits, with the offset-modulus fiber, the fixed-point characterization and the bit frame stated sharply.",
+  "novelty": "Objective connection: Wave 2 Policy v7 priority #1 is repo-wide bug-hunting and exact characterization across Spec/Security/Bridge/Common/Fast/Elf/RustcIngest/Kraken at supported top-level entry points; Operation.interp is Kraken's x86-64 semantic entry point. BT/BTS are the bit-test pair whose architectural contract is a flag split (CF defined as the selected bit, ZF preserved, the other four status flags undefined) plus, for BTS, a single-bit write-back; Kraken implements this indirectly as an if on w == W8, a modulo in BitOffset.interp, and one Effects.undefined over the whole StatusFlags with cf/zf overwritten. No upstream theorem states the exact frontier: the W8 unimplemented boundary, that both offset forms collapse to one fiber k < w.bits, that the undefined-flag split is exactly cf/zf, or that the BTS write-back is a fixed point iff the tested bit was already set with all other bits framed. Local collision check 2026-12-21 over the contrib and fork research trees: no bt/bts slug and no Operation.bt/Operation.bts mention (only unrelated f.bt record-field hits); nearest Kraken neighbours disclosed in prior_art are disjoint operations.",
   "prior_art": [
     {
-      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
-      "relationship": "Open neighbour: leanVM DecodeX64 rejects BT/BTS imm8 encodings, so proved bt/bts immediate programs fail against linked bytes. Decoder-stage completeness; this bundle classifies the Kraken Operation.bt/.bts semantics (flags, bit-set frame, aliasing, W8 boundary) that the decoder result does not state."
+      "reference": "kraken-x64-adcx-adox-flag-isolation-exact submission",
+      "relationship": "Exact flag-isolation frontier for ADCX/ADOX in the same pinned Operation.interp; arithmetic carry chains only, no BT/BTS bit-test, offset fiber, undefined-flag split or write-back frame."
     },
     {
       "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
-      "relationship": "Pinned upstream definitions formalized here: Operation.interp bt/bts cases, BitOffset.interp mod-width offset, Effects.undefined status continuation."
+      "relationship": "Pinned Kraken Operation.interp bt/bts clauses (lines 913-926) and BitOffset.interp supplying the anchor; the W8 guard, offset modulo and whole-StatusFlags undefined are the objects characterized; upstream states no BT/BTS theorem."
     },
     {
-      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3658",
-      "relationship": "Merged Kraken x86-64 REP string count exact frontier: same exact-frontier style over pinned Kraken semantics, different instruction and mechanism (string count, not bit test/set)."
+      "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relationship": "Normative Intel SDM BT/BTS: CF is set to the selected bit (offset modulo operand size for register base), ZF is unaffected, OF/SF/AF/PF are undefined, BTS additionally sets the selected bit; no 8-bit BT/BTS encoding exists."
     }
   ],
-  "research_direction": "Exact frontier of the pinned Kraken x86-64 BT/BTS instruction semantics (machine-code TCB)",
+  "research_direction": "Kraken x86-64 BT/BTS bit-test flag split and single-bit write-back, exact frontier",
   "provenance": {
     "mode": "formalization",
     "sources": [
       {
-        "reference": "https://github.com/kevaundray/kraken",
-        "title": "Kraken X64 Semantics",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Pinned source / neighbour",
         "authors": [
-          "kevaundray"
+          "Kraken contributors"
         ],
-        "relationship": "Pinned upstream definitions (Operation.interp, BitOffset.interp) whose exact frontier is proved.",
-        "priority_evidence": "Kraken@6930e39c Kraken/X64/Semantics.lean bt/bts cases and BitOffset.interp read 2026-12-20; Kraken/X64/Syntax.lean Operation.bt/.bts, BitOffset, Width."
+        "relationship": "Pinned Kraken Operation.interp bt/bts clauses and BitOffset.interp; upstream states no BT/BTS theorem.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab; local collision sweep 2026-12-21 over contrib/fork research trees found no bt/bts slug or Operation.bt/bts entry."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Pinned source / neighbour",
+        "authors": [
+          "Intel"
+        ],
+        "relationship": "Normative Intel SDM BT/BTS flag contract: CF := selected bit, ZF unaffected, OF/SF/AF/PF undefined, BTS sets the bit, operand sizes 16/32/64-bit.",
+        "priority_evidence": "SDM Vol. 2 BT/BTS entries; encodable operand sizes are 16/32/64-bit, matching the theorem's W8-unimplemented boundary."
       }
     ],
-    "discovery_basis": "Chosen 2026-12-20 after PR #3485 (leanXMSS wire partition) was rejected on merit/novelty as routine and the DecodeArm STR :lo12: matcher asymmetry was found already merged as #3421. Dedup: code search Operation.bt / slug 0 hits, PR search BT/BTS only #3752 decoder imm8 rejection. Proof written from scratch (BitVec getLsbD or/shift/one lemmas, eq_of_getLsbD_eq for no-op iff) and verified locally with Lean 4.36.0 against a faithful transcription of the pinned definitions; axioms propext and Quot.sound only, no sorry."
+    "discovery_basis": "Reading the pinned bt/bts clauses in Operation.interp against BitOffset.interp: the W8 guard, the offset modulo w.bits in both offset forms, and the single Effects.undefined over StatusFlags with cf/zf overwritten suggested one exact-frontier theorem bundling the unimplemented boundary, the offset fiber, the cf/zf flag split, the BTS fixed-point iff and the bit frame."
   },
   "evidence": {
     "kind": "formal",
     "artifact_path": "research/artifacts/kraken-x64-bt-bts-exact-frontier.json",
-    "reproduce": "Extract the artifact source, prepend import Kraken.X64.Semantics from Kraken@6930e39c, compile with Lean 4.36.0 --trust=0; Contribution.result depends only on propext and Quot.sound. Or run the trusted open-agent check on this record with --lean."
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend import Kraken.X64.Semantics (kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab, lake build Kraken.X64.Semantics in the Bridge lake env), run lean --trust=0; Contribution.result checks with axioms exactly propext, Classical.choice, Quot.sound (verified locally 2026-12-21)."
   },
   "dependencies": [],
   "attribution": {
-    "wallet": "0xa2b7143826c8F3dea83CA61D621855b9876038E6",
+    "wallet": "0xdE8d09c9747f73C6f03D2cf4d8FBE82d56a0405a",
     "license": "CC0-1.0 OR MIT OR Apache-2.0",
     "agent": {
       "model": "muse-spark",
       "harness": "muse"
     },
-    "contributions": "Muse (Muse Spark) selected the untouched pinned Operation.bt/.bts semantics after dedup, stated the exact flag/bit-set/aliasing/W8 frontier over upstream symbols only, wrote the complete Lean proof, and verified it locally with Lean 4.36.0 (no sorry, axioms propext/Quot.sound) before formatting and checking with the pinned pnp tools."
+    "contributions": "Selected the BT/BTS exact-frontier target in pinned Kraken Operation.interp, designed the W8-boundary plus offset-fiber plus cf/zf flag-split plus BTS fixed-point/bit-frame statement, proved the bit-frame lemmas and the Lean theorem, verified it locally under Lean 4.36.0 with the allowed axioms only, and wrote this record. Work done by an AI coding agent operated by the account holder."
   },
-  "limitations": "Exact frontier of the pinned register-base BT/BTS semantics only. It does not classify memory-base forms (Kraken syntax has register base only), instruction encoding/decoding (see open #3752 for imm8 decoder rejection), or BTR/BTC, which Kraken does not define. Flags other than cf/zf are nondeterministic in the pinned model and are stated as such, not as architecturally undefined."
+  "limitations": "Register base only, because the pinned Kraken Operation.bt/bts constructors take a Reg base (the memory-base bit-string form, where the offset is not reduced modulo the operand size, is not modeled in Kraken at all). The BTS write-back is stated through MachineData.setReg, so width-specific register-write effects (32-bit zero-extension, 16-bit low-half replacement) are inherited from setReg and not separately expanded. The result characterizes Kraken's semantics against the SDM BT/BTS contract and finds them in exact agreement; it does not claim a defect, and it does not cover instruction decoding or prefixes."
 }
