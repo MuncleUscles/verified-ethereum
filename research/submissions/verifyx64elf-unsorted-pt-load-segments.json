@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf accepts unsorted PT_LOAD segments: high segment first breaks the loader reservation (formal)",
+  "claim": "At the pinned leanVM 1dc254984ed1, the top-level linked-ELF validator NativeRustcX64.BinaryBridge.verifyX64Elf accepts a complete spec/layout pair (codeFns = [(\"f\", [.label \"f\", ret])] at 0x120 with instruction sizes [[1]], no rodata, no GOT symbols, hiddenSyms = [\"f\"]) on a 0x1010-byte ET_DYN x86-64 image whose two PT_LOAD program headers are in descending p_vaddr order: first a read-only segment (p_offset 0x1000, p_vaddr 0x1000, p_filesz = p_memsz = 0x10), then the read-execute segment holding the ELF/program headers, a DT_NULL-only PT_DYNAMIC at 0x200 and the ret at 0x120 (p_offset 0, p_vaddr 0, p_filesz = p_memsz = 0x210), followed by a non-executable PT_GNU_STACK. Kernel-checked: verifyX64Elf returns .ok (), Elf64.parse returns the file with exactly those program headers in that order, and loadSegmentsDisjoint = true, so the disjointness check passes while the segment order is never compared. The ELF gABI requires loadable segment entries in the program header table to appear in ascending order sorted on p_vaddr; glibc's loader derives its mapping reservation length from the first load segment's start and the last load segment's end, which here underflows (last allocend 0x210 minus first mapstart 0x1000), so the certified ET_DYN cannot be mapped by that loader at all.",
+  "novelty": "The unchecked invariant is the relative order of PT_LOAD entries, not any single segment's fields: both segments are individually well-formed, page-congruent, page-disjoint, and within file bounds, and the verified code section lies in a PF_X && !PF_W segment at a 16-byte-aligned address. Elf64.parse records program headers in table order and loadSegmentsDisjoint checks bounds, congruence and pairwise page disjointness, but neither it nor verifyX64ElfBytes ever compares consecutive PT_LOAD p_vaddr values, so descending order passes every check the top-level validator applies. The fix (require ascending p_vaddr across PT_LOAD entries) is distinct from neighbouring segment results: PT_TLS template size, PT_LOAD p_align dropping, and PT_PHDR handling each concern one segment's fields and a validator fixed for any of them still accepts this witness.",
+  "prior_art": [
+    {
+      "reference": "Merged PR #3484 verifyX64Elf accepts PT_TLS with p_filesz > p_memsz: TLS init image overflows its template",
+      "relationship": "Closest credited neighbour in shape: a complete spec/layout pair accepted by verifyX64Elf on an image violating a gABI segment invariant. That result is one PT_TLS segment's filesz/memsz relation; this result is the relative p_vaddr order of the PT_LOAD entries themselves, needing a different check."
+    },
+    {
+      "reference": "Open PR #3617 Elf64 parser drops PT_LOAD p_align: p_align=3 image parses identically to p_align=4096 twin",
+      "relationship": "A single PT_LOAD field (p_align) is not recorded by the parser. Here every field of both PT_LOAD entries is recorded and individually valid; only their order in the table violates the gABI, and loadSegmentsDisjoint still returns true."
+    },
+    {
+      "reference": "Open PR #3605 leanVM verifyX64Elf ignores PT_PHDR: ET_DYN phdr table pointer at 0x210 accepted",
+      "relationship": "The PT_PHDR segment's pointer is unchecked. This witness has no PT_PHDR; the defect is PT_LOAD ordering, which determines the loader's mapping reservation for the whole object."
+    },
+    {
+      "reference": "ELF gABI, Program Header: loadable segment entries appear in ascending order sorted on p_vaddr",
+      "relationship": "Normative invariant violated by the witness: the first PT_LOAD has p_vaddr 0x1000 and the second p_vaddr 0. glibc's _dl_map_segments reservation length is last-segment allocend minus first-segment mapstart, so descending order underflows it."
+    }
+  ],
+  "research_direction": "leanVM Bridge linked-ELF validator: PT_LOAD segment ordering at the verifyX64Elf top-level entry point (Bridge.Elf.X64.BinaryBridge)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM x86-64 linked-ELF BinaryBridge at 1dc254984ed1",
+        "authors": [
+          "leanEthereum"
+        ],
+        "relationship": "Pinned upstream module defining verifyX64Elf/verifyX64ElfBytes, the top-level validator whose acceptance the anchored statement proves; Elf64.loadSegmentsDisjoint is the segment check that passes despite descending order.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 is the Wave 2 policy library commit for Spec/Security/Bridge in the verified-ethereum open-policy.json."
+      }
+    ],
+    "discovery_basis": "Duplicate search 2026-12-20: GitHub PR search on MuncleUscles/verified-ethereum returned 0 for \"unsorted PT_LOAD\", \"PT_LOAD order\" and \"ascending p_vaddr\"; \"loadSegmentsDisjoint\" returned only neighbouring segment results (#3767 page alignment, #3617 p_align, #3323 GOT slot in R+X segment). Research ledger (origin/research, 790 submissions) has no unsorted/order PT_LOAD slug. Neighbours #3484 (PT_TLS size), #3617 (p_align) and #3605 (PT_PHDR) distinguished in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-unsorted-pt-load-segments.json",
+    "reproduce": "Run pnp format on both JSON files, then pnp check research/submissions/verifyx64elf-unsorted-pt-load-segments.json; hosted preflight runs the pinned 6-checker."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9dcC5BA6fe86b1afC843ecdD6546Bf74b507F777",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found that verifyX64Elf/loadSegmentsDisjoint never check PT_LOAD p_vaddr ordering; built the 0x1010-byte ET_DYN witness with descending PT_LOAD entries and a complete ret spec/layout, and proved the anchored statement against the locally built Bridge.Elf.X64.BinaryBridge module chain from leanVM 1dc254984ed1 / Kraken 6930e39c (Lean 4.36.0, axioms propext/Classical.choice/Quot.sound). Duplicate search 2026-12-20 (see discovery_basis)."
+  },
+  "limitations": "The witness establishes top-level verifyX64Elf acceptance of a gABI-invalid segment order with a complete spec/layout pair; the loader consequence (glibc reservation length underflow from first-segment mapstart and last-segment allocend) is the documented gABI ordering requirement plus loader behaviour, cited not formalized. Loaders that scan for the minimum/maximum segment address instead of trusting table order may still map the object; the defect is that the validator certifies an ordering the gABI forbids and the reference loader's reservation arithmetic assumes."
+}
