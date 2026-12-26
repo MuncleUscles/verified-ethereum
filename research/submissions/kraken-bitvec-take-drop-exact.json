@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken BitVec.take/drop exact frontier: residue/quotient laws, unconditional reconstruction, sharp saturation (formal)",
+  "claim": "One theorem, Contribution.bitVecTakeDrop_exact, over the pinned Kraken@6930e39c bit-slicing primitives BitVec.take and BitVec.drop (Kraken/X64/Semantics.lean), referenced directly in the root statement. For every width w, values x y : BitVec w and counts n m: (1) (x.take n).toNat = x.toNat % 2^n and (x.drop n).toNat = x.toNat / 2^n, so take is exactly the low-n-bit residue and drop is exactly the high quotient, with no width side condition; (2) reconstruction ((x.drop n) ++ (x.take n)).setWidth w = x holds for every n, below, at and past the width; (3) the two slices jointly determine the value: x.take n = y.take n and x.drop n = y.drop n together imply x = y; (4) slicing composes exactly: ((x.take n).take m).toNat = x.toNat % 2^(min n m), ((x.drop n).drop m).toNat = x.toNat / 2^(n+m), ((x.drop n).take m).toNat = x.toNat / 2^n % 2^m; (5) vanishing is exact: x.take n = 0 iff x.toNat % 2^n = 0 and x.drop n = 0 iff x.toNat < 2^n; past the width take saturates to the full value and drop vanishes, and w <= n is exactly the condition for drop n to vanish on every input. The slicing pair every partial-register read, shift-count truncation and bitfield extraction in Kraken bottoms out in therefore loses exactly the bits outside its window and nothing else.",
+  "novelty": "Upstream Kraken/X64/Semantics.lean defines BitVec.take (extractLsb' 0 n) and BitVec.drop (extractLsb' n (w-n)) as two one-line @[kstep] definitions with no stated lemmas; every partial-register read (Reg64s.get), shift-count truncation and bitfield extraction in Kraken is built from them. Checked 2026-12-25 by GitHub search in MuncleUscles/verified-ethereum: bitVecTakeDrop 0 hits, BitVec.drop 0 hits, BitVec.take 1 hit (closed #5011, a DEC/ADC composition that merely uses take), take+drop+BitVec 1 hit (closed #3503, the replaceLow partial-register write frontier, which does not state the take/drop laws). Distinct from all of these: this root theorem is the exact frontier of the slicing pair itself -- residue/quotient toNat laws with no width side condition, append reconstruction for every n including past the width, joint determination by the two slices, composition laws (min for take-take, n+m for drop-drop, quotient-then-residue for drop-take), exact vanishing iff conditions, and sharpness of the saturation threshold (drop n vanishes on all inputs iff w <= n). Root statement references pinned Kraken BitVec.take/BitVec.drop (targetRoot Kraken) directly, with no self-defined notions, no match/if-let and no proof terms in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/Semantics.lean",
+      "relationship": "Defines Kraken's BitVec.take/drop slicing primitives (lines 22-23) with no stated lemmas. This result proves their exact residue/quotient, reconstruction, fiber, composition, window and vanishing frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3503",
+      "relationship": "Closed: Kraken replaceLow exact frontier, partial-register write laws hold iff n <= w. Distinct: that characterizes the write primitive replaceLow; this characterizes the read/slicing primitives BitVec.take/drop themselves, including unconditional reconstruction past the width and the sharp drop-vanishing threshold."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5011",
+      "relationship": "Closed: Kraken x86-64 DEC carry-preservation composition. Distinct: an instruction composition that merely uses BitVec.take; it states no take/drop laws."
+    }
+  ],
+  "research_direction": "Exact frontier of Kraken BitVec.take/drop: residue/quotient laws, unconditional reconstruction, fibers, composition, vanishing and sharp saturation.",
+  "provenance": {
+    "discovery_basis": "2026-12-25: ve second local reserve while intake is paused (kraken-mem-loadint reserve already gate-ready). Read verified-ethereum-config AGENTS.md and .open-math/open.json + open-policy.json (Policy v7; leanVM@ce9d18fe, Kraken@6930e39c; targetRoots Spec/Security/Bridge/Common/Fast/Elf/RustcIngest/Kraken; imports whitelist prefixes Spec/Security/Bridge/Kraken/VCVio/QuantumFoundations/PolyFun/CompPoly, Kraken.X64.Semantics is in-whitelist). GitHub-searched many candidate surfaces in MuncleUscles/verified-ethereum (Kraken Layout/Mem/OmniSemantics/Separation/Fuzzer/Print, ElfWitness, Spec Keccak/Field/Guest/Schemes/Multilinear/Verifier, Security Probability, DecodeX64/DecodeArm helpers); nearly all small surfaces occupied by open or closed PRs. For this candidate: bitVecTakeDrop 0 hits, BitVec.drop 0, BitVec.take 1 (closed #5011, mere use), nearest closed #3503 replaceLow. Proof: toNat laws from extractLsb' simp normal forms plus the quotient bound below 2^(w-n), reconstruction and window laws by getLsbD extensionality, fibers and joint determination from the toNat laws and Nat.div_add_mod, sharpness by the witness 2^n. No import lines in artifact source, no self-defined notions or proof terms in the root statement.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken@6930e39c per verified-ethereum-config Policy v7; Kraken/X64/Semantics.lean lines 22-23 define BitVec.take/drop with no lemmas.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/Semantics.lean",
+        "relationship": "Defines the Kraken bit-slicing primitives whose exact frontier is proved here.",
+        "title": "Kraken.X64.Semantics at the pinned Policy v7 commit"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-bitvec-take-drop-exact.json",
+    "reproduce": "With Lean 4.36.0 and Kraken@6930e39c on LEAN_PATH: compile the bundle source with import Kraken.X64.Semantics (lean --trust=0); it checks with exit code 0 and #print axioms Contribution.bitVecTakeDrop_exact reports only propext, Classical.choice and Quot.sound. Locally verified 2026-12-25 against kraken-6930e39c oleans."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Scanned the ve targetRoots surfaces at Policy v7 pins (leanVM@ce9d18fe, Kraken@6930e39c), rejecting occupied Layout/Mem/OmniSemantics/ElfWitness/Spec families by GitHub search; identified Kraken's own BitVec.take/drop slicing primitives as unstated upstream (only the two one-line definitions, no lemmas); proved the exact toNat residue/quotient laws, unconditional append reconstruction, joint determination, take/drop composition laws, exact vanishing conditions and the sharp saturation threshold w <= n; verified locally lean --trust=0 exit 0, clean axioms."
+  },
+  "limitations": "This characterizes Kraken's BitVec.take/drop primitives themselves at Kraken@6930e39c. It does not address any particular instruction semantics built on them (partial-register reads, shift counts, bitfield operations), whose own frontiers are separate results."
+}
