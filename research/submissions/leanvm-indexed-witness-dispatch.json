@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Compile leanVM witness dispatch to one slot per referenced name and preserve every Exec.execute result",
+  "claim": "Dispatch.result proves that the pinned leanVM executor can resolve every stack and heap witness site to a static slot before execution, eliminate its two name maps from the loop and preserve every result. The artifact includes an executable Lean implementation.\n\nFirst scan the hint lists in tabulated PC order, collecting only the two witness constructors. Keep the first occurrence of each requested name. This list contains exactly the requested names, has no duplicates and has minimum length among all lists covering all those static sites. Tabulate optional payloads from the native streams and compile each pop into an action carrying its slot and payload. Each visit reads and increments a counter in an array. The name remains available for diagnostics.\n\nFor any context, any duplicate-free covering list in any order, every starting state and every fuel budget, the indexed loop returns exactly native Exec.loop mapped by a checkpoint projection. The projection erases the cursor map, preserves every other state field, and adds the named counters in slot order with default zero. It works even with nonzero initial cursors, repeated names, shared stack and heap streams, revisited PCs and unused extra names. The compiled execution uses a context containing just the original opcodes and empty hint and stream tables.\n\nFinally, for every LeanIsaProgram, public input and advice, with the native maxSteps budget, the canonical implementation equals Exec.execute as a complete Except value. Success preserves memory size, every value of the dependent memory image and step count. Every failure preserves PC and fault, including its text. This includes context construction, main-frame sizing and initial writes. Neither theorem assumes a successful run or a predetermined sequence of pops.",
+  "novelty": "The Rust CPU has a Plan with per-site stream IDs. The Lean executor instead looks up a stream and cursor by name and updates a hash map on every pop. I prove that the plan idea works for the full Lean entry point, starting from Lean's own tabulation. The compiler covers even sites that a given input never reaches. An unavailable stream becomes a pending optional payload, so compiling it never changes when or whether that error appears.\n\nA known pop batch is insufficient to establish this. Address checks and memory operations surround each pop, and later requests depend on the executed program. I relate native states to a cursor-free machine after each hint and opcode. For heap writes the relation transports the address-table update as well as the slot increment. The 13 other hint forms and six opcode forms run on the bare context with identical effects after cursor erasure. The proof lifts through hint lists, sparse PC lookup, execution with arbitrary fuel and the full entry point.\n\nThe earlier Stop::At work assumes the stream-ID correspondence and compiled table. Here an explicit compiler constructs a table from arbitrary effective hints, with no unique-pop condition or reference trace. Its canonical static slot count is optimal even among covers allowed to repeat names. The export spells out the compiler and loop using only imported definitions and recursors, with proved equalities to executable functions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L345-L413",
+      "relationship": "Rust Plan::new numbers streams, resolves their payloads and attaches IDs to hints. This submission proves a Lean version of that scheduling choice against the native Lean executor."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Derives the cursor law for Stop::At under a unique static mark. Its limitations assume valid compiled tables and the stream ID correspondence. I construct dispatch for arbitrary shared names, prove all outcomes and bound the static slot count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+      "relationship": "Uses independent probes and same-name prefix counts for a known batch of pop requests. Here the future path need not be known. Address checks, hints, writes, opcodes and the actual entry point participate in the equality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4207",
+      "relationship": "Minimizes source advice rows preserving Ctx.of. My compiler starts after that tabulation, replacing runtime maps with static actions and a dense cursor array. The metric here counts names across hint sites."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5099",
+      "relationship": "Optimizes pages across a prescribed finite family of successful replays. See also #4234 on stream depths. My layout needs no reference executions and supports all outcomes and initial states."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteHint.lean#L216-L310",
+      "relationship": "Upstream runHint_follows establishes invariants after successful hints. I prove a simulation between two state representations, including errors, down to changing one indexed counter during a heap or stack write."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3984",
+      "relationship": "Characterizes the two native witness arms and local fault order. I keep that order in compiled actions and establish every complete executor result with the native maps erased from the loop."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5419",
+      "relationship": "Schedules production of honest guest streams. Here the transformation applies at consumption to arbitrary program, advice and state, retaining the original ordering of each hint list."
+    }
+  ],
+  "research_direction": "Resolve witness names before execution and verify a dense indexed implementation of the full leanVM executor",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L345-L413",
+        "relationship": "Rust Plan::new numbers streams, resolves their payloads and attaches IDs to hints. This submission proves a Lean version of that scheduling choice against the native Lean executor.",
+        "title": "leanVM CPU Plan::new and indexed witness streams",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Present in the pinned upstream Rust tree at ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L444-L486",
+        "title": "leanVM executor pop and runHint",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Reference name-map implementation of stack and heap witness consumption. I use its fault order, memory operations and entry point.",
+        "priority_evidence": "Present in the pinned upstream Spec at ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+        "relationship": "Derives the cursor law for Stop::At under a unique static mark. Its limitations assume valid compiled tables and the stream ID correspondence. I construct dispatch for arbitrary shared names, prove all outcomes and bound the static slot count.",
+        "title": "leanVM segment scheduling — exact Stop::At cursor sequence and fault-preserving resumption in Exec.loop",
+        "authors": [
+          "kirilaa"
+        ],
+        "priority_evidence": "Earlier public Verified Ethereum submission and credited claim linked here."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+        "relationship": "Uses independent probes and same-name prefix counts for a known batch of pop requests. Here the future path need not be known. Address checks, hints, writes, opcodes and the actual entry point participate in the equality.",
+        "title": "leanVM witness prefetch by per-name prefix counts preserves payloads, cursor state and first pop fault",
+        "authors": [
+          "kirilaa"
+        ],
+        "priority_evidence": "Earlier public Verified Ethereum submission and credited claim linked here."
+      }
+    ],
+    "discovery_basis": "I inspected the pinned Spec.Prover.Execute entry point, Rust CPU Plan and pop sites, and upstream ExecuteHint, ExecuteCompleteHint and ExecuteLinked proofs. I searched public Verified Ethereum pull requests and its evidence index for executor, witness, stream, cursor, name resolution, prefetch, planning and checkpoint work. I compared #4452 on stops, #4232 on prefetch, #4207 on row compaction and #5099 on replay caching. I found no earlier full indexed executor simulation with a constructed dispatch plan, exact static minimum, arbitrary checkpoint projection and equality to Exec.execute. The underlying implementation strategy comes from Rust. Public searches can miss unpublished or unindexed work."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-indexed-witness-dispatch.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-indexed-witness-dispatch.json --lean with the pinned Verified Ethereum tools. Inspect Dispatch.result, executeFast, lower, prepared, advanceOne, heapPop, nonWitness, opcode, oneTick, loopEq, minimum and onProgram. The sole source import is Spec.Prover.Execute."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex with evgk developed and checked the Lean slot compiler, cursor projection, minimum static cover, all-case simulation and complete executor equality. The indexing strategy comes from the upstream Rust CPU. The formal proof builds directly on the pinned Lean API without importing earlier submissions."
+  },
+  "limitations": "The comparison is to pinned Lean, with Ctx.of unchanged, including its duplicate-name semantics. Rust motivates indexed dispatch. This proves neither a translation from Rust nor its parallel plan construction, mark selection or bounded integer representation. Minimum length concerns one slot per distinct statically requested name across all tabulated hints, including unreachable ones. Other representations or a known path may use less. The checkpoint keeps named counters by value and discards keys outside the chosen list. The result does not reconstruct the native hash map representation. Name collection and slot searches at setup may be quadratic. No time, physical allocation, generated-code correctness or benchmark improvement is claimed."
+}
