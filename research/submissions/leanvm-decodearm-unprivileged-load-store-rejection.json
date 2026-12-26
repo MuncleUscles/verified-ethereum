@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm rejects every AArch64 unprivileged load/store encoding: STTR/LDTR class (mode bits [11:10]=10) errors at every pc (formal)",
+  "claim": "DecodeArm soundness boundary at leanVM@ce9d18fe2679: the AArch64 decoder behind the linked-ELF verification path for the leanSPHINCS/leanXMSS verifiers (matchArmProgram) rejects the whole unprivileged load/store encoding space, which Kraken's AArch64 syntax cannot express. For every pc and every word in the unprivileged class (bits [29:27]=7, bit 26=0, bits [25:24]=0, bit 21=0, mode bits [11:10]=2, with bits [29:25]=28 and bits [28:25]=12; the STTR/LDTR encodings and their byte, halfword and sign-extending variants STTRB/LDTRB/STTRH/LDTRH/LDTRSB/LDTRSH/LDTRSW, in every size and opc) decodeArmWord returns an error: it enters the load/store single-register arm and its addressing-mode field is 2, neither the unscaled form (mode 0, STUR/LDUR) nor the post-/pre-indexed forms (modes 1 and 3) the decoder accepts, and bit 21=0 keeps it out of the register-offset form. All size, opc, immediate and register fields are universally quantified. Concrete witnesses, rejected at every pc: LDTR x0,[x1] 0xF8400820, STTR x0,[x1,#8] 0xF8008820, LDTRB w0,[x1] 0x38400820, LDTRSB x0,[x1] 0x38800820, LDTRSW x0,[x1] 0xB8800820 and STTRH w0,[x1] 0x78000820. So no unprivileged load or store can be certified as part of a proved scalar program through this decoder today: mode 2 is the one scalar addressing mode of the single-register class with no Kraken counterpart.",
+  "novelty": "Checked 2026-12-27 three ways: local novelty index (ldtr/sttr/unprivileged: no DecodeArm entry), credited ledger (no ldtr/sttr/unprivileged entry), and live GitHub search of MuncleUscles/verified-ethereum including closed PRs (LDTR STTR, LDTRB, unprivileged load store, slug: 0 PRs each). Nearest prior cards are different encoding classes: merged #5467 rejects the non-scalar classes (FP/SIMD/SVE/reserved and V=1 loads/stores), merged #3663 the sign-extending loads inside the accepted addressing modes, open #5747 the scalar exclusive/ordered and LSE atomic classes, #3909 the LDNP/STNP pair mode, #3733 the load-literal class and #4164 the PRFM/PRFUM prefetch hints. None states the unprivileged class: the single-register addressing mode 2 (bits [11:10]=10 with bit 21=0), whose sibling modes 0, 1 and 3 the decoder accepts as unscaled and post-/pre-indexed forms.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "decodeArmWord, bits and bit used unchanged through the import; the load/store single-register mode match is what the proof unfolds."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+      "relationship": "Kraken Operation has unscaled LDUR/STUR forms but no unprivileged LDTR/STTR constructor, so these encodings have no proved-program counterpart to match."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5467",
+      "relationship": "Merged non-scalar rejection (FP/SIMD/SVE/reserved, V=1 load/store). Different classes: op0 and the V bit, not the scalar single-register mode field."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3663",
+      "relationship": "Merged sign-extending-load rejection (opc=10/11) inside the accepted addressing modes. The unprivileged class is rejected at the mode match before any opc match, for every opc including stores."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5747",
+      "relationship": "Open exclusive/ordered and LSE atomic rejection. Different classes and decoder arms: bits [29:24]=001000 and 111000, not the single-register mode field."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3909",
+      "relationship": "LDNP/STNP pair mode 00 rejection. Different arm: load/store pair mode field, not the single-register unprivileged mode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3733",
+      "relationship": "Load-literal rejection. Different class: bits [29:24]=011000 never enters the single-register arm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4164",
+      "relationship": "PRFM/PRFUM prefetch-hint rejection (size=11, opc=10) inside accepted addressing modes. The unprivileged class fails earlier, at the mode match, for all sizes and opc."
+    }
+  ],
+  "research_direction": "DecodeArm soundness/completeness boundary: exact rejection of the AArch64 unprivileged load/store encoding class at the leanVM linked-ELF certification gate",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "DecodeArm, pinned leanVM",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "decodeArmWord and its bits/bit field extractors are the definitions the theorem is about.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission; read on 2026-12-27."
+      }
+    ],
+    "discovery_basis": "Read decodeArmWord's load/store single-register arm at the pin: with bits [25:24]=00 and bit 21=0 the addressing-mode field bits [11:10] is matched as 00 unscaled, 01 post-index and 11 pre-index, and mode 10 -- the unprivileged STTR/LDTR class -- falls to the unsupported-mode error for every size and opc. Witness encodings cross-checked against clang's AArch64 assembler."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-unprivileged-load-store-rejection.json",
+    "reproduce": "pnp check research/submissions/leanvm-decodearm-unprivileged-load-store-rejection.json --lean with the track's pinned verifier; locally the assembled source (import Bridge.Elf.Binary.DecodeArm plus source in a wrapper namespace) compiles with Lean 4.36.0 --trust=0 against oleans built from the pinned Elf64/DecodeArm sources and Kraken@6930e39c Syntax, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x94dB2628107d998df76B61DF3fB10b2a41B7ca35",
+    "contributions": "Chose the target, wrote and compiled the Lean proof and this record. Work done by an AI coding agent.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Rejection only: no claim about which side should change, and no claim that the deployed leanSPHINCS/leanXMSS verifiers contain unprivileged accesses (they run at EL0 and do not); the result is the exact certification boundary for scalar programs that would. The hypotheses pin bits [29:25]=28 and bits [28:25]=12 redundantly with bits [29:27]=7, bit 26=0 and bits [25:24]=0, so the class stated is exactly the unprivileged encodings. Encoding-class identification (mode bits [11:10]=10 with bit 21=0 is STTR/LDTR and variants) is the Arm A64 encoding map; the theorem itself is stated and proved purely in terms of the decoder's field tests."
+}
