@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64CallersOf misses -fno-plt GOT callers: mov entry@GOTPCREL(%rip),%rax; call *%rax edge unreported",
+  "claim": "At leanVM@ce9d18fe2679, X64CallersOfFnoPltGot.result gives a kernel-checked 195-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) whose verified entry program at 0xB0 is a single ret and whose bytes at 0xB9 are the canonical -fno-plt GOT call sequence mov entry@GOTPCREL(%rip),%rax; call *%rax; ret (48 8B 05 F1 FF FF FF FF D0 C3), loading the GOT slot at 0xB1 whose file content is 0xB0. verifyX64Elf accepts the entry, and scanX64Func scans the caller at 0xB9 returning sizes [7,2,1], calls [(\"entry\",0xB0)] and GOT slots [(\"entry\",0xB1)], so the pinned stack itself records the caller edge into the entry. Yet x64CallersOf elf 0xB0 [(0xB0,1)] returns []: its byte scan only recognises direct E8/E9 rel32 edges and the single-instruction RIP-relative GOT forms FF 15 / FF 25 (call/jmp *slot(%rip)), while the two-instruction load-and-call form that -fno-plt code generation emits for external calls matches neither pattern. A caller edge into the verified entry point, outside the excluded entry range, is therefore invisible to the caller gate.",
+  "novelty": "Kernel-checked witness isolating the -fno-plt load-and-call blind spot of the pinned x64 caller gate: x64CallersOf pattern-matches single-instruction edges (E8/E9 rel32, FF 15/FF 25 RIP-relative GOT) and never correlates a GOT load into a register with a following indirect call through that register (FF D0). Distinct from the rel8/conditional direct-edge miss (single-instruction branches), the addr32 FF 15 truncation miss (same FF 15 form, address-size override), the GOT tail-call duplicate-gate miss (jmp *slot(%rip) scan extraction), and the slot-address clamping caller defect. Here scanX64Func itself records the edge, so the gate disagrees with the pinned scanner on the same bytes.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/X64/BinaryBridge.lean x64CallersOf/scanX64Func/verifyX64Elf",
+      "relationship": "Pinned gate under audit: x64CallersOf byte-scans executable PT_LOAD segments for E8/E9 rel32 and FF 15/FF 25 RIP-relative GOT edges only, while scanX64Func records the mov GOT load as a call edge."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea formal/Bridge/Elf/Binary/Elf64.lean File.resolveGotSlot",
+      "relationship": "Resolves the GOT slot at 0xB1 to the entry 0xB0 in this ET_EXEC file; the slot value is not in dispute, only the caller gate's edge patterns."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4956 (closed) x64CallersOf blind to conditional and rel8 edges",
+      "relationship": "Closest caller-gate completeness frontier, but single-instruction conditional/rel8 direct branches; this witness is the two-instruction -fno-plt GOT load-and-register-call form with no direct branch at all."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3704 (closed) x64CallersOf misses an addr32-prefixed FF 15 GOT call",
+      "relationship": "Same gate, but the FF 15 single-instruction GOT form under address-size override; here the call is FF D0 through a register loaded from the GOT slot."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3812 (open) x64DuplicateCopies blind to GOT tail-call",
+      "relationship": "Duplicate gate / scan extraction for jmp *slot(%rip); this witness concerns x64CallersOf, and scanX64Func records the edge correctly."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3634 (merged) Three x86-64 linked-ELF GOT-prefilter, direct tail-call wrapper, and caller-edge defects",
+      "relationship": "Caller-edge item there is slot-address .toNat clamping falsely attributing callers via slot 0 (false positive); this witness is a false negative for the -fno-plt form."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged/credited) x64-got-slot-omitted-from-gotsyms",
+      "relationship": "Credited verify-side GOT omission; this witness's failure is the caller gate's edge-pattern set, with verification and scanning both succeeding."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5038 (closed) armCallersOf misses conditional direct-branch entry edges",
+      "relationship": "AArch64 caller gate conditional-branch completeness; different architecture, gate and edge form from the x86-64 -fno-plt GOT load-and-call."
+    }
+  ],
+  "research_direction": "Caller-gate bug-hunt at the x64CallersOf and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64CallersOf, scanX64Func and verifyX64Elf; this bundle exhibits a concrete accepted ELF whose -fno-plt mov entry@GOTPCREL(%rip),%rax; call *%rax caller edge scanX64Func records but x64CallersOf reports as absent.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Bridge ELF64 parser and GOT slot resolution at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines File.resolveGotSlot, which resolves the GOT slot at 0xB1 to the verified entry 0xB0; the root cause is x64CallersOf's single-instruction edge patterns, not slot resolution.",
+        "priority_evidence": "Same pinned leanVM revision ce9d18fe2679 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean at leanVM@ce9d18fe2679: x64CallersOf byte-scans for E8/E9 rel32 and FF 15/FF 25 RIP-relative GOT edges only, with no correlation between a GOT load into a register and a following indirect register call. Constructed a 195-byte ET_EXEC witness with a verified ret entry at 0xB0 and the -fno-plt sequence mov entry@GOTPCREL(%rip),%rax; call *%rax; ret at 0xB9 loading the slot at 0xB1 holding 0xB0, checked verifyX64Elf acceptance and scanX64Func recording calls [(\"entry\",0xB0)] with GOT [(\"entry\",0xB1)], and proved x64CallersOf elf 0xB0 [(0xB0,1)] = []."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-callersof-fno-plt-got-load-call-v2.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-callersof-fno-plt-got-load-call-v2.json --lean under the Wave 2 policy v7 (leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea). Locally: import Bridge.Elf.X64.BinaryBridge plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 9-10s real; #print axioms X64CallersOfFnoPltGot.result lists only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the -fno-plt load-and-call blind spot in the pinned x64 caller gate, constructed the 195-byte ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete caller sequence (mov entry@GOTPCREL(%rip),%rax; call *%rax; ret) in a static ET_EXEC file with the GOT slot in the same R+X segment holding the entry address in file content; the theorem shows parse/verifyX64Elf acceptance of the entry, scanX64Func recording the caller edge and GOT slot, and x64CallersOf returning [] outside the excluded entry range. It does not formalize other register choices, jmp *%reg tail forms, or dynamic-loader GOT relocation variants of the same mechanism."
+}
