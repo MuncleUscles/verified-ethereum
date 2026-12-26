@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM x86-64 memcpy contract: destination copy with source and return-address bytes preserved",
+  "claim": "For all machine states m and m', if NativeRustcX64.MemcpyPre m and NativeRustcX64.MemcpyPost m m' hold at the pinned leanVM ce9d18fe, then reg m' .rax = reg m .rdi, the bytesOf at the destination (reg m .rdi) of length (reg m .rdx).toNat in m' equal the bytesOf at the source (reg m .rsi) of the same length in m, the bytesOf at the source in m' equal those in m, and the eight bytesOf at rspOf m in m' equal those in m. MemcpyPre gives the destination and source ranges mapped, non-wrapping and apart, with the destination also apart from the return address at RSP; MemcpyPost gives BytesAt at the destination and SameOutside the destination range. Apart plus NoWrap keep every source byte and every return-address byte outside InRange of the destination, on both sides of the modular address subtraction, so SameOutside preserves them. Call sites apply the memcpy contract through Spec.apply (Bridge/Elf/X64/Basic.lean) and need exactly this caller interface to keep their source data and return address across the call. Contribution.leanvm_x64_memcpy_contract_preservation is the root theorem.",
+  "novelty": "First caller-interface preservation statement for the x86-64 NativeRustcX64 memcpy contract at leanVM ce9d18fe: prior work composes nested call frames with Saved and RSP+16, characterizes Apart/NoWrap disjointness alone, or proves the AArch64 twin contract exact. None states, for the x86-64 contract, that Pre and Post together give the destination copy together with byte-for-byte preservation of the source range and of the eight return-address bytes at RSP, as bytesOf equalities a caller can apply without unfolding SameOutside, InRange and Apart.",
+  "prior_art": [
+    {
+      "reference": "Closed leanVM Elf x64 Spec frame composition: nested calls compose with Saved and RSP+16 (PR #4962)",
+      "relationship": "Frame composition across nested calls and the return-address pop. Here a single memcpy call: destination copy plus source-range and return-address byte preservation from MemcpyPre/MemcpyPost alone, the interface a caller applies before composing frames."
+    },
+    {
+      "reference": "Closed AArch64 memcpy/memset contracts exact: apart ranges disjoint, post memory unique (PR #3860, #3782)",
+      "relationship": "The AArch64 contract predicates in the Arm namespace. Here the x86-64 NativeRustcX64 contract, whose registers, rspOf return slot and StackOk shape differ; no x86-64 preservation statement is recorded there."
+    },
+    {
+      "reference": "Closed exact frontier of leanVM Elf x64 memcpy/memset Apart/NoWrap: disjoint iff Apart or empty (PR #3666)",
+      "relationship": "The Apart/NoWrap predicates in isolation. Here they are used load-bearing inside MemcpyPre, together with BytesAt and SameOutside from MemcpyPost, to transport bytesOf equalities across the call."
+    },
+    {
+      "reference": "Closed leanVM x86-64 calleeSaved/Saved exact frontier (PR #4618) and credited bus-stack/keccak-column records",
+      "relationship": "Register preservation and verifier-side accounting. Here data-memory preservation of the memcpy source range and the return-address slot, a different consumer: native call sites of the memcpy contract."
+    }
+  ],
+  "research_direction": "leanVM x86-64 ELF memcpy contract caller interface and byte preservation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/Elf/X64/Spec/Mem.lean (bytesOf, NoWrap, Apart, reg, MemcpyPre, MemcpyPost) and formal/Bridge/Elf/X64/Basic.lean (rspOf, Saved, Mapped, BytesAt, InRange, SameOutside, StackOk, Spec.apply call-site use) at leanVM ce9d18fe. Apart plus NoWrap imply every byte of an apart range lies outside InRange of the destination under modular subtraction, so SameOutside preserves source and return-address bytes; BytesAt plus Mapped gives the destination copy. Dedup 2026-12-26 via authenticated GitHub search in MuncleUscles/verified-ethereum: MemcpyPost 3 closed no open, MemcpyPre 4 closed, bytesOf 5 closed, title searches for memcpy source/return-address preservation 0 hits, NativeRustcX64 Memcpy 4 closed with nearest #4962, #3860, #3782, #3666, #4618 distinguished in prior_art; local specs and credited slugs carry no memcpy record; bricks index fetch failed in earlier runs, so the bricks gate rests on the PR and credited scans plus sign-time re-scan."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-memcpy-contract-preservation.json",
+    "reproduce": "Copy the pinned upstream declarations (Reg64, MachineData shape, rspOf, calleeSaved, Kept, Saved, Mapped, BytesAt, InRange, SameOutside, StackOk, bytesOf, NoWrap, Apart, reg, MemcpyPre, MemcpyPost) into a stub, append the artifact source, and run lean --trust=0: exit 0, axioms [propext, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc8653EA9Bd274EF2DBd4210E641d7fB1206AFB85",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the caller interface of leanVM's x86-64 memcpy contract at ce9d18fe: MemcpyPre and MemcpyPost give RAX = destination, the destination bytesOf equal to the source bytesOf, and byte-for-byte preservation of the source range and the eight return-address bytes at RSP."
+  },
+  "limitations": "The statement is the contract-level consequence of MemcpyPre and MemcpyPost; it does not reprove that the compiled memcpy code satisfies its contract, does not cover dst = src (excluded by Apart in MemcpyPre), and says nothing about df or the vector registers, which the contract also leaves open."
+}
