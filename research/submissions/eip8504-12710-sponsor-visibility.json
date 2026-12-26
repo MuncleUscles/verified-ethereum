@@ -1,0 +1,71 @@
+{
+  "attribution": {
+    "contributions": "Sponsor-side audit of verified-ethereum Target 1 across pinned EIP-8504 (#12672) and EIP-8288 (#12710): concrete multi-frame sponsored-transaction witness, runnable Python model checker for the sponsor's approval decision and the #12710 read path, and marginal max_gas measurement with pr-64's gas formulas.",
+    "wallet": "0x351DaE7bb3d463a3118724688f8e6188580Efc36"
+  },
+  "claim": "Auditing verified-ethereum Target 1 against pinned EIP-8141 (master@2531ce09), EIP-8504 (#12672@96da3c17) and EIP-8288 (#12710@81146412, master@2531ce09) finds two concrete sponsor-side divergences. (1) An unmodified sponsor whose approval policy is stated over the dependency set (no dependencies, or an allowlist) enforces it under EIP-8504 by scanning proof frames, but the same code approves the same transaction under #12710, where dependencies live in the signature list and no proof frame exists: the inference 'no mode-4 frames implies no dependencies' is sound under #12672 and unsound under #12710. A witness sponsored transaction shows refuse under #12672 and approve under #12710 for both policies; the unapproved dependency costs the sponsor a marginal 33,512 max_gas (30,000 signature_gas plus entry bytes), up to 536,192 at MAX_SIGS_PER_TX=16. (2) #12710's stated read path is not implementable against EIP-8141 master: SIGPARAM does not exist there (grep: 0 hits; only HASCLAIM 0xb4) and TXPARAM(0x0B) already means state-gas-left, so a contract following #12710 reads an unrelated loop bound. A third observation cuts the other way: a proof frame placed between the pay frame and the ERC-20 send frame breaks EIP-8141 Example 3's next-frame sponsor check under #12672, a layout constraint #12710 removes.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/eip8504-12710-sponsor-visibility.md",
+    "kind": "research-note",
+    "reproduce": "Run python3 sponsor_visibility.py (Python 3, stdlib only; the PoC is attached to the note's reproduction section). It prints PASS and shows: sponsor refuses under P12672 and approves under P12710 for both policies; marginal max_gas 33,512; SIGPARAM undefined in EIP-8141 master; TXPARAM(0x0B) is state-gas-left; shifted proof-frame layout refused."
+  },
+  "kind": "research-note",
+  "limitations": "This is a source-audit research note with a Python model checker, not a Lean 4 six-kernel formal proof or an implementation refinement. The fail-open needs a sponsor whose policy is stated over the dependency set; a sponsor with only a max_cost cap is unaffected, and an updated sponsor that reads SIGPARAM enforces its policy once Finding 2 is fixed. Upstream EIP-8141, EIP-8504 and EIP-8288 are active drafts; line numbers hold only at the pins (2531ce09, 96da3c17, 81146412). Gas constants are provisional and no client was run.",
+  "novelty": "First audit of the APPROVE_PAYMENT sponsor's decision procedure across the EIP-8504 / EIP-8288 #12710 designs — the gap pr-28 left open in its Limitations and the exact edge case Target 1 asks for. It extends pr-28's unmodified-account result from the sender (lost liveness) to the payer (fail-open: the sponsor pays for a policy-forbidden dependency), gives a runnable model checker with a concrete multi-frame witness and a measured 33,512 marginal max_gas, and exhibits a second, independent defect: #12710's SIGPARAM enumeration instruction is undefined in EIP-8141 master and its TXPARAM(0x0B) length operand collides with state-gas-left.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/notes/eip8504-account-forward-compat.md",
+      "relationship": "Prior note pr-28: read-interface matrix across P12672/M8288/P12710/P12787 and the unmodified-account counterexample. It states in its Limitations that it does not model APPROVE_PAYMENT sponsors; this note models exactly that principal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/64",
+      "relationship": "Prior note pr-64: gas-layer forward compatibility (15.1x per-dependency charge gap, incomparable valid-transaction sets). This note reuses its gas formulas for the witness transaction and extends the analysis to the sponsor's approval decision."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/96da3c17047ad31608c40bfe75049db78dc4417d/EIPS/eip-8504.md",
+      "relationship": "Pinned EIP-8504 (PR #12672): mode-4 proof frames, dependencies() from proof frames only (L120-125), frame reading via FRAMEPARAM/FRAMEDATACOPY (L156-162), proof frames at any position (L320), signature hash covers frame data (L468)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/811464127e42/EIPS/eip-8288.md",
+      "relationship": "Pinned EIP-8288 PR #12710: dependency entries in the EIP-8141 signatures list (L51-53), dependencies() from entries (L81-84), SIGPARAM read path and TXPARAM(0x0B) length (L108-118), mempool admission (L283)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "Pinned EIP-8141 master: FRAMEPARAM/TXPARAM tables (TXPARAM 0x0B is state-gas-left), HASCLAIM as the only claim instruction, canonical paymaster (L1114), sponsored-transaction Example 3 (L1487-1494), paymasters inspect frames before approval (L1661). No SIGPARAM instruction exists in this text."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/218",
+      "relationship": "Open formal work (dhozil) on EIP-8504 proof-frame forward compatibility: elision invariance and claim coverage for proof frames. It covers the sender-account claim path, not the sponsor's approval decision or the signature-list read path."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read verified-ethereum README.md and AGENTS.md, open PRs #64/#216/#217/#218/#226 and merged note pr-28 on the research branch, and pinned EIP-8141/EIP-8504/EIP-8288 texts as of 2026-12-07; verified the SIGPARAM/TXPARAM(0x0B) claims by grep over EIP-8141 master and ran the witness model checker.",
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "verified-ethereum maintainers"
+        ],
+        "priority_evidence": "pr-28 and pr-64 on the research branch",
+        "reference": "https://github.com/MuncleUscles/verified-ethereum",
+        "relationship": "Active track specification target audited in this note; pr-28 and pr-64 are the prior notes this work extends.",
+        "title": "verified-ethereum README Target 1 and prior notes pr-28, pr-64"
+      },
+      {
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "priority_evidence": "96da3c17, 81146412, 2531ce09",
+        "reference": "https://github.com/ethereum/EIPs/pull/12710",
+        "relationship": "Pinned upstream draft specifications audited for sponsor-approval and read-path conformance.",
+        "title": "Ethereum EIP-8141, EIP-8504 (#12672), EIP-8288 (master, #12710)"
+      }
+    ]
+  },
+  "research_direction": "Target 1: EIP-8141 + EIP-8504 to EIP-8288 account forward-compatibility, gas-sponsor (APPROVE_PAYMENT) edge case",
+  "schema_version": 3,
+  "title": "Target 1 audit: an unmodified gas sponsor cannot see dependencies under EIP-8288 #12710, and #12710's SIGPARAM read path is undefined in EIP-8141"
+}
