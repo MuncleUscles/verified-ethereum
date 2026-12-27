@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "title": "Minimize the busiest leanVM segment’s step count under frame and cell routing checks",
+  "claim": "Starting at cursor value 5 of a one-site witness stream, collect the actual Exec.step timestamps, frame pointers and heap positions. Each live visit is a unique stop, including a final failing attempt or exhausted budget. Every interval reaches its recorded native state. Resuming Exec.loop gives the same complete result, including faults.\n\nCheck all partitions ending at the requested suffix cursor with at least two workers and at least eight iterations each. Require the recorded frame and heap predictions at each endpoint, no pending keys in the owned ranges, untouched interior first frames and no foreign slot calls in a supplied access profile. Each worker can use its own frames and heap, the shared prefix and the next frame. All routing tests pass exactly when, for every cut, the two intervals from the global start to the cut and from the cut to the global end both route all their requests.\n\nAt any step cap, a FIFO sweep returns a plan iff one exists. Reading starts from the last worker backwards, each chosen start is no later than the corresponding start in any admissible plan. In particular the sweep uses the fewest workers. A second search minimizes the maximum step count under any worker limit and returns the same canonical starts at that cap. Some worker attains the returned cap.\n\nAn independent enumerator compared every synthetic mask of potentially usable interior cuts for 16 through 26 parallel iterations, with a deterministic two-rate time profile per mask. Among 4,094 cases, at exactly the original worker count, variable widths admit 546 cases with no balanced plan and lower the peak in 394 cases already admitting one. These are separate groups. The comparison measures these synthetic inputs only.",
+  "novelty": "A step budget is independent of iteration count. A 24-iteration native example has balanced loads 40 and 24, while splitting after eight iterations attains 32 and 32. For fixed counts an occupied middle frame can forbid all balanced splits. A backward reference can exclude a whole interval of cuts even when every first frame is clear. Two scans compute the exact crossing constraints in the clipped address bands. Once old cuts expire the earliest retained cut suffices. Its prefix dominates competitors ending even farther right.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5853",
+      "relationship": "FrameCuts.schedule decides first-frame feasibility for fixed s with lengths q or q+1. It has no step profile, foreign routing check or variable worker search. Here every width of at least eight is available."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Direct dependency. Marks.markedWalk provides the native maximal trace, resumption and consecutive cursor labels. We collect profile records and optimize all admissible stops on that trace."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5515",
+      "relationship": "Dispatch.dispatch classifies addresses for the proportional split. We check supplied slot requests and characterize every permissible placement of boundaries."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5706",
+      "relationship": "Marker.plan selects a single-site stream. We start with such a site and check actual visits."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5805",
+      "relationship": "FrameOrbit.certify concerns prediction of argument values. We check frame pointers and next-free positions at candidate stops."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5902",
+      "relationship": "Handoff.result studies held-frame event replay after separate checks. We decide preflight choices before that replay."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5256",
+      "relationship": "SegmentStitch.stitch reconstructs a witness trace from validated pieces. Our input is the native executor, and our output chooses segment endpoints."
+    }
+  ],
+  "research_direction": "Profile-guided loop partitioning with exact routing and workload guarantees",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L214-L268",
+        "title": "CPU loop bounds and guards",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Eight-iteration minimum and first-frame exclusions.",
+        "priority_evidence": "leanVM ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L531-L563",
+        "title": "Segment slot routing",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Own, next, shared and foreign cases.",
+        "priority_evidence": "leanVM ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L605-L623",
+        "title": "Native step and loop",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Profile collection and exact restart.",
+        "priority_evidence": "leanVM ce9d18fe2679."
+      }
+    ],
+    "discovery_basis": "The cut before a frame can be legal for a forward access that would be foreign at a preceding cut. Separating frame and heap bounds turns this into tests on each side of one cut and permits a minimum-peak sweep."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-profiled-segment-cuts.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-profiled-segment-cuts.json --lean with credited PR 4452. See SafeChunk.result, Geometry.halves, mask_exact, Frontier.best and sweep_work."
+  },
+  "dependencies": [
+    {
+      "id": "pr-4452-e85033d591d3-bf8bced4e68c",
+      "use": "Apply Marks.markedWalk to the actual context, cursor-5 state and remaining fuel. Its live visits identify the collector entries, their labels, the end condition and the continuing native loop result.",
+      "importance": "The measured objective needs exact native stop times, including a live endpoint before a failed instruction. Without the dependency one would have to reprove the cursor and resumption laws across arbitrary hints and instructions."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex with evgk derived the two-sided routing criterion, scan, queue dominance theorem, optimizer, executable native profile and tests. PR 4452 supplies the native walk proof."
+  },
+  "limitations": "Offline serial profile with the checked iteration-5 state and reserved disjoint frame and heap bands. The caller supplies slot requests, active link keys, linked flags and counts. A later run can have different touches or durations. Unmodeled checks include other cursors, seed arguments, linked observations, held-frame comparisons, events and merge. No Rust execution equivalence, successful merge, memory allocation or wall-time claim."
+}
