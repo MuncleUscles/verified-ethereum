@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk formulated the replay problem, implemented the planner, wrote the Lean proofs and checked native examples. The executor is upstream. No prior submission is imported."
+  },
+  "title": "Minimize input words, then stack hints, for a prescribed leanVM SET/XOR replay",
+  "claim": "FirstTouch.result gives an executable planner for Exec.execute. Supply the encoded program, public input, frame size f and all f target words. Assume Ctx.of decodes a nonempty straight-line SET/XOR body followed by a halt slot, all accesses lie inside the frame and 2 ≤ f < maxCells. The requested execution takes exactly the body length in steps and returns the target frame padded with zeros to the next power of two.\n\nThe planner returns none exactly when no stack-only advice realizes this execution. Consistency requires the step bound, agreement with both public words and every SET and XOR equation on the target. When consistent, one named stream at entry suffices.\n\nMark nonzero target words. Scan backward, clearing each destination before marking its sources. Remove public cells 0 and 1. Every successful caller must supply all remaining addresses. The planner attains this word count. At this minimum, every caller supplies a permutation of those addresses and the minimum number of executed hints equals the number of contiguous runs in their sorted list.\n\nFor a prescribed placement of in-frame intervals, also clear each batch of covered addresses after processing its instruction backward. Some caller realizes the placement exactly when the target is consistent and no nonpublic obligations remain. In that case the one-stream advice constructed from those target slices realizes the placement.",
+  "novelty": "A zero in the final image can be an untouched cell or a value required before a read. The backward demand rule is standard. The proof derives each deadline from arbitrary successful native executions and proves sufficiency through actual pop cursors, putRun, instruction reads and the fuel loop. A newly written plain cell must come from a hint or an instruction destination. This forces the equations and obligations even when a destination is also a source. The plan needs no reference run or fixed hints. At minimum payload, each contiguous run forces a distinct hint, and the constructed advice attains both bounds.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteComplete.lean#L290-L304",
+      "relationship": "Upstream completeness assumes suitable advice and a per-step invariant. This planner constructs advice and gives exact feasibility and cost conditions for a restricted decoded body."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/422",
+      "relationship": "Reduces jump-free ISA validity to public input and local steps when earlier PCs differ from the halt address. Here the executor must also receive every required value by its first read."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5244",
+      "relationship": "Finds the least memory domain retained from a successful ISA run. We start with a target image and determine which cells must be supplied, including written zeros."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4234",
+      "relationship": "Minimizes stream depths for successful runs with fixed hints. #5856 also preserves faults under prefix cuts. Here the planner chooses the hints, addresses and payload for a requested success."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5777",
+      "relationship": "Shortens a given putRun log for all starting memories. The interval planner in #5780 starts with known publication positions. Here the program itself determines mandatory addresses and deadlines."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4207",
+      "relationship": "Minimizes the hint list that preserves Ctx.of. #4235 identifies which effective hint positions must stay fixed for universal replay. Our plan can change the effective hint table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5286",
+      "relationship": "Proves persistence of written cells and public input binding. #1190 and #3984 describe individual operations and hints. We also trace each new plain write to an instruction or a supplied interval."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5693",
+      "relationship": "Minimizes storage for replay and exhibits different hints giving the same output. Here we synthesize advice for that output and minimize consumed words before counting executed hints."
+    }
+  ],
+  "research_direction": "Exact input placement and replay feasibility for the native leanVM executor",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L483",
+        "title": "The stack witness reader",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines pop and the stack arm of runHint.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L529-L551",
+        "title": "Forward operations",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines the SET and XOR cases of runOp.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L605-L651",
+        "title": "Execution and public result",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines step, loop, Ctx.of, Mem.image and execute.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe."
+      }
+    ],
+    "discovery_basis": "We compared the public replay interface with the per-step assumptions of upstream completeness and prior input retention and storage results. We used an ordinary backward demand analysis and proved both directions through the native executor. We checked the implementation against forward availability tests and exact public execution results."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-first-read-advice.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-first-read-advice.json --lean at the pinned revision. Inspect FirstTouch.result, propose, Bounds.necessary, Bounds.iff_run, chosen and minimum."
+  },
+  "dependencies": [],
+  "limitations": "This theorem assumes the complete target data, frame pointer zero and only witnessStack hints at executed PCs. The final decoded slot is unused. The placement test requires in-frame intervals. The lower bounds allow arbitrary stream names, contents, frame sizes, overlaps, empty intervals and rows extending beyond the requested frame. Costs count consumed words first, then executed hints among minimum-word plans. They exclude unused input, metadata and allocation. The result does not cover other operations, mixed hints, malformed programs, fault reproduction or deployed code."
+}
