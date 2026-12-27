@@ -1,0 +1,76 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest cleanLines rejects a .loc debug directive in a core function: referenced .Lt entry makes ingestScheme throw unexpected directive (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.cleanLines sends every directive line inside a function to Arch.bodyDirective. The pinned x86-64 adapter accepts only .cfi directives and .p2align there, and the AArch64 adapter accepts only .cfi directives; both throw unexpected directive for anything else. A .loc line table directive, the form rustc and LLVM emit inside a function when line debug info is on, therefore fails cleaning. The pinned committed assembly already contains .loc 1 60 0 inside the panic_fmt function on both targets; ingestion only survives it because panic entries are trapped and never cleaned. The witness entry xmss_verify references .Lt by the abstracted instruction line x .Lt (real spelling leaq .Lt(%rip), %rax), with .loc 1 60 0 between .Lfunc_begin0 and that line, then .Lt defining .long 7, with section, alignment and .size lines omitted because cleaning throws before they are read. The theorem formalizes the top level execution itself: for any arch, environment and name map satisfying the stated hypotheses (comment marker #, zeroAligns none, identity instrLine, and bodyDirective rejecting the .loc line with the exact adapter error unexpected directive .loc 1 60 0), Ingest.ingestScheme arch env names xmss text equals throw (IO.userError unexpected directive .loc 1 60 0). The statement also asserts the exact Ingest.functions result, the exact collected .Lt item at position 6 with body exactly #[.long 7], and the contrast that the same entry without the .loc line cleans to exactly the entry label, the x .Lt line and the ret, so the debug directive is the only difference between the cleaning entry and the failing scheme. A fix would drop .loc and .file debug directives in cleanLines or in the arch bodyDirective adapters, as .cfi directives already are.",
+  "novelty": "Checked 2026-12-27 against fresh research d2cdebc6e211 with 1363 submissions: no submission mentions bodyDirective, a .loc directive or a debug directive root, and open and closed PR search for ingestScheme, cleanLines loc, bodyDirective and unexpected directive returns no such root. The nearest neighbours are distinct roots: the credited cleanLines rename capture, where a renamed .LBB label collides with a data label; the named rodata label and function pointer data word roots, where reachability and the rodata closure reject a referenced item; the constant pool body termination root in the LCPI constant pool PR; and the credited parseData spelling family inside a correctly collected data body. Here the referenced .Lt item is collected exactly and the entry is found exactly, and the root is earlier, in function cleaning: a standard debug directive inside a core function is passed to bodyDirective and rejected, so ingestFunction throws before any instruction is parsed. Unlike helper-only statements, the theorem asserts the exact top level Ingest.ingestScheme throw together with the exact functions and dataItems results and the no-.loc cleaning contrast. This submission replaces our own PR 5894 on the same root, which was marked invalid after a deterministic kernel timeout in its larger text_lines proof and received no credit; the witness text here is 75 bytes so the kernel check is lighter, and no second award for the root is sought.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L412-L454",
+      "relationship": "Pinned Ingest.cleanLines: every directive line inside a function is passed to Arch.bodyDirective, with no debug directive case of its own."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/X64.lean",
+      "relationship": "Pinned x86-64 adapter: bodyDirective accepts only .cfi directives and .p2align, and throws unexpected directive for a .loc line."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Arm.lean",
+      "relationship": "Pinned AArch64 adapter: bodyDirective accepts only .cfi directives, and throws unexpected directive for a .loc line."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+      "relationship": "Pinned Ingest.ingestScheme: reachability ingests the entry function first, so the cleanLines throw becomes the top level scheme throw."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: scheme ingestion reachability and function cleaning",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L412-L454",
+        "title": "Ingest.cleanLines",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned function cleaning whose directive branch delegates every directive to Arch.bodyDirective.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/X64.lean",
+        "title": "x86-64 ingestion adapter",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned adapter whose bodyDirective rejects a .loc debug directive with the exact error in the theorem hypothesis.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/rustc/asm/signatures-x86_64.s",
+        "title": "Committed rustc assembly, x86-64",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned corpus containing .loc 1 60 0 inside the panic_fmt function, the exact debug directive form in the witness.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Ingest.cleanLines directive branch at leanVM@ce9d18fe2679 and the two arch adapters: cleanLines delegates every in-function directive to bodyDirective, and both adapters accept only .cfi (plus .p2align on x86-64) and throw unexpected directive otherwise. Checked the pinned committed assembly: .loc 1 60 0 already occurs inside the panic_fmt function on both targets, where ingestion never cleans it because panic entries are trapped. Built the smallest referenced witness, entry referencing .Lt with that exact .loc line inside the entry and a .Lt item defining .long 7, and formalized the full Ingest.ingestScheme execution to the exact throw, including functions, dataItems, cleanLines, ingestFunction and the reachability loop, by manual loop steps with an IO loop step lemma proved from repeatM unfolding, plus the contrast that the same entry without the .loc line cleans exactly. Checked novelty on 2026-12-27 against fresh research as recorded in the novelty field. Compiled locally with Lean 4.36.0 against Bridge.RustcIngest.Core rebuilt from the pinned source, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide, warnings clean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-cleanlines-loc-debug-directive-small.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-cleanlines-loc-debug-directive-small.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The exact top level Ingest.ingestScheme throw, the exact .Lt collection and the no-.loc cleaning contrast are visible in the theorem statement; the pinned corpus panic_fmt function contains the same .loc 1 60 0 line."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse read the pinned Ingest.cleanLines directive branch and both arch bodyDirective adapters, noted that a .loc debug directive is rejected while .cfi directives are dropped, checked the pinned committed assembly where .loc 1 60 0 already occurs inside panic_fmt on both targets, checked novelty against fresh research and PR search on 2026-12-27, constructed the referenced .Lt witness with that exact .loc line inside the entry, and formalized the full top level Ingest.ingestScheme execution to the exact unexpected directive throw by manual loop steps, including an IO loop step lemma from repeatM unfolding and the contrast that the same entry without the .loc line cleans exactly. Compiled the kernel checked proof with no cbv and no native_decide locally against the pinned source with Lean 4.36.0, axioms clean and warnings clean, before submission."
+  },
+  "limitations": "The referencing instruction line is abstracted to x .Lt and the section, alignment and .size lines are omitted, as stated in the claim, because cleaning throws before alignment or size is read. The arch behaviour is parameterized by explicit hypotheses in the theorem: comment marker, zeroAligns, identity instrLine, and the exact bodyDirective rejection of the .loc line. That rejection is the pinned x86-64 and AArch64 adapter behaviour, cited in prior art, but it is a hypothesis here, not a fact proved about a concrete arch instance, because the artifact imports only Bridge.RustcIngest.Core. The pinned committed rustc assembly contains .loc lines only inside panic functions, which are trapped and never cleaned, so current ingestion does not reach this form in a core function; the defect proved is that the same standard debug directive inside a referenced core entry makes the whole scheme throw instead of being dropped like .cfi directives. No claim is made that a currently ingested core function contains a .loc line."
+}
