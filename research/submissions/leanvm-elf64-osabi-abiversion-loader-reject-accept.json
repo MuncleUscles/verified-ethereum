@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 EI_OSABI/EI_ABIVERSION blind spot: verifyX64Elf certifies ET_DYN files glibc ld.so rejects as OS ABI / ABI version invalid",
+  "claim": "At pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parseEhdr validates the ELF magic, ELFCLASS64, ELFDATA2LSB and EI_VERSION, but never reads EI_OSABI (e_ident byte 7) or EI_ABIVERSION (byte 8), and the Ehdr record has no field for either. The theorem exhibits two 257-byte ET_DYN x86-64 files with entry 4194560, one RX PT_LOAD, one PT_DYNAMIC holding only DT_NULL, a non-executable PT_GNU_STACK and a ret byte at 4194560: the first has EI_OSABI = 9 (ELFOSABI_FREEBSD) and EI_ABIVERSION = 0, the second EI_OSABI = 3 (ELFOSABI_GNU) and EI_ABIVERSION = 255. Their parsed ehdr, phdrs, shdrs, symtab, dynsym and relas are identical; the parsed summary is ET_DYN, EM_X86_64, entry 4194560, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable and noRelasInRange at the ret, and empty dynEntries; and verifyX64Elf certifies both for the one-instruction ret function at 4194560 with instruction sizes [1]. glibc ld.so instead rejects the first at open_verify with \"ELF file OS ABI invalid\" and the second with \"ELF file ABI version invalid\" (VALID_ELF_OSABI / VALID_ELF_ABIVERSION), before mapping it: the linked-ELF validator certifies ET_DYN binaries the Linux dynamic loader refuses to load, because the two e_ident bytes that select the OS/ABI extension set and the required GNU ABI feature level are invisible to every downstream check.",
+  "novelty": "New root defect: no prior entry covers EI_OSABI or EI_ABIVERSION. Dedup 2026-12-27 in verified-ethereum: slug exact 0, 'EI_OSABI' 0, 'EI_ABIVERSION' 0, 'OSABI' 0, 'ABIVERSION' 0, 'ELF file OS ABI invalid' 0, 'ELF file ABI version invalid' 0, 'parseEhdr e_ident' 0, 'verifyX64Elf OSABI' 0. Neighbours distinct: #4072 covers e_version/e_ehsize/e_machine/p_filesz header fields (not the e_ident OSABI/ABIVERSION bytes, which parseEhdr never reads and Ehdr cannot represent); #3405 (DT_PLTGOT lazy GOT, credited) and #3638 (PT_GNU_RELRO overspan, credited) are dynamic/GOT/RELRO defects in files the loader loads; #3634/#3883 (merged) prove Bridge.Elf.X64.BinaryBridge is a live importable module but concern GOT caller edges and .rodata discovery. Mechanism here is an ident-byte blind spot at the top-level verifyX64Elf entry point: two loader-rejected ET_DYN files are indistinguishable in every parsed field and both certified for a concrete ret function.",
+  "prior_art": [
+    {
+      "reference": "System V gABI ELF header: e_ident[EI_OSABI] identifies the OS/ABI extension set (ELFOSABI_NONE 0, ELFOSABI_GNU 3, ELFOSABI_FREEBSD 9) and e_ident[EI_ABIVERSION] further specifies the ABI version; interpretation of OS/ABI-specific fields is determined by EI_OSABI",
+      "relationship": "normative ident-byte semantics the pinned parser never reads"
+    },
+    {
+      "reference": "glibc elf/dl-load.c open_verify: VALID_ELF_OSABI / VALID_ELF_ABIVERSION gate loading, failing with 'ELF file OS ABI invalid' / 'ELF file ABI version invalid'; for ELFOSABI_GNU, EI_ABIVERSION encodes the required GNU ABI feature level (libc-abis)",
+      "relationship": "normative loader behaviour the certified witnesses violate, confirmed locally on glibc 2.39"
+    },
+    {
+      "reference": "leanVM Bridge/Elf/Binary/Elf64.lean parseEhdr and Bridge/Elf/X64/BinaryBridge.lean verifyX64Elf at leanVM 1dc254984ed1",
+      "relationship": "pinned implementation anchored in the root statement"
+    },
+    {
+      "reference": "PR #4072 Elf64 header-field acceptance (e_version/e_ehsize/e_machine)",
+      "relationship": "different root: fixed header fields at offsets 20/52/18, not the e_ident OSABI/ABIVERSION bytes at offsets 7/8 that Ehdr cannot represent"
+    },
+    {
+      "reference": "PR #3405 DT_PLTGOT lazy GOT (credited) and PR #3638 PT_GNU_RELRO overspan (credited)",
+      "relationship": "different roots: GOT/RELRO write defects in loader-accepted files, not ident-byte loader rejection"
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM Bridge Elf64/BinaryBridge bug-hunting: malformed ET_DYN payloads accepted by verifyX64Elf that the Linux dynamic loader rejects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1 is the policy library commit for Spec/Security/Bridge in verified-ethereum; Bridge.Elf.X64.BinaryBridge merged PRs #3634/#3883 prove the module olean exists.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "Pinned upstream; verifyX64Elf, X64ElfSpec/X64ElfLayout and Elf64.parse are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841"
+      },
+      {
+        "authors": [
+          "glibc"
+        ],
+        "priority_evidence": "glibc maintainer discussion of EI_ABIVERSION handling in ld.so.",
+        "reference": "https://sourceware.org/legacy-ml/libc-alpha/2019-06/msg00731.html",
+        "relationship": "Loader ABI-version validation behaviour cited in the claim.",
+        "title": "Re: Question about EI_ABIVERSION handling"
+      },
+      {
+        "authors": [
+          "binutils"
+        ],
+        "priority_evidence": "ELF spec EI_OSABI value table quoted in binutils discussion.",
+        "reference": "https://sourceware.org/legacy-ml/binutils/2001-08/msg00528.html",
+        "relationship": "EI_OSABI value semantics (GNU 3, FreeBSD 9) cited in the claim.",
+        "title": "Re: ABI ?????"
+      }
+    ],
+    "discovery_basis": "Read pinned Bridge/Elf/Binary/Elf64.lean parseEhdr (checks bytes 0-6 only; Ehdr has no osabi/abiversion/flags field) and Bridge/Elf/X64/BinaryBridge.lean verifyX64Elf/verifyX64ElfBytes (parse, eMachine, loadSegmentsDisjoint, hasNonExecStack, hiddenSyms, code/rodata/GOT loops; no e_ident check anywhere). Saturated exact-frontier instruction-sequence families avoided per #5886 jury rejection. Dedup 2026-12-27: slug/EI_OSABI/EI_ABIVERSION/OSABI/ABIVERSION/loader-error strings all 0 in verified-ethereum; Bridge.Elf.X64.BinaryBridge olean existence evidenced by merged #3634 (2026-12-20) and #3883 (2026-12-21). Loader behaviour checked locally with glibc ld.so 2.39 --list on the exact witness bytes: FreeBSD OSABI gives 'ELF file OS ABI invalid', GNU ABIVERSION 255 gives 'ELF file ABI version invalid'. Local assembly: pinned Elf64 source plus stubbed Kraken/ElfWitness/DecodeX64 surface (matchX64Program stubbed to the pinned 0xC3 ret decoding) and copied BinaryBridge spec/layout/structuralOk/verify definitions; Lean 4.36.0 --trust=0 exit 0, stdout/stderr 0 bytes, axioms propext/Classical.choice/Quot.sound, root pp.all 20693B local, 1 existential component fallen 0/1 by design (witness synthesis over ByteArray, no basic tactic closes it)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-elf64-osabi-abiversion-loader-reject-accept.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the EI_OSABI/EI_ABIVERSION blind spot in pinned parseEhdr, built twin 257-byte ET_DYN witnesses (FreeBSD OSABI; GNU OSABI with ABIVERSION 255) with identical parsed fields, proved parse summary, structural checks and verifyX64Elf certification of a ret function by kernel decide, confirmed glibc ld.so 2.39 rejects both witnesses with the stated OS ABI / ABI version errors, and locally assembled pinned Elf64 plus BinaryBridge surface compiling Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, no sorry/native_decide/bv_decide/grind and no own defs."
+  },
+  "limitations": "Kernel-checked part is acceptance: both witnesses parse with identical ehdr/phdrs/shdrs/symtab/dynsym/relas, pass the stated structural checks, and verifyX64Elf certifies the ret function. Loader rejection is documented external fact (glibc VALID_ELF_OSABI/VALID_ELF_ABIVERSION in elf/dl-load.c open_verify) confirmed locally on glibc 2.39, not formalized. Witnesses are minimal ET_DYN files (no DT_NEEDED, no .dynsym, DT_NULL-only PT_DYNAMIC) chosen to isolate the ident bytes; no claim is made that they are runnable programs, that the kernel exec path rejects them, or about non-glibc loaders. Local assembly stubs Kraken/ElfWitness/DecodeX64 types at pin signatures and matchX64Program at its pinned ret case; the submitted source imports the real Bridge.Elf.X64.BinaryBridge."
+}
