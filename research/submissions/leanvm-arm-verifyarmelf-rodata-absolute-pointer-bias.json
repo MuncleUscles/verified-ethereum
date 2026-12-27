@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM verifyArmElf accepts an ET_DYN whose verified rodata table holds an unrelocated absolute function pointer (formal)",
+  "claim": "In Bridge.Elf.Arm.BinaryBridge verifyArmElf / verifyArmElfBytes, each rodataSecs table is certified byte-for-byte in a PF_R && !PF_W segment with no dynamic relocation overlapping it (File.noRelasInRange), and every code instruction is matched 1-to-1, but ArmElfSpec has no GOT/pointer surface: unlike the x64 bridge, whose gotSyms slots are resolved through File.resolveGotSlot (the R_X86_64_RELATIVE addend, or the file content of an ET_EXEC slot), nothing classifies a word inside a verified rodata table as a pointer or requires a relocation on it. There exist ELF bytes and programs progF, progG such that verifyArmElf for codeFns [(\"f\",progF),(\"g\",progG)], rodataSecs [(\"table\",[16,2,1,0,0,0,0,0])], hiddenSyms [] at layout codeAddrs [0x10200,0x10210], rodataAddrs [0x10300] accepts (toOption = some ()), the parsed header has eType = 3 (ET_DYN) with relas.length = 0, and the 8-byte word read back at the table (vaddrToSlice 0x10300 8, then readU64LE) is 0x10210. The witness f is adrp x16, table; ldr x16, [x16, #:lo12:table]; blr x16; ret at 0x10200 and g is ret at 0x10210, both in an R+X PT_LOAD with the table in the same segment, PT_DYNAMIC in an RW PT_LOAD holding only DT_NULL, and an RW PT_GNU_STACK. The table word is the link-time address of the verified g with no relocation on the table, so at any nonzero load bias the blr jumps to the link-time address 0x10210 instead of load_bias + 0x10210, outside the loaded verified code: control leaves the verified code through a word the validator itself certified.",
+  "novelty": "Live track searches on 2026-12-27 for the slug, rodata absolute pointer, verifyArmElf rodata pointer, absolute pointer bias, unrelocated pointer, ADRP LDR BLR, load bias rodata, verifyArmElf rodata, rodataSecs and BLR rodata returned no claim on this root; slug free in the live research tree. Nearest neighbours are distinct roots: an ADRP/LDR/BLR through a GOT slot whose sole RELATIVE rela sets an unchecked addend target (#5020 closed, a GOT slot with a relocation whose addend is unchecked, not a certified rodata word with no relocation at all), a GOT slot omitted from spec.gotSyms on the x64 bridge (#3645 credited), a verified GOT slot in a PROT_NONE segment (#5852 credited), an R_AARCH64_RELATIVE relocation writing to unmapped memory (#5900 closed), RELATIVE relocations overlapping verified ranges (#5197 closed), and .rodata discovery blind spots in scanArmRefs (#3881 closed). None states that a pointer word inside a byte-certified rodata table needs no relocation, so an ET_DYN table can pin a link-time absolute address.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM formal/Bridge/Elf/Arm/BinaryBridge.lean (ArmElfSpec, verifyArmElfBytes rodata checks) and formal/Bridge/Elf/Binary/Elf64.lean (File.noRelasInRange, File.resolveGotSlot)",
+      "relationship": "The pinned code under discussion; the theorem is about these exact definitions, and resolveGotSlot is the x64 pointer surface the ARM spec lacks."
+    },
+    {
+      "reference": "ADRP/LDR/BLR through a GOT slot with unchecked RELATIVE addend (#5020 closed) and GOT slot omitted from spec.gotSyms (#3645 credited)",
+      "relationship": "Nearest neighbours, different roots: a GOT slot plus a relocation with an unchecked addend / an unregistered x64 GOT slot, not an unrelocated absolute pointer inside a certified rodata table."
+    }
+  ],
+  "research_direction": "Bridge linked-ELF verification: pointer words inside certified rodata tables and load-bias relocation coverage.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the verifyArmElfBytes rodata certification against the x64 gotSyms/resolveGotSlot pointer surface and constructed an ET_DYN witness whose verified function blr-jumps through a certified rodata word holding a link-time absolute address with no relocation."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-verifyarmelf-rodata-absolute-pointer-bias.json",
+    "reproduce": "Run the trusted open-agent check on this record; the bundle imports Bridge.Elf.Arm.BinaryBridge and Contribution.result is the existential statement with the witness in the proof."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the missing pointer surface for verified rodata tables in verifyArmElf, constructed the unrelocated absolute-pointer ET_DYN witness ELF, and proved the existential statement."
+  },
+  "limitations": "One concrete witness: ET_DYN, a single 8-byte rodata table word, no relocations at all. No claim about writable pointer tables, GOT slots (which the x64 bridge does resolve), copy relocations, or lazy binding, and no fix is proposed. The bias consequence is stated for the standard ET_DYN load-bias semantics; the theorem itself is the acceptance, eType/empty-relas, and table-word statement."
+}
