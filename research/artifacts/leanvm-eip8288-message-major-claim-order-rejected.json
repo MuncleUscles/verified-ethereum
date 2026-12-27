@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Aggregate",
+    "Mathlib.Tactic"
+  ],
+  "source": "/-!\nEIP-8288 conformance gap in leanVM's aggregate verifier (pinned\n`leanEthereum/leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea`,\n`formal/Spec/Aggregate.lean`).\n\nEIP-8288 orders dependencies byte-lexicographically by message, then key,\npasses them to leanVM in that order, and states that leanVM accepts claims\nin any order. The Spec verifier instead sorts leanSPHINCS claims by\n`pk.bytes ++ message.bytes` (key-major) and `AggregateProof.verify`\nrequires that order as its first conjunct. The two concrete claims below are\nin EIP-8288 dependency order (messages `1...` before `2...`) but not in\nSpec key order (public keys `2...` before `1...`), so `Sorted` is false and\nevery aggregate proof is rejected for exactly the list EIP-8288 passes.\n-/\n\nnamespace Contribution\n\nopen LeanVM.Aggregate\n\ntheorem result :\n    ∃ claims : AggregateClaims,\n      claims =\n        ⟨[],\n          [(⟨Vector.replicate 40 2⟩, ⟨Vector.replicate 40 1⟩),\n           (⟨Vector.replicate 40 1⟩, ⟨Vector.replicate 40 2⟩)],\n          none⟩ ∧\n      AggregateClaims.Sorted claims = false ∧\n      ∀ proof : AggregateProof, AggregateProof.verify proof claims = false := by\n  refine ⟨⟨[],\n    [(⟨Vector.replicate 40 2⟩, ⟨Vector.replicate 40 1⟩),\n     (⟨Vector.replicate 40 1⟩, ⟨Vector.replicate 40 2⟩)],\n    none⟩, rfl, ?_, ?_⟩\n  · decide\n  · intro proof\n    have h : AggregateClaims.Sorted\n        ⟨[], [(⟨Vector.replicate 40 2⟩, ⟨Vector.replicate 40 1⟩),\n          (⟨Vector.replicate 40 1⟩, ⟨Vector.replicate 40 2⟩)], none⟩ = false := by\n      decide\n    simp [AggregateProof.verify, h]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
