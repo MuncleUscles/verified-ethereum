@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm matcher rejects symbolic MOVZ/MOVK/MOVN and logical-immediate label immediates against correctly linked bytes (formal)",
+  "claim": "DecodeArm's armInstrMatches rejects symbolic move-wide and logical-immediate label immediates against correctly linked bytes: for every pc and every n < 65536, with the label lookup resolving sym to n (evalArmConst of the label is some n), the expected Kraken instructions MOVZ, MOVK, MOVN, AND_i, ORR_i, EOR_i and ANDS_i carrying the label immediate do not match the decoded instructions carrying the resolved immediate n, while the symbolic ADR form does match its resolved word. A proved Kraken program that materializes a symbol address or mask through a move-wide or logical-immediate label (the assembler's :abs_g0_nc: / :abs_g1_nc: forms) therefore cannot be certified by matchArmProgram against its linked bytes, even though the matcher resolves the same label for ADR, ADRP, branches, ADD_e and LDR.",
+  "novelty": "Prior matcher cards cover the :lo12: asymmetry for SUB_e/ADDS_e/SUBS_e/STR/STRB/STRH/LDRH (#4087, #3421) and ADRP external-label masking (#4502); no card covers move-wide (MOVZ/MOVK/MOVN) or logical-immediate (AND_i/ORR_i/EOR_i/ANDS_i) label immediates, which are a disjoint op set with a different assembler use (absolute symbol materialization vs page-offset addressing).",
+  "prior_art": [
+    {
+      "reference": "closed PR #4087 / #3421 DecodeArm :lo12: matcher asymmetry: SUB_e/ADDS_e/SUBS_e/STR/STRB/STRH/LDRH symbolic immediates rejected",
+      "relationship": "Same matcher, disjoint instruction set (add/sub/store/load page-offset forms); move-wide and logical-immediate label forms are not in its list and use absolute symbol immediates, not :lo12:."
+    },
+    {
+      "reference": "closed PR #4502 DecodeArm ADRP matcher external label masking",
+      "relationship": "Opposite direction (accepts too much when label absent from lookup); this card is rejection of correctly resolved labels in seven other forms."
+    },
+    {
+      "reference": "open PR #5589 DecodeArm PC-relative exact",
+      "relationship": "Decoder target representation, not matcher symbolic-immediate coverage."
+    },
+    {
+      "reference": "closed PR #3719 / #4808 DecodeArm rejects ADC/ADCS/SBC/SBCS carry family",
+      "relationship": "Decoder-level rejection of a whole encoding family; here the decoder accepts and the matcher rejects, for a different family. Checked and avoided as a candidate for that reason."
+    }
+  ],
+  "research_direction": "verified-ethereum DecodeArm binary certification: exact symbolic-immediate matcher coverage hole for move-wide and logical-immediate label forms, 0 hypotheses.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read pinned Bridge.Elf.Binary.DecodeArm armInstrMatches: its symbolic-immediate arms cover ADRP, ADR, B, BL, B_cond, CBZ, CBNZ, TBZ, TBNZ, ADD_e imm, LDR imm and LDRB imm only; every other expected/decoded pair must be syntactically equal, so a label immediate in MOVZ/MOVK/MOVN/AND_i/ORR_i/EOR_i/ANDS_i can never equal the decoded .int64 immediate. Verified by kernel rfl at every pc and n < 65536 with the lookup resolving the label, plus the ADR contrast arm matching. Dedup: GitHub MOVZ/MOVK/AND_i label matcher searches total 0; nearest lo12 asymmetry card covers a disjoint op set."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-movwide-logical-imm-label-matcher-rejection.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodearm-movwide-logical-imm-label-matcher-rejection.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x180016a26a881e18dD2596750D6C788690e901CB",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "DecodeArm's armInstrMatches rejects symbolic move-wide and logical-immediate label immediates against correctly linked bytes: for every pc and every n < 65536, with the label lookup resolving sym to n (evalArmConst of the label is some n), the expected Kraken instructions MOVZ, MOVK, MOVN, AND_i, ORR_i, EOR_i and ANDS_i carrying the label immediate do not match the decoded instructions carrying the resolved immediate n, while the symbolic ADR form does match its resolved word. A proved Kraken program that materializes a symbol address or mask through a move-wide or logical-immediate label (the assembler's :abs_g0_nc: / :abs_g1_nc: forms) therefore cannot be certified by matchArmProgram against its linked bytes, even though the matcher resolves the same label for ADR, ADRP, branches, ADD_e and LDR."
+  },
+  "limitations": "Exact matcher rejection for the seven named symbolic-immediate forms at W64/X0/X1/LSL0 and the ADR contrast; the same syntactic-equality argument applies at other registers, widths and shifts but is not stated. Does not claim the decoder mis-decodes these encodings (decodeArmWord emits the .int64 forms correctly) or that matchArmProgram's other checks are unsound."
+}
