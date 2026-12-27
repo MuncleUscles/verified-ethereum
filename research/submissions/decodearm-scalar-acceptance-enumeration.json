@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The AArch64 DecodeArm decoder accepts exactly the scalar-class encodings",
+  "research_direction": "leanVM DecodeArm AArch64 decoder: scalar-class acceptance enumeration",
+  "claim": "For every pc and every 32-bit word, `decodeArmWord pc word` returns success exactly when the word is one of the scalar-class encodings enumerated in `ScalarAccepted`: the NOP special case, the six data-processing-immediate sub-classes (ADR/ADRP, ADD/SUB immediate, logical immediate, move wide, bitfield, EXTR), the five branch sub-classes (B/BL, B.cond, CBZ/CBNZ, TBZ/TBNZ, BR/BLR/RET), the five load/store sub-classes (pair, single-register unsigned offset, unscaled, pre/post-index, register offset), and the eight data-processing-register sub-classes (logical shifted, add/sub shifted, add/sub extended, CCMP/CCMN, CSEL, DP-2src, DP-1src, DP-3src), each with every guard the decoder checks. The enumeration determines exactly which scalar instructions are certifiable through the decoder: the linked-ELF verification path (`matchArmProgram`) can only match a proved Kraken program against bytes whose words decode successfully, so the accepted set is what a proved scalar program can contain.",
+  "novelty": "Credited PR #5467 (`decodearm-nonscalar-rejection`, merged Dec 26, 2026, +325) characterizes rejection by top-level encoding class only, and its Limitations state the gap verbatim: \"it does not enumerate which scalar-class encodings are accepted\". This record is that enumeration: the full scalar space at once, all ~25 acceptance clauses with every guard the decoder checks, as a single iff against `decodeArmWord` itself.\n\nIt is genuinely new content, not a corollary of the rejection side. Rejection says nothing about which scalar words are accepted: the decoder rejects many scalar-class words (invalid logical immediates, invalid move-wide shifts, bitfield N != sf, invalid EXTR bits, unrecognized DPI, unsupported branch/system, unpredictable LDP/STP, unsupported load/store modes, invalid shifts/extend types, unsupported DP opcodes), and the enumeration requires characterizing all ~25 guard conditions. A single-class acceptance record would be a fragment; the full space is done here in one record.\n\nScreened before any Lean was written, at the pin, by content: 13 \"scalar\" slugs on research (decodearm-adrp-relax-eval-position, decodearm-hint-nop-space-only-nop, decodearm-nonscalar-rejection, decodearm-signextend-unique-representative-branch-offset, three kraken-x64-scalar records, leanvm-copy-scalar-uses, leanvm-decodearm rejection records, leanvm-readscalars records) — none enumerates accepted scalar-class encodings. Open-PR searches for \"decodearm\" and \"acceptance\" return only different objects (the rejection side for system instructions, PC-relative exactness, LDP/STP writeback, branchless hex-digit encode, leanSPHINCS/leanXMSS verify acceptance, powOk, aggregation acceptance). The decoder source at the pinned commit was read in full (753 lines) to confirm statability.",
+  "limitations": "This record covers the scalar classes only. It does not cover the system instructions inside the branch/exception/system class (op0 = 101x): those are rejected by the decoder, and their rejection side is the subject of open PR #5642 (DecodeArm rejects exception/system classes: SVC/BRK/HLT, MSR/MRS/SYS/barriers), a different object. It says nothing about whether rejecting these classes is the intended design or a coverage gap for future FP/SIMD program verification, the third clause of #5467's Limitations, which remains open. It does not characterize the decoder's other functions (`armInstrMatches`, `matchArmProgram`): the accepted set is a property of `decodeArmWord` alone, and matching a proved program against linked bytes additionally depends on the label table and the ADRP-relaxation. The record inherits everything the decoder's own documentation and the machine-code proofs take as trusted rather than proved, Kraken's instruction semantics and the assembler, linker and loader among them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5467",
+      "relationship": "MERGED and credited +325, Dec 26, 2026: the rejection side of the same decoder (decodearm-nonscalar-rejection). Its Limitations state the gap verbatim: it does not enumerate which scalar-class encodings are accepted. This record is that enumeration, the acceptance side of the same decoder. This record does not reuse its proof (the rejection proof rewrites the dispatch to the error branches; the acceptance proof must additionally characterize every guard and handle every accepting branch)."
+    },
+    {
+      "reference": "leanVM formal/Bridge/Elf/Binary/DecodeArm.lean at the pinned commit",
+      "relationship": "Definition site of decodeArmWord and of the guard conditions this record enumerates (bits, bit, decodeLogicalImm, decodeMovShift, decodeMemExtendType, decodeExtendAmount, decodeCond, decodeShift, decodeExtendType). The record quantifies over the decoder at its definition site and introduces no local definition of the decoder itself; ScalarAccepted is the enumeration of its guards."
+    },
+    {
+      "reference": "leanVM formal/Bridge/Elf/Binary/DecodeArm.lean matchArmProgram at the pinned commit",
+      "relationship": "The protocol consumer: the linked-ELF verification path matches a proved Kraken program against linked bytes instruction by instruction through decodeArmWord, so the accepted set this record enumerates determines exactly which scalar instructions are certifiable through the decoder."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5642",
+      "relationship": "OPEN PR, different object: the rejection side for the system instructions inside op0 = 101x (SVC/BRK/HLT, MSR/MRS/SYS/barriers). This record covers the scalar classes only and does not touch the system-instruction rejection; the two records are complementary, not overlapping."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5467",
+        "title": "decodearm-nonscalar-rejection, the rejection side (credited +325)",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "The sibling record on the same decoder. Its Limitations name the acceptance enumeration as the open gap; this record files it.",
+        "priority_evidence": "Merged Dec 26, 2026, credited +325, tracker 8084755915."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "DecodeArm.lean, the AArch64 decoder definition",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The definition this record characterizes: decodeArmWord, its guard conditions, and the matchArmProgram consumer in the same module.",
+        "priority_evidence": "Pinned at the claimed commit."
+      }
+    ],
+    "discovery_basis": "Credited PR #5467 names the acceptance enumeration as its open gap in its own Limitations, and the decoder source at the pinned commit confirms the enumeration is statable: every accepting sub-branch has explicit guard conditions (sub-decoder success, bit-pattern checks, unpredictability guards) that a disjunction can state exactly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-scalar-acceptance-enumeration.json",
+    "reproduce": "Run the pinned pnp check research/submissions/decodearm-scalar-acceptance-enumeration.json --lean. To rebuild by hand in a checkout at ce9d18fe2679781bd3e575182234dc4372b176ea: cd formal/Bridge && lake build Bridge.Elf.Binary.DecodeArm, then elaborate the artifact import and the artifact source with lake env lean. Both elaborate with zero errors and zero warnings, and the package builds with warningAsError = true."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The DecodeArm scalar-class acceptance enumeration: the full scalar space at once, all ~25 acceptance clauses with every guard the decoder checks, as a single iff against decodeArmWord, including the per-branch proof-term-depth discipline the isolated verifier requires. Work done 2026-12-27."
+  }
+}
