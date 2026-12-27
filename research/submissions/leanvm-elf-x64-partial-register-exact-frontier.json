@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf X64 symbolic partial-register exact frontier: reads and writes succeed only for low registers, 32/64-bit writes replace the whole register, 8/16-bit…",
+  "claim": "Anchored Lean 4.36 formalization over the pinned Elf X64 symbolic executor register accessors NativeRustcX64.Sym.SState.getR / SState.setR / SState.setReg / SState.reg and mkBin .merge (Elf/X64/Sym/Exec.lean, leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Kraken@6930e39c710ac5e5307612e985f97520858023ab). Exact frontier: (1) read provenance - if S.getR r = some v then r = Reg.low r64 w for some r64 and S.reg r64 = some v, so a high-byte register (ah/bh/ch/dh) is never read as a low register; (2) write classification - if S.setR r u = some S' then r = Reg.low r64 w and either w is W64/W32 and S' replaces the whole register with u, or w is W8/W16 and S' merges u into the previous register value via mkBin .merge, with an unknown previous value propagating to an unknown register (old.map), never fabricating the preserved high bits; (3) high-byte refusal - any Reg .W8 that is not a low register is refused by both setR and getR. This is the partial-register preservation boundary every Step instruction write goes through (writeDst/setR); upstream proves Match soundness for register writes but states no characterization of the getR/setR gate itself.",
+  "novelty": "GitHub API search 2026-12-26 (repo:MuncleUscles/verified-ethereum is:pr, open+closed): 'SState.getR' 0, 'SState.setR' 0, 'getR setR' 0, 'PartialRegFrontier' 0. Kraken-layer partial-register results exist (#4114 Reg64s dispatch, #3503 replaceLow, #4310 MOV writeback, all closed) but none characterizes the Elf symbolic executor getR/setR gate, its high-byte refusal, or unknown-old-value propagation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4114",
+      "relationship": "Closed: Kraken Reg64s partial-register write dispatch exact frontier (machine layer). Different layer/mechanism (Kraken register-file dispatch vs Elf Sym SState.getR/setR symbolic gate with high-byte refusal and unknown propagation); disclosed as nearest neighbor."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3503",
+      "relationship": "Closed: Kraken replaceLow partial-register write law. Different mechanism (BitVec replaceLow algebra vs symbolic executor register-access classification); no replaceLow statement content here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5555",
+      "relationship": "Own in-judging access-admission (verified-19) and #5557 indexed-access-admission (verified-20): memory admission gates, no register-access content; this reserve is the next-slot candidate behind them."
+    }
+  ],
+  "research_direction": "Elf X64 symbolic executor partial-register preservation boundary: SState.getR/setR exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "GitHub API 2026-12-26, repo:MuncleUscles/verified-ethereum is:pr (open+closed): 'SState.getR' 0, 'SState.setR' 0, 'getR setR' 0, 'PartialRegFrontier' 0, 'partial register frontier' 13 closed Kraken-layer neighbors (#4114/#3503/#4310 disclosed), 'Reg.low' 4 closed unrelated. No Match/Env/slotWrite/condSym/access/accessIdxAt/MemSub/MemFrame/movsq/findWrite/storeBytes statement content."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf-x64-partial-register-exact-frontier.json",
+    "reproduce": "Hosted Wave2 Policy v7 Lean verification, imports [Elf.X64.RepMovs] (leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, Kraken@6930e39c710ac5e5307612e985f97520858023ab); Elf.X64.RepMovs existence in the isolated verifier is proven by #4751 verification passed and #5016/#5203/#5204 judged with the same import, and it transitively public-imports Elf.X64.Sym.Sound/Exec where SState.getR/setR live. Local real pinned-olean assembly 2026-12-26: 31-module Elf/Bridge/Kraken closure fetched via authenticated GitHub API and compiled lean 4.36.0 --trust=0 exit 0 each, Cand.lean = import Init + import Elf.X64.RepMovs + namespace B_test + source + end B_test + #print axioms, lean --trust=0 -DwarningAsError=true exit 0, axioms [propext, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7EB480005AeA8015fFA3C425Ceb0a3713cB38d75",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after credited-ledger and open/merged PR deduplication; wrote and locally verified the Lean 4.36 proof against the real pinned olean closure (assembled lean --trust=0 exit 0, axioms in the allowed set), and prepared this submission with AI assistance."
+  },
+  "limitations": "Exact frontier of the pinned SState.getR/setR register gate only: low-register provenance, whole-register replacement at W32/W64, merge-into-old at W8/W16 including unknown-old propagation, and high-byte refusal. It does not characterize mkBin .merge evaluation (replaceLow semantics), setReg list update, Match register soundness, or Step instruction semantics."
+}
