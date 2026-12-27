@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the algorithm, proved the refinement and lower bound, and tested it. The interpreter and guest lists are upstream. No prior submission is imported."
+  },
+  "title": "Read the fewest payload words for leanVM witness batches, including exact faults",
+  "claim": "LazyBatch.result gives an adaptive reader for the native fold of Exec.runHint. The reader knows the starting state, the hint list, which streams exist and all row lengths. It requests distinct words by name, cursor and offset. Every next request and the stopping decision depend only on this metadata and earlier answers. The decoder has the same restricted input. It returns the entire native state or the exact native fault.\n\nFor each eligible input, a set of word positions suffices for the result under every replacement of other words iff it includes the reader's requests. Changing any single requested word can change the result. Every deterministic strategy correct on all contents with those lengths must request all these positions on this input, even if it may repeat requests or look outside the batch.\n\nThe batch may mix stack and heap witness hints. Each in-range pointer slot must already be written, and all class indices must exist. Bounds and row lengths can fail. With native fallback on other batches the proof covers every Exec.step, Exec.loop and public Exec.execute result including instruction faults.",
+  "novelty": "The terminal fault discards the intermediate state. An earlier write to an unbound cell can remain unread unless another write reaches its class. The planner constructs ordered tests against initial words or references to the first write. The selector obtains missing endpoints, checking even a late conflict before asking for unrelated singletons. Only success requires them all.\n\nNecessity applies to the final answer itself. Changing one endpoint can move a conflict earlier, sometimes to the same cell. Choosing a replacement distinct from both reported values forces a different diagnostic even then. The proof constructs the changed native stream and rules out any adaptive competitor that skipped the word.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/677",
+      "relationship": "First-conflict semantics for putRun. Here the inputs to read are unknown and the goal is the least set deciding a whole native batch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5491",
+      "relationship": "A sparse overlay for a known input minimizes staged class bindings. Here we minimize source word probes, including on failures."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/967",
+      "relationship": "Single-write semantics, including the cell and class frame. We prove the memory properties needed for the varying-input lower bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5777",
+      "relationship": "A shortest log of known writes for many memories. We fix the starting memory and quantify over payloads."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3984",
+      "relationship": "Order of address, pop and write checks for one hint. We use that order over the batch, including linked aliases."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+      "relationship": "Predicts native pop results at fixed requests. A failing batch can conceal entire successful pops."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5856",
+      "relationship": "Least permanent stream prefixes for checkpoint suites. We fix every row length and vary individual words arbitrarily."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5936",
+      "relationship": "Cache admission and refetch costs for successful checkpoints. Here a single batch may fail and queries can skip earlier words."
+    }
+  ],
+  "research_direction": "Adaptive input reading for exact leanVM executor replay",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L488",
+        "title": "Native witness interpreter",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The reader refines the native hint fold, its write-once memory and the public executor.",
+        "priority_evidence": "Pinned leanVM at ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L1123-L1137",
+        "title": "Host witness writes",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The host iterates every word of each popped entry up to a conflict.",
+        "priority_evidence": "Pinned leanVM at ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Data/AdviceHints00.lean#L3517",
+        "title": "Guest hint lists",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "PC 296741 supplies 136 consecutive heap writes for the example.",
+        "priority_evidence": "Pinned leanVM at ce9d18fe."
+      }
+    ],
+    "discovery_basis": "We inspected the pinned consumer and prior work on conflict semantics, replay and retained input. We designed the equality tests and single-word argument, then compared the Lean implementation with exhaustive projections of small native executions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-lazy-witness-words.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-lazy-witness-words.json --lean in the pinned environment. Inspect LazyBatch.result, schedule_exact, forced, logs, answer_iff, rival_covers and launch_eq."
+  },
+  "dependencies": [],
+  "limitations": "Only the full batch outcome is observed. Intermediate pop responses and partial states on error are hidden. The minimum counts random-access word queries with independent payloads and known lengths. It excludes directory construction, memory checks, repeated metadata work, cache costs and allocation. Fallback and the enclosing execution preserve semantics without a global optimality claim. No Rust equivalence, speed or deployed resource estimate."
+}
