@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "CompPoly DenseMatrix homogeneousWitness storage-length dependence: short-backed matrix returns a false kernel witness, well-formed twin returns none (formal)",
+  "claim": "Stated over pinned CompPoly@afb9b136 DenseMatrix.get, DenseMatrix.homogeneousWitness, IsHomogeneousSolution and WellFormed for an arbitrary field F with BEq and LawfulBEq, Contribution.result proves a storage-length dependence defect at the homogeneous-kernel entry point. get reads missing entries as zero, so the 2x2 matrices <2,2,#[1,1,1]> and <2,2,#[1,1,1,0]> agree at every coordinate and denote the same matrix [[1,1],[1,0]]. The short-backed matrix is not WellFormed; row elimination writes through setIfInBounds, so the -1 that elimination should store at (1,1) is silently dropped, column 1 looks free, and homogeneousWitness returns some #[-1,1]. That vector is not a homogeneous solution of the denoted matrix, while the padded twin returns none, correctly, since the kernel is trivial. The entry point never checks WellFormed, so the witness verdict depends on backing-store length rather than on the denoted matrix.",
+  "novelty": "Upstream proves homogeneousWitness_sound only under a WellFormed hypothesis, but the executable entry point itself never checks it, and get/IsHomogeneousSolution are all defined for arbitrary backing stores via zero-default reads. The obstruction is a denotation mismatch: two matrices with identical get-readings at every coordinate get opposite witness verdicts because elimination writes to missing slots are dropped by setIfInBounds. The theorem pins the concrete false witness #[-1,1] for [[1,1],[1,0]] over every field, against the correct none from the well-formed twin.",
+  "prior_art": [
+    {
+      "reference": "Pinned CompPoly@afb9b136 CompPoly/LinearAlgebra/Dense/Kernel.lean and KernelCorrectness.lean: homogeneousWitness definition; homogeneousWitness_sound / homogeneousWitness_none_complete both assume WellFormed.",
+      "relationship": "Upstream soundness is conditional on WellFormed and the entry point does not enforce it; no upstream result characterises short-backed behaviour."
+    },
+    {
+      "reference": "In-judging CompPoly DenseMatrix row-major alias frontier (verified-ethereum #5210), same module family.",
+      "relationship": "Different defect: column-overflow index aliasing of get/set/ofFn, not dropped elimination writes changing the kernel verdict."
+    },
+    {
+      "reference": "Pinned CompPoly RowArray homogeneousKernelBasisRows: ragged rows documented, missing entries read as zero.",
+      "relationship": "The row-array variant extends rows on write (addScaledScalarRow), so it does not drop writes; the dense row-major variant does."
+    }
+  ],
+  "research_direction": "Bug-hunt: top-level homogeneous-kernel entry point versus its WellFormed precondition and get-denotation invariance in pinned CompPoly DenseMatrix.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Duplicate search 2026-12-25: merged research tree (2,288 paths, not truncated; 1,100 artifacts) contains no homogeneous/wellformed/rref/kernelbasis slug and no CompPoly dense-kernel slug; bricks contain no homogeneousWitness record; 516 open PR titles and ~4,709 closed PR titles searched for homogeneous/dense/kernel/wellformed/rref: homogeneous hits are leanVM bus/Form scaling only, dense hits are #5210 (alias frontier, in judging) and leanVM dense-prover items. Adjacent occupied areas (Kraken imul/movabs parser forms, closed #4515/#4514; AArch64 cset-al alias, merged) were avoided."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/compoly-dense-homogeneous-witness-dropped-write.json",
+    "reproduce": "Lean 4.36.0: artifact source compiled with timeout 180 lean --trust=0 against pinned CompPoly (EthLib build, CompPoly@afb9b136), exit 0; #print axioms Contribution.result gives [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after duplicate search over merged slugs, bricks and open+closed PR titles, found the dropped-write false-witness defect, and wrote the complete Lean proof with local kernel verification against the pinned CompPoly build."
+  },
+  "limitations": "The witness is one concrete 2x2 short-backed matrix over an arbitrary field; it does not characterise all malformed shapes, and callers that only ever pass WellFormed matrices (e.g. built via ofFn) are unaffected, consistent with the upstream conditional soundness theorems."
+}
