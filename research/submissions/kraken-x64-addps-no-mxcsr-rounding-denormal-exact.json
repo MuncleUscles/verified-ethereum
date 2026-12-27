@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 ADDPS/SUBPS no-MXCSR exact frontier: round-to-nearest-even ties, denormals preserved, overflow to infinity",
+  "claim": "At pinned Kraken 6930e39c, the x86-64 SSE arithmetic semantics has no MXCSR state (the pinned AvxOperation.interp carries the comment TODO: MXCSR, MachineData has no MXCSR field, and the syntax has no LDMXCSR/STMXCSR), so ADDPS/SUBPS are modeled exactly at default MXCSR. Quantified over all Labels/AddressSize/MachineData/span/continuation and xmm1/xmm2 values a/b: register ADDPS xmm1,xmm2 continues with t whose zmm1 is replaceLow of the old zmm1 by packedBinOp 32 (sseBinOp (+)) a b (legacy upper bits preserved), preserving status, direction flag, data memory, scalar registers and xmm2. For all 32-bit x/y, sseBinOp addition is exactly the NaN-quieting branch over Lean Float32 arithmetic (first NaN wins quieted by bit 22, else second, else default QNaN 0xffc00000 on an invalid result, else the Float32 result bits). Concrete witnesses pin the MXCSR boundary: 1.0 + 3*2^-24 = 1+2ulp and 1.0 + 2^-24 = 1.0 (ties round to even, not toward zero/down/up), the negative tie -1.0 - 3*2^-24 rounds to -(1+2ulp) (not toward zero), (1+2ulp) - 2^-24 = 1+2ulp (subtraction tie to even), the smallest denormal plus zero and plus itself are preserved exactly and min-normal minus half-min-normal is the denormal half (no DAZ/FTZ), max-finite plus 2^103 is +infinity (overflow tie, not max-finite), and -0 + +0 = +0 while -0 + -0 = -0. The four packed lanes witness tie-to-even, denormal addition, overflow-to-infinity and signed zero simultaneously. Intel SDM ADDPS rounds per the MXCSR rounding-control field and FTZ/DAZ flush denormals, so verified SSE code is sound against this semantics only under default MXCSR; this is the exact LIMITATIONS boundary.",
+  "novelty": "New exact frontier: no prior entry characterizes the missing MXCSR. Dedup 2026-12-27 in verified-ethereum: mxcsr 0, rounding-mode 0, denormals-are-zero 0, round-to-nearest-even kraken x64 0, slug 0. Neighbours distinct: #3771 merged sseBinOp NaN propagation precedence (no rounding mode, denormal, overflow or signed-zero witnesses, no MXCSR boundary); #5162 merged Float32 toFloat32/toBitVec transport and NaN canonicalization (no arithmetic rounding); #4478 closed unmerged ADDPS/SUBPS lane/alignment frontier (no MXCSR, rounding or denormal content). Mechanism here is the bug-hunt/LIMITATIONS layer: the pinned semantics fixes MXCSR to round-to-nearest-even with no FTZ/DAZ and no exception flags, and the witnesses separate the model from every non-default MXCSR mode at the exact tie/denormal/overflow boundaries a downstream verifier must assume.",
+  "prior_art": [
+    {
+      "reference": "Intel SDM Vol.1 section 11.6 (MXCSR rounding control, flush-to-zero, denormals-are-zero, exception flags) and Vol.2 ADDPS/SUBPS (packed single-precision add/subtract, rounding per MXCSR)",
+      "relationship": "normative hardware behavior the pinned model fixes to the default MXCSR setting; witnesses separate modeled from non-default modes"
+    },
+    {
+      "reference": "Kraken.X64.Semantics AvxOperation.interp addps/subps arms, sseBinOp and the TODO: MXCSR comment at Kraken 6930e39c; MachineData has no MXCSR field",
+      "relationship": "pinned implementation anchored in the root statement; the TODO comment is the documented limitation this closes exactly"
+    },
+    {
+      "reference": "PR #3771 sseBinOp NaN propagation (merged) and #5162 Float32 transport (merged)",
+      "relationship": "different observable: NaN precedence/quieting and bit transport, neither characterizes rounding mode, denormal preservation, overflow tie or the MXCSR absence"
+    },
+    {
+      "reference": "PR #4478 ADDPS/SUBPS lane and alignment frontier (closed unmerged)",
+      "relationship": "different observable: packed lane form and unaligned-source fault, no MXCSR/rounding/denormal content"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken X64 semantics exact frontier: SSE arithmetic MXCSR absence, rounding and denormal boundaries",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "Pinned upstream; Kraken.X64.Semantics AvxOperation.interp addps arm and sseBinOp are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "Saturated exact-frontier instruction-sequence families avoided after the alpha-blend jury rejection; scouted the X64 semantics/syntax and program-composition layers and found Directives.interp append/inert, hasSlot/GOT, partial-register, CondCode, shuffle/blend/align, from_hash, require_access, CMOVcc/SETcc, ADCX/ADOX, SHLD/SHRD, ROL/RCR, BSWAP, string ops, SHA-NI and parser/decoder defects already occupied (dedup 2026-12-27). Chose the bug-hunt/LIMITATIONS mechanism with zero dedup hits: the pinned TODO: MXCSR comment, no MXCSR field in MachineData and no LDMXCSR/STMXCSR in the syntax. Read pinned Kraken X64 Semantics sseBinOp/addps arms against Intel SDM MXCSR rounding/FTZ/DAZ rules and computed tie/denormal/overflow/signed-zero witnesses. Local assembly compile: pinned Syntax+Semantics through Directives.interp plus source, Lean 4.36.0 --trust=0 exit 0, stdout/stderr 0 bytes, axioms propext/Classical.choice/Quot.sound, no sorry/native_decide/bv_decide/grind, no own defs (private theorems only); root pp.all 20415 bytes; 1 quantified component, fallen 0/1 by design (needs the ADDPS transition, sseBinOp branch characterization and packed-lane witness computation)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-addps-no-mxcsr-rounding-denormal-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the no-MXCSR exact frontier (default-MXCSR rounding/denormal/overflow/signed-zero boundary of ADDPS/SUBPS), built the quantified ADDPS transition plus sseBinOp branch characterization and tie/denormal/overflow witnesses, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, no sorry/native_decide/bv_decide."
+  },
+  "limitations": "Kernel-checked part is the AvxOperation.interp register ADDPS transition at xmm width, the sseBinOp addition branch characterization for all 32-bit inputs, and the concrete rounding/denormal/overflow/signed-zero witnesses including the four-lane packed witness. Intel SDM MXCSR wording is documented external fact stated in the claim, not formalized; MXCSR exception flags, masked/unmasked exception behavior, LDMXCSR/STMXCSR encodings and other SSE arithmetic operations (MULPS/DIVPS/SQRTPS are absent from the pinned syntax) are out of scope. Local assembly stubs Directive/Executable/Sized/Mem with pin usage signatures."
+}
