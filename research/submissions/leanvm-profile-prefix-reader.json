@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed and proved the monitor equivalence, range reader and optimality theorem and checked the implementation. The executor is upstream. No prior submission is imported."
+  },
+  "title": "Produce leanVM CPU profiles from the existing counters with the fewest forward reads",
+  "claim": "ProfScan.result instruments Exec.loop for every nonempty context and fuel up to maxSteps. One monitor increments a UInt64 count before hints run. The other increments a UInt32 count only after a step succeeds. Both preserve the exact PC and fault on failure. On success both return the native final state. A replayable PC sequence identifies every update, its length equals the increase in completed steps, and widening the UInt32 array yields the entire UInt64 histogram. The step bound rules out wraparound and bounds every range sum.\n\nGiven the program length B, total T and peak memory count, a forward scan computes one plus the larger of the peak PC and memory counts, the optional positive PC dump and all function totals in metadata order. Ranges may overlap, repeat or be empty. Ranking positive totals in descending order preserves ties.\n\nA prefix of length k determines the full sparse dump for all compatible histograms exactly when its sum is T or at most one slot remains. The reader stops at the first such prefix. Folding over it suffices for every output. Changing the callback beyond it preserves the reported length and result.",
+  "novelty": "A failing hint can separate the two updates. The proof relates their successful counts and their exact failure results without requiring intermediate arrays to agree. This lets a serial profiler reuse the completed-step counters and omit B initialized UInt64 entries and T profile increments. A scan of tagged interval endpoints recovers every function sum while producing the dump. The known total also determines when to stop. At every earlier cut, placing the positive remainder in either of two unread slots gives different dumps.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5837",
+      "relationship": "Derives function charges from runSteps and accounts for missed and multiply billed visits. Here the producer obtains the profile directly from the completed-step counters."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5895",
+      "relationship": "Our earlier result recovers possible region totals from partial reports. Here the entire histogram is available and the problem is how soon the reader can stop."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5797",
+      "relationship": "Proves exact UInt32 prefix counts and the shortest power table covering the peak. Our minimum counts consecutive histogram entries needed to recover the full dump."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Counts visits to a marked PC and proves exact resumption. Here the two monitors cover every PC on the same execution and agree on the fault path."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5892",
+      "relationship": "Reconstructs ordered visits, checkpoints and request intervals from a jump log. This reader needs only a histogram and its total to recover the sparse dump."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5861",
+      "relationship": "Our replay meter counts opcodes using repeated register states. This result counts visits by PC in Exec.loop and relates the two update points."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1600",
+      "relationship": "Gives final witness counters and opcode row counts. The profile uses machine-word counters from execution and reports function ranges in their original order."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3985",
+      "relationship": "Rebases counts across segments to reconstruct serial witness rows. The profiler works on a single serial count vector before any segmentation or row assembly."
+    }
+  ],
+  "research_direction": "Verified profiling and sequential read minimization for leanVM execution",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L605-L623",
+        "title": "Pinned instruction and execution loop",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Imported step and loop, with the fuel bound at line 69.",
+        "priority_evidence": "Pinned leanVM ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L855-L919",
+        "title": "Serial DBG_PROF output and maximum access count",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Motivates the observables and the two increments at lines 989 and 1254.",
+        "priority_evidence": "Pinned leanVM ce9d18fe."
+      }
+    ],
+    "discovery_basis": "Compared the two native count paths with prior work on profile attribution and loss. Combined standard cumulative range sums, tagged endpoint sorting and a residual completion argument. Compared the Lean reader against independent direct sums, stable sorting and exhaustive prefix grouping."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-profile-prefix-reader.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-profile-prefix-reader.json --lean under the pinned configuration. Inspect ProfScan.result, replay_exact, native_counts, scanner, dispatch_step, ties and fork."
+  },
+  "dependencies": [],
+  "limitations": "The theorem concerns the pinned Lean loop and a proposed reader. Applying it to the Rust report assumes the same serial step sequence and in-bounds ranges. Reads count successive counter positions. Sorting, metadata, output storage, formatting and file I/O are separate. The minimum is for the full dump over all nonnegative histograms consistent with the length, total and prefix. The reader has no program knowledge. Function totals alone may require fewer positions. The theorem does not verify Rust or parallel execution."
+}
