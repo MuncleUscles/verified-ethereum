@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM witness pop precedence: stack bounds mask stream faults, heap pointer faults mask both, and zero-length pops still consume an entry (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 Spec.Prover.Execute (runHint witnessStack/witnessHeap, pop, runAt, heapBase, putRun), WitnessPop.result is the exact fault-precedence and consumption frontier of the two witness-pop hints, over arbitrary context, state, stream name, offsets, length, cursor index and entry. (1) Stack bounds mask every stream fault: if maxCells < fp+base+len then runHint (witnessStack name base len) = error outOfMemory, whatever the stream table holds. (2) Heap pointer resolution masks both bounds and stream faults: if fp+ptr < maxCells and heapBase on that cell faults with f, then runHint (witnessHeap name ptr lo len) = error f for every lo, len and stream table. The same broken advice therefore faults differently by destination: a stack pop reports its destination bounds first, a heap pop reports its pointer first. (3) Inside stack bounds, a length-mismatched entry faults exactly witness \"witness `name` entry i: length e.length, not len\". (4) A zero-length stack pop is a pure stream-position side effect: with fp+base <= maxCells and entry i equal to [], it succeeds with exactly the state whose cursor for name is i+1 and every other field, memory included, unchanged: it consumes the entry and writes nothing, yet bounds were still checked. (5) A zero-length heap pop likewise consumes exactly one entry and writes nothing, but only after heapBase resolves the pointer and the lo bound passes: the result is the post-heapBase state with cursor advanced to i+1. (6) General stack success is exact: bounds, entry e of length len at cursor i, and putRun (fp+base) e mem = ok m together give exactly the state with memory m and cursor i+1. Root statement uses only pinned declarations, no self-definitions; raw signature about 1.7 KB.",
+  "novelty": "Searched 2026-12-27 against upstream research d2cdebc6 (1363 credited submissions, local git grep over submissions/artifacts) and open PR titles+bodies (468 open): no credited or open result states the witnessStack/witnessHeap fault-precedence asymmetry (stack bounds before pop vs heap pointer before bounds and pop) or that a zero-length witness pop consumes an entry and advances the cursor while writing nothing. Credited neighbours are distinct: leanvm-executor-duplicate-stream-last-wins (shadowed duplicate stream invisible), leanvm-executor-witness-extension (unused entries preserve successful runs), leanvm-indexed-witness-dispatch (static slot dispatch preserves results), leanvm-resumable-witness-input (page-cut refill interface), leanvm-fault-retention (least witness prefixes). Open PR #5979 (fewest payload words for a concrete 136-hint heap batch, exact faults) is a concrete-batch reader-minimisation, not the general two-arm precedence/consumption frontier. All cited as prior art below.",
+  "prior_art": [
+    {
+      "reference": "leanvm-executor-duplicate-stream-last-wins (credited)",
+      "relationship": "Shadowed earlier duplicate witness stream is invisible to execute; does not state pop fault precedence or zero-length consumption."
+    },
+    {
+      "reference": "leanvm-executor-witness-extension (credited)",
+      "relationship": "Unused witness-stream entries preserve successful runs; does not state which fault a broken stream reports by destination, nor len=0 cursor advancement."
+    },
+    {
+      "reference": "leanvm-indexed-witness-dispatch (credited)",
+      "relationship": "Static slot dispatch for witness sites preserves every result; no precedence/consumption frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5979",
+      "relationship": "Open neighbour: adaptive reader minimisation for one concrete heap-hint batch including exact faults; not the general witnessStack/witnessHeap precedence dichotomy or zero-length consumption."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+      "relationship": "Pinned definitions formalized over: runHint witnessStack/witnessHeap, pop, runAt, cellAt, heapBase, putRun, maxCells."
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM executor witness-hint fault precedence and stream consumption frontier",
+  "provenance": {
+    "discovery_basis": "2026-12-26 session-4 v2 anti-census rescan (candidate C2, highest EV 210 at explicit P(zero) 30% in the revised estimation model after PR #5568 jury merit-rejection of a fixed-constant census); novelty re-grepped 2026-12-27 at research d2cdebc6 (1363 credited, 468 open PRs) before building. Framed as exact executor/advice frontier over variables, not a compiler-reachable crash: hint_witness is pervasive in guest programs, but len=0 and broken-stream shapes are Advice-level inputs no caller guard forbids.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+        "relationship": "Pinned executor witness-hint definitions formalized over; precedence asymmetry and zero-length consumption are the contribution.",
+        "title": "leanVM formal Spec Prover Execute (runHint, pop, heapBase)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-witness-pop-precedence-zero-length-consumption.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-witness-pop-precedence-zero-length-consumption.json --lean; locally the artifact source with import Spec.Prover.Execute compiles with Lean 4.36.0 against pinned leanVM@ce9d18fe Spec (lake env lean in formal/Spec), exit 0 in about 1s, no sorry, no maxHeartbeats, no maxRecDepth, and #print axioms WitnessPop.result lists only propext, Classical.choice, Quot.sound. Proof uses delta runHint + dsimp only + simp only with explicit lemmas (credited-artifact style), no bare simp or unfold on match-heavy definitions. Raw theorem signature is about 1.7 KB, under the canonical statement limit with margin."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE971c05949cf5F93d905D23c021638d6ddf28c0A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Candidate rescan, estimation model with explicit P(zero), proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Noor (GitHub naldyf). Candidate C2 from the anti-census rescan after PR #5568; cold review via Codex GPT Astra 6.3 (Noor-run) on the PR pack before any sign. Proof compiled locally Lean 4.36.0 against pinned Spec.Prover.Execute, exit 0, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "The precedence and consumption facts are stated at the runHint/pop level over arbitrary Advice-level inputs; no claim that the compiler emits len=0 witness hints or broken streams, and no exploitable bug in a correctly compiled program is claimed. Heap pointer failure is stated under the explicit hypothesis heapBase faults with f (the exact notAGPower/notInK classification of heapBase itself is prior art, not restated); general success delegates the memory write to putRun exactly, whose conflict behaviour is likewise not restated."
+}
