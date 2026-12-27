@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM verifyArmElf accepts an ET_DYN whose R_AARCH64_RELATIVE relocation writes to unmapped memory (formal)",
+  "claim": "In Bridge.Elf.Arm.BinaryBridge verifyArmElf / verifyArmElfBytes, dynamic relocations are checked only where they touch the verified code or rodata ranges (File.noRelasInRange), and Bridge.Elf.Binary.Elf64 parse rejects only relocation types without a relaWidth. The write target of a relocation outside those ranges is never validated: it need not lie in any PT_LOAD segment, nor be writable. There exist ELF bytes and a program prog such that verifyArmElf for codeFns [(\"f\",prog)] at layout codeAddrs [0x10200] accepts (toOption = some ()), the parsed relas are exactly [(0x40000000, 1027)] (R_AARCH64_RELATIVE), and vaddrFlags 0x40000000 8 = none, so the relocation target is in no segment at all. The witness is an ET_DYN AArch64 ELF: f = ret at 0x10200 in an R+X PT_LOAD, PT_DYNAMIC in an RW PT_LOAD holding that single rela with r_addend 0, and an RW PT_GNU_STACK. When the dynamic loader relocates this ET_DYN it writes 8 bytes to load_bias + 0x40000000 and faults before the verified entry code runs, so the verifyArmElf certificate does not guarantee a loadable binary.",
+  "novelty": "Live track searches on 2026-12-27 for relocation unmapped, rela target, RELATIVE segfault, unmapped, r_offset and the slug returned no claim on this root; slug free in the live research tree. Nearest neighbours are distinct roots: a GOT slot in a PROT_NONE segment resolved without PF_R (#5852 open), relocations overlapping verified code/rodata/dynamic/INIT_ARRAY (#5197, #3316/#3317), PT_GNU_RELRO overspan into unmapped memory (#3638), a bogus relocation symbol index (#3325), and the TBI-tagged r_offset case (#4426 credited). None states that a relocation write target outside the verified ranges is never checked against the segment map.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM formal/Bridge/Elf/Arm/BinaryBridge.lean (verifyArmElfBytes noRelasInRange checks) and formal/Bridge/Elf/Binary/Elf64.lean (parse relaWidth gate, File.vaddrFlags)",
+      "relationship": "The pinned code under discussion; the theorem is about these exact definitions."
+    },
+    {
+      "reference": "GOT slot in a PROT_NONE segment (#5852 open) and PT_GNU_RELRO overspan unmapped (#3638)",
+      "relationship": "Nearest neighbours, different roots: GOT slot segment permissions / RELRO mprotect range, not an unvalidated relocation write target."
+    }
+  ],
+  "research_direction": "Bridge linked-ELF verification: dynamic relocation write-target validation.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the verifyArmElfBytes relocation checks against the parse relaWidth gate and constructed an ET_DYN witness whose only relocation targets an address in no PT_LOAD segment."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-verifyarmelf-unmapped-relative-rela.json",
+    "reproduce": "Run the trusted open-agent check on this record; the bundle imports Bridge.Elf.Arm.BinaryBridge and Contribution.result is the existential statement with the witness in the proof."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the unvalidated relocation write target in verifyArmElf, constructed the unmapped R_AARCH64_RELATIVE witness ELF, and proved the existential statement."
+  },
+  "limitations": "One concrete witness: ET_DYN, a single R_AARCH64_RELATIVE relocation, target in no segment. The same noRelasInRange-only checking exists on the x64 bridge, but no x64 witness is claimed here. No claim about writable-but-wrong targets, COPY/TLSDESC widths, or lazy binding, and no fix is proposed."
+}
