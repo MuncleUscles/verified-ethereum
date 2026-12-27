@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 store-to-load forwarding exact frontier: peephole never effect-preserving, MMIO handler determines loaded value",
+  "claim": "At pinned Kraken 6930e39c, Operation.interp has an exact store-to-load forwarding frontier quantified over all Labels, MachineData, spans, the address addr in X1 and the value v in X3. The pair str x3,[x1]; ldr x2,[x1] always opens with require_write_access addr W64, never reaches done directly, and never equals the forwarded register copy orr x2,xzr,x3 (MOV x2,x3), which finishes at once with X2=v, data memory unchanged and status preserved. If Mem.loadInt s.dmem addr 8 = none the store escapes as nonmem_store s.dmem addr v and, for every handler-supplied replacement memory dmem' whose cell at addr reads some i, the load then passes require_read_access addr W64 and finishes with X2=ofInt 64 i, dmem=dmem', status preserved and X1/X3 framed: the MMIO handler, not the stored value, determines X2. If the slot is mapped and the stored cell Mem.storeInt s.dmem addr 8 v.toInt reads back some i, the pair passes require_read_access addr W64 and finishes with X2=ofInt 64 i, which equals v iff ofInt 64 i = v, with dmem exactly the stored cell, status preserved and X1/X3 framed. So forwarding is sound only under a separately proved mapped-cell round-trip plus discharge of both access gates; the bare peephole is unsound at permission gates and MMIO.",
+  "novelty": "New exact frontier: no prior entry characterizes store-to-load forwarding as a program transform over Kraken AArch64 effects. Dedup 2026-12-27 in verified-ethereum: slug exact 0, 'store-load forwarding' 0, 'store load forwarding aarch64' 0, 'forwarding aarch64 kraken' 0, 'dead store elimination kraken' 0, 'redundant load elimination' 0. Neighbours distinct: #5636/#4096 load/store mapped-unmapped dichotomy for single accesses (no two-instruction transform, no forwarded-copy comparison, no handler-determines-value clause), #5211 STP/LDP stack push/pop roundtrip (pair transfer, assumes mapped cells), #6000 CMP/ADD scheduling commutation (register/flag reorder, no memory effects), #5626 literal-load dispatch splice (pool bypass, no store). Mechanism is memory-model program-transformation soundness: the access gates and nonmem escape are the obstruction, and the mapped case isolates exactly the Mem round-trip condition Operation.interp does not discharge.",
+  "prior_art": [
+    {
+      "reference": "Arm ARM STR/LDR (unsigned immediate) and ORR (shifted register) MOV alias semantics; AAPCS64 stack and MMIO access discipline",
+      "relationship": "normative instruction meanings composed exactly; the access-gate and MMIO escape behaviour is Kraken's effect model for permission-checked execution"
+    },
+    {
+      "reference": "Kraken.AArch64.Semantics Operation.interp STR/LDR/ORR_s arms, AddrExpr.interpStore/interpLoad, MachineData.store/load and Effects require_write_access/require_read_access/nonmem_store at Kraken 6930e39c",
+      "relationship": "pinned upstream declarations anchored in the root statement; the theorem is their two-instruction composition frontier"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken AArch64 memory semantics: store-to-load forwarding soundness for verified-code compilers",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "Pinned upstream; Kraken.AArch64.Semantics Operation.interp STR/LDR/ORR_s arms are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841 (Kraken 6930e39c)"
+      }
+    ],
+    "discovery_basis": "Saturated families avoided: exact-frontier instruction-sequence arithmetic (alpha-blend #5886 jury-rejected as saturated), subs/csel classification, SP-alignment/writeback addressing (#3630/#4189/#4200/#4256/#5636/#5699 already cover AddrExpr/SP gate/pair writeback), CondCode inversion AL/NV (#4565), ADRP page decomposition (#4147), BL/RET (#4236). Chose the uncovered program-composition transform store-to-load forwarding: reading MachineData.store/load showed the mapped/unmapped split is decided by Mem.loadInt before any register writeback, so the forwarded copy deletes both access gates and, on unmapped slots, an MMIO escape whose handler memory determines the loaded value; the mapped case reduces exactly to the Mem.storeInt/loadInt round-trip condition."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-store-load-forwarding-effect-frontier-exact.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the store-to-load forwarding effect frontier (always require_write_access first, never done, never equal to the forwarded MOV copy; unmapped nonmem_store escape with handler-determined X2; mapped read gate with X2=ofInt i and equality to stored v iff the round-trip returns v; status/X1/X3 frame and exact dmem), proved the exact two-instruction effect tree by mapped/unmapped cases, kernel-checked against pinned Kraken files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, axioms propext/Classical.choice/Quot.sound only, root pp.all length 7945."
+  },
+  "limitations": "Kernel-checked part is the W64 STR/LDR pair at offset 0 through base X1 with source X3 and destination X2, compared with the ORR MOV copy, at Operation.interp level with done continuations. Other widths, offsets, writeback forms, pair transfers and Instr.interp exec-access wrapping are out of scope; whether Mem.storeInt/loadInt round-trips on mapped cells is deliberately isolated as the exact condition rather than assumed, since Kraken.Mem is outside the pinned Semantics file."
+}
