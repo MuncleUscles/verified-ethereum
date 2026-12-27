@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 and matcher both reject the whole ADX family (adcx/adox 66/F3 0F 38 F6) although Kraken models, parses and executes it (formal)",
+  "claim": "SELECTED THEOREM `Contribution.result`. Mechanism first, and the installment risk stated up front: this is a decoder-rejection defect in the same family as credited bt/bts-imm (#5867, 325, merged 2026-12-27), stos (#5377, 150) and push/pop (150); if the panel reads it as the next opcode in that queue it prices at the 150 floor, not zero, because the family was still credited at 325 the day before this was scouted. The differentiator is that ADX is blocked at TWO independent gates, so no single-arm fix certifies it: gate one is the decoder prefix gate before opcode dispatch (canonical ADCX `66 [REX.W] 0F 38 F6 /r` and ADOX `F3 [REX.W] 0F 38 F6 /r` die as disallowed prefix byte, since 0x66 is allowed only for mov m16 and 0xF3 only for rep movs, and the 0F 38 escape has no dispatch case); gate two is the matcher (`x64InstrMatches` has .adc/.sbb cases but no .adcx/.adox case, so a symbolic label displacement can never match, only the exact-equality shortcut saves concrete operands). In #5867 the matcher was already ready and only the decoder was missing; here fixing the decoder alone still leaves every label-displaced adcx/adox uncertifiable. Kraken@6930e39c models Operation.adcx/adox (Syntax.lean:209-210), parses the adcx/adox l/q mnemonics (Parser/Syntax.lean:265-267) and executes them with ADX flag isolation (Semantics.lean:689/695); #4836 (credited 475) already established the ADX family is in scope at the parser layer. The decoder header verbatim: 'Covers every scalar general-purpose instruction used across sphincs_verify, ...' and 'Explicitly rejects VEX/EVEX/SSE/AVX/x87/address-size-override (0x67)/unknown encodings' -- adcx/adox are scalar general-purpose legacy 0F 38 encodings, not in the documented rejection list. The theorem proves, for every pc, load address and label: the four canonical encodings (adcx/adox at W32 and W64) fail decodeX64Instr; matchX64Program rejects the one-instruction proved adcx rbx, rax and adox rbx, rax programs against their own correctly linked bytes; and x64InstrMatches is false for symbolic-displacement adcx/adox while the sibling carry op adc with the same symbolic displacement matches true, pinning the asymmetry to the missing ADX arms.",
+  "novelty": "Checked live 2026-12-28 in verified-ethereum: research tree (2,786 entries, not truncated) slug scan for adcx/adox finds only kraken-x64-adcx-adox-flag-isolation-exact (Kraken semantics flag isolation, not the decoder/matcher); decodex64 slugs credited are push/pop, bt/bts-imm, group3-test, jcc-collision, rcl/rcr, stos -- zero ADX. Open PR search adcx and adox each return only #5771 (Kraken ADC/SBB memory destination semantics, different family and layer). Nearest neighbours: #5867 bt/bts-imm rejection (matcher ready, decoder only), #5377 stos rejection (single prefix gate), #4836 parser byte/word ADCX/ADOX (parser layer, opposite direction: accepts what the encoding cannot express). No credited slug or open PR claims the ADX two-gate root.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5867",
+      "relationship": "Merged credited 325 on 2026-12-27: DecodeX64 rejects bt/bts immediate encodings although Kraken and the matcher support them. Single gate (decoder only, matcher ready); this candidate is two gates (prefix gate plus missing matcher arms) for a whole instruction family."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5377",
+      "relationship": "Merged credited 150: stos rejection defect. Single prefix-gate rejection, no matcher arm question; sets the honest downside floor for this family."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4836",
+      "relationship": "Merged credited 475: Kraken parser accepts byte/word ADCX/ADOX widths the encoding cannot express. Establishes ADX in scope at parser layer; opposite direction and different locus from the decoder/matcher rejection here."
+    }
+  ],
+  "research_direction": "Bridge DecodeX64/matcher coverage vs pinned Kraken ops: whole-family two-gate ADX rejection",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scout 2026-12-28 for a replacement in a different family and shape from rejected ve #5940 (standalone Newton/Hensel, no consumer): audit required a real Kraken consumer, LIMITATIONS closure, or normative Decode defect. DecodeX64/matchX64Program is the consumer certifying proved Kraken programs against linked ELF bytes; adcx/adox are modelled, parsed and executed by Kraken but blocked at both the decoder prefix gate and the matcher."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-adcx-adox-two-gate-rejection-defect.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 against Bridge.Elf.Binary.DecodeX64 at leanVM@ce9d18fe2679 with Kraken@6930e39c (imports in the artifact). The theorem Contribution.result proves the four canonical ADX encodings fail to decode at every pc, matchX64Program rejects the proved adcx/adox programs at every load address, and the matcher is false for symbolic-displacement adcx/adox while adc matches true."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): ADX two-gate rejection at the DecodeX64 prefix gate and the x64InstrMatches matcher, with adc contrast clause.",
+    "agent": {
+      "model": "Muse Spark"
+    }
+  },
+  "limitations": "Witnesses are register-destination adcx/adox at W32/W64 (the widths Kraken models and the encoding expresses) and the matcher clause uses a label displacement resolving to 0 against a decoded disp 0, the exact shape a linked label operand takes. The pinned sphincs assembly does not currently use adcx/adox, so this is a completeness defect for a modelled, parsed and executed instruction family that a future proved program may contain, not a corruption of present artifacts. Installment risk is real and stated in the claim: the decoder-rejection family has credited members at 150 (stos, push/pop, movsxd, widening) and 325 (bt/bts-imm, 2026-12-27); the two-gate whole-family mechanism is the differentiator argued for the upper price."
+}
