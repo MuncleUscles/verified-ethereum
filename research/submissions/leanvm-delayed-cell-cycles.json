@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the algorithm and observation model, wrote the standalone Lean proof and ran the finite cross-checks. The native executor is upstream. No previous proof artifact is imported."
+  },
+  "title": "Propagate delayed leanVM writes with successor cycles and certify when two cells are separate",
+  "claim": "DelayedRing.result replaces pending adjacency lists with successor cycles at the resolved-address layer. From empty memory, each finite sequence of stores, reads, reservations and cell-mode DEREF operations gives the same fault as the native Lean fold or the same used extent, optional word at every address and padded Mem.image. Each successful DEREF covers its pointer and both operands.\n\nThe first write to a class of n addresses walks the cycle once, makes n payload assignments including the seed, and clears the successors. The class has at least n−1 historical native links. A successful history makes one assignment per written address, the fewest point updates that recover the final optional words from empty storage. One explicit successor per unwritten address with a distinct alias is also minimum among directed edge lists supporting reachability from every possible seed.\n\nFor unwritten cells in distinct classes of sizes n and m, the membership test takes min(n,m) paired rounds. Within a class of size n it takes at most floor(n/2) rounds. For distinct classes below the used extent, observed successors certify separation across reachable states with the same extent, words and assignment count exactly when they cover one whole input cycle. The minimum number of entries in such a certificate equals the number of paired rounds.",
+  "novelty": "Earlier proofs account for each visit in a stack traversal and each entry moved between native class rows. Here the representation changes while operations arrive. Exchanging the two outgoing successors joins distinct cycles and can split a single cycle, so the algorithm tests membership before each exchange.\n\nThe lower bound compares two reachable histories. If each cycle has an unobserved successor, appending a resolved cell link between those two addresses leaves the observed entries and all other visible data unchanged while joining the cycles. Conversely, the outgoing edges of a fully observed cycle cannot leave it. This gives a tight bound on the evidence needed for separation. The algorithm reads two successors per paired round.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5806",
+      "relationship": "Maintains live adjacency through successful executions and counts one visit per member and two incidence scans per historical edge. We replace that traversal with successor cycles and cover faults in mixed resolved-address histories."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5921",
+      "relationship": "Counts visits to the member array during native merges and derives a least additive potential. Our representation pays for paired membership probes when linking and a separate walk at first assignment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5789",
+      "relationship": "Our earlier checkpoint packing retains the entire historical link ledger and compacts native class slots. This proof maintains an online cycle with no class table or edge log."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5932",
+      "relationship": "Our restart encoder represents pending classes by a partition of zero cells in an unpadded image. Here each class supports immediate propagation from any member and a membership test with a sharp separation certificate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4603",
+      "relationship": "Establishes two neighbor stores per recorded edge for the two-phase stack algorithm. We count assignments and probe rounds for a different algorithm with interleaved links and writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4011",
+      "relationship": "Analyzes conditional LIFO propagation at one write. Here the new algorithm maintains successor cycles from empty and proves which inspections certify separation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1076",
+      "relationship": "Studies the connection between historical link components and native alias classes, including component-wide writes. We track a cycle for each pending class and count its explicit edges, probes and assignments."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2403",
+      "relationship": "Native class invariants motivate the reference side. We establish forward membership coverage from the pinned baseline and relate each native merge to a successor exchange."
+    }
+  ],
+  "research_direction": "Compact online propagation for the leanVM executor and tight bounds on successor observations",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L225-L312",
+        "title": "Executor memory operations",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines Mem, optional reads, write-once stores, class merging, reservations and the link history.",
+        "priority_evidence": "Pinned leanVM ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L552-L568",
+        "title": "Cell-mode DEREF at resolved addresses",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Gives the left-first copy or link dispatch and coverage of the three operand addresses. Lines 634–635 define the final image.",
+        "priority_evidence": "Pinned leanVM ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L609-L641",
+        "title": "CPU delayed writes",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Shows both adjacency insertions and the stack that repeatedly calls store. Lines 686–716 give put and deref_cell.",
+        "priority_evidence": "Pinned leanVM ce9d18fe."
+      }
+    ],
+    "discovery_basis": "We examined the two implementations and related class and replay work, adapted standard circular lists to this write-once layer, proved the independent observation bounds and compared all short three-cell histories with the native Lean definitions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-delayed-cell-cycles.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-delayed-cell-cycles.json --lean. Inspect DelayedRing.result. Key steps are uniteLink, splice, raceMin, drainPath, histories, routeLower, pointLower, Ledger.link, unseen and certIff."
+  },
+  "dependencies": [],
+  "limitations": "All addresses are resolved. The reference excludes instruction decoding, whole-program execution, resource limits and Rust memory layout. The cost model counts explicit directed links, payload assignments and paired inspection rounds on abstract maps. Two probes per round can outweigh the propagation work saved. The separation bound counts observed successors and excludes auxiliary labels, history and cached answers. It does not prove a minimum number of individual probes for the paired algorithm. The storage bound assumes directed reachability from every seed. The assignment bound assumes point updates to explicit cells. Map implementation, exchange updates, allocation and timing are outside the model."
+}
