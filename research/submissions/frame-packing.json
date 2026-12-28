@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Defer leanVM allocation bookkeeping until pointer writes succeed and preserve the first native hint fault",
+  "claim": "For arbitrary executor context, state, allocation requests and remaining hints, pair each request with its exclusive prefix base. Check the pointer location, capacity and native write in order on a memory without the intermediate reservations. Only after every write succeeds, apply one reservation maximum, restore the final bump pointer and replay the native bookkeeping events. Running the remaining hints then yields exactly the native fold result, including failures and all state fields.",
+  "novelty": "The staged implementation needs no freshness or disjointness hypothesis. It separates reservation accounting from writes that may grow arrays, target linked classes or fail. Testing only total capacity up front could hide a prior conflict. Ordered gates preserve that first fault. A zero aggregate size contributes no reservation even when the original bump pointer exceeds used. The proof carries an unpaid reservation bound through each native write.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4933",
+      "relationship": "Reservation fold identities and individual allocation behavior are related. Here the fold interleaves fallible stores and defers all bookkeeping across the entire batch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5529",
+      "relationship": "Two successful allocations give consecutive bases. This staged prefix implementation includes failing allocations and arbitrary continuations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3995",
+      "relationship": "Analyzes fault order inside allocation variants. The batch preserves the first failure across several native calls even when the total capacity fails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6125",
+      "relationship": "Freshness of a reserved region is a separate issue. Here old pointer writes may conflict and no clean memory is required."
+    }
+  ],
+  "research_direction": "Execute a batch of static allocation hints without interleaving reservation and address-table updates with every pointer store.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Native pointer stores inspect cell and class contents but a pending usage maximum can be applied after a successful store. This separates the fallible prefix from allocation metadata.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L431-L441",
+        "title": "Executor allocation contract",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The proof unfolds allocate to compare the native gate and pointer write against each planned base. The imported address-table updates are used unchanged.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L454-L462",
+        "title": "Static allocation hint dispatch",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The reference computation folds the imported runHint over the allocation prefix and an arbitrary suffix.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/frame-packing.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/frame-packing.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa formalized the delayed usage invariant, planned store pass, ordered metadata replay and exact native continuation equality."
+  },
+  "limitations": "The transformed prefix contains static alloc hints only. It retains all native pointer writes and the same ordered address-table operations on success. It does not transform dynamic size expressions. The claim is a functional equality, not a measured speedup or a bound on prefix-plan storage."
+}
