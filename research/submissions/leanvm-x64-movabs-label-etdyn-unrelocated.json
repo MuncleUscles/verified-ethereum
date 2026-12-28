@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf certifies movabs rax, f; jmp *rax in ET_DYN with no relocation: absolute label immediate is stale at any nonzero load bias (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 (Bridge/Elf/X64/BinaryBridge.lean, Bridge/Elf/Binary/DecodeX64.lean), X64MovabsLabelEtDyn.result exhibits one stripped 288-byte ET_DYN EM_X86_64 ELF (no section headers, PT_LOAD PF_R|PF_X covering the file, PT_DYNAMIC with a single DT_NULL, non-executable PT_GNU_STACK) whose parsed relas = [] and whose spec is the single function f = [label f; mov rax, imm (label f); jmp *rax] at layout codeAddrs = [256], instrSizes = [[10, 2]], bytes 48 B8 00 01 00 00 00 00 00 00 FF E0. The theorem proves Elf64.parse succeeds with eType = ET_DYN (3), verifyX64Elf accepts the spec/layout, and checkLinkedElfX64 with entry hint (f, 256) discovers and certifies codeAddrs = [256]. Root cause: DecodeX64.constMatches evaluates the expected typed .label operand through evalX64Const/lookupLabel at its link-time layout address (256) and accepts equality with the decoded absolute movabs immediate, without distinguishing this bias-noninvariant operand from the bias-invariant forms the bridge otherwise handles (RIP-relative operands, relative branches, R_X86_64_RELATIVE GOT slots via resolveGotSlot); and verifyX64ElfBytes requires noRelasInRange over every verified code range, so the R_X86_64_64 relocation a linker emits for movabs rax, f in a PIE/shared object - the only record that would bias-correct the immediate at load time - makes verification fail. At any nonzero load bias B the runtime address of f is 256 + B, the immediate still holds 256, relas = [] so nothing corrects it, and the certified jmp *rax jumps to the stale link-time address instead of f.",
+  "novelty": "Search log 2026-12-28: GitHub PR searches in MuncleUscles/verified-ethereum for 'movabs label', 'absolute immediate ET_DYN', 'absolute address immediate', 'imm label ET_DYN' and 'unrelocated absolute' each returned 0 hits. Nearest neighbours are distinct mechanisms: the closed unrelocated absolute pointer word in Arm rodata bytes (untyped data, no pointer surface in ArmElfSpec; here the operand is a typed .label in the Kraken AST evaluated by the matcher itself), the merged structuralOk-at-every-bias frontier (structural only; this witness's shifted layout fails matchX64Program), and leanvm-x64-linked-elf-every-load-bias / leanvm-x64-verify-accepts-noncanonical-exec (load-bias layout and ET_EXEC canonical-address results, neither about absolute label immediates or the noRelasInRange catch-22). No submission or PR states that verifyX64Elf accepts an absolute label immediate in ET_DYN, or that its relocation gate excludes the correcting record. The dated searches are evidence of track novelty, not exhaustive literature novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream definitions anchored at: verifyX64Elf/verifyX64ElfBytes (noRelasInRange gate over verified code, GOT resolveGotSlot bias handling) and checkLinkedElfX64. The witness and acceptance proof are this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned DecodeX64 constMatches/evalX64Const: the label-evaluation path that accepts the absolute immediate at the link-time address."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-x64-linked-elf-every-load-bias.json",
+      "relationship": "Nearest credited neighbour on load bias: layout-level bias results. Different defect: the byte-level matcher accepting a bias-noninvariant typed label operand in ET_DYN while the relocation gate forbids its correction."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 validator conformance: load-bias invariance of certified instruction operands in ET_DYN.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies verifyX64Elf, checkLinkedElfX64, constMatches and evalX64Const in formal/Bridge/Elf/X64/BinaryBridge.lean and formal/Bridge/Elf/Binary/DecodeX64.lean.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly; the 288-byte ET_DYN movabs witness is constructed here.",
+        "title": "Pinned leanVM x86-64 BinaryBridge and DecodeX64 validator definitions"
+      }
+    ],
+    "discovery_basis": "Audit 2026-12-28 of pinned constMatches/evalX64Const against verifyX64ElfBytes: every other address operand form the matcher accepts is bias-invariant by construction (RIP-relative, relative branch, RELATIVE GOT slot), the absolute .label immediate is the lone exception evaluated at the link-time address, and noRelasInRange guarantees the correcting R_X86_64_64 can never be present in accepted code. Duplicate searches recorded in novelty found no absolute-label-immediate result on the track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-movabs-label-etdyn-unrelocated.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64-movabs-label-etdyn-unrelocated.json for the static bundle check; hosted Lean verification runs after the signed claim. Locally the identical source compiled with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at leanVM@ce9d18fe2679 in about 7s, leanchecker kernel replay of the compiled module about 6s including imports, axioms propext, Classical.choice, Quot.sound only, no sorry. pnp check --lean could not run locally (trusted Lean image differs from policy image pin), as in prior runs."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit, witness construction, statement and proof, novelty search, local Lean verification, assembly and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Validator nonconformance only: no claim that a shipped scheme binary contains an absolute label immediate - linkers emit R_X86_64_64 for movabs label references in ET_DYN, and it is precisely that correcting record which verifyX64ElfBytes rejects over verified code, so accepted absolute-label code is necessarily the unrelocated kind. The argument does not apply to ET_EXEC, where link-time addresses are final. Entry-hint checkLinkedElfX64 is used to keep kernel replay light; the stripped-scan path is not part of the claim."
+}
