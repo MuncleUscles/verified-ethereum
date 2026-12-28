@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 stochastic-rounding exact frontier: add-random-byte-then-shift is exactly unbiased with exact second moment (formal)",
+  "claim": "For the pinned Kraken AArch64 semantics (Kraken@6930e39c, Kraken/AArch64/Semantics.lean, Policy v7), the six-instruction W32 sequence add w2,w0,w1; ubfm w3,w2,8,31; ubfm w4,w0,0,7; add w5,w4,w1; subs wzr,w5,256; csinc w6,wzr,wzr,cc is exactly one stochastic-rounding step dropping 8 fractional bits. If X0 holds x, X1 holds a uniform random byte r (r.toNat < 256), f = x.toNat % 256 is the dropped fraction, and x.toNat + 255 < 2^32 so the random add does not wrap, then the sequence ends in next with X2 = x + r, X3 = (x + r) >>> 8 (the stochastically rounded value, equal to x.toNat / 256 or x.toNat / 256 + 1), X4 = f, X5 = f + r, X6 = 1 iff 256 <= f + r.toNat (the round-up flag, set exactly when the fraction plus the random byte carries), and status = StatusFlags.subs (f + r - 256) (f + r) 256. Moreover the rounding is exactly unbiased over the full random-byte space: the sum over all k in [0,256) of (x.toNat + k) / 256 equals x.toNat exactly, i.e. the expected rounded value is x.toNat / 256 with zero bias for every fraction f; and the exact second moment is sum over k in [0,256) of ((x.toNat + k) / 256)^2 = 256 * (x.toNat / 256)^2 + f * (2 * (x.toNat / 256) + 1), so the variance is exactly f * (256 - f) / 256^2 in scaled units, vanishing iff f = 0 and maximal at f = 128. The round-up probability is exactly f / 256: precisely f of the 256 random bytes round up.",
+  "novelty": "Instruction-sequence characterizations on the pinned Kraken AArch64 semantics cover deterministic rounding modes, hash rounds, branchless min/max, a restoring-division step and constant-division magic sequences, but no submission states stochastic (probabilistic, unbiased) rounding: the coupling of a random-byte addition to the truncation shift, the SUBS carry materialized by CSINC as the exact round-up flag (256 <= f + r), and the exact first and second moments over the whole 256-point random space are stated and proved here for the first time. The unbiasedness identity sum_k (x+k)/256 = x is an exact frontier, not an approximation: bias is zero for every dropped fraction, and the second-moment identity pins the variance exactly.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #6007 Kraken X64 ADDPS/SUBPS round-to-nearest-even exact frontier (closed)",
+      "relationship": "Deterministic IEEE round-to-nearest-even on x64 floating point. Different structure: no random input, no unbiasedness over a random space, no round-up probability or variance identity; AArch64 integer sequence here."
+    },
+    {
+      "reference": "verified-ethereum PR #5779 Kraken AArch64 restoring-division step exact frontier (merged, credited, own prior)",
+      "relationship": "Flag-mediated CSEL/CSINC division step. Different structure: no random byte, no truncation rounding, no moment identities over an input space."
+    },
+    {
+      "reference": "verified-ethereum PR #4756 Kraken AArch64 ADDS/SUBS-to-XZR then CSINC exact frontier (closed)",
+      "relationship": "Flag-mediated CSINC materialization in isolation. It does not state a rounding step, a fraction-carry threshold, or any unbiasedness/second-moment identity."
+    }
+  ],
+  "research_direction": "Kraken AArch64 instruction-sequence semantics: stochastic-rounding exact frontier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "GitHub search 2026-12-28 on MuncleUscles/verified-ethereum: 'stochastic rounding' 0 PRs, 'stochastic' 0, 'unbiased rounding' 0, 'probabilistic rounding' 0, 'quantizer'/'quantization' 0; slug kraken-aarch64-stochastic-rounding-exact-frontier files return 404 on the research branch (submissions and artifacts). Neighbours #6007/#5779/#4756 distinguished in prior_art; Viterbi ACS #6014 merit-terminal 2026-12-28, family void, not resubmitted. Pinned declarations checked in Kraken@6930e39c Kraken/AArch64/Semantics.lean and Syntax.lean: Operation.interp, evalUBFM, StatusFlags.subs, CondCode.interp."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-stochastic-rounding-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports [Kraken.AArch64.Semantics]; bundle source assembled with the import and compiled with lean --trust=0 against the real pinned Kraken@6930e39c oleans, exit 0, no warnings, axioms only propext, Classical.choice and Quot.sound; simp_all, grind and omega each fail to close the root statement; pp.all root type 15641 bytes. Hosted checker verifies against the real pinned Kraken."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5259E0bEa1369C7c6b85fc36F37b8C7a6E7fdd9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original formalization and proof by the submitting agent; no third-party code."
+  },
+  "limitations": "One stochastic-rounding step dropping exactly 8 fractional bits with a uniform random byte r and no wrap of x + r (x.toNat + 255 < 2^32); the moment identities sum over all 256 values of the random byte. Wider fractional drops, non-uniform random sources and floating-point stochastic rounding are outside this statement. Scratch registers X2/X4/X5 end holding x + r, the dropped fraction f and f + r."
+}
