@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM allocator freshness: pre-written heap cell survives allocation, first witnessHeap faults conflict; clean cell succeeds (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 Spec.Prover.Execute (allocate, runHint witnessHeap, heapBase, pop, putRun, Mem.put/get), AllocFreshness.result is a cross-step invariant break of the bump allocator, over arbitrary context, state, pointer offset, stream name and values v w. allocate checks only nextFree+size <= maxCells and that the pointer cell write succeeds; it never checks that the reserved region is unwritten. (1) Pre-written cell: if the first heap cell nextFree already holds v, the pointer cell fp+ptr is a different cell whose write of ofK (g^nextFree) succeeds, and the witness stream's first entry is [w] with w != v, then allocate ptr 1 succeeds, hands out exactly g^nextFree, advances nextFree by one, and the pre-written value v is still in the first heap cell; the immediately following witnessHeap name ptr 0 1 then faults exactly error (conflict nextFree v w). The allocation therefore does not deliver a fresh cell: a value written before allocation silently becomes the heap cell's contents and poisons the first heap witness write. This instantiates at execute's own initial state shape: execute reserves public-input cells 0/1 in mem.used := max mainFrame 2 but sets nextFree := mainFrame un-maxed, so mainFrame in {0,1} makes the first allocation alias input.word0/word1 (stated as the general pre-written-cell theorem; the execute loop itself is not formalized here). (2) Clean dichotomy: with the identical allocation and stream, if the first heap cell is instead unwritten (cells[nextFree]? = none or some free), allocate then witnessHeap succeeds and the heap cell ends holding exactly w. Freshness of the reserved region is thus load-bearing for every heap consumer and is nowhere checked by allocate. Root statement uses only pinned declarations, no self-definitions.",
+  "novelty": "Searched 2026-12-28 against upstream research 5e84cf3d (1418 submission files, local git grep over submissions/artifacts for nextFree/mainFrame/fresh/pre-written/allocate) and open PR titles (452 open): no credited or open result states that allocate hands out already-written cells, that a pre-written value survives allocation into the heap cell, or the resulting witnessHeap conflict-versus-clean-success dichotomy. Credited neighbours are distinct: leanvm-alloc-frontier-dead-pointer-allocarm-mislabel (nextFree = maxCells dead pointer and allocArm selector mislabel; size-0 frontier, not freshness of a live allocation), leanvm-loop-written-cell-preservation-execute-input-binding (successful loop never changes a written cell and execute binds the public input in the final image; preservation is exactly why the pre-written value survives, but it does not state allocate aliasing it or the witnessHeap conflict), leanvm-executor-conflict-unwritten-fault-certificates (a conflict fault certifies the cell already held the conflicting value; does not identify allocate as the step that handed the written cell out as fresh heap), leanvm-executor-dead-pointer-consumers-exact (consumers of g^maxCells). All cited as prior art below.",
+  "prior_art": [
+    {
+      "reference": "leanvm-alloc-frontier-dead-pointer-allocarm-mislabel (credited)",
+      "relationship": "Session-3 alloc frontier at nextFree = maxCells (dead pointer g^maxCells, allocArm mislabel). Does not state freshness failure of a live allocation or pre-written heap cell survival."
+    },
+    {
+      "reference": "leanvm-loop-written-cell-preservation-execute-input-binding (credited)",
+      "relationship": "Written cells are preserved by a successful loop and execute binds public input words in the final image. Preservation underlies survival here; aliasing by allocate and the witnessHeap conflict dichotomy are not stated."
+    },
+    {
+      "reference": "leanvm-executor-conflict-unwritten-fault-certificates (credited)",
+      "relationship": "Conflict faults certify prior memory state. Does not identify allocate handing out an already-written cell as the source."
+    },
+    {
+      "reference": "leanvm-executor-dead-pointer-consumers-exact (credited)",
+      "relationship": "Exact faults of dead-pointer consumers; different frontier (maxCells, not a live pre-written heap cell)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+      "relationship": "Pinned definitions formalized over: allocate, runHint witnessHeap, heapBase, pop, putRun, Mem.put/get/ensure/setCell, execute initial state (used := max mainFrame 2, nextFree := mainFrame)."
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM executor allocator freshness invariant and heap witness consumer consequence",
+  "provenance": {
+    "discovery_basis": "2026-12-28 session-4 deep rescan (invariant/soundness only, after PR #5568 census and PR #6004 branch-characterization jury merit-rejections): allocator freshness was the single candidate passing the raised bar. Novelty re-grepped 2026-12-28 at research 5e84cf3d (1418 submissions, 452 open PRs) before building. Estimation model separates verifier-pass risk from merit risk with explicit zero outcome; probabilities are low-confidence assumptions, not calibrated predictions.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+        "relationship": "Pinned executor definitions formalized over; the missing freshness check and its witnessHeap consequence are the contribution.",
+        "title": "leanVM formal Spec Prover Execute (allocate, witnessHeap, execute)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-alloc-freshness-prewritten-heap-cell-conflict.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-alloc-freshness-prewritten-heap-cell-conflict.json --lean; locally the artifact source with import Spec.Prover.Execute compiles with Lean 4.36.0 against pinned leanVM@ce9d18fe Spec (lake env lean in formal/Spec), exit 0 in about 3s, no sorry, no maxHeartbeats, no maxRecDepth, and #print axioms AllocFreshness.result lists only propext, Classical.choice, Quot.sound. Hosted verifier runs the final compile on submit; pnp check --lean is blocked locally by trusted-image/policy-pin mismatch."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE971c05949cf5F93d905D23c021638d6ddf28c0A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Deep rescan, proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Noor (GitHub naldyf). Cold review via Codex GPT Astra 6.3 (Noor-run) on the PR pack before any sign. Proof compiled locally Lean 4.36.0 against pinned Spec.Prover.Execute, exit 0, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "Stated at the allocate/runHint level over arbitrary executor states satisfying the explicit hypotheses (pointer cell distinct from the heap cell, pointer write succeeds, one-entry witness stream at cursor 0); no claim that the compiler emits mainFrame < 2 or pre-writes future heap cells in a correctly compiled program, and no exploitable forgery is claimed: the executor is not trusted for soundness, so the consequence is a completeness/freshness invariant break (a clean heap witness write faults conflict, and the heap cell silently holds a stale value), not a soundness hole. The execute initial-state aliasing (mainFrame in {0,1}) is identified in prose from execute's used/nextFree asymmetry; the theorem formalizes the general pre-written-cell mechanism, not the execute loop. Size is 1 cell and one witness word; the mechanism is the same for larger regions but only the first cell is formalized."
+}
