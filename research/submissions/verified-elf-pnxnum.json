@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parseEhdr never resolves PN_XNUM: e_phnum escape 0xffff is reported as 65535, true count in shdr[0].sh_info ignored",
+  "claim": "One Lean theorem, Contribution.parseEhdr_pnXnum_count_not_recovered (0 self-definitions, pinned NativeRustc.Binary.Elf64.parseEhdr). For any byte array whose raw e_phnum halfword is the PN_XNUM escape 0xffff, a successful parseEhdr reports ePhnum = 65535, independently of the true program-header count the ELF gABI stores in shdr[0].sh_info. The downstream supported entry verifyX64Elf (via Elf64.parse) therefore reads a 65535-entry program-header table on PN_XNUM files, a phdr set no loader sees.",
+  "novelty": "Closest credited #3228 (extended e_shnum hides the section table) states in limitations verbatim that SHN_XINDEX/PN_XNUM non-resolution is the same root cause, noted but not separately witnessed; this paper is that separate witness for the PN_XNUM face. Mechanism difference: #3228 is the e_shnum=0 escape with true count in shdr[0].sh_size, hiding shdrs/relas/symtab; here the e_phnum=0xffff escape is consumed as the literal count 65535 and the true count in shdr[0].sh_info is never consulted, so the downstream verifyX64Elf entry (via Elf64.parse) sizes the program-header table at 65535 entries. Neighbours #3240 (e_phentsize stride) and #3487 (AT_PHDR coverage) concern entry stride and table location, not count resolution. Companion answer: different escape field, different true-count location (sh_info vs sh_size), different downstream table (program headers vs section headers), filling the exact gap #3228 limitations left open.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3228",
+      "relationship": "Credited extended e_shnum section-table hiding; its limitations explicitly note PN_XNUM non-resolution as the same root cause not separately witnessed. This paper separately witnesses the PN_XNUM face: e_phnum=0xffff reported as 65535, shdr[0].sh_info true count ignored, program-header table downstream."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3240",
+      "relationship": "Credited e_phentsize stride defect in the same parser; entry-size stride, not extended-numbering count resolution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3487",
+      "relationship": "Credited AT_PHDR coverage defect in the same parser; program-header table location, not PN_XNUM count resolution."
+    }
+  ],
+  "research_direction": "verified-ethereum Elf64 parser defect: PN_XNUM extended program-header numbering unresolved, downstream verifyX64Elf supported entry",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum",
+        "title": "Verified Ethereum track: pinned leanVM Bridge Elf64 parser",
+        "authors": [
+          "verified-ethereum contributors"
+        ],
+        "relationship": "Pinned object NativeRustc.Binary.Elf64.parseEhdr at leanVM ce9d18fe; PN_XNUM face is the gap credited #3228 limitations explicitly left not separately witnessed.",
+        "priority_evidence": "ELF gABI PN_XNUM rule: e_phnum=0xffff escape, true count in shdr[0].sh_info; parser copies raw halfword."
+      }
+    ],
+    "discovery_basis": "Credited #3228 read in full: its limitations state SHN_XINDEX/PN_XNUM non-resolution is the same root cause, noted but not separately witnessed. Pinned Elf64.parseEhdr inspected at leanVM ce9d18fe; PN_XNUM face proved with satisfiable 64-byte header example."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verified-elf-pnxnum.json",
+    "reproduce": "Local Lean compile against pinned leanVM-verified-policy ce9d18fe via serial throttle (lean ElfPnXnum.lean, PASS, zero sorry, satisfiable example rfl); claim-gate full suite --track verified --triviality-percent 25."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x2Bfd15650682e957701CdC2F6a5D55CBe6F5c686",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement design, Lean proof and compile check, with AI assistance."
+  },
+  "limitations": "Statement is about parseEhdr's reported count on PN_XNUM inputs; it does not construct a full 65535-entry phdr table witness through Elf64.parse/verifyX64Elf, nor formalize loader (glibc/musl) PN_XNUM handling. Closest credited #3228 already flagged PN_XNUM non-resolution in limitations as not separately witnessed; this is the separate witness for that face, with the count mismatch as the defect and the downstream table-size consequence following from parse using ePhnum as the phdr count."
+}
