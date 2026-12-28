@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "scanArmRefs reports a .rodata label at a stale ADRP page after movz overwrites the register",
+  "claim": "At the pinned leanVM 1dc254984ed1, NativeRustcArm.BinaryBridge.scanArmRefs (formal/Bridge/Elf/Arm/BinaryBridge.lean), the scan discoverArmElfLayout and armFuncCopies use to locate callees and .rodata tables in a linked AArch64 ELF, records the decoded page of each adrp xN in an adrpPages table and reports a later add xD, xN, :lo12:label at that page plus the decoded low offset. The table is only ever updated by another adrp into the same register: no other write to xN invalidates it. Kernel-checked witnesses at vaddr 0x1000: for the proved program adrp x0, :pg_hi21:table; movz x0, #0; add x1, x0, :lo12:table against its linked bytes (adrp x0 to page 0x2000, movz x0, #0, add x1, x0, #0x40), scanArmRefs returns .ok ([], [(\"table\", 0x2040)]), although the add forms 0x40, not the address of table, because x0 was overwritten between the adrp and the add. Contrast, also kernel-checked: the same program without the movz returns the identical report, where 0x2040 is the correct ADRP+ADD address. Since discoverArmElfLayout keeps the first address reported for a label in its roMap, a function of the first shape scanned before a correct reference poisons discovery with an address the code never references, and verifyArmElf then checks the table's bytes at that wrong address for a correctly linked ELF.",
+  "novelty": "Screened 2026-12-28 with search_issues (repo:MuncleUscles/verified-ethereum is:pr <keyword>, open+closed, no state filter): scanArmRefs total 7 (open #6031 verifyArmElf ET_DYN rodata pointer; closed #3881 two .rodata discovery blind spots at an older pin, #5499/#5038/#3462 armCallersOf edges, #4130 extractArmLabelAddend frontier, #3409 DecodeArm/BinaryBridge TBZ/ADRP-relax/duplicate-copy/tail-call defects); adrpPages total 0; scanArmRefs stale total 0; ADRP overwrite rodata discovery total 0; \"rodata discovery\" AArch64 total 3 (#6089 open ret alignment, #3881, #4130). Research-branch submissions slug list (1000 slugs returned) grep: no scanarm or stale-adrp slug; closest are leanvm-arm-rodata-discovery-defects and leanvm-arm-tbz-adrp-relax-tailcall-defects, different mechanisms (discovery blind spots / relax and tail-call handling, not register-overwrite invalidation of the recorded page). The blind-spot neighbours are about references the scan misses; this is the dual defect, a reference the scan fabricates from a page the register no longer holds, which no screened PR or slug states.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned scanArmRefs/discoverArmElfLayout definitions the theorem is stated over; adrpPages is updated only on ADRP and never invalidated by other writes."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+      "relationship": "Pinned Kraken AArch64 Operation/Instr/ConstExpr syntax (ADRP, MOVZ, ADD_e, pg_hi21/lo12) the proved-program witnesses are built from."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3881",
+      "relationship": "Closed AArch64 .rodata discovery blind spots in scanArmRefs at an older pin: references the scan misses, the dual of this fabricated stale-page reference."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-arm-rodata-discovery-defects.json",
+      "relationship": "Closest credited slug neighbour on ARM rodata discovery; different mechanism, not register-overwrite invalidation of adrpPages."
+    }
+  ],
+  "research_direction": "Wave 2 AArch64 linked-ELF discovery: scanArmRefs must only report addresses the proved program actually forms.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Read pinned scanArmRefs in Bridge/Elf/Arm/BinaryBridge.lean: its adrpPages table is inserted/filtered only in the ADRP match arm, while the ADD_e and LDR arms look the base register up in that table; every other expected/decoded instruction pair falls through with the table unchanged, so any intervening write to the ADRP destination (here movz x0, #0) leaves a stale page that a later :lo12: add still resolves against. Built the three-instruction proved program and its linked bytes at 0x1000 (adrp x0 to page 0x2000, movz x0, #0, add x1, x0, #0x40) plus the two-instruction contrast without the movz, stated over scanArmRefs only with upstream Kraken syntax constructors, no self-definitions in the statement. Screened novelty 2026-12-28 against open+closed PRs (scanArmRefs, adrpPages, stale, overwrite, rodata discovery queries) and the research-branch slug list.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM AArch64 BinaryBridge: scanArmRefs, discoverArmElfLayout",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned scan/discovery definitions the theorem is stated over.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2, the Wave 2 leanVM pin."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "title": "Kraken AArch64 syntax: Operation, Instr, ConstExpr",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned syntax for the proved-program witnesses (ADRP/MOVZ/ADD_e, pg_hi21/lo12).",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab, the Wave 2 Kraken pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-scanarmrefs-stale-adrp-page-after-overwrite.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-scanarmrefs-stale-adrp-page-after-overwrite.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Author (Patlot2b, with AI assistance from Muse) identified the missing adrpPages invalidation in scanArmRefs by reading the pinned BinaryBridge scan, constructed the movz-overwrite witness and the no-overwrite contrast, screened novelty against open and closed PRs and the research slug list, and prepared the submission record."
+  },
+  "limitations": "Discovery defect only: scanArmRefs is the unverified locator discoverArmElfLayout runs before verifyArmElf, so no unsound certification is claimed; the harm is a wrong first-wins roMap address (discovery failure or byte checks at an unreferenced address) for a correctly linked ELF whose proved program overwrites an ADRP register before a :lo12: use of it. The witnesses are at the scanArmRefs surface, not a full spec/ELF pair through discoverArmElfLayout/checkLinkedElfArm. Only the ADD_e resolution arm is witnessed; the LDR arm shares the same stale table but is not separately claimed. If the jury treats ARM rodata-discovery defects as one root defect, this could be judged adjacent to the credited discovery blind spots, although the mechanism (fabricated reference from an overwritten register, versus missed references) and the fix (invalidate adrpPages on writes) are distinct."
+}
