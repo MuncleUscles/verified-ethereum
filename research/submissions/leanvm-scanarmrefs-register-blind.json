@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM scanArmRefs register blindness: decoded ADD/LDR base and ADRP destination never checked, .rodata label invented at expected register's page (formal)",
+  "claim": "ScanArmRefsRegisterBlind.result is a formal counterexample against pinned leanVM@1dc254984ed1 NativeRustcArm.BinaryBridge.scanArmRefs (formal/Bridge/Elf/Arm/BinaryBridge.lean), the self-discovery scan that reports callee and .rodata label addresses from a decoded AArch64 slice for discoverArmElfLayout/checkLinkedElfArm. Its ADD arm patterns the expected instruction as ADD_e _ (reg rn) (imm e) but the decoded instruction as ADD_e _ _ (imm lo): the decoded destination and base registers are wildcards, and the reported label address is adrpPage(expected rn)+lo. The LDR arm likewise wildcards the decoded base register, and the ADRP arm keys the recorded page by the expected destination register, ignoring the decoded one. Three 8-byte witnesses, stated only over upstream scanArmRefs/decodeArmWord and Kraken instruction constructors: (1) bytes adrp x1,0x1000; add x0,x8,#0x123 (decodeArmWord proves the ADD base is x8) against expected adrp x1,t; add x0,x1,:lo12:t report t=0x1123, although nothing in the slice loads x8 with the ADRP page; (2) bytes adrp x1,0x1000; ldr x0,[x8,#0x120] against expected adrp x1,t; ldr x0,[x1,:lo12:t] report t=0x1120, although the decoded LDR base is x8; (3) bytes adrp x8,0x1000; add x0,x1,#0x123 (decodeArmWord proves the ADRP destination is x8) against the expected program of (1) report t=0x1123, although the ADRP never writes the expected x1. Discovery therefore invents .rodata addresses the code never forms. Downstream verifyArmElf instruction matching fails closed on such slices, so the practical effect is a wrong discovered layout / rejection in checkLinkedElfArm rather than certification of the wrong address.",
+  "novelty": "Checked 2026-12-28: GitHub code search on MuncleUscles/verified-ethereum for 'scanArmRefs' returned 0 hits; PR search for 'scanArmRefs' returned #6109 (open, stale ADRP page after movz overwrites the register - a page-invalidation omission, different root cause), #3881 (merged, two discovery omissions: LDRB :lo12: and standalone ADR not reported - opposite direction, valid references missed), #5499/#5038/#3462 (armCallersOf caller-edge omissions), #4130 (extractArmLabelAddend forms), #3409 (TBZ width/ADRP-relax/duplicate-copy/tail-call). None covers the decoded ADD/LDR base register or decoded ADRP destination being wildcarded so a label address is invented from the expected register's page. Open PR titles (latest 100) checked 2026-12-28: no register-blindness scanArmRefs submission.",
+  "prior_art": [
+    {
+      "reference": "leanVM upstream Bridge.Elf.Arm.BinaryBridge: scanArmRefs, discoverArmElfLayout, checkLinkedElfArm (pinned 1dc254984ed1)",
+      "relationship": "Defines the discovery scan; the ADD/LDR arms wildcard decoded registers and the ADRP arm keys by expected destination. No upstream theorem states which registers the scan checks."
+    },
+    {
+      "reference": "verified-ethereum PR #3881 (merged): two scanArmRefs discovery omissions (LDRB :lo12:, standalone ADR)",
+      "relationship": "Nearest neighbour, opposite direction: valid .rodata references the scan misses. This submission is references the scan invents from unchecked decoded registers."
+    },
+    {
+      "reference": "verified-ethereum PR #6109 (open): scanArmRefs stale ADRP page after movz overwrite",
+      "relationship": "Same function, different root cause: page state not invalidated by an intervening overwrite. Here the decoded register fields themselves are never compared."
+    }
+  ],
+  "research_direction": "Bug hunt in Bridge.Elf.Arm.BinaryBridge.scanArmRefs: register blindness of the ADD/LDR/ADRP discovery arms, concrete 8-byte witnesses.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Prior-art search 2026-12-28 (code search 'scanArmRefs' 0 hits and PR search results #6109/#3881/#5499/#5038/#3462/#4130/#3409 on MuncleUscles/verified-ethereum, all distinct root causes; latest 100 open PR titles checked). Defect read directly from pinned upstream scanArmRefs pattern arms in formal/Bridge/Elf/Arm/BinaryBridge.lean."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-scanarmrefs-register-blind.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-scanarmrefs-register-blind.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xAE13e3fe91AaBdC8846a28684937D37b4257FA32",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Found the register-blindness defect in scanArmRefs, constructed the three 8-byte witnesses, and proved the counterexample theorem by kernel decide."
+  },
+  "limitations": "Discovery-function defect only: downstream verifyArmElf instruction matching fails closed on these slices, so this does not by itself certify a wrong .rodata address in checkLinkedElfArm; it makes the discovered layout wrong and can reject/mislocate. Witnesses are 8-byte slices at vaddr 0, not full linked ELFs. Does not close a LIMITATIONS.md item."
+}
