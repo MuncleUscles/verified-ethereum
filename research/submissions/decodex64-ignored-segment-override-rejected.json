@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects ignored CS/DS/ES/SS overrides (2E/3E/26/36) like meaningful FS/GS: proved mov/je bytes fail matchX64Program, bare siblings certify",
+  "claim": "DecodeX64IgnoredSegmentOverrideRejected.result is an exact frontier for segment-override prefixes at the pinned leanVM@ce9d18fe2679 Bridge.Elf.Binary.DecodeX64 surface (decodeX64Instr and the top-level matchX64Program), with no candidate definition in the statement. In 64-bit mode the CS/SS/DS/ES overrides 2E/36/3E/26 are ignored (Intel SDM Vol.2, segment-override prefixes: in 64-bit mode only FS/GS overrides have effect, the others are ignored, and 2E/3E on conditional jumps are branch hints), while FS/GS 64/65 select the TLS segments. Kernel-checked at every pc: the ignored-override encodings 3E 89 D8, 26 89 D8 and 36 89 D8 (mov eax,ebx with DS/ES/SS override) are all rejected by decodeX64Instr, while the bare sibling 89 D8 decodes to Kraken mov W32 rax32,rbx32 with length 2; the branch-hint encodings 2E 74 05 and 3E 74 05 (je +5 with CS/DS hint) are rejected while bare 74 05 decodes with length 2. The frontier does not distinguish the ignored overrides from the meaningful ones: the TLS loads 64 8B 04 25 00000000 (mov rax,fs:[0]) and 65 8B 04 25 00000000 (mov rax,gs:[0]), which must be rejected because Kraken has no segment operand, are rejected by exactly the same legacy-prefix gate. Top-level consequence at every vaddr, label table, GOT table and external-label allowance: matchX64Program rejects the linked slice [3E 89 D8; C3] against the proved Kraken program [mov eax,ebx; ret], while the bare slice [89 D8; C3] certifies against that same program with .ok [2,1]. A proved Kraken program whose linked bytes carry a compiler/assembler-emitted ignored segment override or branch hint therefore cannot be certified, although the bytes execute as exactly the proved instruction.",
+  "novelty": "Checked 2026-12-28: GitHub PR search for the slug returns 0, 'ignored segment override DecodeX64' returns 0 and 'CS DS ES SS override decoder' returns 0; no segment-override record in local ve/research/submissions. Nearest neighbours reject the whole non-scalar/system class including segment prefixes in passing, redundant/legacy-after-REX prefix pairs, and the 66+REX.W operand-size combination; none isolates the ignored CS/DS/ES/SS overrides and branch hints against the meaningful FS/GS TLS overrides at the decodeX64Instr/matchX64Program surface.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5561",
+      "relationship": "Closed: DecodeX64 rejects every non-scalar/system class (VEX/EVEX/SSE/x87/syscall/LOCK/segment/addr32). Segment prefixes appear only as part of that census; this record isolates the ignored CS/DS/ES/SS overrides and 2E/3E branch hints, which execute as the bare instruction, against meaningful FS/GS TLS overrides, with the matchX64Program consequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4503",
+      "relationship": "Closed invalid: redundant/legacy-after-REX prefix pairs (48 48, 48 66, 48 F3, 66 66, F3 F3) rejected. Different prefix mechanism (duplication and REX position); this record is a single ignored segment-override prefix before an otherwise supported opcode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4219",
+      "relationship": "Closed: 66+REX.W operand-size prefix rejected for mov rax,rbx. Different legacy prefix (operand-size) and interaction (REX.W); no segment override or branch hint."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4777",
+      "relationship": "Closed: DecodeX64 rejects SSE/AVX movups/movaps/addps/subps and VEX vmovups. Different encoding class (vector); this record is scalar mov/je bytes with an ignored prefix."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 decoder exact-frontier at the ce9d18fe pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@ce9d18fe2679 (Bridge library)."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, Vol.2 (segment-override prefixes; branch hints)",
+        "authors": [
+          "Intel Corporation"
+        ],
+        "relationship": "Normative: in 64-bit mode CS/SS/DS/ES segment overrides are ignored and only FS/GS have effect; 2E/3E before conditional jumps are branch hints.",
+        "priority_evidence": "Intel SDM Vol.2 instruction prefix encoding rules."
+      }
+    ],
+    "discovery_basis": "Reading the legacy-prefix gate in decodeX64Instr (fb in {67,66,F0,F2,F3,26,2E,36,3E,64,65} rejected before REX parsing, after the NOP and 66-mov16/F3-movs special cases): the gate lumps the architecturally ignored CS/DS/ES/SS overrides and branch hints with the meaningful FS/GS TLS overrides, and no exact record separated them."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-ignored-segment-override-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-ignored-segment-override-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned leanVM@ce9d18fe DecodeX64 module under Lean 4.36.0 --trust=0 (exit 0, standard axioms, pp.all statement 11957 bytes, no _private/splitter/xorLane in source, pp.all statement or pp.all proof term)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Representative encodings quantified over pc/vaddr/tables/allowance: DS/ES/SS overrides on mov eax,ebx, CS/DS branch hints on je +5, FS/GS TLS loads, and the matchX64Program slice consequence for the DS-override mov. It does not quantify over all opcodes, ModRM forms or prefix positions; semantics of the bare instructions are Kraken's."
+}
