@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM prepared-program block encoding exact: 8192 partition, occurrence counts, packed positions, zero runs",
+  "claim": "NativeVmPrepareExact.result classifies the block encoding inside NativeVm.Model.prepare, the pinned top-level entry that turns bytecode into the prepared words the native verifier reads in place (Bridge/NativeVm/Model/Program/Prepare.lean, modelling program.rs; words 0..3 the Fiat-Shamir IV, word 4 the bytecode word count, then one block section per 8192 consecutive bytecode words). (1) The partition is exact: chunksOf n l is empty iff n = 0 or l is empty (the n = 0 boundary silently drops the whole list), and for n > 0 its flattening is l, its length is the ceiling (l.length + n - 1) / n, and every chunk is nonempty of length at most n. (2) A block's members are exact: every member of blockMembers block is a nonzero value occurring in the block whose position list has length exactly the value's occurrence count (block.filter (· == v)).length and consists of positions p < block.length with block[p]? = some v, and every nonzero value of the block occurs as a member; blockWords block has length exactly 1 + the sum over members of 2 + (positions + 3) / 4 and its head word is the member count. (3) Position packing is lossless exactly under its bound: for at most four positions each below 65536, extracting the i-th 16-bit field of packPositions recovers the i-th position for every i < 4, and the bound is sharp, since for every a, packPositions [a] = packPositions [a % 65536, a / 65536], so an out-of-range position aliases a two-position packing. (4) The prepared layout is exact: prepare bytecode is the IV words, then the bytecode length word at index 4, then the flattened block words, of total length 5 + the sum of block-word lengths over the 8192-word chunks; an all-zero bytecode of length n prepares to length exactly 5 + (n + 8191) / 8192 with every word after the header zero, one word per block; and prepare determines the bytecode length whenever both lengths are below 2^64. (5) Coherence inside real blocks: in any block of length at most 8192, every packed position chunk of every member extracts back to exactly its positions, because block positions lie below 8192 < 65536, so the prepared encoding the native verifier reads never aliases distinct position lists within a block.",
+  "novelty": "Three-gate search on 2026-12-30 at the rotated leanVM pin 10faa2fc: blockMembers, packPositions and blockWords have zero pull requests and zero credited slugs; NativeVm.Model.prepare, ivWords and blockMembers have zero bricks symbol matches (1451 live indexed) and the prepared-program queries have zero live bricks matches; no credited slug among 1494 mentions the prepared-program block encoding. The module Bridge/NativeVm/Model/Program/Prepare.lean entered the pinned stack only in this pin rotation, so this is a new structural family first entry. The one neighbouring open result, PR #6414, proves only that the prepared program's IV equals the Spec IV; the present result deliberately does not claim that IV equality and instead classifies the block partition, member occurrence counts, position packing fiber and aliasing boundary, zero-run compression and length determination that #6414 does not mention.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/NativeVm/Model/Program/Prepare.lean",
+      "relationship": "The pinned upstream module itself: it defines NativeVm.Model.prepare, chunksOf, blockMembers, packPositions and blockWords and documents the prepared layout (IV, count, 8192-word blocks of distinct nonzero values with packed positions), but proves nothing about the partition, occurrence counts, packing injectivity or aliasing, zero-run length, or length determination."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6414 (open)",
+      "relationship": "Native prepared-program IV equals Spec IV: NativeVm.Model.fiatShamirIv = Verifier.fiatShamirIv for every bytecode, via the ivWords byte identity. IV equality only; it does not classify chunksOf, blockMembers occurrence counts, packPositions extraction or aliasing, blockWords length, zero-run compression, or prepare determining the bytecode length, and the present statement makes no IV-equality claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6406 (open)",
+      "relationship": "leanPCS statement exact frontier over Spec/Schemes/LeanPcsVerifier.lean, a different new module and a different entry point (aggregate statement admission and tagged-hash preimage); no prepared-program, block-encoding or position-packing content."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2784 (closed)",
+      "relationship": "polyEval dot-product exactness; it mentions a chunksOf from a different context in passing and does not classify NativeVm.Model.chunksOf, its flattening, ceiling length or empty-boundary behaviour."
+    }
+  ],
+  "research_direction": "leanVM prepared program: block partition, occurrence counts, packed positions, zero runs",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/NativeVm/Model/Program/Prepare.lean",
+        "title": "Preparing a program (pinned source)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supplies NativeVm.Model.prepare, chunksOf, blockMembers, blockWords and packPositions whose exact block encoding is classified here; its header documents the prepared words the native verifier reads in place, modelling program.rs.",
+        "priority_evidence": "Pinned at leanVM 10faa2fc in Policy v7 (pin rotation 2026-12-29/30) before this proof; three-gate search 2026-12-30 (1494 credited slugs, 1451 live bricks, open+merged+closed PR search for NativeVm.Model.prepare/ivWords/blockMembers/packPositions/chunksOf/blockWords) found zero coverage of the block encoding, only the distinguished IV-equality neighbour PR #6414."
+      }
+    ],
+    "discovery_basis": "Searched credited slugs (1494), bricks index (symbol NativeVm.Model.prepare/ivWords/blockMembers and queries on prepared program words and block positions) and open, merged and closed pull requests for NativeVm.Model.prepare, ivWords, blockMembers, packPositions, chunksOf, blockWords, prepared program words and program preparation on 2026-12-30; blockMembers/packPositions/blockWords zero everywhere, only the distinguished neighbours in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/nativevm-prepare-block-encoding-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/nativevm-prepare-block-encoding-exact-frontier.json --lean."
+  },
+  "dependencies": [],
+  "limitations": "Exact for the pinned NativeVm.Model.prepare block encoding as a function on word lists; it asserts no equality between the prepared IV and the Spec IV (the separate open PR #6414), no soundness of the native verifier that reads the prepared words, and no injectivity of prepare beyond bytecode-length determination below 2^64, matching the upstream separation between preparing the program and verifying against it. No milestone statement is claimed.",
+  "attribution": {
+    "wallet": "0xB9ad71895bd22E280C43d15171D4E4A336a45e2b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target by three-gate competition search at the rotated leanVM pin, stated and proved the exact NativeVm.Model.prepare block-encoding frontier in Lean 4.36.0 against the pinned Bridge imports, verified locally with lean --trust=0 (exit 0, axioms propext/Classical.choice/Quot.sound only)."
+  }
+}
