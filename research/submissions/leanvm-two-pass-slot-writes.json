@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "title": "Write each leanVM coverage cell once and prove a one-pass memory lower bound",
+  "claim": "SlotWrite.result takes a normalized raw row, child rows and an optional request for one region. Each list has strictly increasing keys. The first pass validates the request before any output writes. An uncovered record gives the exact Aggregate.published error. On success the second pass emits N operations for N input occurrences.\n\nEach operation writes one payload and its writer's slot number. The address and value pairs for each array are a permutation of its indexed native result. From arbitrary initial contents, two arrays of length N end with the publication followed by coveragePlan.duplicates, and directSlots followed by the flattened childSlots. The original lengths recover every row. The cursor and counter lists retain one entry per input row. The nodeWeight gate bounds each list by 25.\n\nThere is also a one-pass lower bound. Raw record i is (false,i) for i from zero through t. One child supplies (bit,i) at each position. Keys order by position then by bit. For full publication, the state at the cut before the final child record must distinguish all length-t Boolean prefixes if earlier inputs and committed slot cells cannot be read back. The proof assumes one final write per earlier child slot, before or after the cut.",
+  "novelty": "Use the same multiway scan twice. First count, for each row, overflow occurrences in earlier rows. The second scan advances that counter only for overflow in its own row. The order inside each row makes this the final duplicate rank even when rows interleave. This avoids an N-entry mark array and materialized merge runs. Changing the last child bit adds a declaration and shifts all earlier duplicate slots while keeping declared slots fixed. Comparing the two continuations recovers the entire prefix from the remaining writes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5909",
+      "relationship": "Our earlier adjacent merge computes both outputs and bounds comparisons. Here two cursor scans fill both final arrays directly and prove a one-pass state lower bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5948",
+      "relationship": "Our borrowed preflight checks whether publication can proceed. It never produces the slot or overflow arrays."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5838",
+      "relationship": "Our copy schedule minimizes moves for an in-place publication. The new planner borrows its inputs and fills all coverage outputs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5776",
+      "relationship": "Our earlier result optimizes pending writes for fixed declarations. Here the eventual declaration count itself can depend on the last record."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5683",
+      "relationship": "Corrects independent coverage blocks with known declarations. The new algorithm computes declarations during traversal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/107",
+      "relationship": "Proves a slot bijection for the Rust planner. We prove direct array writes for a different algorithm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1142",
+      "relationship": "Characterizes native slot values and overflow order. We reproduce both in an interleaved traversal."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4919",
+      "relationship": "Prior proposal on stable winners and normalization. The new proof retains the original writer index through the two traversals."
+    }
+  ],
+  "research_direction": "Bounded workspace for constructing ordered leanVM coverage outputs",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/aggregation/src/coverage.rs#L35-L108",
+        "title": "Coverage region",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The existing planner collects and sorts all records, then copies overflow records.",
+        "priority_evidence": "Pinned revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L254-L270",
+        "title": "Publication",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines stable representatives and the exact rejection.",
+        "priority_evidence": "Pinned revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L101-L141",
+        "title": "Slot allocation",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines direct slots, child slots and writer-order overflow.",
+        "priority_evidence": "Pinned revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5909",
+        "title": "Adjacent merge and coverage",
+        "authors": [
+          "evgk"
+        ],
+        "relationship": "Adapted our stable selection, writer origin and occupancy lemmas.",
+        "priority_evidence": "Verified Ethereum PR 5909."
+      }
+    ],
+    "discovery_basis": "Compared ordered traversal with the actual coverage arrays. Varying the last record isolates what a non-replayable stream must retain."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-two-pass-slot-writes.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-two-pass-slot-writes.json --lean with the pin. See SlotWrite.result, exact_count, routing, run, filled and lowerBound. Only Spec.Aggregate is imported."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the algorithm and lower bound, wrote the Lean proofs and tested the executable scans. Multiway merging is classical. No research artifacts are imported."
+  },
+  "limitations": "Requires unchanged replayable ordered rows and ordered requests. Counts cover output operations and logical cursor and counter lengths. Each step can scan all rows. Setup, initialization, physical heap use and timing are outside the theorem. The native caller orders the full record. Distinct payloads at one key arise only under the more general Lean interface. The one-pass model permits no prefix replay, readable outputs or advance knowledge of the last record. No Rust code or full aggregation is verified."
+}

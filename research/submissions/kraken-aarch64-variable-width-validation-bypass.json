@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser skips immediate validation for variable-width antiquoted registers",
+  "claim": "At Kraken@6930e39c, concrete AArch64 operands are width-validated, but antiquoted registers of a variable width RegOrZr w bypass that validation. The kernel-checked theorem shows, for every w, that stp with antiquoted registers and pair offsets #600 and #13 parses to Operation.STP values, although checkPairOffset rejects both offsets at W64 and at W32 with the stated range/alignment errors; and that tbz #63, orr lsl #63, extr #63 and ubfx #60,#4 with an antiquoted register parse for every w, although checkTbzBitPosition, checkShiftAmount and checkBitfieldBounds reject those immediates at W32. The semantics executes the unencodable forms as written: AddrExpr.eval adds the full #600 pair offset to the base, and a W32 shifted register shifted left by 63 evaluates to 0. A generic Kraken program can thus be parsed, executed and proved about at a width where no assembler emits it (clang rejects stp x0,x1,[sp,#600]); the fix is to validate once the width is known or refuse while it is undetermined, as the scaled-ldr path already does.",
+  "novelty": "GitHub PR searches on 2026-12-24 in MuncleUscles/verified-ethereum for evalBoundsWidth and elabPairOffset returned 0 results, and the research tree has no antiquotation or variable-width slug. Nearest neighbours are different roots: kraken-aarch64-literal-pool-unsigned32-rejected is a signed-range rejection in checkLiteralPoolImmediate for concrete operands, and the open parser-validator defects (#3574 logical immediate, #3596 extend type, #3586 cset aliases) concern concrete-width validation. This is the opposite failure in the elaborator's width inference: when the width is a variable, elabPairOffset receives none and skips checkPairOffset entirely, and evalBoundsWidth defaults to W64, so immediates invalid at the eventual W32 instantiation are accepted. Fixing any concrete validator does not restore the skipped checks.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Parser/Elab.lean (elabPairOffset, evalBoundsWidth, checkPairOffset, checkTbzBitPosition, checkShiftAmount, checkBitfieldBounds)",
+      "relationship": "The pinned elaborator under test: pair-offset elaboration with unknown width skips checkPairOffset, and bounds immediates default to the W64 bound while the width is undetermined."
+    },
+    {
+      "reference": "Arm AArch64 STP (load/store pair) encoding: signed offset scaled by access size, 64-bit range [-512,504] step 8, 32-bit range [-256,252] step 4; TBZ bit, shifted-register shift and EXTR position bounded by register width",
+      "relationship": "Normative contract: #600 and #13 are unencodable pair offsets at both widths, and #63 immediates are out of range for W registers, so a W32 instantiation of the parsed program has no encoding."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research/submissions/kraken-aarch64-literal-pool-unsigned32-rejected.json",
+      "relationship": "Nearest credited neighbour, different root and direction: a concrete-operand validator rejecting legal unsigned pool patterns, whereas this is variable-width elaboration accepting unencodable immediates."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3574 (W32 logical immediate), PR #3596 (getExtendType uxtx/sxtx), PR #3586 (cset AL/NV aliases), all open",
+      "relationship": "Other Kraken AArch64 parser-validator defects on concrete operands; none touches antiquotation width inference or the skipped pair-offset check."
+    }
+  ],
+  "research_direction": "Bug-hunting in the Kraken AArch64 assembly parser elaborator at the pinned Policy v7 stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken AArch64 parser elaborator and semantics",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; Parser.Elab, Syntax and Semantics were read and compiled at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Read the pinned Kraken AArch64 parser elaborator directly, compared each immediate bound with the AArch64 encoding contract, and tested variable-width antiquotation witnesses locally on Lean 4.36.0 against a locally built Kraken closure at the pinned commit; clang --target=aarch64-linux-gnu rejects stp x0,x1,[sp,#600] while controls #504/#252 assemble. Searched verified-ethereum PRs for evalBoundsWidth and elabPairOffset on 2026-12-24 (0 hits) and the research slug list for antiquotation/variable-width (none) before writing the bundle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-variable-width-validation-bypass.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-variable-width-validation-bypass.json --lean against Kraken@6930e39c (Kraken.AArch64.Parser, Kraken.AArch64.Semantics). Locally the source compiles on Lean 4.36.0 with axioms [propext, Classical.choice, Quot.sound], no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29624CE0A7377Cca2b607217359cc6427dBDB795",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the variable-width validation bypass in the pinned AArch64 elaborator, isolated pair-offset and bounds-immediate witnesses invalid at W32 (and pair offsets invalid at both widths), and proved parse acceptance, validator rejection and semantic execution by kernel reduction. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "The theorem covers the exhibited operand kinds (pair offsets, tbz bit, shifted-register shift, extr position, ubfx field); other operand kinds may refuse a variable width already (scaled ldr offsets, bfi, lsl aliases), so this is an inconsistency between operand kinds, not a claim that all validation is skipped. It does not patch the elaborator and does not claim any concrete-width program changes meaning."
+}

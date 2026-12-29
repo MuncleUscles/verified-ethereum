@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 findSym returns local decoy shadowing global foo: parse-accepted ET_EXEC entry symbol resolves to STB_LOCAL ret instead of global entry",
+  "claim": "Contribution.result, imports [\"Bridge.Elf.Binary.Elf64\"] (pinned leanVM@1dc254984ed1, src https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean). Acceptance defect at the supported parser/symbol entry NativeRustc.Binary.Elf64.parse with File.findSym: the System V gABI orders .symtab with every STB_LOCAL symbol before the first non-local symbol, whose index is the section header sh_info, so a static local function and an exported global function may share one name with the local entry first. collectSymtab concatenates every SHT_SYMTAB entry and File.findSym returns the first defined, nonzero-size symbol with the requested name, never consulting Sym.bind (defined in the same module) or the parsed shInfo boundary. Witness: a 456-byte static ET_EXEC x86-64 image (one R+X PT_LOAD, PT_GNU_STACK, .symtab/.strtab, sh_info=2) whose entry 0x4000B1 is the global foo (xor eax,eax; ret), preceded in .symtab by a local foo at 0x4000B0 (a single ret). Parse accepts it, loadSegmentsDisjoint, hasNonExecStack, machine, entry, PF_X && !PF_W, noRelasInRange and the exact entry slice all pass, yet findSym \"foo\" resolves to the local decoy at 0x4000B0 with binding 0 instead of the global entry symbol, so a verifier locating the proved function by name certifies the wrong bytes.",
+  "novelty": "First concrete parse-accepted ELF witness on this track that File.findSym name resolution is shadowed by a same-name STB_LOCAL .symtab entry: collectSymtab/findSym ignore Sym.bind and the sh_info local/non-local boundary the System V gABI guarantees, so the first-match lookup returns a local decoy instead of the global entry symbol in an image passing every structural predicate. The rejected abstract frontier #3677 characterized first-match/bind-invisibility over an arbitrary symtab list with no gABI clause, no sh_info boundary and no concrete accepted image; neighbouring collectSymtab truncation/sh_entsize frontiers (#3790/#5026) are table-bounds results. None is the legal-ELF local-shadowing defect with entry-symbol consequence proved here. No theorem of another record is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned upstream definitions anchored at: parse, collectSymtab, File.findSym and Sym.bind in formal/Bridge/Elf/Binary/Elf64.lean. The local-decoy witness and the findSym shadowing consequence are this work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3790",
+      "relationship": "Open: collectSymtab truncated-symtab exact frontier (24-byte boundary). Same collectSymtab area, different root cause: table truncation/bounds, not STB_LOCAL shadowing of findSym name resolution. No theorem of #3790 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3677",
+      "relationship": "Closed, jury-rejected 0 points: abstract exact frontier that File.findSym/findSymAt return the first defined nonzero-size match with bind/type/visibility invisible over an arbitrary symtab list. Different root cause and shape: no System V gABI STB_LOCAL/sh_info clause, no concrete parse-accepted ELF image, no entry-symbol wrong-bytes consequence. This work is the legal-ELF acceptance defect, not a list frontier. No theorem of #3677 is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5026",
+      "relationship": "Open: collectSymtab .symtab sh_entsize exact frontier. Same collectSymtab area, different root cause: entry-size handling, not STB_LOCAL shadowing of findSym name resolution. No theorem of #5026 is used."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF symbol resolution bug-hunt: .symtab local/global shadowing vs File.findSym first-match lookup.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64: parse, collectSymtab, File.findSym, Sym.bind",
+        "relationship": "Pinned upstream definitions over which the root theorem is stated; the local-decoy witness is original here.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2 from the Wave-2 verified-ethereum stack.",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Wave-2 bug-hunt over leanVM@1dc25498 Bridge/Elf/Binary/Elf64.lean: audited acceptance paths after the credited DecodeX64 rejection shape; findSym first-match ignores Sym.bind and Shdr.shInfo although both are parsed/defined, and the gABI places locals first, so a same-name static local shadows the global. Dedup 2026-12-24: research submissions+artifacts for this slug both 404; GitHub search repo:MuncleUscles/verified-ethereum rechecked 2026-12-24 pre-submit: slug, stb_local, decoy symbol and local symbol shadow each total 0; findsym total 3 (#5026/#3790 open collectSymtab bounds frontiers, #3677 closed jury-rejected abstract first-match frontier, distinguished in prior_art); evidence-branch credited ledger index searched: findsym/collectSymtab hits are the rejected #3677/#3790 records only, stb_local/decoy/local-decoy 0, no credited same-root-cause record; all 547 open verified-ethereum PR titles scanned fresh, no findsym/local-symbol/decoy hit. Avoided credited Group3 TEST alias, in-judging movnti/movbe DecodeX64 rejection, jury-rejected leave-frame/rep-ret/rcl-rcr, lazy-got reserve, and occupied Elf64 families DT_INIT/IFUNC/IRELATIVE, GLOB_DAT symIdx, hash-count hiding, RELRO/DT_DEBUG/lazy loader writes, collectSymtab truncation/entsize, p_align drop, entry-outside-code."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-findsym-local-decoy-shadow-global-defect.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0 and imports [\"Bridge.Elf.Binary.Elf64\"] at pinned leanVM@1dc254984ed1 in verifier-assembled form (import Init + imports + bundle namespace + source); audit Contribution.result. Locally compiled against the real pinned Bridge.Elf.Binary.Elf64 built from pinned sources (leanVM@1dc25498), exit 0 under --trust=0; axioms exactly propext, Classical.choice, Quot.sound. Not stub-checked."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x76951a21c4665Cd1eaF95A4a5fA0Eb031aD887cb",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Muse identified the STB_LOCAL shadowing of File.findSym in the pinned Elf64 parser and formalized the parse-accepted local-decoy witness; no credited dependencies and no theorem of another record is used."
+  },
+  "limitations": "The witness is a crafted static ET_EXEC image; a jury may weigh that .symtab is described as discovery hints and a caller could additionally check Sym.bind or compare against the entry point, and that same-name local/global pairs, while legal and produced by static helpers, must coincide with the proved function name. The proof uses decide +kernel over a 456-byte literal image, carrying the hosted kernel-large-decide budget hazard. Hosted checker still required."
+}

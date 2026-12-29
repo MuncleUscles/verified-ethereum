@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM’s 192-byte header locates every front read and determines a child stream of at most 2,958 unpadded scalars",
+  "claim": "Header.result proves the fixed-offset rule in leanVM's end-to-end protocol at ce9d18fe. For any bytecode of the deployed guest length, the first 192 bytes determine where to read each scalar, nonce and root in a successful execution. The proof gives an independent decoder for the actual child advice row.\n\nRun announcedLayoutAndRate on those bytes. Let d be the push bus depth, t the largest table log-height, k the KECCAK log-height. Plan eight 24-byte items, one 32-byte root, then 1223 + d² + 4d + (d mod 2) + 3t + 26k items of 24 bytes. For each WHIR level with fold f append 2f items of 24 bytes. Between consecutive levels insert widths [32,24,24]. Finish with 2^m + 1 + 2m items of 24 bytes, where m is stackLog minus the sum of the folds.\n\nSlice the original bytes at exclusive prefix sums of these widths. Every slice has the specified length and they concatenate to exactly the front prefix. Apply takeScalar to each short slice and takeDigest followed by digestCells to each long one. Concatenating the results gives exactly the scalar log of Compile.run on verifyExecution with computedBytecodeValue, for any permutation, seed and public input when the run succeeds from the specified fresh state. The theorem also covers every verifyDeferred-accepted child. Its childRead returns these values and its first childHints row is exactly the decoded sequence followed by streamCap minus its length in zeros.\n\nOver all announcements admitted by announcedLayoutAndRate, the maximum is 70,896 front bytes and 2,958 scalar slots. The latter is attained iff (d,t,k,stackLog) = (29,24,23,30). A concrete 192-byte header attains both, with memory log 1, rows [0,0,2^24,0,0,2^23] and log inverse rate 1. Consequently at least 5,234 of the pinned 8,192 slots in every such child row are padding.",
+  "novelty": "The protocol says an absorbed item's location follows from the announcement. A total count leaves its position undetermined. A split into front and back after execution still requires the read history. Here a reader can compute the offset and width of any front item before computing a single challenge, then decode those slices independently. The value equality is with the actual interpreter and guest hints. This is the row prepared in crates/aggregation/src/child.rs, where gen_verify uses the replay log and pads to STREAM_CAP.\n\nThe proof tracks ordered widths through the program, proves that interleaved opening queries only trim a suffix, and inverts the resulting walk by slicing the original proof. This handles 32-byte roots occupying two scalar slots among 24-byte reads. It also determines the smallest uniform buffer for the entire family of admitted header plans. Maximizing phase bounds independently loses tightness. At k = 23 the simultaneous placements force t ≤ 24 and stackLog = 30, whose WHIR contribution is exactly 97 slots. At k < 23 even the relaxed bound is 2,944. A concrete announcement supplies the matching lower bound. Existing upstream work already proves fit in 8,192.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Guest/Child/Reads.lean#L17-L28",
+      "relationship": "Upstream Reads and childStream_le prove fit in 8,192 via upper bounds. I derive the ordered decoder, its exact output and the attainable maximum over announcements at guest length."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3328",
+      "relationship": "Closest earlier claim. It states an exact total on an older layout with a 153-column contribution and an upper bound of 6,455. I use the current layout and derive individual offsets, equality of decoded values, the joint maximum and an attaining announcement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/540",
+      "relationship": "Identifies padded rows from child replay. See also #757 for gen_verify. I recover the entire first row by direct slices indexed by the header and prove a minimum padding length."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/588",
+      "relationship": "Proves independence and admissibility of the older 128-byte announcement. This proof ties the current 192-byte announcement to all subsequent front reads."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1410",
+      "relationship": "Earlier layout bounds include the KECCAK ceiling of 23. The joint constraint at equality, the extremal header and the resulting decoder bounds are essential here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4058",
+      "relationship": "The 26k + 1001 contribution of the KECCAK phase was stated here and in #3394. I rederive this term inside the ordered width proof."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1089",
+      "relationship": "Counts the earlier WHIR loop. See also #1082 for the GKR schedule. I derive the present fold separators and combine all phases with the interpreter and simultaneous layout constraints."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4419",
+      "relationship": "Gives two-ended cursor laws. See also #360 for a partition using a completed run. Here the announcement determines the widths in advance and the original slices reproduce the exact logged values."
+    }
+  ],
+  "research_direction": "Derive the wire offsets and tight child stream capacity from the pinned leanVM announcement",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/doc/leanvm/body/08-end-to-end-protocol.tex#L90-L96",
+        "title": "leanVM end-to-end protocol, The proof",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "States the fixed-offset requirement and the wire encodings that motivate this theorem.",
+        "priority_evidence": "Protocol text in the pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Guest/Child/Reads.lean#L17-L28",
+        "relationship": "Upstream Reads and childStream_le prove fit in 8,192 via upper bounds. I derive the ordered decoder, its exact output and the attainable maximum over announcements at guest length.",
+        "title": "LeanVM.Guest.Child.Reads",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Present in the pinned upstream tree."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3328",
+        "relationship": "Closest earlier claim. It states an exact total on an older layout with a 153-column contribution and an upper bound of 6,455. I use the current layout and derive individual offsets, equality of decoded values, the joint maximum and an attaining announcement.",
+        "title": "Exact front-transcript length of leanVM’s verifier",
+        "authors": [
+          "misaka-eth"
+        ],
+        "priority_evidence": "Public Verified Ethereum PR predating this proof. The linked claim provides the comparison."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/540",
+        "relationship": "Identifies padded rows from child replay. See also #757 for gen_verify. I recover the entire first row by direct slices indexed by the header and prove a minimum padding length.",
+        "title": "Prove exact leanVM recursive child advice streams",
+        "authors": [
+          "using-system"
+        ],
+        "priority_evidence": "Public Verified Ethereum PR predating this proof. The linked claim provides the comparison."
+      }
+    ],
+    "discovery_basis": "I checked the pinned protocol, Spec.Guest.Prover, the upstream Reads proof, the evidence index, public Verified Ethereum claims and leanVM issues and PRs for offsets, cursor laws, child streams and phase counts. The search covers public results I could locate and may miss unindexed work. The concrete consumer is https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/aggregation/src/child.rs#L78-L110. I found totals, cursor partitions and padding from replay. I did not find an ordered decoder indexed solely by the header with equality to the real stream row and a sharp maximum. No other submission is imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-header-offsets.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-header-offsets.json --lean with the pinned Verified Ethereum tools. Inspect Header.result, plannedFront, whirWires, scatterRead, paddingRead, guestCaps, capOfHeader, headerLimit and headerMax. The only import is Spec.Guest.Prover."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex with evgk developed and proved the ordered read plan, interpreter correspondence, guest row identity and sharp capacity theorem. Parallel Codex agents derived the bus and WHIR counts and layout inequalities. The protocol and executable definitions are upstream. Prior claims motivated comparisons and the phase counts were proved directly against the pin."
+  },
+  "limitations": "The bound is sharp for plans admitted by the pinned header parser at the deployed guest bytecode length. The witness is an announcement only. Whether a complete accepting proof attains the same maximum is open here. The byte count excludes the variable Merkle suffix. The ordinary clause assumes a successful program run and allows unread bytes. The child clause assumes verifyDeferred acceptance. The decoder recovers the scalar row and cannot replace verification. This is a Lean specification result. It neither establishes Rust equivalence nor changes memory allocation or protocol constants. Future layouts or changes to the fixed stream in upstream work such as leanEthereum/leanVM#855 would require separate analysis."
+}

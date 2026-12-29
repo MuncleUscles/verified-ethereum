@@ -1,0 +1,114 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact frame boundaries and minimum completion budgets for streaming leanVM aggregate claims",
+  "claim": "ClaimFraming.result works on every List UInt8 buffer b. For a suffix x let s(x) = 8 + 80 times the little-endian value of its first up to eight bytes. Compute a = s(b), k = a + s(drop a b) and t = byte k of b, defaulting to zero when absent. Let n be k + 33 for t = 1 and k + 1 otherwise. Call t permitted if it is zero or one.\n\nFor every split b = x ++ y, the actual AggregateClaims.ofBytes succeeds on x exactly when t is permitted and x has length n. For every natural budget B, some extension by at most B bytes makes the entire buffer decode exactly when t is permitted and |b| ≤ n ≤ |b| + B. Appending m zeros succeeds exactly when t is permitted and |b| + m = n. After the marker has arrived, the latter test works for every m-byte suffix.\n\nFor any encoded c whose two list counts fit in 64 bits, with arbitrary trailing bytes r, decoding take n of c.toBytes ++ r gives some c and dropping n gives exactly r. The formula uses the buffered bytes alone, without access to c or its size.",
+  "novelty": "A whole-record inverse does not decide how far a partial buffer is from a successful parse. Even the start of the second count can move as a partial first count grows. I prove monotonicity of the combined span by separating the case where the first section already fits from the case where the second observed word is empty. For zero extension, drop distributes over the old bytes and a possibly shorter zero suffix, so both spans stay exactly fixed. The DA marker then gives a stable boundary once seen. These facts turn two single-list success criteria into a tight minimum over all possible extensions, a matching witness, and a unique split for carried data. All five clauses use the same computed n.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3477",
+      "relationship": "Single-section readiness and exact remainder. I compose two instances at a variable offset before testing the terminal marker."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3670",
+      "relationship": "Little-endian arithmetic on arbitrary words. I apply it to short counts and show the lower bound survives even when appending moves the second count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4083",
+      "relationship": "Closest credited full-codec result. I reuse its facts for an encoded value. My statements concern all splits and possible completions of an arbitrary buffer, including incomplete counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/194",
+      "relationship": "Earlier streaming work on a length prefix for a different wire layout. Here there is no outer length word and the second count depends on the first."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4697",
+      "relationship": "Related whole-input canonical-encoding characterization. The prefix and bounded-extension decisions here are defined even before a complete value exists."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L135-L163",
+      "relationship": "Defines the encoding, both claimsOfBytes calls, and the terminal cases in AggregateClaims.ofBytes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L92-L93",
+      "relationship": "Defines ofLittleEndian, including the numeric interpretation of a short count."
+    }
+  ],
+  "research_direction": "IV-D. Determine when a buffered aggregate claims record is complete and how much more input the pinned Spec decoder can require.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3477",
+        "title": "Add leanvm-claims-of-bytes-exact formal contribution",
+        "authors": [
+          "toitnestra-gif"
+        ],
+        "relationship": "Single-section readiness and exact remainder. I compose two instances at a variable offset before testing the terminal marker.",
+        "priority_evidence": "Credited PR head 5583617751d82faf13a65e4b190d4af5e5c215d4."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3670",
+        "title": "Exact frontier of pinned leanVM aggregate little-endian count decoder: append law, sharp bound, fixed-length injectivity, zero fiber",
+        "authors": [
+          "luyuchen66"
+        ],
+        "relationship": "Little-endian arithmetic on arbitrary words. I apply it to short counts and show the lower bound survives even when appending moves the second count.",
+        "priority_evidence": "Credited PR head 8817a341decce4f719724e1a1a7bcd95bf409187."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4083",
+        "title": "leanVM aggregate wire codec exact: claims/proof/digest/E-word codecs are byte-exact inverses, no second spelling (Wave2 Spec, rev4)",
+        "authors": [
+          "dwiky22"
+        ],
+        "relationship": "Closest credited full-codec result. I reuse its facts for an encoded value. My statements concern all splits and possible completions of an arbitrary buffer, including incomplete counts.",
+        "priority_evidence": "Credited PR head 381b0d46ec6697f31b4d04b3dbf1d55954bd0a4b."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L135-L163",
+        "title": "leanVM aggregate claims codec",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines the encoding, both claimsOfBytes calls, and the terminal cases in AggregateClaims.ofBytes.",
+        "priority_evidence": "Source at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Inspected the pinned Spec definitions, the credited verified-ethereum index, the public bricks for claimsOfBytes and ofLittleEndian, and open research PRs covering claim codecs, streaming and framing. Compared the single-section result and the aggregate codec with the older length-prefix framing result and the canonical-encoding PR. This search is limited to those records."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/claim-framing.json",
+    "reproduce": "Run pnp check research/submissions/claim-framing.json --lean. In ClaimFraming inspect fits for the pinned decoder, body_mono and body_zero for the moving second count, stable for the marker, and canComplete and boundary for the two equivalences used in result."
+  },
+  "dependencies": [
+    {
+      "id": "pr-3477-5583617751d8-297211f5f5b2",
+      "use": "In sectionFacts I project the success criterion and remainder from the generic claimsOfBytes result. The proof of fits applies them first to the XMSS list, then to the SPHINCS list at the resulting offset.",
+      "importance": "The second count is at a data-dependent location. Exact remainders relate both calls in the real decoder to the two slices in the size formula."
+    },
+    {
+      "id": "pr-3670-8817a341decc-f704dedf1ce4",
+      "use": "Use the little-endian append and replicated-zero laws in span_mono and span_zero for the observed part of an eight-byte word.",
+      "importance": "These laws explain why the current low bytes give a lower bound even if the count is incomplete, and why one uniform zero extension can attain both bounds."
+    },
+    {
+      "id": "pr-4083-381b0d46ec66-51763f51ebd9",
+      "use": "Project the two successful section reads and remaining DA encoding on c.toBytes in roundTrip. Resolve the final tag and root in joinSections and use the boundary equivalence for the suffix.",
+      "importance": "This connects the numerical boundary to recovery of the actual typed claims and untouched trailing stream. Length arithmetic alone would give no identity for the decoded value."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex I derived the minimum completion criterion, proved stability and attainability across partial count fields, related the two-list decoder to the boundary and checked the typed recovery result in Lean."
+  },
+  "limitations": "The theorem covers the pinned Lean claims codec. It concerns syntax and typed recovery only. It assumes neither sorted keys nor valid signatures and says nothing about proof verification or the outer transport. Zero filling is a mathematical existence witness, not a recommendation to fabricate or allocate missing data. Counts and offsets use Nat. Real readers need resource limits. The proof gives no runtime bound or refinement theorem for a Rust reader. The two 64-bit bounds apply only to recovery from a supplied encoder value."
+}

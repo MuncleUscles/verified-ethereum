@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts byte and word ADCX/ADOX: operand widths the ADX encoding cannot express (formal)",
+  "research_direction": "Kraken@6930e39c x86-64 AT&T parser: general-purpose integer operand-width acceptance against the Intel SDM encodings",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser accepts adcx %al, %bl, adox %al, %bl, adcx %ax, %bx and adox %ax, %bx as 64-bit-address instructions of operation width W8 and W16. The grammar restricts the suffixed mnemonics to l and q (syntax_affixed (suffixes := lq) \"adcx\", Kraken/X64/Parser/Syntax.lean), but the affix set admits the empty suffix, so the x64_rm_reg_op arm of elabInstr passes width? := none to mkRegularInstr and the operation width is taken from the operands alone, with no check against the encodable ADX widths. Kraken's own source states the constraint it does not enforce: the adcx and adox constructors in Kraken/X64/Syntax.lean carry the comment {_ : 32 <= w.bits}. ADX has no such encodings. ADCX r32, r/m32 is 66 0F 38 F6 /r and ADCX r64, r/m64 is 66 REX.W 0F 38 F6 /r, where 66 is the opcode's own mandatory prefix rather than an operand-size override, so a 16-bit ADCX is not merely unlisted in the SDM: the encoding has no prefix left with which to express it, and there is no byte form of either instruction. GNU as --64 rejects all four witnesses and accepts the suffixed forms. Contribution.result pins each witness to the parser's own prog embedding by rfl, together with the two encodable controls adcxl %eax, %ebx and adcxq %rax, %rbx, so the operations are exactly what the parser produces for that assembly text, and proves that the byte-width ADCX then runs to completion in the semantics: in every machine state, instruction span and jump continuation, Operation.interp writes dst := src + dst + CF into the destination byte and sets CF from the byte-width three-way sum, leaving every other flag, the vector registers, the direction flag and data memory untouched. A proved Kraken program can therefore carry a one-byte or one-word ADX carry-chain step that no x86-64 binary can contain.",
+  "novelty": "The ADX operand-width acceptance is unfiled. The credited kraken-x64-cmov-byte-unencodable covers the same root cause for CMOVcc only, one mnemonic family with a different grammar arm and a different SDM argument; this record adds the first case where Kraken's own source documents the width constraint in a comment on the constructor, and the first where the missing width is unencodable in principle because the opcode's mandatory prefix is itself the operand-size prefix.",
+  "prior_art": [
+    {
+      "reference": "kraken-x64-cmov-byte-unencodable (credited)",
+      "relationship": "Same parser root cause for CMOVcc; this record covers the ADX carry-chain family and its mandatory-prefix argument, not conditional moves."
+    },
+    {
+      "reference": "kraken-x64-adcx-adox-flag-isolation-exact (credited)",
+      "relationship": "Proves Kraken's ADCX/ADOX flag isolation for every width in {8, 16, 32, 64}. That theorem is the consumer this record qualifies: its w = 8 and w = 16 instances describe operations x86-64 cannot encode, and they are reachable from assembly text only because the parser admits those widths. The byte-width execution clause here is its W8 instance, cited rather than claimed as new."
+    },
+    {
+      "reference": "Kraken@6930e39c, Kraken/X64/Syntax.lean adcx and adox constructors",
+      "relationship": "The pinned source whose commented-out constraint {_ : 32 <= w.bits} this record shows is unenforced."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Probed the parser with illegal operand widths for every general-purpose integer mnemonic whose suffix set excludes b or w, then compared each against the Intel SDM encodings and against the commented-out constraints in Kraken's own instruction type."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-adx-byte-word-unencodable.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken.X64.Parser and Kraken.X64.Semantics; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the width-acceptance probe across the integer mnemonics, the SDM encoding argument, and the Lean witnesses."
+  },
+  "limitations": "A parser and model-level defect, not a miscompilation of any shipped binary: the pinned leanSPHINCS and leanXMSS assembly proofs use only the suffixed, encodable ADX forms. The record shows the model admits and executes widths no assembler will emit; it does not exhibit a proof in the pinned tree that relies on one. The byte-width execution clause restates the W8 instance of the credited flag-isolation theorem, which is cited above."
+}

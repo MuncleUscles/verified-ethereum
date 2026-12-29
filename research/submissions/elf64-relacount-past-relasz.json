@@ -1,0 +1,50 @@
+{
+  "attribution": {
+    "contributions": "Located the missing DT_RELACOUNT handling in the pinned Elf64 parser, constructed the 536-byte ET_DYN witness whose out-of-table RELATIVE entry overwrites the certified GOT slot, verified glibc applies it, and proved acceptance and the stale resolveGotSlot value by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parseDynamic has no DT_RELACOUNT (0x6ffffff9) case: the dynamic-entry loop ignores the tag and the relocation table is parsed only up to DT_RELASZ, so f.relas, resolveGotSlot and noRelasInRange see only in-table entries. glibc's RELATIVE fast path instead processes the first DT_RELACOUNT entries of the relocation array without bounding them by DT_RELASZ. Witness: a 536-byte ET_DYN x86-64 image, RX load with one code byte at 0x10190, R load with 8 rodata bytes at 0x20191, RW load at 0x30199 carrying PT_DYNAMIC, PT_GNU_RELRO page, non-executable PT_GNU_STACK. Dynamic entries DT_RELA=0x301d9, DT_RELASZ=24, DT_RELACOUNT=2. The single in-table entry is R_X86_64_RELATIVE for the GOT slot at 0x30210 with addend 0x10190; immediately past the declared table sits a second R_X86_64_RELATIVE entry for the same slot with addend 0x20191. parse accepts, f.relas holds only the legitimate entry, f.dynEntries shows the ignored DT_RELACOUNT=2, structural checks hold, and resolveGotSlot 0x30210 = Except.ok 0x10190. The loader applies both entries and leaves bias+0x20191 in the slot, not the certified bias+0x10190. Measured on glibc 2.39 x86-64: shrinking DT_RELASZ below 24*DT_RELACOUNT still applies the out-of-table entry, and an out-of-table entry aimed at an in-table GOT slot overwrites the certified value.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-relacount-past-relasz.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-relacount-past-relasz.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge. The loader behaviour relied on is glibc's RELATIVE fast path bounded by DT_RELACOUNT rather than DT_RELASZ, measured on glibc 2.39 x86-64 and stated in the claim rather than formalized; musl was not measured, and the theorem is stated for the x86-64 witness although parseDynamic is shared with AArch64. The kernel-checked content is that the verifier surface accepts the image, records only the in-table entry, shows DT_RELACOUNT=2 in dynEntries, and certifies 0x10190 while the out-of-table entry targets the same slot with addend 0x20191. No claim is made about which fix (reject DT_RELACOUNT > DT_RELASZ/24, require the counted entries to be RELATIVE, or reject the tag) a repair should choose.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface ignores DT_RELACOUNT, so a RELATIVE entry past DT_RELASZ but inside DT_RELACOUNT overwrites a GOT slot whose certified value resolveGotSlot computed from the truncated table. Corpus search 2026-12-19 for DT_RELACOUNT and RELACOUNT returns no verified-ethereum PR. Distinct root from the writable DT_RELA table defect (loader iteration over a table the parser snapshot cannot see changing; here the table is read-only in effect and the entry is outside the declared table size entirely), from DT_FLAGS duplication, PT_INTERP, DT_HASH nchain, DT_STRSZ truncation, unaligned GOT and RELRO overflow: those concern binding words, interpreter choice, symbol counts, string bounds, slot alignment and RELRO arithmetic; this is the loader's DT_RELACOUNT-bounded fast path versus the parser's DT_RELASZ-bounded table. Concrete malformed payload at the supported Elf64.parse/resolveGotSlot entry points, not a helper characterization or seed exemplar.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parseDynamic and File.resolveGotSlot",
+      "relationship": "The pinned definitions under audit: parseDynamic has no DT_RELACOUNT case and parses the relocation table only up to DT_RELASZ, and resolveGotSlot validates the truncated f.relas. This submission exhibits the accepted malformed payload those definitions miss."
+    },
+    {
+      "reference": "PR #3317 (open), Elf64 DT_RELA table in writable segment",
+      "relationship": "Open Elf64 defect on a writable relocation table rewriting its own later entries during loader iteration. Different root: segment writability and iteration order, not DT_RELACOUNT extending the applied table past DT_RELASZ."
+    },
+    {
+      "reference": "PR #3283 (open), duplicate DT_FLAGS/bindsNow",
+      "relationship": "Open Elf64 defect on lazy-binding GOT words. Different root: DT_FLAGS duplication, not the RELATIVE fast-path count."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, resolveGotSlot): no DT_RELACOUNT constant or case exists and the table is parsed as dtRelasz/24 entries. Collision search on 2026-12-19 for DT_RELACOUNT and RELACOUNT returned no verified-ethereum PR. Verified on glibc 2.39 x86-64 that the RELATIVE fast path applies entries past DT_RELASZ up to DT_RELACOUNT and that such an entry overwrites an in-table GOT slot. Built the 536-byte ET_DYN witness byte-for-byte and kernel-checked parse acceptance, structural checks and the stale resolveGotSlot value locally on Lean 4.36.0.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the wave2 leanVM pin; Bridge.Elf.Binary.Elf64 built locally, Lean 4.36.0, exit 0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Definitions parse, parseDynamic, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, dynEntries and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)"
+      }
+    ]
+  },
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser and GOT-slot resolver: loader-applied relocations the DT_RELASZ-bounded table cannot see.",
+  "schema_version": 3,
+  "title": "Elf64 ignores DT_RELACOUNT: RELATIVE entry past DT_RELASZ overwrites GOT slot, resolveGotSlot certifies in-table value"
+}

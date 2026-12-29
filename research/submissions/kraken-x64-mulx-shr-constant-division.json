@@ -1,0 +1,102 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 MULX+SHR division by a constant: exact quotient under the Granlund-Montgomery bound",
+  "claim": "At Kraken 6930e39c, let d, M and k be natural numbers with M < 2^64, 1 <= k <= 63 and 2^(64+k) <= d*M <= 2^(64+k) + 2^k. The lower bound forces d > 0. With M initially in RDX, MULX RDX, RAX, RDI followed by SHR RDX, k passes the unsigned quotient floor(initial RDI / d) in RDX to the continuation. The Effects.All statement covers every resolution of undefined flag values. It assumes the continuation establishes the chosen postcondition for states satisfying that register equality. For d = 10, M = 0xCCCCCCCCCCCCCCCD and k = 3, the product d*M is 2^67 + 2. The upper endpoint is attainable with d = 274177, M = 134560842621442 and k = 1, where d*M = 2^65 + 2. Both examples are illustrations outside the statement.",
+  "novelty": "The contribution is the connection between a classical sufficient bound for division by multiplication and two pinned Kraken instruction semantics. The proof derives a quotient error term from Euclidean division, bounds it strictly below the scale, and relates the high half of the product and the masked shift to that quotient. Granlund and Montgomery already give the arithmetic result. CslibFrontier documents a related Lean theorem with a strict upper bound. This proof keeps the inclusive endpoint of Theorem 4.2. PR #3564 covers MULX aliasing, #4211 and #4984 cover shifts, and #4665 composes MULX with accumulation. The output here is a quotient. The same author prepared a separate draft on signed power-of-two division using a sign bias and arithmetic shifts (kraken-x64-signed-pow2-division-truncation).",
+  "prior_art": [
+    {
+      "reference": "Granlund and Montgomery, Division by Invariant Integers using Multiplication, PLDI 1994",
+      "relationship": "Theorem 4.2 is the arithmetic core, formalized here for 64-bit inputs and lifted to Kraken semantics"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3564 kraken-x64-mulx-aliasing-frontier-exact (merged)",
+      "relationship": "MULX alone; no composition with SHR or quotient claim"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3932 kraken-x64-mul-imul-exact-flag-frontier (merged)",
+      "relationship": "MUL and IMUL flags; no quotient claim"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4665 kraken-x64-mulx-multiply-accumulate-exact",
+      "relationship": "MULX with ADC accumulation; different composition"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3769, #4211 and #4984",
+      "relationship": "SHL, SHR and SAR count masks, regions and flags. They do not specify a quotient."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #1586 barrett-quotient-error-law",
+      "relationship": "floor reciprocal error law, pure arithmetic, not about Kraken"
+    },
+    {
+      "reference": "CslibFrontier.Foundations.Data.Nat.ConstantDivision, Nat.mul_div_pow_eq_div",
+      "relationship": "Related Lean treatment of the multiply-and-shift identity with a strict upper bound. The artifact proves its own arithmetic lemma and connects it to Kraken."
+    },
+    {
+      "reference": "Same-author draft kraken-x64-signed-pow2-division-truncation",
+      "relationship": "Signed division with a sign-dependent bias. It shares some register and shift bookkeeping."
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken X64 semantics: multiply-high division by constants as emitted by compilers",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics",
+        "relationship": "Defines Operation.interp for mulx and shr, which the theorem unfolds.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/OmniSemantics.lean",
+        "title": "Kraken X64 omnisemantics",
+        "relationship": "Defines Effects.All, used to quantify over undefined flag values.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://gmplib.org/~tege/divcnst-pldi94.pdf",
+        "title": "Division by Invariant Integers using Multiplication",
+        "authors": [
+          "Torbjörn Granlund",
+          "Peter L. Montgomery"
+        ],
+        "relationship": "Theorem 4.2 supplies the sufficient multiplier bound, including the upper endpoint.",
+        "priority_evidence": "PLDI 1994, section 4."
+      },
+      {
+        "reference": "https://www.cslib.io/cslib-frontier/CslibFrontier/Foundations/Data/Nat/ConstantDivision.html",
+        "title": "CslibFrontier.Foundations.Data.Nat.ConstantDivision",
+        "authors": [
+          "CslibFrontier contributors"
+        ],
+        "relationship": "Related Lean arithmetic result identified during review. It uses a strict upper bound and treats arbitrary positive radices.",
+        "priority_evidence": "Public module documentation for Nat.mul_div_pow_eq_div."
+      }
+    ],
+    "discovery_basis": "The original Duet search covered Kraken arithmetic and shift submissions. The follow-up review compared public evidence records and PR statements including #4984. Native examples are spot checks only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-mulx-shr-constant-division.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-mulx-shr-constant-division.json --lean with the pinned verified-ethereum verifier image. Locally: Kraken 6930e39c and Mathlib fc4f59e5 built with Lean 4.36.0, assemble Candidate.lean with full_lean.bundle.assemble, compile with lean --trust=0 -DmaxHeartbeats=2000000, export with leanexport, then run the six checkers."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "workflow": "Duet proof with local six-checker run and intake probe"
+    },
+    "contributions": "The Duet session chose the target after a prior-art search, wrote the Lean proof of the arithmetic lemma and its lift to Kraken's MULX and SHR semantics, and ran the local checks. Codex reviewed the statement and related work and edited the submission record. The proof artifact is unchanged."
+  },
+  "limitations": "Covers the register form mulx rdx, rax, rdi then shr rdx, k at 64-bit operand size, with the multiplier already in rdx. It says nothing about RAX (the low half), the flags, the other registers, memory operands, other register choices or 32-bit forms. Divisors whose multiplier needs 65 bits (for example d = 7) need the add-and-shift fix-up sequence and are not covered, and a ceiling reciprocal does not always meet the bound. No consumer in leanVM or guest code is named. Agreement with hardware is supported only by a native spot check, not formalized."
+}

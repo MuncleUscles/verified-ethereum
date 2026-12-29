@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse never checks a PT_LOAD covers e_phoff: AT_PHDR falls back to the image base and a fake PT_DYNAMIC rewrites the certified GOT slot (formal)",
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse reads the program headers from the file at e_phoff and never checks that any PT_LOAD file range covers the program header table. The Linux kernel instead computes AT_PHDR in load_elf_binary as e_phoff - p_offset + p_vaddr for a PT_LOAD containing e_phoff, and leaves AT_PHDR at the load bias when no PT_LOAD contains it; the dynamic loader then scans the AT_PHNUM entries at AT_PHDR for PT_DYNAMIC. Witness: an 876-byte ET_DYN x86-64 PIE, e_entry = 408, e_phoff = 512, e_phnum = 6, PT_INTERP /lib64/ld-linux-x86-64.so.2. The real program headers sit at file offset 512, but the read-execute PT_LOAD covers file [0, 512) and the writable PT_LOAD covers file [0, 16) at vaddr 4096, so no PT_LOAD contains 512 and AT_PHDR is the image base. The bytes there form a second program header table whose entry 2 is a PT_DYNAMIC at vaddr 424; its dynamic entries name a DT_RELA table at 472 with one R_X86_64_RELATIVE relocation of the GOT slot at 4096, addend 496. The pinned parser reads the real table: parse accepts, loadSegmentsDisjoint, hasNonExecStack and entryExecutable hold, code [408, 424) is executable non-writable with no relocations touching it, dynsym is empty, the only recorded relocation is the real R_X86_64_RELATIVE at 4096 with addend 408, notExportedInDynsym holds, and resolveGotSlot 4096 certifies 408, while the loader scanning the base table applies the fake relocation and leaves the GOT slot at the hidden address 496. The contrast image differs only in the read-execute PT_LOAD p_filesz/p_memsz (848 instead of 512), covering the real table [512, 848) so AT_PHDR points at it; parser output and the certified GOT value are unchanged, isolating the missing e_phoff coverage check.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 parser validates a program header table no PT_LOAD covers, while the kernel AT_PHDR fallback hands the dynamic loader a different table at the image base: authenticated all-states search of verified-ethereum on 2026-12-19 returns AT_PHDR 0, AT_PHNUM 0, auxv 0, PT_PHDR 0 and fake phdr 0; e_phoff/phoff return only the e_phentsize stride defect #3240 (ours, credited), whose patch mentions e_phoff once and never AT_PHDR coverage. Patch-grep of the nearest neighbours #3368 (front-door header acceptance), #3300 (PT_INTERP ignored), #3410/#3439 (e_entry unbound), #3320 (DT_RELACOUNT), #3405 (DT_PLTGOT rewrite) and #3283 (duplicate DT_FLAGS bindsNow) finds AT_PHDR/PT_PHDR/phdr_addr/auxv all 0. The research tree (1,410 paths) has no phdr, ephoff, at-phdr or auxv slug. Not a seed exemplar or helper characterization: a concrete malformed payload at the supported Elf64.parse / resolveGotSlot entry points, with the p_filesz = 848 contrast isolating the missing coverage check. Occupied angles dropped: e_phentsize stride #3240, extended e_shnum #3228, DT_INIT_ARRAY #3238, DT_NEEDED #3365, PT_INTERP #3300, DT_HASH nchain #3296, bindsNow duplicate DT_FLAGS #3283, dynsym st_name past DT_STRSZ #3476 (ours, judging), IRELATIVE #3251/#3287, DT_AUDIT #3453, DT_FILTER #3440, DT_INIT/DT_FINI/DT_PREINIT_ARRAY #3402, DT_FINI_ARRAY #3396, e_entry #3410/#3439, GLOB_DAT symIdx #3325, DT_RELACOUNT #3320.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse, parsePhdrsAux, parseDynamic, File.resolveGotSlot: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned code under audit: parse bounds e_phoff + e_phnum * e_phentsize against the file size and reads the headers there, but no check requires a PT_LOAD file range to contain e_phoff (or the whole table); loadSegmentsDisjoint, hasNonExecStack, entryExecutable and resolveGotSlot then certify the file-offset table the loader never scans."
+    },
+    {
+      "reference": "Linux kernel fs/binfmt_elf.c, load_elf_binary and create_elf_tables: https://raw.githubusercontent.com/torvalds/linux/master/fs/binfmt_elf.c",
+      "relationship": "Loader contract: phdr_addr starts at 0 and is set to e_phoff - p_offset + p_vaddr only for a PT_LOAD with p_offset <= e_phoff < p_offset + p_filesz; after phdr_addr += load_bias it is passed as AT_PHDR with AT_PHNUM = e_phnum. With no covering PT_LOAD, AT_PHDR is the load bias, so glibc/musl scan the image base as the program header table and take PT_DYNAMIC from there."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean, verifyX64ElfBytes: https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Supported entry point and consumer: verifyX64ElfBytes runs Elf64.parse, loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym, isExecNonWritable, noRelasInRange and resolveGotSlot for spec.gotSyms; on the witness every one of these passes with GOT value 408 while the loader-facing table at the image base redirects the same slot to 496."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3240 (e_phentsize stride hidden load, merged/credited), PR #3300 (PT_INTERP ignored, open), PR #3368 (front-door header acceptance frontier, open) and PR #3320 (DT_RELACOUNT past DT_RELASZ, open)",
+      "relationship": "Nearest prior Elf64 defects, disclosed: the unvalidated e_phentsize stride, the ignored PT_INTERP segment, the parseEhdr/vaddrToFileOff acceptance frontier and the ignored DT_RELACOUNT. None mentions AT_PHDR, PT_PHDR, phdr_addr or e_phoff coverage by a PT_LOAD (patch grep 0); the present defect is the missing requirement that the table parse reads is the table the kernel exposes at AT_PHDR."
+    }
+  ],
+  "research_direction": "Elf64.parse e_phoff PT_LOAD coverage against kernel AT_PHDR fallback at the leanVM linked-binary verifier entry",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Pinned leanVM Elf64 parser and layout validator",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Code under audit: parse reads program headers at e_phoff with no PT_LOAD coverage check for the table.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://raw.githubusercontent.com/torvalds/linux/master/fs/binfmt_elf.c",
+        "title": "Linux kernel ELF binary loader",
+        "authors": [
+          "Linux kernel contributors"
+        ],
+        "relationship": "Normative loader behaviour: AT_PHDR is e_phoff - p_offset + p_vaddr of a covering PT_LOAD, else the load bias; the dynamic loader scans that table for PT_DYNAMIC.",
+        "priority_evidence": "fs/binfmt_elf.c load_elf_binary phdr_addr computation and create_elf_tables AT_PHDR/AT_PHNUM auxv entries."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "Pinned leanVM linked-ELF layout bridge for x86-64",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supported entry point verifyX64ElfBytes runs parse, loadSegmentsDisjoint, hasNonExecStack, notExportedInDynsym, isExecNonWritable, noRelasInRange and resolveGotSlot.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "2026-12-17 changelog spotlight (leanVM@1dc25498 repo-wide bug-hunt, decoder/malformed-payload at supported top-level entry points) applied to the Wave2 Bridge root: read pinned Elf64.lean parse/parsePhdrsAux/parseDynamic/resolveGotSlot against the kernel load_elf_binary AT_PHDR computation; parse validates the file-offset table while the kernel exposes the image base when no PT_LOAD covers e_phoff. Dedup 2026-12-19: authenticated search AT_PHDR/AT_PHNUM/auxv/PT_PHDR/fake phdr all 0, e_phoff only #3240, patch-grep of #3368/#3300/#3410/#3240/#3320/#3405/#3283/#3439 all 0 for AT_PHDR/PT_PHDR/phdr_addr/auxv, research tree 1,410 paths no phdr/ephoff/at-phdr/auxv slug; occupied angles dropped (see novelty). Built the 876-byte ET_DYN witness and the p_filesz = 848 contrast byte-for-byte."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-ephoff-unmapped-fake-phdr-table.json",
+    "reproduce": "Run pnp check research/submissions/elf64-ephoff-unmapped-fake-phdr-table.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64, Policy v7, Lean 4.36.0)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x03ADDE5E69178d80f605f4dAC847563268A8977A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the missing e_phoff PT_LOAD coverage check in the pinned Elf64 parser, constructed the 876-byte ET_DYN witness whose real program header table at file offset 512 is covered by no PT_LOAD so the kernel AT_PHDR fallback exposes a fake table at the image base redirecting the certified GOT slot, plus the p_filesz = 848 contrast, and proved parse acceptance and the resolveGotSlot certification by kernel reduction."
+  },
+  "limitations": "The witness isolates the parser and structural-check stage (parse, loadSegmentsDisjoint, hasNonExecStack, entryExecutable, isExecNonWritable, noRelasInRange, notExportedInDynsym, resolveGotSlot) that verifyX64ElfBytes runs before code decoding; it does not exhibit a full spec/layout pair. The loader divergence is the kernel exec path with PT_INTERP: the kernel maps the real PT_LOAD segments and sets AT_PHDR to the load bias because no PT_LOAD file range contains e_phoff, and glibc/musl scan that base table for PT_DYNAMIC. Invoking ld.so directly on the file reads the headers from the file and would see the real table, and a verifier that rejects PT_INTERP outright would also reject this witness; neither is the pinned behaviour. The first two entries of the base table are the ELF header bytes, whose p_type values are unknown segment types loaders skip; the payload is one fake R_X86_64_RELATIVE relocation, chosen to show the certified GOT value is not the loaded one."
+}

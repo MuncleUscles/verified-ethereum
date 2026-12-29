@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM executor fetch guard is not dead: truncated last-slot arithmetic lets an empty program reach badInstruction, and 0 < ops.size is the missing hypothesis",
+  "claim": "SELECTED THEOREM `ExecFetchGuard.result`. For leanVM at the pinned commit, formal/Spec/Prover/Execute.lean documents the instruction fetch in `step` as a guard that cannot fail, on the stated ground that `loop` steps only at a `pc` within the program. That claim is false as stated. `loop` computes the last slot as `C.ops.size - 1` in truncated natural subtraction, so for a context whose `ops` is empty the bound is 0; a state with `pc = 0` and `fp` other than 0 then fails the halting test `pc = ending and fp = 0`, fails the overshoot test `ending < pc`, and is stepped, whereupon `C.ops[0]?` on the empty array is `none` and `step` throws `(0, badInstruction)`. `Ctx.ops` has type `Array Op` and carries no nonemptiness invariant, so such a context is constructible. The theorem is the conjunction of six parts. (1) A witness: there are `C` and `s` with `C.ops.size = 0`, `s.fp` other than 0, and `loop C 1 s = .error (0, badInstruction)`. (2) The general statement: for every `C`, `s` and fuel `n`, if `C.ops.size = 0`, `s.pc = 0`, `s.fp` is not 0 and the hint list at 0 is empty, then `loop C (n+1) s = .error (0, badInstruction)`, so the fault is reached at every fuel, not at one contrived value. (3) The bound `loop` actually establishes, with the omitted hypothesis made explicit: if `0 < C.ops.size` and not `C.ops.size - 1 < s.pc`, then `s.pc < C.ops.size`. (4) Under that hypothesis the guard is dead as documented: `s.pc < C.ops.size` implies `(C.ops[s.pc]?).isSome`. (5) The hypothesis is not vacuous: whenever `Ctx.of prog adv = .ok C`, `C.ops.size = 2 ^ prog.logSize`. (6) Hence `0 < C.ops.size` for every context `Ctx.of` returns, so no run entered through `execute` can reach the fault. The documented invariant is therefore correct for the deployed entry point and wrong for the driver in general, and parts (3) and (5) together give the hypothesis under which the docstring becomes true.",
+  "novelty": "The corpus and the open pull requests both carry work on this driver, and neither states this. Two open submissions prove the exact operational semantics of `step` and `loop`, including that `badInstruction` arises only after the hints succeed and the fetch fails, and that `loop` faults `haltOutsideMain` when `pc` exceeds the last slot. Those results characterise when the fault arises; they presuppose it can, and they say nothing about an empty `ops`, where the truncated subtraction collapses the two guards onto the same index. The contribution here is not that the guard is dead, which would follow from that prior work once nonemptiness is assumed, but that the module's own documented justification is unsound without a hypothesis nobody recorded, together with the exact hypothesis that repairs it and a proof that the deployed entry point satisfies it. The two neighbouring claims in the same docstring are already settled elsewhere: the agreement of a link's two cells is covered by credited work on the class structure, and the `maxCells` bound by an earlier record. This one is the remaining unproved assertion in that comment, and it turns out to be false rather than merely unproved.",
+  "prior_art": [
+    {
+      "reference": "leanVM formal/Spec/Prover/Execute.lean, the docstring on `step` and the module header, at the pinned commit",
+      "relationship": "states the claim this record refutes, that the fetch cannot fail since `loop` steps only at a `pc` within the program. The reasoning is sound for a nonempty program and fails on an empty one, because the last slot is computed with truncated subtraction. This record supplies the counterexample, the missing hypothesis, and the proof that the deployed entry point satisfies it."
+    },
+    {
+      "reference": "Open submissions on the same driver proving the exact operational semantics of `step` and `loop`: halting, fuel monotonicity and fault precedence",
+      "relationship": "proves when each fault arises, including that `badInstruction` follows successful hints and a failed fetch, and that `loop` faults `haltOutsideMain` past the last slot. Those statements assume the fault is reachable and do not treat an empty `ops`. This record is independent of them: it establishes that the documented justification for the guard is false without nonemptiness. Granting their characterisation, part (4) here would be routine; parts (1), (2) and (5) are not, and they are the substance."
+    },
+    {
+      "reference": "Credited work on the executor's `Mem` link, merge and join class invariants, with value preservation exactly when the sides agree",
+      "relationship": "settles the neighbouring assertion in the same docstring, that every link's two cells agree by construction. That claim is therefore not reopened here, and this record is confined to the fetch guard."
+    },
+    {
+      "reference": "Earlier credited work bounding the cells a run touches by `maxCells` without a check at the end of the run",
+      "relationship": "settles the third assertion in the same module header. Together with the link class invariants it leaves the fetch guard as the one unproved claim in that comment, which is what this record addresses."
+    }
+  ],
+  "research_direction": "whether the executor's remaining documented-but-unproved guards hold, and which need a nonemptiness or bounds hypothesis recorded",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the module header and the docstring on `step` in formal/Spec/Prover/Execute.lean, which assert three things the module does not prove: that the cells a run uses stay within `maxCells`, that a link's two cells agree by construction, and that two guards cannot fail. The first two are settled by existing credited work. Checking the third against the definition of `loop` showed the last slot is computed with truncated subtraction, which collapses the halting and overshoot tests onto index 0 when `ops` is empty, so the guard the comment calls unfailable is reached. The counterexample was then confirmed by evaluation before being proved, and the repairing hypothesis and its discharge at `Ctx.of` were added so the scope could be stated exactly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-fetch-guard-truncation.json",
+    "reproduce": "Elaborates against the pinned leanVM `Spec` package in about four minutes from a warm build. `ExecFetchGuard.result` depends on `propext`, `Classical.choice` and `Quot.sound` only, with no `sorry`, no `admit`, no `native_decide` and no heartbeat or recursion-depth overrides. The witness in part (1) reduces by `rfl`, so the fault can also be observed by evaluating `loop` on an empty context directly."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the unproved assertion in the module's own docstring after the two neighbouring assertions were ruled out as already settled, traced the failure to truncated natural subtraction in the last-slot computation, built and proved the counterexample and its generalisation over all fuels, isolated the hypothesis that repairs the documented reasoning, proved the guard dead under it, and discharged that hypothesis at `Ctx.of` so the impact on the deployed entry point could be stated exactly rather than asserted."
+  },
+  "limitations": "The fault is not reachable through `execute`. Part (5) proves that `Ctx.of` returns exactly `2 ^ logSize` instructions, which is positive, so every context the deployed entry point builds is nonempty and part (3) applies. The defect is therefore in the module's documentation and in the reusability of `step` and `loop` as a driver, not a live soundness hole in a conformance run, and no claim is made that any deployed behaviour is wrong. Reaching the fault requires constructing a `Ctx` directly, which the type permits because `ops` is a plain `Array Op` with no invariant attached. Nothing here addresses the deployed executor written in Rust, whose corresponding guard is not examined, nor the remaining difference recorded in the same module between the two on an unwritten read. The witness in part (1) fixes `pc = 0` and a frame pointer of 1; part (2) generalises the fuel and the state but still assumes the hint list at 0 is empty, which holds for the witness and for any context whose `hints` is empty, and a non-empty hint list at `pc = 0` could fault earlier for an unrelated reason. No statement is made about contexts whose `ops` is nonempty but whose `hints` array is shorter."
+}

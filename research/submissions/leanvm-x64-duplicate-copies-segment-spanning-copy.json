@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM x64DuplicateCopies misses a second copy spanning two executable PT_LOAD segments (formal)",
+  "claim": "At leanVM@ce9d18fe2679 (Bridge.Elf.X64.BinaryBridge, identical scan code at 1dc25498), x64FuncCopies documents every copy of a function in the executable PT_LOAD segments and x64DuplicateCopies is the gate against a second, unchecked copy of a verified entry point. The scan is per segment: scanX64Func caps its slice at the end of the segment containing the candidate start and File.vaddrToSlice stays inside one segment. There exist ELF bytes and a program prog such that verifyX64Elf for the spec with codeFns [(\"f\", prog)] at layout address 0x400ff0 accepts (toOption = some ()), x64DuplicateCopies [(\"f\", prog)] on the parsed file returns [], yet matchX64Program over bytes.extract 0xffe 0x1002 at 0x400ffe returns [1,2,1]. The witness ELF has two page-adjacent R+X PT_LOAD segments (0x400ff0 filesz 0x10; 0x401000 filesz 0x10); prog = push rbp; push r15; ret is verified at 0x400ff0 and a second copy spans the segment boundary at 0x400ffe, fully mapped executable and decoding exactly as prog, but invisible to the per-segment duplicate-copy gate.",
+  "novelty": "Live track searches on 2026-12-27 for spanning segment copy, crosses PT_LOAD boundary, x64DuplicateCopies segment and copy crosses PT_LOAD returned no claim on this root; slug free in the live research tree (404). Nearest neighbours are distinct roots: page-prefix copy before p_vaddr (#3823 open, #3500 closed), GOT tail-call blindness (#3812 open), quick-prefix encoding misses (#5326/#5352 merged, #3420/#4443 closed), wrapper excuses (#4991 closed) and the merged BinaryBridge defect bundle (#3634). None states the per-segment slice cap in scanX64Func/vaddrToSlice hiding a copy that spans two executable PT_LOAD segments.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679 formal/Bridge/Elf/X64/BinaryBridge.lean (scanX64Func maxAvail cap, x64FuncCopies per-segment scan, x64DuplicateCopies gate)",
+      "relationship": "The pinned code under discussion; the theorem is about these exact definitions."
+    },
+    {
+      "reference": "x64DuplicateCopies page-prefix miss (#3823 open) and GOT tail-call blindness (#3812 open)",
+      "relationship": "Nearest neighbours, different roots: copies before p_vaddr / through GOT slots, not copies spanning two executable segments."
+    }
+  ],
+  "research_direction": "Bridge linked-ELF verification: duplicate-copy gate soundness across segment boundaries.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Bridge.Elf.X64.BinaryBridge scan path (x64FuncCopies -> scanX64Func slice cap and File.vaddrToSlice) against its documented every-copy contract and constructed a two-segment witness whose second copy spans the boundary."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-duplicate-copies-segment-spanning-copy.json",
+    "reproduce": "Run the trusted open-agent check on this record; the bundle imports Bridge.Elf.X64.BinaryBridge and Contribution.result is the existential statement with the witness in the proof."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the per-segment slice-cap root cause, constructed the spanning-copy witness ELF, and proved the existential statement."
+  },
+  "limitations": "One concrete witness: ET_EXEC, two 0x10-byte R+X PT_LOAD segments, a 4-byte function; the Arm analogue (armDuplicateCopies) has the same per-segment structure but is not claimed here. No claim about copies spanning non-adjacent or non-executable segments, and no fix is proposed."
+}

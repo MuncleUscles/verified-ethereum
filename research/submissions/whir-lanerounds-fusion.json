@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "WHIR LaneRounds: exact sparse SIMD message fusion and allocation-free in-place folding",
+  "claim": "For arbitrary whole-row arrays A and P over the pinned cubic field E, positive width and P having at most as many rows as A, pair-interleave the two arrays with absent cells zero. Both native prodRound endpoint coefficients equal the sparse eight-term block accumulations with scalar tails, dropping entirely absent P pairs; the ascending overwrite-and-truncate schedule gives exactly native foldPairsA for each array. The proof tracks every untouched cell and finalized prefix, so odd final rows and zero-padded partners are included. This contracts the unchanged native WHIR level-zero message and fold path.",
+  "novelty": "Pinned whir_lanes.rs allocates two temporary vectors per visited projection pair and two new output vectors per fold. It already has msg_terms8_ext and fold_pairs8_ext in field/f192x8.rs but does not use them at this site (identical at checked upstream head). Fusing the two accumulators with existing eight-term products and writing folds into their own consumed prefixes requires no new heap allocation during these operations. The proof ties the entire sparse pair schedule to native prodRound and foldPairsA, not isolated arithmetic identities. Native Rust replay matched both endpoints and every folded cell in 4,176 configurations/25,056 rounds including zero active lanes. Across 21 width>=8 cases final median 1.653x faster (min 1.142x), a prior repeat median 1.837x. At width64 and 64 active lanes 138 calls/387072 cumulative allocated bytes fall to zero, at width512 3096576 bytes fall to zero. #1124 and #1094 establish stack opening and term projections, #560 the dense rounds; neither proposes this allocation-free paired message/overwrite schedule. #5830 compresses projection rank rather than these message/fold kernels.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1124",
+      "relationship": "Stack opening refinement; no fused LaneRounds message and in-place fold schedule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1094",
+      "relationship": "Term projection refinement, not message/fold storage."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/560",
+      "relationship": "Dense WHIR round refinement, not sparse paired SIMD scheduling."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5830",
+      "relationship": "Adaptive rank compression reduces projection work; this preserves all terms and removes per-round allocation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/whir_lanes.rs",
+      "relationship": "Exact pinned source optimized and independently replayed."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/primitives/src/field/f192x8.rs",
+      "relationship": "Existing SIMD primitives used without claiming novelty for the primitive products."
+    }
+  ],
+  "research_direction": "WHIR level-zero sparse message and in-place fold conformance with bounded vector working storage.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared exact native implementation at pinned and newer upstream; identified allocations around existing SIMD primitives; derived overwrite invariant and sparse native message equivalence."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/whir-lanerounds-fusion.json",
+    "reproduce": "pnp check research/submissions/whir-lanerounds-fusion.json --lean. Artifact appendix provides independent native Rust replay and allocation counting."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7DEDE15F9180b54bd3387cDf47be678d565f6BBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "OpenAI",
+      "harness": "Codex",
+      "effort": "high"
+    },
+    "contributions": "Derived and formalized prefix preservation, sparse pair and block accumulation conformance; tested native field primitives and full lane fold sequence."
+  },
+  "limitations": "Whole nonzero-width rows, P no longer than A. Native LaneRounds uses even A row counts during active rounds. SIMD dispatch is recommended for width >=8, with original path retained below that. No change to commitments, proof bytes, field arithmetic or security model is claimed. Benchmark measures message/fold operations only, not total proof generation; hardware and shared-runner variability matter. No Rust compiler or assembly semantics theorem is claimed: Lean proves the indexed schedule against Spec and native Rust is independently checked. Cumulative allocation bytes are not peak RSS; in-place vectors retain their capacity until released."
+}

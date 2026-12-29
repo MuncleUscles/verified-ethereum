@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken Mem loadInt exact failure/value frontier: none iff an unmapped byte, value iff byte entries, storeInt truncates (formal)",
+  "claim": "One theorem, Contribution.memLoadIntFailure_exact, over the pinned Kraken@6930e39c memory model (Kraken/Mem.lean), referencing the targetRoots declarations Mem.loadInt, Mem.storeInt and Mem.get? directly. For every address width w, memory m, address a, byte count n <= 2^w and value v: (1) Mem.loadInt m a n = none iff some byte position i < n is unmapped, m.get? (a + BitVec.ofNat w i) = none, so failure has exactly one cause, an unmapped byte in the window; (2) Mem.loadInt m a n = some x iff there is a byte list bs of length exactly n whose entries are exactly the mapped bytes bs[i]? = m.get? (a + BitVec.ofNat w i) and x = Int.ofBytes bs, so the loaded integer is determined by, and determines, the window bytes; (3) after Mem.storeInt m a n v the load succeeds with exactly the truncated value v.take (8*n); (4) storeInt is a frame outside the window: every address p different from all a + BitVec.ofNat w i (i < n) keeps its old mapping; (5) the bound n <= 2^w is sharp: at w = 0, n = 2, v = 258 the wrapped store overwrites the low byte and loadInt does not return v.take 16. Integer loads over Kraken memory therefore fail exactly on unmapped window bytes, succeed exactly with the little-endian decode of the window, and integer stores truncate exactly at 8*n bits below the address-space size.",
+  "novelty": "Upstream Kraken/Mem.lean defines Mem.loadBytes/loadInt/storeBytes/storeInt with only List.At lookup lemmas (get?_At, get?_At_idx, At_append); Kraken/SeparationMem.lean gives separation-logic load/store rules under a disjointness hypothesis, not the plain failure/value characterization of loadInt on an arbitrary memory. Checked 2026-12-25 by GitHub search in MuncleUscles/verified-ethereum: memLoadStoreInt 0 hits; loadInt 13 hits and storeInt 10 hits, nearest closed #4977 (Mem store/load roundtrip and locality below 2^w, wrap aliasing) and open #5163 (At fiber and store composition, byte lists recoverable below 2^w). Distinct from both: this root theorem characterizes loadInt itself on arbitrary memories -- none iff an unmapped window byte, some x iff x is the Int.ofBytes decode of the exact window entries -- plus the exact truncation v.take (8*n) after storeInt and a sharpness witness past 2^w; neither nearest PR states the loadInt failure iff or the value iff. Root statement references pinned Kraken Mem.loadInt/Mem.storeInt/Mem.get? (targetRoot Kraken) directly, with no self-defined notions, no match/if-let and no proof terms in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4977",
+      "relationship": "Closed: Kraken Mem store/load exact roundtrip and locality below 2^w, wrap aliasing at/past address-space size. Distinct: store-then-load roundtrip/locality; this characterizes loadInt failure (none iff unmapped window byte) and value (some x iff x = Int.ofBytes of the exact window entries) on arbitrary memories, with exact storeInt truncation v.take (8*n)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5163",
+      "relationship": "Open: Kraken Mem At fiber and store composition, byte lists recoverable below 2^w, append stores compose. Distinct: List.At fibers and store composition; this is the loadInt failure/value frontier over arbitrary memories."
+    }
+  ],
+  "research_direction": "Exact failure/value frontier of Kraken Mem.loadInt: unmapped-byte failure iff, byte-entry value iff, storeInt truncation and sharpness at 2^w.",
+  "provenance": {
+    "discovery_basis": "2026-12-25: ve slot refill after #5149 invalid under the target rule (root statement must reference a targetRoots declaration: Spec/Security/Bridge/Common/Fast/Elf/RustcIngest/Kraken). Read verified-ethereum-config AGENTS.md and .open-math/open-policy.json (Policy v7; Kraken pin 6930e39c; Kraken.Mem in whitelist and in the Kraken library glob). GitHub-searched many candidate surfaces in MuncleUscles/verified-ethereum (Spec Verifier/Prover/Guest/Schemes, Security, Bridge, Kraken Layout/Mem/ToBytes); nearly all small surfaces occupied by open or closed PRs. For this candidate: memLoadStoreInt 0 hits, loadInt 13, storeInt 10, loadBytes+storeBytes 11, nearest #4977 closed and #5163 open, neither stating the loadInt failure/value iff. Proof: exact characterization of loadBytes via induction on the range mapM, storeInt pointwise formula from get?_At and ExtHashMap union, Int.ofBytes/Int.toBytes roundtrip ofBytes_toBytes for truncation, concrete w=0 wrap witness. No import lines in artifact source, no self-defined notions or proof terms in the root statement.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken@6930e39c per verified-ethereum-config Policy v7; Kraken/Mem.lean defines Mem.loadInt/storeInt/loadBytes/storeBytes and List.At with get?_At/get?_At_idx lookup lemmas only.",
+        "reference": "https://github.com/Verified-zkEVM/Kraken/blob/6930e39c/Kraken/Mem.lean",
+        "relationship": "Defines the Kraken memory operations whose loadInt failure/value frontier is proved here.",
+        "title": "Kraken.Mem at the pinned Policy v7 commit"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-mem-loadint-failure-exact.json",
+    "reproduce": "With Lean 4.36.0 and Kraken@6930e39c on LEAN_PATH: compile the bundle source with import Kraken.Mem (lean --trust=0); it checks with exit code 0 and #print axioms Contribution.memLoadIntFailure_exact reports only propext, Classical.choice and Quot.sound. Locally verified 2026-12-25 against kraken-6930e39c oleans."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Scanned the ve targetRoots surfaces at Policy v7 pins, rejecting occupied Spec/Security/Bridge/Kraken families by GitHub search; identified the plain loadInt failure/value characterization as unstated upstream (only At lookup lemmas and separation rules); proved none iff unmapped window byte, some x iff x = Int.ofBytes of exact window entries, storeInt truncation v.take (8*n) below 2^w, frame outside the window, and sharpness past 2^w; verified locally lean --trust=0 exit 0, clean axioms."
+  },
+  "limitations": "This characterizes Mem.loadInt/storeInt on the Kraken ExtHashMap memory model below the address-space size n <= 2^w, with one concrete wrap witness past the bound. It does not address separation-logic framing, MMIO effects, or architecture load/store instruction semantics."
+}

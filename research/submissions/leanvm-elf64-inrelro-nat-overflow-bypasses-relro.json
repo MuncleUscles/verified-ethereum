@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Elf64.File.inRelro 64-bit Nat overflow bypasses PT_GNU_RELRO verification",
+  "claim": "In leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 (formal/Bridge/Elf/Binary/Elf64.lean:753-764), File.inRelro checks PT_GNU_RELRO coverage in unbounded Nat (relroEnd := pageAlignDown (p.pVaddr + p.pMemsz) page) without enforcing p.pVaddr + p.pMemsz < 2^64, unlike File.loadSegmentsDisjoint (Elf64.lean:696) which checks pageAlignUp (p.pVaddr + p.pMemsz) page < 2^64 on PT_LOAD segments. Because File.resolveGotSlot (Elf64.lean:867-906, inRelro check at L879-880), verifyX64ElfBytes/verifyX64Elf (Bridge/Elf/X64/BinaryBridge.lean:179-194), checkLinkedElfX64 (BinaryBridge.lean:461-465), x64CallersOf (BinaryBridge.lean:551), and armCallersOf (Bridge/Elf/Arm/BinaryBridge.lean:472) rely on File.inRelro to certify writable GOT slots, an overflowing PT_GNU_RELRO header silently bypasses RELRO protection. Theorem Elf64InRelroNatOverflow.result constructs a concrete 440-byte ET_DYN EM_X86_64 ELF64 binary xb (e_entry = 0, code segment at 0x10160, writable PF_W data segment at 0x20168 holding an R_X86_64_RELATIVE GOT slot for `f` with addend 0x10160, and a single PT_GNU_RELRO header with p_vaddr = 0x20168 and p_memsz = 0xFFFFFFFFFFFFFFF8 = 2^64 - 8) and proves: (1) xs.gotSyms != [], xl.gotAddrs != [], Elf64.parse xb = .ok xf, xf.ehdr.eType = ET_DYN, xf.ehdr.eMachine = EM_X86_64, xf.runsWithoutLoader = false, checkLinkedElfX64 xs xb [] = .ok xl, and verifyX64Elf xs xb xl = .ok (); (2) every g in xl.gotAddrs lies in a PF_W segment, passes xf.inRelro g.2 8 = true at both PAGE_SIZE (4096) and AARCH64_PAGE_SIZE (65536), and passes xf.resolveGotSlot g.2 = .ok tgt; (3) the PT_GNU_RELRO header overflows 64 bits (2^64 <= ph.pVaddr + ph.pMemsz) and wraps below p_vaddr in UInt64 (UInt64.ofNat ph.pVaddr + UInt64.ofNat ph.pMemsz = 0x20160 < 0x20168) while its page-aligned start and wrapped end are identical at both 4096 and 65536 (pageAlignDown (UInt64.ofNat ph.pVaddr + UInt64.ofNat ph.pMemsz).toNat page = pageAlignDown ph.pVaddr page = 0x20000), so glibc _dl_protect_relro and musl reloc_all see start == end, skip mprotect(..., PROT_READ) with zero error, and leave the GOT page writable (rw-p), with no non-overflowing PT_GNU_RELRO header covering g.2; and (4) on the byte-identical 440-byte ELF xb0 differing only in the 8-byte p_memsz field (PT_GNU_RELRO.p_memsz = 0), inRelro returns false at both 4096 and 65536 and verifyX64Elf xs xb0 xl returns .error msg.",
+  "novelty": "First formal Lean 4 counterexample exhibiting the missing 2^64 upper bound in Elf64.File.inRelro and demonstrating an empirically silent start == end RELRO wraparound (p_vaddr = 0x20168, p_memsz = 0xFFFFFFFFFFFFFFF8) that passes checkLinkedElfX64, verifyX64Elf, and resolveGotSlot at both 4 KiB and 64 KiB page sizes while causing glibc _dl_protect_relro and musl reloc_all to skip mprotect without error and leave the writable GOT page unprotected, isolated against the exact 8-byte p_memsz = 0 contrast binary.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L689-L906",
+      "relationship": "Defines File.loadSegmentsDisjoint (L696 with the < 2^64 guard on PT_LOAD), File.inRelro (L753-764 lacking the < 2^64 guard on PT_GNU_RELRO), and File.resolveGotSlot (L867-906, calling inRelro at L879-880)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L179-L553",
+      "relationship": "Top-level x86-64 ELF verification entry points verifyX64ElfBytes/verifyX64Elf (L179-194), checkLinkedElfX64 (L461-465), and x64CallersOf (L527-553) invoking resolveGotSlot."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean#L472",
+      "relationship": "armCallersOf invokes elf.resolveGotSlot slot R_AARCH64_RELATIVE AARCH64_PAGE_SIZE, inheriting the same inRelro overflow at page = 65536."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/lean_sig_asm/TCB.md#L83",
+      "relationship": "Trusted computing base documentation stating that writable GOT slots must lie inside PT_GNU_RELRO without excluding PT_GNU_RELRO 64-bit Nat overflow."
+    }
+  ],
+  "research_direction": "Soundness of linked-ELF binary verification and dynamic-loader RELRO modeling in leanVM Bridge.Elf.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L753-L906",
+        "title": "leanVM Elf64.File.inRelro, File.resolveGotSlot, and File.loadSegmentsDisjoint",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned implementation under test; File.inRelro (L753-764) computes p.pVaddr + p.pMemsz in Nat without checking p.pVaddr + p.pMemsz < 2^64, unlike loadSegmentsDisjoint at L696, and File.resolveGotSlot (L867-906) relies on inRelro at L879-880.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L179-L465",
+        "title": "leanVM X64 BinaryBridge checkLinkedElfX64 and verifyX64Elf",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Public x86-64 linked-ELF entry points (verifyX64ElfBytes/verifyX64Elf at L179-194 and checkLinkedElfX64 at L461-465) through which the overflowing PT_GNU_RELRO header passes end-to-end verification.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this submission."
+      }
+    ],
+    "discovery_basis": "Audited formal/Bridge/Elf/Binary/Elf64.lean, formal/Bridge/Elf/X64/BinaryBridge.lean, formal/Bridge/Elf/Arm/BinaryBridge.lean, formal/LIMITATIONS.md, and formal/Proofs/lean_sig_asm/TCB.md at leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2; confirmed that neither LIMITATIONS.md nor TCB.md excludes PT_GNU_RELRO 64-bit integer wraparound as intentional."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-inrelro-nat-overflow-bypasses-relro.json",
+    "reproduce": "Run pnp format and pnp check research/submissions/leanvm-elf64-inrelro-nat-overflow-bypasses-relro.json --lean with the pinned Policy v7 verified-ethereum Docker image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "antigravity"
+    },
+    "contributions": "Identified the missing < 2^64 bound in Elf64.File.inRelro, constructed the minimal 440-byte ET_DYN x86-64 ELF64 counterexample with start == end wraparound (p_vaddr = 0x20168, p_memsz = 0xFFFFFFFFFFFFFFF8) and the 8-byte-diff p_memsz = 0 contrast binary, and proved end-to-end checkLinkedElfX64/verifyX64Elf acceptance and pageAlignDown start == end wraparound in Lean 4."
+  },
+  "limitations": "The theorem proves the discrepancy inside the pinned Lean ELF validator (Elf64.parse, File.inRelro, File.resolveGotSlot, checkLinkedElfX64, and verifyX64Elf) on the concrete 440-byte x86-64 witness and at AARCH64_PAGE_SIZE = 65536. Runtime glibc _dl_protect_relro and musl reloc_all behavior on wrapped PT_GNU_RELRO segments is formalized via 64-bit modular arithmetic (UInt64.ofNat ph.pVaddr + UInt64.ofNat ph.pMemsz and pageAlignDown equality at PAGE_SIZE and AARCH64_PAGE_SIZE) rather than a full formal model of glibc or musl."
+}

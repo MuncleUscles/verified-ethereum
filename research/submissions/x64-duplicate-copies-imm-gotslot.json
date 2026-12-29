@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies misses mov eax, foo@GOT; ret copies: immediate gotSlot is never extracted or re-matched",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesImmGotSlot.result gives a kernel-checked 188-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) for the program mov eax, foo@GOT; ret, a mov whose immediate operand is the gotSlot \"foo\" constant expression (bytes B8 C0 00 00 00 C3, sizes [5,1]), with the layout binding foo's GOT slot to 0xC0 in gotAddrs (spec.gotSyms is empty). verifyX64Elf accepts the checked copy at 0xB0 because the matcher resolves the immediate through lay.lookupGot, and scanX64Func scans the second copy at 0xB6 returning sizes [5,1] with empty call, GOT and rodata lists: the mov extraction arm records references only from memory operands, and extractOpRefs returns (none, none) for an immediate, so an immediate gotSlot is never recorded. The duplicate gate therefore recognizes neither copy: the quick prefix is empty, so x64FuncCopies decodes the first instruction at each candidate offset and re-matches it with an empty GOT lookup, and x64ConstIsExternal is false for a gotSlot, so every offset is rejected before scanning; x64ProgramAt at 0xB6 is likewise false because the scan recorded no GOT slot to look up. x64FuncCopies and x64DuplicateCopies both return [], although the binary holds a second entry-point copy checked against nothing.",
+  "novelty": "Kernel-checked witness isolating an immediate-operand gotSlot blind spot in the pinned duplicate-copy gate: reference extraction (extractRmRefs/extractOpRefs) only sees gotSlot references inside RIP-relative memory address expressions, and the empty-quick-prefix first-instruction re-match uses an empty GOT lookup under which a gotSlot never wildcards (x64ConstIsExternal). Distinct from RIP-relative GOT scan-extraction misses (lea/push/cmov/ALU memory operands, where the reference is in an address expression), from the credited gotSyms-omission verify miss (slot resolution gating, no duplicate gate), from the call-mem quick-prefix over-specialization (non-empty literal prefix), and from the nopalign prefilter miss (empty prefix but a padding directive, not a gotSlot immediate). Here even the checked copy is absent from x64FuncCopies and x64ProgramAt rejects the second copy.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean scanX64Func/extractOpRefs/x64FuncCopies/x64DuplicateCopies/verifyX64Elf/x64ProgramAt",
+      "relationship": "Pinned gate under audit: scanX64Func's mov arm extracts references via extractRmRefs/extractOpRefs, which return (none, none) for an immediate operand, and x64FuncCopies re-matches the first instruction with an empty GOT lookup when the quick prefix is empty."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeX64.lean x64InstrMatches/constMatches/x64ConstIsExternal/matchX64Program",
+      "relationship": "Matcher resolves an immediate gotSlot through lookupGot during verification, but x64ConstIsExternal is false for a gotSlot, so the same instruction cannot match under the duplicate gate's empty GOT lookup."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5323 (open) leanVM x86-64 GOT discovery blind spot: scanX64Func discards GOT references from ALU/lea/push RIP-relative operands",
+      "relationship": "Closest scan-extraction frontier, but only RIP-relative memory address operands; an immediate gotSlot operand is not an address expression and is invisible to extractOpRefs entirely, and this witness additionally shows the duplicate gate and x64ProgramAt dropping both copies."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3787 (closed) Exact frontier of x86-64 ELF reference extraction: label-addend fiber, GOT/RIP acceptance, mutual exclusion",
+      "relationship": "Extractor-level classification for label/GOT/RIP address expressions; does not exhibit an immediate gotSlot program or a duplicate-gate miss."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3645 (merged/credited) x64-got-slot-omitted-from-gotsyms",
+      "relationship": "Credited verify-side GOT omission (spec.gotSyms gating resolveGotSlot); this witness's spec.gotSyms is likewise empty, but the exhibited failure is the duplicate gate/x64ProgramAt being unable to recognize an immediate-gotSlot copy at all, not slot resolution."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5326 (open) x64-duplicate-copies-call-mem-quickprefix",
+      "relationship": "Same gate, different filter: non-empty literal quick prefix hardcoding the RIP-relative call-mem encoding. This witness takes the empty-prefix decode-and-rematch path with an immediate gotSlot."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3891 (merged/credited) x64-duplicate-copies-alt-encoding-blindspot",
+      "relationship": "Credited alternate-encoding quick-prefix miss; here both copies use the canonical encoding and are dropped by GOT lookup, not by a literal byte prefix."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4392 (merged/credited) x64-duplicate-copies-bss-zero-tail",
+      "relationship": "Credited duplicate-gate miss via segment file-size bounds; this witness's copies lie inside the file-backed segment and are dropped by immediate-gotSlot extraction/lookup."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines scanX64Func, extractOpRefs, x64FuncCopies, x64DuplicateCopies, x64ProgramAt and verifyX64Elf; this bundle exhibits a concrete accepted ELF whose mov eax, foo@GOT; ret second entry-point copy the duplicate gate reports as absent because the immediate gotSlot is never extracted.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 policy library list (Bridge prefix)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM Bridge x86-64 decoder and matcher at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines decodeX64Instr, x64InstrMatches, constMatches, x64ConstIsExternal and matchX64Program, which resolve the immediate gotSlot under the layout lookup during verification but reject it under an empty GOT lookup; the root cause is extraction/lookup, not decode.",
+        "priority_evidence": "Same pinned leanVM revision 1dc254984ed1 as the BinaryBridge source, under the Bridge baseline prefix."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean and DecodeX64.lean at leanVM@1dc254984ed1: scanX64Func's mov arm extracts references only from memory operands (extractOpRefs returns (none, none) for an immediate), x64FuncCopies with an empty quick prefix re-matches the first instruction under an empty GOT lookup, and x64ConstIsExternal is false for a gotSlot. Constructed a two-copy ET_EXEC witness for mov eax, foo@GOT; ret (bytes B8 C0 00 00 00 C3, layout gotAddrs foo=0xC0, spec.gotSyms empty), checked verifyX64Elf acceptance of the first copy and scanX64Func's empty reference lists at the second, and proved x64ProgramAt, x64FuncCopies and x64DuplicateCopies all reject/report no copies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-imm-gotslot.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-imm-gotslot.json --lean under the Wave 2 policy. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 8.4-8.5s real; #print axioms X64DuplicateCopiesImmGotSlot.result lists only propext, Classical.choice, Quot.sound; declaration audit shows no congr_simp."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the immediate-gotSlot extraction/lookup blind spot in the pinned x64 duplicate-copy gate, constructed the 188-byte two-copy ET_EXEC witness, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete program (mov eax, foo@GOT; ret) in a static ET_EXEC file, with spec.gotSyms empty and the GOT slot address supplied only through lay.gotAddrs, so no slot contents are resolved; the theorem shows parse/verifyX64Elf acceptance of the checked copy, scanX64Func's empty reference lists at the second copy, x64ProgramAt rejecting it, and x64FuncCopies/x64DuplicateCopies both returning []. It does not formalize a caller reaching the second copy, and other immediate-gotSlot forms sharing the extraction mechanism are not exhibited."
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "verifyX64Elf accepts PT_TLS with p_filesz > p_memsz: TLS init image overflows its template",
+  "claim": "At leanVM@1dc254984ed1 the pinned x86-64 ELF validator verifyX64Elf accepts a 1024-byte ET_DYN whose PT_TLS segment (type 7) has p_filesz = 0x80 and p_memsz = 8. Per the ELF gABI, PT_TLS p_filesz is the size of the TLS initialization image and p_memsz the size of the whole TLS template (image plus zero-filled .tbss), so p_filesz <= p_memsz necessarily; a loader copying the 0x80-byte image into an 8-byte TLS block overflows it (glibc _dl_allocate_tls_storage mempcpy's l_tls_initimage_size bytes into a l_tls_blocksize allocation, guarded only by an assert). Kernel-checked witness: ET_DYN EM_X86_64, one R+X PT_LOAD covering the file, PT_DYNAMIC with only DT_NULL, non-executable PT_GNU_STACK, the malformed PT_TLS at offset/vaddr 0x300, and a ret at 0x120 verified as the sole code function; verifyX64Elf returns .ok () and Elf64.parse returns the PT_TLS phdr with pMemsz < pFilesz. Root cause: Elf64 defines no PT_TLS constant, loadSegmentsDisjoint checks pFilesz <= pMemsz only for PT_LOAD, and neither Elf64.parse nor verifyX64ElfBytes sanity-checks PT_TLS. Decoder/validator nonconformance at the supported top-level entry point, not a verifier soundness break.",
+  "novelty": "Novelty check 2026-12-19: gh search code for PT_TLS in MuncleUscles/verified-ethereum and in leanEthereum/leanVM both returned 0 hits; grep of the 695 research-branch submission slugs and the 100 most recent open PR titles for tls returned 0 hits; gh search prs in verified-ethereum for PT_TLS returned none. No open or merged PR covers PT_TLS segment sanity; the nearest taken Elf topics are DT_* loader tags (DT_NEEDED/FILTER/AUDIT/INIT/FINI), extended e_shnum, e_entry, and RELRO mprotect overflow, all distinct mechanisms. Not a seed exemplar (#1013/#1185/#1194/#1203/#1187) and no open leanVM PR/issue covers PT_TLS (searched 2026-12-19, 0 hits).",
+  "prior_art": [
+    {
+      "reference": "ELF gABI, Program Header: PT_TLS segment (p_filesz = size of TLS initialization image, p_memsz = size of TLS template including .tbss)",
+      "relationship": "Normative contract: the initialization image is part of the template, so p_filesz <= p_memsz; the pinned parser/validator never checks this for PT_TLS."
+    },
+    {
+      "reference": "glibc elf/dl-tls.c _dl_allocate_tls_storage and elf/dl-load.c _dl_map_object_from_fd (l_tls_blocksize = p_memsz, l_tls_initimage_size = p_filesz)",
+      "relationship": "Loader semantics: the init image is mempcpy'd into a blocksize-sized TLS allocation with only an assert that blocksize >= initimage_size, so p_filesz > p_memsz corrupts/aborts TLS setup before verified code runs."
+    },
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean (parse, loadSegmentsDisjoint) and formal/Bridge/Elf/X64/BinaryBridge.lean (verifyX64ElfBytes)",
+      "relationship": "Pinned code under audit: no PT_TLS constant exists, the pFilesz <= pMemsz bound is checked only for PT_LOAD in loadSegmentsDisjoint, and verifyX64ElfBytes checks machine, disjoint loads, GNU_STACK, dynsym, code/rodata and GOT slots but no PT_TLS sanity."
+    }
+  ],
+  "research_direction": "Decoder/malformed-payload bug-hunt at the verifyX64Elf top-level entry point of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Elf64.lean and X64 BinaryBridge.lean at leanVM@1dc254984ed1, enumerated which segment types get sanity checks (PT_LOAD bounds, PT_DYNAMIC parsing, PT_GNU_STACK, PT_GNU_RELRO via resolveGotSlot) and found PT_TLS entirely unchecked with no constant defined; compared against ELF gABI PT_TLS semantics and glibc TLS allocation; searched open/merged verified-ethereum PRs, research slugs, and upstream leanVM for PT_TLS (all 0 hits, 2026-12-19); built the 1024-byte witness adapting the upstream mini-ELF test shape and verified acceptance by kernel reduction locally on Lean 4.36.0 (decide +kernel, axioms propext/Classical.choice/Quot.sound only)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/verifyx64elf-pt-tls-filesz-gt-memsz.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/verifyx64elf-pt-tls-filesz-gt-memsz.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.X64.BinaryBridge)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x692805aA827C81Ce247416222D5609A1f825dE92",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Located the unchecked PT_TLS segment in the pinned validator, constructed the malformed-TLS witness ELF and spec/layout, and proved acceptance by kernel reduction with Muse assistance.",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Bounded impact: the overflow happens in the dynamic loader's TLS setup when the file is loaded/dlopened, before verified code runs; it is a validator/decoder nonconformance, not a soundness break of the leanVM verifier, and a file with no PT_TLS or a well-formed PT_TLS is unaffected. The witness spec verifies a single ret function, which is the supported verifyX64Elf entry point shape; the same missing check exists in the AArch64 validator (verifyArmElfBytes), noted but not separately witnessed. Fix direction: reject PT_TLS with p_filesz > p_memsz (and ideally p_offset + p_filesz past EOF) in Elf64.parse or verifyX64ElfBytes/verifyArmElfBytes."
+}

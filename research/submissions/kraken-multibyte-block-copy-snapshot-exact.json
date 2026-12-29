@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken multi-byte block-copy schedule exact snapshot criterion over Mem.loadBytes/storeBytes (formal)",
+  "research_direction": "Kraken block memory moves (MachineData.load/store, MOVS): sequential versus snapshot execution of multi-byte copy schedules",
+  "claim": "Contribution.root (anchored to pinned Kraken.Mem Mem.loadBytes/Mem.storeBytes at Kraken@6930e39c, the block primitives behind Kraken X64/AArch64 MachineData.load/store and the MOVS block move) gives the exact snapshot criterion for multi-byte block-copy schedules, closing the verbatim limitation of merged #4724 ('multi-byte overlapping copies (loadBytes/storeBytes with n > 1, where a single move can partially overwrite its own source) are not classified'). For any width w and any schedule of (src,dst,n) moves with n <= 2^w, where seq executes each move sequentially (loadBytes then storeBytes on the current memory) and snap loads every move's bytes from the initial memory before storing any of them: (1) seq = snap on every partial memory iff condition A (no address is written by an earlier move before its first read, in block form) and the simultaneous origin map equals the snapshot origin map, where a block move's origin update reads the pre-move origin map for all offsets at once; (2) seq success implies snap success on every memory iff A alone, isolating atomic block failure from value smearing; (3) if the origin maps differ there is a memory where both succeed but the results differ; (4) if A fails there is a memory where seq succeeds but snap fails, since a block load is all-or-nothing while sequential stores can manufacture later read bytes; (5) concretely at w=64 the byte-forward expansion 0->1,1->2 differs from the single block move 0->1 with n=2, so a word/block move is snapshot-exact under self-overlap where its byte-wise expansion smears. This is not the one-byte criterion of #4724/#4283: multi-byte moves update origins simultaneously and fail atomically, neither expressible by the per-byte sequential origin fold.",
+  "novelty": "Dedup 2026-12-24: GitHub search on MuncleUscles/verified-ethereum (15 queries) - 'multi-byte copy Kraken' 0, memmove 0, 'rep movs overlap' 0, 'block copy snapshot' only merged #4724 (one-byte) plus leanVM-layer PRs. Merged #4724 explicitly leaves multi-byte overlapping copies unclassified; merged #4283 is distinct-source one-byte; #4269 closed-unmerged is a single MOVS step; #3232 merged is single load/store fit/wrap; open #4752/#4753/#4977 are two-store/overlay/roundtrip shapes. None states a multi-byte schedule snapshot criterion with simultaneous origin update and atomic-failure separation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4724",
+      "relationship": "Merged one-byte copy snapshot criterion; this closes its verbatim multi-byte limitation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4283",
+      "relationship": "Merged distinct-source one-byte criterion, subsumed shape only for n=1."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3232",
+      "relationship": "Merged single load/store fit bound n <= 2^w reused as the schedule fit hypothesis."
+    }
+  ],
+  "limitations": "Fit bound n <= 2^w per move (consumer widths are 1/2/4/8 at w=64; the criterion is also true without it by brute force at w=2, but the proof uses upstream get?_At). Schedules are over pinned Mem.loadBytes/storeBytes directly, not the full Operation.interp REP MOVS loop, whose count/kept-register behaviour is covered by #3658/#4461/#4751.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/Mem.lean",
+        "title": "Kraken pinned memory access API",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned Mem.loadBytes (line 23), Mem.storeBytes (line 35), mem_At_iff/get?_At used in the proof.",
+        "priority_evidence": "Wave 2 Policy v7 priority 1: cross-function structural result over Kraken.* block moves; merged #4724 leaves multi-byte overlapping copies unclassified."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x64 semantics block moves",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "MachineData.load/store and Operation .movs block-move consumer anchor for loadBytes/storeBytes schedules.",
+        "priority_evidence": "Supported top-level entry point consumer: a MOVS/word move reads its whole window before writing, unlike its byte-wise expansion."
+      }
+    ],
+    "discovery_basis": "Hunt 2026-12-24 over pinned Kraken modules plus GitHub PR dedup; candidate is the dual face of merged #4724's stated limitation, brute-force verified at w=2 over 894049 schedules before proving."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xa9BD42CA48F06e317d5c84D3AD515C87C86dEa3C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization, proof and local gate checks by the agent; no upstream code copied.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-multibyte-block-copy-snapshot-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-multibyte-block-copy-snapshot-exact.json --lean."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 EVM memory-access expansion charge exact: offset/length access leaves max(0,Cmem(new)-Cmem(old)), zero-length access free at any offset (formal)",
+  "claim": "Contribution.result, anchored directly on pinned Kraken@6930e39c Kraken.AArch64.Semantics (Operation.interp ADD_s/SUB_s/ORR_s/MADD/SUBS_s/CSEL/ADD_e arms, Reg64s register model), extends credited pr-5746-c85e6a9b67c6-9f248976bfb0 (thirteen-instruction EVM memory-expansion delta Cmem(new)-Cmem(old), credited 413). For offset off=X1, length len=X2, old size m=X4 with m <= 32*(2^32-1) and len=0 or off+len <= 32*(2^32-1), the twenty-instruction sequence computes the access end, gates it by the branchless nonzero-length indicator (((0-len) ||| len) >>> 63), takes the unsigned max with the old size (SUBS + CSEL HI), then runs the credited delta computation at the effective new size max(m, eff), eff = 0 if len=0 else off+len. It leaves in X0 exactly cn-co, the EVM memory-access expansion charge (never a wrapped negative), zero iff the access end fits the current word count, in particular zero for every zero-length access at any offset. X1/X2/X4 and data memory are preserved.",
+  "novelty": "Upstream extension of own credited #5746: its limitations leave the no-charge case to the caller's max(0,delta) decision and do not cover how an access determines the new size. The new content is the access-end computation, the branchless zero-length gate, the unsigned max with the old size, and the exact charged-amount frontier (cn-co with zero-iff and zero-length-free clauses) over the pinned semantics. Plain-phrase scout 2026-12-27 merged+open+closed: 'memory expansion offset', 'zero length memory', 'memory access gas', 'offset length memory expansion', 'memory access expansion', 'zero-length access' all 0 hits; slug absent from research tip. Not a clone/enlargement/unpacking: the statement is a three-input access charge law, not the two-size delta restated.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5746 (merged, credited pr-5746-c85e6a9b67c6-9f248976bfb0, 413 points): Kraken AArch64 EVM memory-expansion delta exact, thirteen-instruction sequence leaves Cmem(new)-Cmem(old), zero iff word counts agree",
+      "relationship": "Declared proof dependency, invoked for the Cmem cost formulas and expansion/zero-iff frontier at the effective new size. It takes two byte lengths; it does not compute an access end from offset+length, gate zero-length accesses, or take the max with the old size, which is exactly what this submission adds."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5617 (merged, credited pr-5617-40c44a9fbcb3-220a181b6549): Kraken AArch64 EVM memory cost exact, six-instruction sequence leaves 3w+w^2/512",
+      "relationship": "Transitive foundation through #5746; single-size cost only, no delta, no access semantics."
+    },
+    {
+      "reference": "Pinned Kraken@6930e39c Kraken.AArch64.Semantics: Operation.interp (ADD_s, SUB_s, ORR_s, MADD, SUBS_s, CSEL, ADD_e arms), CondCode.HI, StatusFlags.subs, Reg64s get/setRegOrSp/get/setRegOrZr",
+      "relationship": "The pinned instruction semantics are upstream; upstream states no EVM gas-schedule consumer law for this sequence."
+    }
+  ],
+  "research_direction": "Kraken AArch64 EVM memory-access expansion charge exact frontier, extending credited #5746",
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Extension of credited pr-5746-c85e6a9b67c6-9f248976bfb0: its limitations name the caller's max(0,delta) decision as uncovered, and an EVM access (offset,length) against a current size is the quantity actually charged, with the zero-length-free rule. The new step is the twenty-instruction access kernel (end, nonzero gate, unsigned max, credited delta computation) and its exact frontier over the pinned Kraken semantics. The Cmem formula is the standard EVM memory-expansion schedule (Yellow Paper); priority for the formula itself is not claimed.",
+    "sources": []
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-evm-memory-access-expansion-charge.json",
+    "reproduce": "pnp format + pnp check research/submissions/kraken-aarch64-evm-memory-access-expansion-charge.json at current pin, hosted preflight, then hosted Lean Policy v7 fetching declared credited dependency. Locally Lean 4.36.0 --trust=0 -DwarningAsError=true against hard stub (pinned Kraken AArch64 declarations, Operation restricted to constructors used incl. SUBS_s arm in pinned shape, dependency axiom under exact bundled namespace B_d8e0f598...), axioms standard + dependency theorem, triviality 0."
+  },
+  "dependencies": [
+    {
+      "id": "pr-5746-c85e6a9b67c6-9f248976bfb0",
+      "use": "The credited delta theorem is invoked in the proof at the effective new size max(m, eff): it supplies the cn/co cost formulas, the expansion-domain value cn-co and the zero-iff word-count frontier, which transfer to the access charge via the explicit register computation of cnew/cold.",
+      "importance": "Without the credited delta frontier the cost formulas and zero-iff would have to be reproved; reusing them is the upstream-extension step, and the access-end, zero-length gate, unsigned max and charged-amount frontier are the new content."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "AI-assisted: upstream-extension candidate selection from credited limitations, formalization, and duplicate check."
+  },
+  "limitations": "Domain m <= 32*(2^32-1) and (len = 0 or off+len <= 32*(2^32-1)) only (the credited square-safe domain), for the exact twenty-instruction sequence over the pinned Kraken semantics. It does not cover access-end overflow beyond that domain (a caller must reject or out-of-gas those accesses itself), other gas schedules (per-word copy costs, quadratic terms beyond Cmem), memory contents, or hardware behaviour outside the Kraken model."
+}

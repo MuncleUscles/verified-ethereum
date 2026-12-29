@@ -1,0 +1,50 @@
+{
+  "attribution": {
+    "contributions": "Located the missing relocation symbol-index bound in the pinned Elf64 parser, constructed the 980-byte ET_DYN witness whose GLOB_DAT entry names symbol index 5 past a two-entry .dynsym, verified glibc resolves it from the out-of-table local symbol bytes, and proved acceptance and the structural checks by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse bounds .dynsym by the DT_HASH chain count and records exactly that many symbols in f.dynsym, but never checks a relocation's symbol index against that bound: the only per-relocation validation is relaWidth, which returns some 8 for R_X86_64_GLOB_DAT whatever r.symIdx is. The dynamic loader does not bound the index either: it reads the Elf64_Sym at DT_SYMTAB + symIdx*24 from mapped memory and, for a local symbol, writes bias + st_value into the slot. Witness: a 980-byte ET_DYN x86-64 image, RX load with one code byte at 0x190 and 8 rodata bytes at 0x191, RW load at 0x10200 carrying PT_DYNAMIC, the relocation table, DT_HASH with nchain=2, the string table, .dynsym and two GOT slots, PT_GNU_RELRO page, non-executable PT_GNU_STACK. .dynsym has two entries (null and exported object slot at 0x103cc). Relocation one is R_X86_64_RELATIVE for 0x103c4 addend 0x190; relocation two is R_X86_64_GLOB_DAT for slot with symbol index 5, past the end of .dynsym, and at DT_SYMTAB + 5*24 the file places a local object symbol with st_value=0x191. parse accepts, f.dynsym.length=2, structural checks hold, no relocation touches code or rodata, and resolveGotSlot 0x103c4 = Except.ok 0x190. Measured on glibc 2.39 x86-64: the image loads and slot ends up holding bias+0x191, a value from a symbol the checker never saw.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-globdat-symidx-past-dynsym.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-globdat-symidx-past-dynsym.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge, and resolveGotSlot is only shown for the legitimate RELATIVE slot, since the GLOB_DAT slot is exactly the one the checker cannot resolve. The loader behaviour relied on is glibc reading Elf64_Sym at DT_SYMTAB + symIdx*24 without bounding symIdx by the DT_HASH chain count, measured on glibc 2.39 x86-64 with a local fake symbol (a global fake symbol instead fails name lookup) and stated in the claim rather than formalized; musl was not measured. The kernel-checked content is that the verifier surface accepts the image with f.dynsym.length=2 while a GLOB_DAT relocation names symIdx=5 and the out-of-table bytes form a local object symbol with st_value=0x191. No claim is made about which fix (bound symIdx by the dynsym count in parse, or in relaWidth) a repair should choose.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface accepts a GLOB_DAT relocation whose symbol index lies past the end of .dynsym, so the loader resolves it from attacker-chosen symbol bytes the checker never recorded. Corpus search 2026-12-19 for symIdx and symbol index returns no PR on this root (the symIdx hit is the DT_HASH nchain export-hiding defect). Distinct root from DT_HASH nchain trusting (hiding exported symbols from hiddenSyms checks; here the count is honest and the relocation index exceeds it), DT_STRSZ truncation, DT_INIT_ARRAY, the writable DT_RELA table, and DT_RELACOUNT: those concern symbol visibility, string bounds, initializer execution and relocation-table extent; this is the missing symIdx bound against the recorded dynsym. Concrete malformed payload at the supported Elf64.parse entry point, not a helper characterization or seed exemplar.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parse, parseDynamic and relaWidth",
+      "relationship": "The pinned definitions under audit: parseDynamic bounds .dynsym by the DT_HASH chain count, and parse validates each relocation only through relaWidth, which does not bound symIdx. This submission exhibits the accepted malformed payload those definitions miss."
+    },
+    {
+      "reference": "PR #3296 (open), DT_HASH nchain hiding exported hiddenSyms",
+      "relationship": "Open Elf64 defect on trusting nchain for symbol visibility. Different root: the count itself is dishonest there; here nchain is honest and the relocation symbol index exceeds it."
+    },
+    {
+      "reference": "PR #3320 (open), Elf64 ignores DT_RELACOUNT",
+      "relationship": "Open Elf64 defect on relocations past DT_RELASZ applied by the RELATIVE fast path. Different root: relocation-table extent, not symbol-index bounds."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, relaWidth): .dynsym is bounded by the DT_HASH chain count but no relocation symIdx is checked against it. Collision search on 2026-12-19 for symIdx and symbol index returned no PR on this root. Verified on glibc 2.39 x86-64 that the 980-byte witness loads and the exported slot holds bias+0x191 from the out-of-table local symbol. Kernel-checked parse acceptance, structural checks and the legitimate resolveGotSlot value locally on Lean 4.36.0.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the wave2 leanVM pin; Bridge.Elf.Binary.Elf64 built locally, Lean 4.36.0, exit 0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Definitions parse, parseDynamic, relaWidth, loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, isReadOnly, noRelasInRange, inRelro, runsWithoutLoader and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)"
+      }
+    ]
+  },
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser: loader-resolved symbols outside the recorded .dynsym.",
+  "schema_version": 3,
+  "title": "Elf64 GLOB_DAT symbol index past .dynsym: parse accepts symIdx 5 with 2 dynsyms, loader resolves out-of-table local symbol"
+}

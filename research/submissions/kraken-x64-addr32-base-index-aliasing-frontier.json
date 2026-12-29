@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 addr32 addressing exact frontier: base and index high halves invisible at W32, sharp at W64, RIP aliases mod 2^32",
+  "claim": "Over pinned kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab (https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean), Contribution.result proves baseline-only over AddrExpr.interp, BitVec.toAddressSize, Reg64s.set64 and BitVec.append/zeroExtend: (1) base fiber at address size W32: for every Labels instance, register state s, instruction range p, low/high halves lo hi : BitVec 32 and displacement d, the effective address of base rax with no index and displacement d when rax holds hi ++ lo equals the address when rax holds lo.zeroExtend 64 — the high 32 bits of the base register are invisible under addr32; (2) index fiber at W32: the same equality for rax used as the scaled index (every scale Width c, no base), so the high half of the index register is likewise invisible at every scale; (3) sharpness at W64: base rax = (1 : BitVec 32) ++ 0 versus rax = 0 computes different effective addresses at address size W64, so the aliasing is exactly the addr32 truncation and not a collapse of the address computation; (4) RIP asymmetry: the rip base enters AddrExpr.interp untruncated as p.upper, yet at W32 an instruction ending at 2^32 aliases one ending at 0 through the final BitVec.ofInt 32. AddrExpr.interp is the effective-address entry point behind RegOrMem.interp, AvxRegOrMem.interp and MachineData.set, i.e. every x86-64 memory operand in the semantics, and BitVec.toAddressSize (Semantics.lean line 187) is its truncation primitive; upstream states no theorem about either. Axioms: propext, Quot.sound; single import Kraken.X64.Semantics; no self definitions, match or if-let in the statement.",
+  "novelty": "Checked 2026-12-20: grep for toAddressSize over all 815 merged research/submissions and 776 research/artifacts on verified-ethereum research (head 17facc4) returned 0 hits in both; GitHub code search, PR search and issue search for toAddressSize on MuncleUscles/verified-ethereum each returned []. AddrExpr.interp occurs in exactly one merged artifact (kraken-x64-sha-ni-sha256-block-correct, a SHA-NI block correctness proof that uses addressing incidentally) and in open PR #3837 (parser accepting rsp as index and rip with an index — an encodability defect, a different mechanism from addr32 truncation aliasing); neither characterises the W32 base/index fiber, its W64 sharpness, or the RIP mod-2^32 aliasing. The nearest credited addressing results are kraken-layout-fetch-wrap-frontier and kraken-mem-load-store-wrap-frontier (fetch/load-store wrap, different modules and mechanisms) and kraken-x64-rep-string-count-exact (string count truncation, not effective-address computation). Upstream Kraken/X64/Semantics.lean defines toAddressSize and AddrExpr.interp with no theorem about them. This record closes exactly the addr32 aliasing frontier of the effective-address computation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "BitVec.toAddressSize (line 187), AddrExpr.interp (line 481) and their entry points RegOrMem.interp / AvxRegOrMem.interp / MachineData.set definitions; no upstream theorem characterises the addr32 base/index fiber or RIP aliasing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3837",
+      "relationship": "Open PR on rsp-as-index / rip-with-index encodability in the parser; different mechanism, does not state addr32 truncation aliasing of base/index/RIP effective addresses."
+    }
+  ],
+  "research_direction": "Wave 2 Kraken@6930e39c bug-hunting: exact aliasing frontier of the x86-64 effective-address computation under addr32.",
+  "provenance": {
+    "mode": "discovery",
+    "discovery_basis": "Derived from the pinned Kraken X64 Semantics source read at kraken@6930e39c710ac5e5307612e985f97520858023ab; scouted Kraken and leanVM candidate functions, discarded concepts already claimed by open PRs (literal-pool #3718, apply_extend #3788, interpMasked #3769), and ran the duplicate sweep over 815 merged submissions, 776 artifacts and GitHub code/PR/issue search on 2026-12-20; no external proof text reused.",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics (Semantics.lean)",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned Kraken source defining BitVec.toAddressSize and AddrExpr.interp used in the statement; read at the pinned commit, no proof text reused.",
+        "priority_evidence": "Pinned commit URL in reference; duplicate sweep 2026-12-20 found no same-family submission or open PR for toAddressSize."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-addr32-base-index-aliasing-frontier.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-addr32-base-index-aliasing-frontier.json on the pinned Policy v7 verifier. Selected theorem: Contribution.result. Locally: at kevaundray/kraken@6930e39c, lake build Kraken.X64.Semantics, then compile the artifact source prefixed with import Kraken.X64.Semantics; exit 0 and #print axioms Contribution.result reports exactly propext, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6e6285FD74E1DCd3ed33FF5C1463544eafc971F7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scouted Wave 2 Kraken/leanVM functions, discarded concepts already claimed by open PRs, ran the novelty sweep, stated and proved the addr32 base/index aliasing frontier with W64 sharpness and RIP mod-2^32 aliasing in Lean, verified compilation and axioms locally against the pinned Kraken checkout, and prepared the submission bundle. Work done by an AI coding agent (Muse Spark via Muse harness) directed by the wallet owner.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "No deployed defect is claimed: addr32 truncation of base and index registers to 32 bits, and RIP-relative addressing wrapping modulo 2^32 at address size 32, are the architecturally correct x86-64 behaviours, and the W64 sharpness clause shows the model does not over-truncate. What is claimed is the exact frontier of the semantics' effective-address computation: at W32 the high halves of base and index are provably invisible at every scale and displacement, the aliasing disappears at W64, and the untruncated RIP path still aliases modulo 2^32 — the complete aliasing behaviour every memory operand in the semantics inherits, previously unstated upstream."
+}

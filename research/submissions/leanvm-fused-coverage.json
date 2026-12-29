@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the algorithm, proved its comparison bounds and agreement with the native functions, and tested the executable implementation. We adapted the stable priority lemmas from our earlier FIFO proof and the prefix-mask argument from our earlier coverage work. No research artifacts are imported."
+  },
+  "kind": "algorithm",
+  "title": "Produce leanVM publication and coverage slots with at most 6N key comparisons",
+  "claim": "FusedPlan.result computes Aggregate.published and Guest.Prover.coveragePlan together from a normalized raw row and ordered child rows. Every input row and the optional request must have strictly increasing byte-list keys. Ties across rows may have distinct payloads. Equality holds for the entire returned value, including the error on a missing request, the declaration order, the overflow records in writer order, the direct slots and each separate child slot list.\n\nAdjacent rows merge in rounds, retaining the first writer at a tie. A forward join selects requested records, comparing the whole record on a key tie. Scatter each declared rank to its winning writer. After any prefix, the next writer has a mark j exactly when the record equals declaration j and has not appeared earlier. A single scan fills all remaining slots.\n\nFor N writers and h rounds covering all rows, the merge uses at most hN three-way key comparisons. Selection uses at most N more, including on error, and at most min(N, request length) whole-record equality tests. The native nodeWeight gate implies at most 24 children. Five rounds therefore suffice after raw normalization, even for unsorted original raw inputs. With no request the bound is 5N and there are no additional record tests. The theorem states the recurrences for both counts.",
+  "novelty": "The caller of Region::plan already has strictly sorted rows. Today the Rust planner copies them into one list, sorts and deduplicates it, optionally uses a request set, then binary-searches the declarations for every writer. Source positions on the winning records let one merge solve both selection and slot allocation. Discarding a repeated key during the merge must still preserve every suppressed writer in the later slot lists. We prove this directly against the imported stateful planner and derive a uniform comparison bound from the existing weight gate.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/107",
+      "relationship": "Relates the Rust coverage planner to a slot bijection. The new algorithm computes both the declared list and the precise slot lists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1142",
+      "relationship": "Characterizes coverage and overflow for a supplied list of declarations. Here the selected representatives themselves drive the scatter."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4919",
+      "relationship": "Establishes stable winners and independent normalization. We prove the first-record property for the indexed merge and use its writer positions to replace all per-writer searches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5092",
+      "relationship": "Extends an existing plan with new declarations. This planner starts from the rows and optional request alone."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5683",
+      "relationship": "Our earlier planner corrects independent local results given a fixed declaration list. Here no local coverage plans or shared occupancy masks are needed."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5776",
+      "relationship": "Our earlier result optimizes a fixed assignment problem after declarations are known. Here the comparison bound is for producing the actual native outputs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5838",
+      "relationship": "Our in-place copying algorithm materializes an already selected output and leaves coverage to another step."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5870",
+      "relationship": "Our FIFO planner changes delivery order under requests. Here the order is fixed. We reuse the stable sort proof from that work."
+    }
+  ],
+  "research_direction": "Bounded comparison counts for leanVM publication and slot allocation from sorted input rows",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L254-L341",
+        "title": "Native publication and its call site",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines stable selection and the input gates.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L101-L141",
+        "title": "Native coverage",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines assignment of each writer and the ordered overflow.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Node.lean#L162-L167",
+        "title": "Node weight",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supplies the numerical bound on the number of child rows.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5870",
+        "relationship": "Our FIFO planner changes delivery order under requests. Here the order is fixed. We reuse the stable sort proof from that work.",
+        "title": "FIFO publication",
+        "authors": [
+          "evgk"
+        ],
+        "priority_evidence": "Verified Ethereum PR 5870."
+      }
+    ],
+    "discovery_basis": "We traced the ordering guarantees at the planner call, used the source rank of each winner to replace the lookup pass, and tested the Lean implementation against both imported functions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-fused-coverage.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-fused-coverage.json --lean under the pinned configuration. Inspect FusedPlan.result, plan, reduced, select_ok, scattered, walkAll, exactRegion and admissible."
+  },
+  "dependencies": [],
+  "limitations": "One region at a time. The bound begins after input validation and raw normalization. N counts the normalized raw records plus all child occurrences. The counts exclude byte work inside a comparison, indexing, allocation and data movement. The proof gives no speedup or memory guarantee. It compares executable Lean with the imported specification and does not verify the Rust implementation or establish that an entire aggregate call succeeds. The weight gate is a hypothesis of the numerical specialization."
+}

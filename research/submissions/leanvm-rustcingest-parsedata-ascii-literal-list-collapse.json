@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData collapses a comma-separated .ascii literal list into the punctuation bytes (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems collects a data label body as the lines after the label up to its .size line, Ingest.ingestScheme calls Ingest.parseData on the body collected for every referenced data label and uses the result as that label rodata contents, and Ingest.dataItemsOf emits those contents as byteArray directives in the generated program. The .ascii arm of parseData treats the whole remainder of the line as one quoted literal: it checks only that the argument starts and ends with a quote, drops the first and last character, and unescapes what is between. GNU as accepts a comma-separated list of string literals for .ascii and concatenates their bytes, so the line .ascii \"a\", \"b\" assembles to the two bytes 97, 98. The theorem gives that concrete body: it ingests as Except.ok #[Datum.bytes #[97, 34, 44, 32, 34, 98]], so the closing quote, comma, space and opening quote between the two literals have become data bytes. The escaped contrast body .ascii \"a\\\", \\\"b\", whose assembler bytes really are those six bytes, ingests as the same Except.ok result, the theorem proves the two bodies differ, and it proves Ingest.unescape on the escaped contents gives the same six bytes, so the contrast body is ingested faithfully and the list body is collapsed onto it. The existential dataSize is the constant none function, which matches the .ascii arm: the arm fires regardless of dataSize, and both architecture dataSize tables give none for .ascii. Two distinct rodata items with different assembler bytes silently become one contents in the generated Kraken program, instead of the literal list being concatenated or rejected. A fix would tokenize the argument into its string literals and concatenate their unescaped bytes, or reject an argument that is not a single literal.",
+  "novelty": "Checked 2026-12-25 against the fresh research tree of 1208 submissions at dcd2e657c97d: the slug is absent, and searching submissions for parseData returns only the ascii-tab literal record, the unescaped-quote record, the splitAddend frontier, and mentions inside the cleanLines rename and blockStarts records. The ascii-tab root defect is the unconditional tab replacement before tokenizing corrupting a literal tab inside one quoted string; the unescaped-quote root is the startsWith and endsWith quote check accepting malformed single literals that GNU as rejects. This root is different: a well-formed comma-separated list of two literals, valid assembler input with concatenated bytes, is read as one literal spanning both, so its punctuation becomes data and it collapses onto the escaped single literal with those bytes. The open parseData family noted in the ascii-tab novelty field covers a dropped .section switch, dropped in-body .p2align padding, a duplicate data label overwrite and a rejected hex float constant, none of which is the literal list reading proved here. Open PR recheck 2026-12-25: exact slug, ascii literal list and comma-separated ascii searches returned no open PR; the only open parseData PRs are the leading-zero numeral record and the duplicate data label record, different roots.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: the .ascii arm checks only the first and last quote of the whole line remainder, drops them and unescapes the interior, so a comma-separated literal list is read as one literal spanning both strings."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L181",
+      "relationship": "Pinned Ingest.dataItems: a data label body is the lines after the label up to its .size line with only line ends trimmed, so an .ascii literal list line reaches parseData unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L571-L585",
+      "relationship": "Downstream Ingest.ingestScheme: parseData is applied to every referenced data label and the result becomes that label rodata contents, closed under data words."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L754-L770",
+      "relationship": "Downstream Ingest.dataItemsOf: each Datum.bytes of the rodata contents is emitted as a Kraken byteArray directive in the generated program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L207-L233",
+      "relationship": "Pinned Ingest.unescape: the GNU assembler string literal decoder the .ascii arm feeds; on the escaped contents it produces exactly the six bytes the list body collapses to."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata byte fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose .ascii arm reads the whole line remainder as one quoted literal.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L571-L585",
+        "title": "Ingest.ingestScheme rodata collection",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Downstream caller turning parseData results into the rodata contents of referenced data labels.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Ingest.parseData at leanVM@ce9d18fe2679: the .ascii and .asciz arm checks only startsWith and endsWith quote on the whole argument, then drops the first and last character and unescapes the interior, with no tokenization into several literals. Checked the assembler semantics with GNU as 2.42 locally: .ascii \"a\", \"b\" assembles to bytes 61 62, the escaped contrast .ascii \"a\\\", \\\"b\" to 61 22 2c 20 22 62, and .asciz \"a\", \"b\" to 61 00 62 00 with a NUL after each literal. Checked novelty on 2026-12-25 against the local research tree as recorded in the novelty field. Compiled locally with Lean 4.36.0 against Bridge.RustcIngest.Core rebuilt from the pinned source, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide; printed bundle declarations reference only String.splitOnAux.eq_1 among generated equation lemmas, the same core equation interface the verified ascii-tab record uses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-ascii-literal-list-collapse.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-ascii-literal-list-collapse.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The list body, the escaped contrast body and the unescape result are visible in the theorem statement; evaluating Ingest.parseData on both bodies gives the same Datum array stated, while GNU as assembles the list body to the two bytes 97, 98."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse read the pinned Ingest.parseData .ascii arm and its dataItems, ingestScheme and dataItemsOf downstream chain, noted the whole line remainder is read as one quoted literal with only first and last quote checks, verified with GNU as that a comma-separated .ascii literal list concatenates while the escaped single literal carries the punctuation bytes, checked novelty against the local research tree on 2026-12-25, proved both concrete bodies ingest to the same six bytes by computing the tab replacement through a character map model, the space split through a fuel-bounded mirror of splitOnAux and both unescape runs step by step, and compiled the kernel checked proof with no cbv and no native_decide locally against the pinned source with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete comma-separated .ascii literal list body, its escaped single literal contrast and the unescape result for the escaped contents; it does not characterize every argument form a data body can contain. The same code arm serves .asciz, where GNU as NUL-terminates each literal of a list, but the theorem states the .ascii case only. Current committed rustc assembly may emit one literal per .ascii line, which parseData handles correctly; the defect proved here is for the valid assembler literal list form, whose concatenated bytes differ from the ingested punctuation bytes. No claim is made that the currently committed assembly contains such a list."
+}

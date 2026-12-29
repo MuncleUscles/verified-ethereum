@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "DecodeX64 jcc hex-label collision: matcher certifies jump to 4098 for label at 4096 via equality shortcut",
+  "claim": "DecodeX64 encodes a decoded jcc target as the hex string hexNat target in the same Label field an expected Kraken program uses for a symbolic label, and x64InstrMatches tries raw instruction equality before consulting lookupLabel. A program with a label literally named \"0x1002\" at 4096 followed by jcc z \"0x1002\" is therefore certified against bytes [0x74,0] at 4096 that jump to 4098: scanX64Layout places the label at 4096 and the complete lookup table maps \"0x1002\" to 4096, yet matchX64Program returns .ok [2] because expected and decoded instructions are syntactically equal. The same layout with an ordinary label \"loop\" at 4096 is rejected, isolating the equality shortcut: the symbolic check hexNat 4096 = \"0x1000\" /= \"0x1002\" is bypassed exactly when a label name collides with the decoder's hex encoding of the actual target. No entry point restricts label names: matchX64Program documents exact 1-to-1 correspondence under complete label tables and verifyX64Elf's structural check requires only label uniqueness. Fix: check jcc targets through lookupLabel before (or instead of) the equality shortcut, or encode decoded targets outside the Label namespace.",
+  "novelty": "First DecodeX64 matcher namespace-collision defect: local dedup index (10,749 entries, refreshed 2026-12-18T21:54Z) and GitHub search return 0 hits for hexNat, jcc, x64InstrMatches, matchX64Program and scanX64Layout on this track. Nearest prior art is open #3356 (decodeX64Instr absolute branch target double-counts pc under Kraken semantics), a decoder arithmetic defect in call/jmp target computation; this is a distinct root cause in the matcher: equality shortcut plus hex-string target encoding lets a symbolic label name impersonate a decoded target, so the label table is never consulted. Concrete existential witness at the supported matchX64Program entry with a same-layout contrast program that is rejected, per policy v7 priority 1.",
+  "prior_art": [
+    {
+      "reference": "Open #3356 decodeX64Instr absolute branch target double-counts pc",
+      "relationship": "Decoder target arithmetic for call/jmp; does not cover the jcc hex-string encoding or the x64InstrMatches equality shortcut bypassing lookupLabel."
+    },
+    {
+      "reference": "Open #3370 DecodeArm PC-relative absolute target defect",
+      "relationship": "Arm decoder/matcher target semantics; different architecture, encoding and root cause."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf DecodeX64 matcher conformance: decoded-target encoding and symbolic label resolution.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scanned 2026-12-19 pinned Bridge/Elf/Binary/DecodeX64.lean (leanVM@1dc254984ed1) matcher and jcc decode against Kraken X64 Syntax/Semantics at 6930e39c; dedup index hexNat/jcc/x64InstrMatches/matchX64Program/scanX64Layout 0 hits after refresh; GitHub supplement same terms 0 on track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-jcc-hex-label-collision.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0, imports=[Bridge.Elf.Binary.DecodeX64]; exit 0, zero output, axioms propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5865a35F12D555d6C9857d8dA097FECE2384bE6E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected unclaimed defect target in DecodeX64 matcher, constructed collision witness plus same-layout contrast program, proved in assembled form against pinned DecodeX64/Kraken/Elf64 modules."
+  },
+  "limitations": "Witness label name \"0x1002\" is not a valid Kraken assembly identifier, so it cannot arise from assembly text ingestion; it is reachable through the Program AST (antiquotation / constructed spec) because matchX64Program and verifyX64Elf impose no label-name restriction beyond uniqueness. No claim that deployed proved programs currently contain such a label. Fix direction stated, not formalized."
+}

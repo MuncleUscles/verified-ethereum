@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Merge two leanVM stackA shards backwards with the fewest cell writes for every input",
+  "claim": "StackMerge.result verifies a backwards array merge against the imported LeanVM.Prover.stackA. Split any list of block log sizes into consecutive shards a and b, including empty ones. Each table has 2^h cells at its declared height h. Form both local stacks independently. The left depth l is at most the requested final depth D. The right depth is arbitrary. For U used cells, grow the left array with ones to max(U,2^D), even when the body exceeds 2^D.\n\nMerge the two local blockOrder lists by height after shifting the right indices. The result is the native order, with left blocks winning every cross-shard tie. Let P count cells before the first right block, or U if there is none. Process the blocks after this prefix in reverse, reading left cells from the evolving destination and right cells from the incoming array. The result equals the native stackA on the concatenated heights, including padding. The final unread counts are P and zero.\n\nStarting after growth, let m count cells in [P,U) where the initial and final arrays differ. The fold performs m point writes. A log of at most k arbitrary single-cell updates produces the target iff m ≤ k. A budget k works for every payload of this shape iff U − P ≤ k. More strongly, every subset of [P,U) occurs as the exact set of changed destinations for some tables using only zero and one. Cells outside that interval always agree.",
+  "novelty": "Stable sorting and backward merging are classical. Here the inputs have already lost the grouping of their cells into tables and may have different amounts of padding. We derive the interleaving from both native block orders and the declared heights. A suffix invariant identifies each read from the changing left array with its original value and accounts for each write skipped on equality. The executable fold iterates over blocks and uses no expanded list of per-cell routing decisions.\n\nThe uniform lower bound needs one shared input on which every eligible cell differs. A right-to-left construction chooses the new bit equal or opposite to the old one as requested. A displaced old left value is determined later in the target array. Positions past the original left body compare with one. Cutting this constructed sequence into blocks and assigning them to original table indices realizes every requested change pattern on actual stackA inputs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4244",
+      "relationship": "Computes mixed-height offset corrections across an arbitrary split. We merge materialized arrays using reads from the evolving destination and prove optimal writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4626",
+      "relationship": "Certifies direct compact writes of witness columns with shared placements and zero padding. This result merges separately padded stackA outputs and treats arbitrary cell values."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/898",
+      "relationship": "Gives the stackA body, padding and exact maximum length. We retain its overfull case and derive reconstruction from independent stacks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1988",
+      "relationship": "Relates stable blockOrder to stackOffsets placements. We prove the stable merge of independently sorted shards, then transport both local payload orders."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3432",
+      "relationship": "Counts and sizes bus leaf arrays and their padding. We analyze the sequence of reads and writes required to join two existing arrays."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5255",
+      "relationship": "Establishes the size of the deployed stack at the chosen depth. Our depth and table data are parameters and our cost concerns updating an existing array."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5689",
+      "relationship": "Our earlier result reconstructs buildWitness from slices and counts storage for fixed-trace image changes. The cost here counts destination updates to a different array type."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5777",
+      "relationship": "Our earlier result shortens putRun logs uniformly over initial memories with class tags. Here a log may depend on the exact two stacks, and we realize arbitrary change sets."
+    }
+  ],
+  "research_direction": "Exact array reconstruction and minimum destination writes for sharded leanVM bus stacks",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Bus.lean#L25-L35",
+        "title": "Block order and the executable stackA",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Native independent inputs and reference output. All three bus sides use this function at lines 135 through 137.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/Assemble.lean#L104-L115",
+        "title": "List view of one native stack",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Upstream proves the concatenation view used as a starting point. The artifact establishes the view locally from the executable definition.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4244",
+        "relationship": "Computes mixed-height offset corrections across an arbitrary split. We merge materialized arrays using reads from the evolving destination and prove optimal writes.",
+        "title": "Mixed-height shard offsets",
+        "authors": [
+          "kirilaa"
+        ],
+        "priority_evidence": "Verified Ethereum PR 4244 opened December 21, 2026."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4626",
+        "relationship": "Certifies direct compact writes of witness columns with shared placements and zero padding. This result merges separately padded stackA outputs and treats arbitrary cell values.",
+        "title": "Compact witness writes",
+        "authors": [
+          "kimpers"
+        ],
+        "priority_evidence": "Verified Ethereum PR 4626 opened December 22, 2026."
+      }
+    ],
+    "discovery_basis": "We inspected the pinned stackA, its callers and list view, and the Lean 4.36 stable sorting lemmas. We searched the local research index and GitHub PRs on layout, stack merge, leaf arrays, writes and order. This comparison concerns the identified work and makes no claim of exhaustive priority. No external proof is imported."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-stack-merge-writes.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-stack-merge-writes.json --lean in the pinned environment. Inspect StackMerge.result, orderAppend, frontier, assemble, budget, paintExact, realize, binaryChanges, reverseBlocks and worstBudget. The only source import is Spec.Prover.Bus."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk identified the question, designed the fold and change-set construction, wrote the Lean proofs and checked the example and finite cases. The stack interface is upstream. The general merge technique is standard."
+  },
+  "limitations": "The cost is the number of single-cell updates starting from the left array already extended by ones. It excludes allocation, growth, sorting, reads, comparisons, iteration, metadata and runtime. The fold models logical array updates, without a physical ownership or aliasing guarantee. The layers above this function may compute restricted table contents. Correctness holds for all arrays of the prescribed widths. The lower bound and arbitrary-support witnesses concern the generic stackA interface, with no claim that every binary table arises in a full run. No Rust implementation or end-to-end execution claim is made."
+}

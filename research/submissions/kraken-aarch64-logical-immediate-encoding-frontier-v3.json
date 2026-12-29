@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 logical-immediate validator: exact rotated-run encoding frontier, W32 fiber, single-bit completeness (formal, v3 resubmission)",
+  "claim": "Exact characterization of the pinned Kraken@6930e39c AArch64 parser gate Kraken.AArch64.Parser.isValidLogicalImmediate (documented as determining whether a 32-bit or 64-bit value is a valid ARMv8-A bitmask immediate for logical instructions; checkLogicalImmediate is the Except-valued validator used by elabLogicalImm for AND/ORR/EOR/TST immediate forms). Three components. (1) Encoding iff: for every RegWidth w and Int64 val, isValidLogicalImmediate w val = true iff, writing v for the width-masked value (low 32 bits at W32, full 64 bits at W64), v is neither 0 nor all-ones and there exist an element size E in the width's size list ([2,4,8,16,32] at W32, [2,4,8,16,32,64] at W64), a run length 1 <= run < E and a rotation count k < E such that v is an E-periodic repeated pattern (isRepeatedPattern v w.bits E = true) and rotating the low E bits of v right by k steps inside E bits yields exactly 2^run - 1. This is the ARM DecodeBitMasks encoding shape (element size, run of ones, rotation) recovered from the validator's isContiguousOnes/isRotatedRunOfOnesAux/repeatElement implementation, with both directions proved: acceptance yields explicit encoding parameters, and any such parameters are accepted. (2) W32 masking fiber: validity at W32 depends only on the low 32 bits, i.e. isValidLogicalImmediate .W32 val = isValidLogicalImmediate .W32 (Int64.ofNat (val.toBitVec.toNat &&& 0xFFFFFFFF)) for every val. (3) Single-bit completeness: every single-bit value 1 <<< i with i < w.bits is accepted at width w. Resubmission of closed PRs #4765 and #5022, neither of which reached merit review. #4765 stopped at isolated bundle check (untrusted private declaration Kraken.AArch64.Parser.repeatElement.match_1.eq_7 pulled in by simp [repeatElement]); that step was replaced by a definitional show ((1 <<< i) == (1 <<< i)) = true. #5022 then stopped at isolated bundle check because the root statement's match on RegWidth referenced the candidate-defined declaration Contribution.valid_iff.match_1 (no_self_defs_in_statement). V3 removes every match expression from theorem statements: the encoding iff is stated as two explicit width-specific statements (W32 with the low-32-bit masked value, element sizes [2,4,8,16,32], width 32; W64 with the full value, element sizes [2,4,8,16,32,64], width 64), and the root theorem is the conjunction of those two iff statements, the W32 masking fiber, and single-bit completeness, mentioning only upstream Kraken names (isValidLogicalImmediate, isRepeatedPattern) and core Lean names. This is semantically the same characterization as #4765/#5022, split by width; no candidate-defined declaration appears in the root statement.",
+  "novelty": "First submission about isValidLogicalImmediate/isContiguousOnes/isRotatedRunOfOnes in this track: GitHub PR/issue search in MuncleUscles/verified-ethereum for each of those identifiers returns 0 (2026-12-23). Upstream Kraken/AArch64/Parser/Elab.lean defines the validator and checkLogicalImmediate with no acceptance characterization, encoding-parameter extraction, fiber or completeness theorem. Near neighbours are disclosed in prior_art and are distinct: leanVM-side DecodeBitMasks/decoder results (#3417, #3830, open #4694) concern the Spec decoder, not the Kraken parser validator gate; #3574 (closed, unmerged) claimed only the W32 masking acceptance of #4294967297 as a defect, whereas here the masking appears as one fiber component of a full two-direction encoding characterization of the validator at both widths; #4355/#4264 (closed, unmerged) concerned instruction-level immediate fibers and SP/XZR handling, not the validator's acceptance set.",
+  "prior_art": [
+    {
+      "reference": "Kraken upstream Kraken/AArch64/Parser/Elab.lean: isContiguousOnes, isRotatedRunOfOnesAux, isRotatedRunOfOnes, repeatElement, isRepeatedPattern, isValidLogicalImmediate, checkLogicalImmediate, elabLogicalImm (kevaundray/kraken@6930e39c)",
+      "relationship": "Definitions and the documented ARMv8-A bitmask-immediate contract only; no acceptance iff, encoding parameters, masking fiber or single-bit completeness result upstream."
+    },
+    {
+      "reference": "#3417 / #3830 leanVM AArch64 logical-immediate DecodeBitMasks/DecodeArm decoder frontiers (closed, unmerged); open #4694 exact image of AArch64 logical-immediate decoder",
+      "relationship": "Spec/leanVM decoder side (DecodeBitMasks value decoding), different pinned object and direction; this submission characterizes the Kraken parser validator that gates assembler acceptance, at both RegWidths, including its W32 masking behaviour which the decoder does not have."
+    },
+    {
+      "reference": "#3574 Kraken AArch64 W32 logical immediate masking defect (closed, unmerged)",
+      "relationship": "Claimed the single acceptance #4294967297-as-#1 as a defect. Here that masking is not framed as a defect; it is one fiber equation inside a complete encoding characterization. No encoding iff, run/rotation parameters or completeness was claimed there."
+    },
+    {
+      "reference": "#4355 / #4264 Kraken AArch64 logical immediates instruction fiber, SP/XZR dichotomy (closed, unmerged)",
+      "relationship": "Instruction-level AND_i/ORR_i/EOR_i operand handling; does not characterize isValidLogicalImmediate's acceptance set."
+    },
+    {
+      "reference": "Own prior verified-ethereum submissions #3292 (Kraken Nat.toBytes, credited), #3808 (Kraken SyntaxAffixed, credited), #4462 (Kraken ForLean ofIntNoOverflow, merit-rejected)",
+      "relationship": "Different Kraken modules and mechanisms (byte codec, syntax-affix encoding, Int64 conversion guard); no overlap with the AArch64 logical-immediate validator."
+    },
+    {
+      "reference": "Own closed PR #4765 (same statement, bundle-invalid before merit: private repeatElement.match_1.eq_7 via simp [repeatElement]); v2 fixes exactly that step, no merit verdict was reached",
+      "relationship": "Same statement as own closed #4765, which never reached merit review (isolated bundle check rejected the private repeatElement.match_1.eq_7 reference from simp [repeatElement]). V2 changes only those two proof steps to a definitional show; no credited or merit-judged result is restated."
+    },
+    {
+      "reference": "Own closed PR #5022 (v2 of this statement, bundle-invalid before merit: root statement referenced candidate-defined Contribution.valid_iff.match_1, no_self_defs_in_statement); own closed PR #4765 (v1, bundle-invalid before merit: private repeatElement.match_1.eq_7 via simp [repeatElement])",
+      "relationship": "Same mathematical characterization as own closed #4765/#5022, neither merit-judged or credited. V3 only restates the encoding iff as explicit W32/W64 statements with no match expression and no candidate-defined name in the root statement, fixing the #5022 bundle rejection; the #4765 proof-step fix is retained."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser validator soundness/completeness: exact ARM bitmask-immediate encoding parameters accepted by isValidLogicalImmediate",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Pinned Kraken@6930e39c Kraken/AArch64/Parser/Elab.lean read directly: isValidLogicalImmediate masks to width, rejects 0 and all-ones, and accepts iff some element size E makes the value E-periodic (isRepeatedPattern via repeatElement) with low E bits a rotated contiguous run of ones (isRotatedRunOfOnesAux iterating an E-bit right rotation, isContiguousOnes testing (v+1)&&&v=0). The run characterization v = 2^run - 1 for isContiguousOnes is proved via Nat.log2/testBit. Collision scan 2026-12-23 (GitHub search, MuncleUscles/verified-ethereum): isValidLogicalImmediate/isContiguousOnes/isRotatedRunOfOnes 0 hits; logical-immediate neighbours #4694 (open, decoder image), #3830/#3417 (closed, leanVM decoder), #3574 (closed, W32 masking defect), #4355/#4264 (closed, instruction fiber) all disclosed and distinct. Independent Python enumeration against the ARM DecodeBitMasks legal set agreed exactly (W32: 1302 values, W64: 5334 values) before formalizing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-logical-immediate-encoding-frontier-v3.json",
+    "reproduce": "lean 4.36.0 --trust=0 -DwarningAsError=true on stub-assembled form (RegWidth/MemWidth and isContiguousOnes/isRotatedRunOfOnesAux/isRotatedRunOfOnes/repeatElement/isRepeatedPattern/isValidLogicalImmediate definitions copied verbatim from pinned Kraken@6930e39c AArch64 Syntax/Parser.Elab + source): exit 0, axioms propext/Classical.choice/Quot.sound only; #print of all Contribution theorems contains no _private, .match_N or .eq_N reference; root statement mentions only upstream Kraken.AArch64.Parser.isValidLogicalImmediate/isRepeatedPattern, RegWidth and core names (no candidate-defined declaration, no match expression anywhere in source statements). pnp check recorded in submission record."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE53B6A9E9e37AcF32Fe49De1a9bed1A4cc9Da973",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean formalization and proof of the exact encoding frontier of Kraken's AArch64 logical-immediate validator: isContiguousOnes run characterization via log2/testBit, rotated-run iteration characterization, the two-direction acceptance iff with explicit element-size/run/rotation parameters at both widths, the W32 low-32-bits masking fiber, and single-bit completeness."
+  },
+  "limitations": "The encoding iff keeps isRepeatedPattern as the periodicity predicate (the validator's own repeatElement-based test) rather than expanding it into a closed-form replication formula for every element size; the new content is the run/rotation parameter extraction and both-direction acceptance characterization around it. The rotation is expressed as iterating the E-bit right-rotation step k times (List.foldl over List.range k), matching isRotatedRunOfOnesAux's own iteration. No claim is made that the W32 masking is a defect; it is stated as a fiber equation. Census counts (1302/5334) were verified by enumeration during discovery but are not part of the formal statement."
+}

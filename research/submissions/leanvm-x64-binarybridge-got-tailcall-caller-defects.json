@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Three x86-64 linked-ELF GOT-prefilter, direct tail-call wrapper, and caller-edge defects in Bridge.Elf.X64.BinaryBridge (leanVM@1dc25498)",
+  "claim": "Proves three unfixed structural soundness and completeness defects (three existential witnesses) in NativeRustcX64.BinaryBridge (Bridge/Elf/X64/BinaryBridge.lean) at leanVM@1dc254984ed1: (1) x64FuncCopies's single-instruction prefilter quickOk (line 367) passes lookupGot := (fun _ => none) into x64InstrMatches where x64ConstIsExternal rejects .gotSlot (DecodeX64.lean:610), blinding x64FuncCopies and x64DuplicateCopies to every function starting with a GOT reference (e.g. mov tgt@GOTPCREL(%rip), %rax) even when two canonical copies pass verifyX64Elf and x64ProgramAt; (2) scanX64Func (lines 279-313) omits .jmp (.rel _) direct tail-calls, breaking leanVM#1194's x64IsOtherWrapper exemption (returning false on a verified push %rbp; jmp rel32 tail-calling wrapper of otherVerifier, causing x64DuplicateCopies to falsely report it as an unverified duplicate and checkLinkedElfX64 to fail even with full entryHints); (3) x64CallersOf (line 549) computes slot := ((va : Int) + 6 + rel).toNat instead of modular 64-bit arithmetic, clamping negative RIP-relative slot addresses to 0 and falsely flagging an instruction targeting (va + 6 + disp) mod 2^64 != 0 as a caller of a verified function via a read-only ET_DYN R_X86_64_RELATIVE slot at address 0.",
+  "novelty": "First machine-checked counterexamples for GOT-prefilter blindness (quickOk passing lookupGot = none on mov [rip+got]), direct jmp rel32 tail-call omission in scanX64Func/x64IsOtherWrapper/checkLinkedElfX64, and Int.toNat negative-slot clamping in x64CallersOf within NativeRustcX64.BinaryBridge at leanVM@1dc254984ed1. Disjoint from #3496 (GOT indirect tail-call jmp *g@GOTPCREL blindness in x64DuplicateCopies), #3420 (FF /6 alternative prologue encoding in x64QuickPrefix), #3409 (AArch64 DecodeArm/Arm.BinaryBridge), #3387 (codeFns/.dynsym binding), and #3391 (DecodeX64 jcc hex-label collision). All three witnesses are complete valid EM_X86_64 ELF64 binaries certified by verifyX64Elf in a single zero-self-def baseline-only existential theorem verified across all six Lean 4.36.0 kernels.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream x86-64 linked-ELF verifier, duplicate-copy gate, and caller scanner audited here: scanX64Func (lines 241-316), x64FuncCopies (lines 350-391), x64IsOtherWrapper (lines 487-492), x64DuplicateCopies (lines 507-516), and x64CallersOf (lines 527-553)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Provides decodeX64Instr and x64ConstIsExternal (line 610 returning false on .gotSlot), causing the quickOk prefilter blindness in x64FuncCopies."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3496",
+      "relationship": "Open PR proving x64DuplicateCopies blindness to GOT indirect tail-calls (jmp *g@GOTPCREL); disjoint from the three defects proved here (quickOk GOT-prefilter blindness on mov [rip+got], direct jmp rel32 tail-call breakage of x64IsOtherWrapper/checkLinkedElfX64, and Int.toNat negative-slot clamping in x64CallersOf)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1194",
+      "relationship": "Spotlight exemplar fixing linked-ELF duplicate-copy wrapper exemptions (x64IsOtherWrapper / x64DuplicateCopies); generalized here to GOT-initial functions, direct tail-call wrappers, and negative RIP-relative slot clamping."
+    }
+  ],
+  "research_direction": "IV-D Spotlight: formal bug-hunting across leanVM@1dc254984ed1 Bridge x86-64 linked-ELF verification, duplicate-copy gating, and caller-scanning logic.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.X64.BinaryBridge at pinned commit 1dc254984ed1",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines verifyX64Elf, checkLinkedElfX64, scanX64Func, x64FuncCopies, x64IsOtherWrapper, x64DuplicateCopies, and x64CallersOf.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in verified-ethereum Wave 2 Policy v7."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean and DecodeX64.lean for GOT-prefilter blindness, direct jmp rel32 tail-call omission across scanX64Func/x64IsOtherWrapper/checkLinkedElfX64, and Int.toNat clamping in x64CallersOf, verifying zero collisions across leanEthereum/leanVM issues/PRs and MuncleUscles/verified-ethereum PRs including #3496."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-binarybridge-got-tailcall-caller-defects.json",
+    "reproduce": "Run open-agent check research/submissions/leanvm-x64-binarybridge-got-tailcall-caller-defects.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-4-neon",
+      "harness": "antigravity"
+    },
+    "contributions": "Identified all three x86-64 BinaryBridge defects, constructed minimal 4 KiB page-aligned EM_X86_64 ET_EXEC and ET_DYN binary witnesses, and formalized and verified the combined zero-self-def existential bug theorem across all six independent Lean 4.36.0 proof checkers."
+  },
+  "limitations": "Demonstrates all three x86-64 GOT-prefilter, direct tail-call wrapper, and caller-scanner defects on concrete EM_X86_64 ET_EXEC and ET_DYN binaries using NativeRustcX64.BinaryBridge and DecodeX64.decodeX64Instr without patching upstream leanVM."
+}

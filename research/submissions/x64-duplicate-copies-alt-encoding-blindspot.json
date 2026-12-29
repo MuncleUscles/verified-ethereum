@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x64DuplicateCopies misses an FF /6-encoded second copy of a push rbp; push r15; ret entry point",
+  "claim": "At leanVM@1dc254984ed1, X64DuplicateCopiesAltEncoding.result gives a kernel-checked 197-byte static ET_EXEC x86-64 witness (one R+X PT_LOAD, non-executable PT_GNU_STACK) holding two copies of the same three-instruction program push %rbp; push %r15; ret: the canonical encoding 55 41 57 c3 at 0xB0 and the equally valid ff f5 41 57 c3 at 0xC0, where push %rbp is spelled FF /6 (push r/m64) instead of 0x55. Elf64.parse accepts the file, verifyX64Elf accepts it for the copy at 0xB0, and matchX64Program certifies both slices against the same program with instruction sizes [1, 2, 1] and [2, 2, 1]. Yet x64FuncCopies elf prog [] true = [0xB0] and x64DuplicateCopies [(\"verifier_entry\", prog)] elf = []: x64FuncCopies first filters candidate offsets by the literal byte prefix x64QuickPrefix (firstX64Instrs 2 prog) = [0x55, 0x41, 0x57], so the FF /6 copy is never decoded. This contradicts the documented contracts of x64FuncCopies (\"every copy ... each address where the full function decodes and matches prog\") and x64DuplicateCopies (a second copy of an entry point is code verifyX64Elf checks against nothing, so a caller could reach it in place of the checked one): a caller reaching 0xC0 runs a second, unchecked copy of the entry point that the duplicate gate was meant to exclude.",
+  "novelty": "Kernel-checked witness isolating the alternate-encoding root cause in the pinned duplicate-copy gate: the decoder and matcher (matchX64Program) already accept both encodings of push %rbp, so the blind spot is purely the literal-byte quick-prefix prefilter in x64FuncCopies, which assumes one canonical encoding per prologue shape. The witness is at the supported top-level entry points (Elf64.parse, verifyX64Elf, x64DuplicateCopies) under valid caller preconditions, with the checked copy passing the full linked-ELF validator, not a helper-level inconsistency: the same file is simultaneously accepted for the canonical copy and reported duplicate-free despite holding a second decodable copy. Fixing it requires decoding candidate offsets (or enumerating every valid encoding of the prefix instructions) rather than matching one literal byte string.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/X64/BinaryBridge.lean x64QuickPrefix/x64FuncCopies/x64DuplicateCopies/verifyX64Elf",
+      "relationship": "Pinned gate under audit: x64QuickPrefix hard-codes [0x55, 0x41, 0x57] for the push rbp; push r15 prologue, x64FuncCopies scans only offsets starting with that literal prefix despite documenting every decodable copy, and x64DuplicateCopies documents that a second entry-point copy is unchecked code a caller could reach."
+    },
+    {
+      "reference": "Intel SDM, PUSH instruction: PUSH r/m64 is FF /6, so push %rbp also encodes as ff f5",
+      "relationship": "Normative encoding contract the witness uses: ff f5 and 55 are two valid encodings of the same push %rbp instruction, and the pinned decoder/matcher accepts both, so a duplicate scan keyed to the 0x55 spelling alone is incomplete."
+    },
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 formal/Bridge/Elf/Binary/DecodeX64.lean matchX64Program/decodeX64Instr",
+      "relationship": "Pinned decoder/matcher that certifies both slices against the same program (sizes [1, 2, 1] and [2, 2, 1]), showing the missed copy is a prefilter blind spot rather than a decoder limitation."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3409 (open) Arm duplicate-copy bypass via armFuncCopies/armPrefixMatches ignoring allowAdrpRelax",
+      "relationship": "Closest family neighbour, different root defect: AArch64 ADRP-relaxed copy missed by arm prefix matching, whereas this witness is x86-64 x64QuickPrefix literal byte-prefix [0x55,0x41,0x57] missing the FF/6 alternate encoding of push rbp. Different architecture, function and miss mechanism."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3325 (open) Elf64 GLOB_DAT symIdx past dynsym",
+      "relationship": "Same Elf64 loader area, unrelated root cause: relocation symbol index out of bounds in dynamic table parsing, not duplicate-copy scanning or instruction-encoding prefiltering."
+    }
+  ],
+  "research_direction": "Decoder/duplicate-copy bug-hunt at the x64DuplicateCopies and verifyX64Elf top-level entries of the pinned leanVM Bridge stack",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM Bridge x86-64 binary bridge at the Wave 2 pin",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines x64QuickPrefix, x64FuncCopies, x64DuplicateCopies and verifyX64Elf; this bundle exhibits a concrete accepted ELF whose FF /6-encoded second entry-point copy the duplicate gate reports as absent.",
+        "priority_evidence": "Pinned leanVM revision 1dc254984ed1 named in the verified-ethereum Wave 2 Policy v7 library list (Bridge prefix)."
+      }
+    ],
+    "discovery_basis": "Read the pinned BinaryBridge.lean at leanVM@1dc254984ed1 (x64QuickPrefix literal prologue prefixes, x64FuncCopies offset scan, x64DuplicateCopies documented purpose, verifyX64Elf) and compared the literal-byte prefilter against the x86-64 alternate encodings of the special-cased prologue instructions; constructed the two-copy ET_EXEC witness and checked both slices with matchX64Program."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-duplicate-copies-alt-encoding-blindspot.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/x64-duplicate-copies-alt-encoding-blindspot.json --lean under Wave 2 Policy v7. Locally: import Bridge.Elf.X64.BinaryBridge (compiled from leanVM@1dc254984ed1 formal/Bridge/Elf/X64/BinaryBridge.lean) plus the artifact source in a namespace wrapper compiles under Lean 4.36.0 --trust=0 -DwarningAsError=true, exit 0 in about 11s; #print axioms X64DuplicateCopiesAltEncoding.result lists only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x415E66594ba94f33e4b8595332E79B5861C1AC38",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Located the literal-byte quick-prefix blind spot in the pinned x64 duplicate-copy gate, constructed the 197-byte two-copy ET_EXEC witness with an FF /6-encoded second copy, and wrote the kernel-checked Lean bundle and record; AI-assisted formalization disclosed."
+  },
+  "limitations": "One concrete prologue shape (push %rbp; push %r15; ret) and one alternate encoding (FF /6 for push %rbp) in a static ET_EXEC file; the other x64QuickPrefix shapes (push %rax; call, mov eax, 3, push %rbp alone) may admit their own alternate encodings but are not exhibited. The theorem shows parse/verify acceptance plus a duplicate-free report, not that a real linked binary routes a caller to the second copy; reachability in a deployed binary is a separate question."
+}

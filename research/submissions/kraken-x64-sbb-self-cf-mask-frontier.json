@@ -1,0 +1,79 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized the Kraken x86-64 sbb-self carry-to-mask idiom at the pin for every width: sbb rax,rax materializes the incoming carry flag as the all-ones/zero mask independently of the register value, with cf and af both equal to the incoming cf and of false; the neg, cmp and test producers give respectively the nonzero mask, the unsigned-less mask and the always-zero mask (the test af choice being irrelevant to the final state); plus the exact flag projections, mask algebra, fiber characterization and consumer laws.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, state s, range p, continuations next/jmp and values a = s.regs.get (.low .rax w), b = s.regs.get (.low .rbx w), a2 and x of width w.bits, writing mask a for (if a = 0 then 0 else -1) and cmask for (if a.unsigned < b.unsigned then -1 else 0), the following exact frontier holds in 26 clauses: 4 Operation.interp equalities and 22 consequence clauses, with mask, cmask and their from_result statuses let-bound once in the statement. (1) sbb rax,rax: the successor is next of rax written with (if s.status.cf then -1 else 0) and status StatusFlags.from_result of that mask with cf = af = s.status.cf and of = false; the result does not depend on the previous rax value. (2) neg rax; sbb rax,rax: rax becomes mask a and the status is from_result (mask a) with cf = af = (a != 0) and of = false, so the mask is all-ones exactly when a is nonzero. (3) cmp rax,rbx; sbb rax,rax: rax becomes cmask and the status is from_result cmask with cf = af = BitVec.ult a b and of = false, so the mask is all-ones exactly on unsigned less-than. (4) test rax,rax; sbb rax,rax: the successor is an Effects.undefined choice over the test af bit whose every branch is next of rax written with 0 and status from_result 0 with cf = af = of = false; the undefined af is therefore irrelevant and the mask is always zero. (5) Flag projections of the neg-produced mask status: zf = (a == 0), sf = (a != 0) and pf = true (cf, af and of are in clause (2)). (6) Mask algebra: mask a = 0 iff a = 0; mask a = -1 iff a != 0; mask a &&& x, mask a ||| x and mask a ^^^ x are 0/x, x/-1 and x/~~~x according as a = 0 or not; mask a + 1 is 1 or 0; -(mask a) is 0 or 1; (mask a).msb = (a != 0); every in-width bit (mask a).getLsbD i = (a != 0); mask a = mask a2 iff (a = 0 iff a2 = 0); (mask a) * x is 0 or -x; mask a &&& mask a2 is 0 if a = 0 or a2 = 0 and -1 otherwise. (7) Comparison-mask laws: cmask = -1 iff a.unsigned < b.unsigned; cmask = 0 iff b.unsigned <= a.unsigned; cmask &&& x is x on unsigned less-than and 0 otherwise; cmask equals the mask of the subtraction borrow bit ((a - b).unsigned != a.unsigned - b.unsigned); mask a equals the mask of (0.unsigned < a.unsigned); mask a = cmask iff (a != 0 iff a.unsigned < b.unsigned). (8) State projection: reading back .low .rax w from the neg;sbb successor state gives mask a.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-x64-sbb-self-cf-mask-frontier.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the sbb value/carry/auxiliary/overflow equations are proved generally for sbb x x at every width, the neg and cmp producer steps are unfolded once from Operation.interp, the test producer is reduced through its undefined af choice, and the mask algebra clauses follow by case split on a = 0 and on a.unsigned < b.unsigned."
+  },
+  "kind": "lemma",
+  "limitations": "The theorem characterizes the low rax destination (and low rbx as the cmp source) at every width; it does not characterize memory destinations, other register pairs, or DecodeX64 acceptance of sbb/neg/cmp/test encodings. The test producer's af is stated as the semantics' Effects.undefined choice, not as a claim about hardware flag values; every branch gives the same final state. Flag projections are stated for the neg-produced mask status; the cmp-produced status is given in from_result form in its interp equality.",
+  "novelty": "Topic three questions. (i) Strongest precedent: credited ADC/SBB carry-chain frontier (#4174) states CF/OF/AF/ZF firing conditions and CF=0 degeneration to ADD/SUB for general operands; merged pair negation (#4660) proves neg;adc;neg, adc consuming CF arithmetically; open ones-complement (#4949) proves add+adc/sub+sbb between distinct registers; credited CMP ordering (#4428) materializes byte 0/1 via SETcc/CMOVcc. None states the sbb-self equation, where the destination cancels and CF alone becomes an all-ones/zero mask, nor which producers feed it. (ii) Independent addition: first statement that sbb rax,rax equals if cf then -1 else 0 independently of rax, cf=af=incoming cf, of=false, closing the producer dichotomy: neg;sbb is the nonzero mask, cmp;sbb the unsigned-less mask, test;sbb always zero with undefined test af provably irrelevant. Consumer side included: AND/OR/XOR select, +1/negation indicators, multiply by mask, all-bits/msb readings, fiber mask a = mask a2 iff zero-status agrees, cmp mask = subtraction borrow mask. General-operand flag conditions, pair arithmetic and SETcc bytes cannot derive this self-cancellation successor or its algebra. (iii) Downstream user: proved Kraken programs using canonical neg;sbb/cmp;sbb branchless mask idioms (constant-time select in SPHINCS/XMSS-style PQ verifier assembly) need this successor equation and mask algebra without re-unfolding Operation.interp; DecodeX64 matching needs the same producer/consumer frontier.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4660",
+      "relationship": "Merged 128-bit pair negation neg;adc;neg: adc consumes CF arithmetically as the high half of a two-word negation. No sbb-self mask equation, no producer dichotomy, no mask algebra."
+    },
+    {
+      "reference": "verified-ethereum #4949",
+      "relationship": "Open ones-complement add+adc / sub+sbb pair sum and difference between distinct registers. The sbb there subtracts a different register; it is not the self-subtraction that cancels the value and materializes CF as a mask."
+    },
+    {
+      "reference": "verified-ethereum #4428",
+      "relationship": "Credited CMP ordering frontier via SETcc/CMOVcc: byte 0/1 materialization and conditional-move minimum. Not the all-ones sbb mask, its flag reproduction, or its AND/OR/XOR consumer algebra."
+    },
+    {
+      "reference": "verified-ethereum #3929",
+      "relationship": "Closed unmerged DEC/NEG flag frontier: neg flags in isolation. This piece composes neg with sbb-self and states the resulting mask successor, which single-instruction flags do not give."
+    },
+    {
+      "reference": "verified-ethereum #4188",
+      "relationship": "Closed AND/OR/XOR/TEST/NOT frontier: test clearing CF in isolation. This piece states the composed test;sbb successor, including that the undefined test af cannot affect the final state."
+    },
+    {
+      "reference": "verified-ethereum #4174",
+      "relationship": "Credited ADC/SBB carry-chain exact frontier: CF/OF/AF/ZF firing iff for general operands and CF=0 degeneration to ADD/SUB. It does not state the sbb-self value cancellation to the all-ones/zero mask, the cf=af mask status, the neg/cmp/test producer dichotomy, or mask algebra/fiber/consumer laws."
+    },
+    {
+      "reference": "verified-ethereum #4558",
+      "relationship": "Open 128-bit pair arithmetic add+adc / sub+sbb with setb materializing unsigned order: pair high-word conclusions and byte materialization, not the single-register sbb-self mask or its producers."
+    },
+    {
+      "reference": "Kraken Kraken/X64/Semantics.lean and Kraken/X64/Syntax.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.sbb/neg/cmp/test, Operation.interp and StatusFlags.from_result."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken x86-64 sbb, neg, cmp and test semantics and searched credited and open work for sbb mask, carry mask, neg sbb, cmp sbb and branchless select materialization; pair-negation, ones-complement pair arithmetic and SETcc/CMOVcc materialization were present, but no sbb-self carry-to-mask frontier or producer dichotomy. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.X64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "relationship": "Operation.interp sbb/neg/cmp/test arms and StatusFlags.from_result imported directly; code and license remain upstream's.",
+        "title": "Kraken x86-64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.sbb/neg/cmp/test are the objects characterized.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+        "relationship": "Operation syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken x86-64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken x86-64 SBB-self carry-to-mask idiom: neg/cmp/test producers, mask algebra",
+  "schema_version": 3,
+  "title": "Kraken x86-64 SBB-self CF-to-mask exact frontier: neg/cmp/test producers (formal)"
+}

@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Find the least one-pass witness cache for ordered leanVM checkpoint replays",
+  "claim": "ReplayCache.result considers any finite ordered family of successful LeanVM.Prover.Exec.loop calls with the same context and arbitrary starting states and fuel. Assign each named stream position to a page. A set of pages is safe at a checkpoint if every context with the same instructions, hints and original entries on those pages can still finish that call.\n\nSafety holds exactly when the set covers each page touched by a half-open interval from a starting cursor to its final position. Every such replay returns the exact original state. Even an entry of zero words counts.\n\nWith any preorder of fetch prerequisites, a reader may discard pages but cannot fetch them twice. At each boundary take the downward closure of demand through that checkpoint. Keep its intersection with the union of demand from that checkpoint onward. This schedule works, and every valid schedule contains it pointwise in both pages fetched so far and pages kept. For any monotone resident cost and budget at each checkpoint this gives a necessary and sufficient capacity test.",
+  "novelty": "A prefix bound such as #4234 charges for holes below the last read. Its interval replay law proves sufficiency, but cannot show that an individual interior page is indispensable. I synchronize two successful executions whose corresponding entries agree whenever their lengths match. They visit the same states and consume equal values across the entire cursor interval, even across a heap lookup. Changing the length of just one unprotected entry now proves necessity even for mere completion. The second step combines an earlier forced fetch with a later forced demand. It proves that a page may have to stay resident before its first use, including across a checkpoint with no reads.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L451",
+      "relationship": "A successful pop requires the requested length, consumes one array entry and increments only the named cursor."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L606-L622",
+      "relationship": "The contract quantifies over actual calls to loop, including the hint batches executed before each opcode."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4234",
+      "relationship": "Direct dependency. My prefix result minimizes the retained depth per name over a family of successful calls. I apply its last clause to one checkpoint at a time for sufficiency. I adapt its private cursor preservation proofs locally. A subtable cannot replace just one interior slot while retaining its successors. Here the converse handles such a change and yields the least set of protected pages at every checkpoint."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+      "relationship": "Prefetches a given list of named pop requests using per-name counts. Here no request trace is supplied. The demand for each successful executor call comes from its endpoint cursors."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Uses stream counts to identify instruction boundaries and resume a segment. Here checkpoint states and their order are given, and the choice is which pages to retain."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/617",
+      "relationship": "Preserves execution under appends to the original witness streams. The new contract permits independent completions of every unprotected page."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4207",
+      "relationship": "Minimizes a list encoding the hint table. The opcode and hint arrays stay fixed throughout this result."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3984",
+      "relationship": "This earlier uncredited submission studies the two witness hint cases individually. The schedule proof uses a paired execution argument for the whole loop and handles both cases, including empty entries."
+    }
+  ],
+  "research_direction": "IV-D. Prove functional correctness and optimal page retention for replay of the pinned leanVM executor.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L451",
+        "title": "leanVM stream pop at ce9d18fe2679",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "A successful pop requires the requested length, consumes one array entry and increments only the named cursor.",
+        "priority_evidence": "Source at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4234",
+        "title": "feat(executor): prove least witness depths for replaying leanVM checkpoints",
+        "authors": [
+          "kimpers"
+        ],
+        "relationship": "Direct dependency. My prefix result minimizes the retained depth per name over a family of successful calls. I apply its last clause to one checkpoint at a time for sufficiency. I adapt its private cursor preservation proofs locally. A subtable cannot replace just one interior slot while retaining its successors. Here the converse handles such a change and yields the least set of protected pages at every checkpoint.",
+        "priority_evidence": "Credited PR head 221bcd372e7cdca8e8b9f28c1b1b343e0b176a1f."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+        "title": "leanVM witness prefetch by per-name prefix counts preserves payloads, cursor state and first pop fault",
+        "authors": [
+          "kirilaa"
+        ],
+        "relationship": "Prefetches a given list of named pop requests using per-name counts. Here no request trace is supplied. The demand for each successful executor call comes from its endpoint cursors.",
+        "priority_evidence": "Credited PR head 81425596d16c9b90eacbca3572497ebe3bfb4324."
+      }
+    ],
+    "discovery_basis": "I inspected the pinned pop, stack and heap hints, step and loop, searched the open research PRs and the public verified-ethereum brick index for stream and replay results, and read the cited PRs. The claim of new work concerns the exact contract for Exec.loop and its use in scheduling. The underlying dependency order and last-use ideas are standard. The search was limited to these sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/replay-cache.json",
+    "reproduce": "Run pnp check research/submissions/replay-cache.json --lean. Inspect pop_pair, hint_pair, loop_pair, essential, replay and ReplayCache.result. The PR includes independent executable checks."
+  },
+  "dependencies": [
+    {
+      "id": "pr-4234-221bcd372e7c-848945c1c845",
+      "use": "Apply Retention.result to replay arbitrary changes outside each checkpoint’s cursor intervals on the pinned executor.",
+      "importance": "This gives sufficiency for the sparse page contract. The converse and the least one-pass cache require separate arguments."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex I proved the paired execution and single-entry necessity lemmas, derived the least schedule and budget test, exercised the pinned Lean executor and independently enumerated small schedules. I reused my earlier proof as described in the dependency and prior art."
+  },
+  "limitations": "The theorem assumes successful reference calls and their endpoints. It optimizes an offline schedule for a fixed order. A resident page protects original slot values against arbitrary completions elsewhere. The dense executor arrays need not physically support holes. Costs count residency at checkpoint boundaries and may be weighted on a finite page catalogue. This does not bound transient buffers, runtime or the memory used by the executor itself. No Rust refinement or cryptographic claim is made."
+}

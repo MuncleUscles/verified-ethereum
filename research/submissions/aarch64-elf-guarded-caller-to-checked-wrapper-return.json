@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 linked-ELF caller certification through actual BL and scheduled GOT-call execution to checked-wrapper return",
+  "claim": "For any specification, hints and layout accepted by strict checkLinkedElfArm, take the parsed file and a non-writable executable load segment with four-byte aligned base. At p, a whole number of words from that base, read a file-backed window with readU32LE, ending just before q. Require no touching relocation and separation from every CLI code range (layout address paired with four times countArmInstrs). The window is BL or ADRP Xn, gap, LDR Xt from Xn plus 8u, gap, BLR Xt. Both registers are X16 or X17, possibly equal. Each gap has at most seven NOP or 64-bit MOVZ or MOVK words, with moves writing X6 to X15. BL uses four times its signed 26-bit immediate. For the indirect route take the 4096-byte page base of p plus the signed 21-bit ADRP page count times 4096. Require this address to be nonnegative and the slot at this address plus 8u to satisfy slot + 8 <= 2^64.\n1. For every T, armCallersOf reports p exactly when p plus the signed BL displacement is T, or on the indirect route resolveGotSlot with AArch64 RELATIVE and 65536-byte pages returns T.\n2. Each four-byte instruction at p + 4j is aligned and passes the executable non-writable and no-relocation checks.\n3. BL has displacement -2^27 through 2^27 - 4 and q = p + 4. Indirectly the LDR and BLR indices k and j satisfy 1 <= k <= 8 and 1 <= j-k <= 8, with q = p + 4(j+1), 12 to 68 bytes beyond p. The page count is between -2^20 and 2^20 - 1, with u from 0 to 4095.\n4. For every reported T below 2^64 and initial machine data, the decodeArmWord 0 and Instr.interp fold at actual PCs under Effects.All reaches T unconditionally for BL and exactly when Mem.loadInt of eight bytes at the slot returns T for BLR. An arbitrary proposition gates the extra guarantees, giving bare transfer when false. When true, memory, X0 to X5, SP and X19 to X29 are preserved after every step and X30 holds q on entry. For the wrapper step, the reported T must equal the checked-wrapper address in the selected .all layout: lay.codeAddrs index 10 for leanSPHINCS or 8 for leanXMSS. If q lies outside every closed code interval including endpoints, the PC is the mkArmHost checked entry label and RetOutside holds for every placement of that wrapper and its verifier graph. Given the corresponding Arm.Theorems, both cases conclude Eventually at the computed return PC q with Saved relative to the original caller. On a checked argument error, X0 holds the indicated code 2 to 7 and final memory equals the caller's initial memory. With no argument error, require StackOk for 19904 or 7216 bytes respectively and the wrapper read-only conditions on both tables, the 40-byte key and message and the 6772-byte or 2264-byte signature respectively. Then X0 is zero for verification success or one otherwise and final memory matches the caller's initial memory outside the stack frame.",
+  "novelty": "The existing check looks for a call but does not track register values between instructions. The proof relates both nested scanner loops to one address using the accepted load geometry. It shows why the first matching load is the intended one and why the slot prefilter cannot hide a successful resolution. It then derives the decoded instructions from raw fields, threads the scratch registers through both gaps and proves necessity as well as sufficiency of the runtime load, including high-bit values. The link address comes from the actual call instruction. Label uniqueness fixes each possible placement, and the checked section size bounds even a trailing zero-size directive. This supplies the missing return premise at the handoff to the original full-memory contracts. No verifier byte-step simulation, interior confinement proof or shifted-layout theorem is used.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md#L18 and https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md#L97-L100",
+      "relationship": "Line 18 incorporates the machine-code trust boundary by reference. The caller check finds a call without proving it runs, and the AArch64 contracts assume RetOutside. Starting at a guarded call, this proof executes the caller and derives RetOutside from the computed return address and layout separation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean#L417-L474",
+      "relationship": "Defines armGotWindow and armCallersOf, including the first-load search, two bounded windows and target prefilter. The scanner does not check that intervening instructions preserve the registers used for the call. This proof checks that property for the specified gaps."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L885-L906",
+      "relationship": "The interpreter uses the current PC for numeric relative operands and saves the upper PC on calls. The theorem connects these operations to the scanned file words."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/bff79fecc9ae04016f6a53be42f23c02b3aa0cd9/research/submissions/ve-aarch64-elf-byte-execution-and-adrp-relax-soundness.json",
+      "relationship": "Transfers confined verifier contracts to file-byte execution starting at verifier entries. This proof instead executes the caller words before entry and continues in the symbolic host."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/3305b289de840b402d8fc87062c08e6e18ab46dc/research/submissions/ve-aarch64-code-space-confinement-and-ambient-invariance.json",
+      "relationship": "Studies interior execution and exit under RetOutside. Here the caller computes X30 and closed layout intervals establish RetOutside for the contracts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/f843ecb3b90cf975834799540110ed6a709ab8fd/research/submissions/ve-w8-arm-adrp-loadbias.json",
+      "relationship": "Covers shifted hosts and linker relaxation. This result concerns strict unshifted layouts and a scheduled pointer load followed by a register call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/9ba147c8e9e611a3e8b9a6b9962ca44923533370/research/submissions/leanvm-arm-callers-segment-start-alignment-blind-spot.json",
+      "relationship": "Shows why an aligned call inside a segment with an unaligned start need not be reported. The positive theorem requires segment alignment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/ce63f84fb51187d9d9103c68a0736c04ab7bd3dc/research/submissions/ve-kraken-aarch64-allperm.json",
+      "relationship": "Proves four-byte fetch permissions within checked functions and tracks intermediate accesses. Here the instruction spans are in the caller outside those functions. The caller supplies the return address for the wrapper contracts, which compare only initial and final memory."
+    }
+  ],
+  "research_direction": "Narrow the AArch64 caller trust boundary in formal/LIMITATIONS.md#L18 and formal/Proofs/lean_sig_asm/TCB.md#L97-L100 via guarded calls to checked wrappers",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived from the pinned caller scan, decoder, host and instruction semantics. Compared with merged caller, byte execution, confinement and translation records in the research checkout. The comparison is limited to those sources and does not establish literature priority."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/aarch64-elf-guarded-caller-to-checked-wrapper-return.json",
+    "reproduce": "Run pnp check research/submissions/aarch64-elf-guarded-caller-to-checked-wrapper-return.json --lean with the pinned verified-ethereum Policy v7 image."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the guarded caller specification and wrote the Lean proof and explanation with AI assistance."
+  },
+  "limitations": "This is conditional execution from p at load bias zero, not reachability from an export or soundness of all scanner hits. It excludes tail branches, linker relaxation and other gap instructions. The file resolution does not initialize runtime memory. Only the caller prefix executes from file words. A scanner hit alone does not justify wrapper execution: T must equal the selected .all checked-wrapper address. The callee uses the full-memory fields of the respective Arm.Theorems record on mkArmHost, not a proof of those fields or of instruction fetch inside the wrapper. Eventually at the computed return PC q gives final-state memory framing only. It does not independently prove a first exit via RET X30 or confinement of intermediate writes. The result uses Kraken semantics, not a hardware fault model. It does not prove signature security."
+}

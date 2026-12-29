@@ -1,0 +1,89 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Recursive leanVM soundness from AggregateProof.verify: a complete decoded tree or a finite path to a local failure or statement loop",
+  "claim": "At leanVM ce9d18fe2679, Contribution.result takes (decoder : CostMachine.Program) (hGuest : GuestKnowledgeSoundness decoder) (hBind : StatementDigestBinds) and proves the following for any (claims : AggregateClaims) (proof : AggregateProof) with (accept : proof.verify claims = true). No tree, child executions, extraction log, decoding rule, depth bound or collision-freedom premise is supplied. It gives two mutually exclusive outcomes.\n\n(1) A finite preorder ledger starting with the exact root statement and proof. Each row pops its (statement, proof) and pushes all children in order, leaving the pending suffix untouched; the last frontier is empty. At every occurrence, the deployed leanVmVerifier accepts, the deferred claim holds, and some valid guest execution on that input yields the budgeted decoder output for that very statement, deployed IV and witness. NodeRelation holds. Every child passes verifyDeferred, its fresh and carried claims hold, and direct verification accepts its proof. Both root signature lists are sub-multisets of the corresponding raw claims on these same rows, which verify by NodeRelation. The root DA digest is zero or comes from an opening on one of these rows.\n\n(2) A path from the root along these checked parent-to-child edges, stored endpoint first. Every vertex passes direct verification with a true deferred claim and has NO complete decoded ledger. The strict ancestors have pairwise distinct statement digests and there are at most 2^256 edges. The endpoint has no valid guest execution, a budgeted decoding with a collision among the statement binding candidates, or a decoded batch returning its true deferred claim despite false child claims; alternatively it repeats an ancestor statement or shares an ancestor digest with a candidate collision. Each collision refers to the actual pair on this path. There is no unrestricted collision or infinite-descent disjunct.",
+  "novelty": "This addresses the deterministic composition step of formal/LIMITATIONS.md lines 7–8. The earlier recursive replay and audit bounds (#1079, #1135) use a random-permutation experiment, extraction against a log and an infinite-chain alternative. Here even an accepting deployed proof with failed extraction against a particular log does not count as a VM fault: the endpoint must lack any valid execution. The negative result is finite and every vertex on its path is itself ungrounded. Repetition on an otherwise fully explainable tree cannot satisfy it. The proof concatenates occurrence ledgers to force a child with no ledger, descends only through such children and counts distinct deployed digest keys, applying StatementDigestBinds again at a repeat. This uses finiteness to bound an actual path, not to assert some collision exists. Positive coverage and DA provenance refer to the same ledger. Unlike composition from linked NodeRelation hypotheses (#431, #539, #996), this starts at the aggregate API and discharges direct acceptance down the tree. The underlying one-step results and deferred-to-direct implication are not novelty claims.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1079",
+      "relationship": "Root extraction with a replay probability bound at the earlier pin. It allows infinite descent and failure to extract against the root log. This is a deterministic deployed-verifier theorem with finite obstructions and an occurrence ledger, not a new replay bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1135",
+      "relationship": "Analyzes single-ticket audits on an ideal permutation. Here no ticket selection, adversary, probability or transcript is used; a repeated statement must lie on a path consisting entirely of vertices with no complete tree."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/431",
+      "relationship": "Derives signature coverage and DA provenance given a bounded tree of NodeRelation witnesses. The present theorem supplies or diagnoses the entire tree, without an EthLib bridge."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/539",
+      "relationship": "Propagates bytecode checks over a supplied node list outside a batch failure. Here decoded child occurrences must be accounted for exactly, with no input node list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/996",
+      "relationship": "Computes XMSS coverage over a given topological family. Here both schemes are tracked as sub-multisets on the ledger obtained from acceptance, without assuming exact concatenation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/371",
+      "relationship": "The deferred-to-direct implication was known at the old pin. For the current compiled interpreter the proof below factors actual successful runs through Option.bind. No old bundle is imported."
+    }
+  ],
+  "research_direction": "Finite recursive guest soundness certificates and reachable obstructions for the deployed leanVM aggregate verifier",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/LIMITATIONS.md#L7-L8",
+        "title": "leanVM limitations: Keccak and recursion",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Identifies the one-step scope and distinguishes real child verification from random-permutation security.",
+        "priority_evidence": "Present at the pinned revision before this contribution."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Security/GuestSoundness.lean",
+        "title": "GuestKnowledgeSoundness and StatementDigestBinds",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines the predicates assumed in (hGuest : GuestKnowledgeSoundness decoder) and (hBind : StatementDigestBinds). The proof applies hGuest to valid guest executions and hBind to equal statement digests, including a repeated digest on the path.",
+        "priority_evidence": "These end statements and their upstream proofs predate this composition."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Spec/Aggregate.lean#L186-L222",
+        "title": "The aggregate statement and receiver's verification checks",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines the concrete entry point, statement and guest bytecode used here. No honest prover correctness is assumed.",
+        "priority_evidence": "The pinned API is the input specification, not a contribution here."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/lean_vm/LeanVM/Protocol/Verifier/Deferred.lean",
+        "title": "Upstream verification refinement for true deferred claims",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "The upstream proof uses program refinement and the with-hash bridge in a non-policy module. The private edge argument works instead on Spec.Compile.run states, with the same implication.",
+        "priority_evidence": "verify_of_verifyDeferred is already present at the pinned upstream revision."
+      }
+    ],
+    "discovery_basis": "Inspected the pinned Spec, Security and Proofs files, in particular the single-step AggregateSound proof in LeanVM/Corollaries.lean, the verifier refinement, and the limitations. Compared the research checkout with credited results. No claim of an exhaustive literature search. The occurrence-ledger construction, obstruction descent and composition were formalized for this contribution without importing prior submissions."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-recursive-node-tree-soundness.json",
+    "reproduce": "Run pnp check research/submissions/ve-recursive-node-tree-soundness.json --lean with the pinned Policy v7 image. Inspect Contribution.result, traverse, concatenate, coverage, origin and edgeRun. The three ledger guards cover duplicate children, a missing occurrence and an extra orphan."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty formalized and verified the arbitrary-depth recursive aggregation-tree soundness and finite fault-or-cycle extraction theorem with AI assistance."
+  },
+  "limitations": "A deterministic reduction, not unconditional recursive security. It neither rules out nor estimates real-Keccak verifier failures, bad batching, collisions or unsupported circular statements. The depth bound is a logical finiteness guarantee, not a practical search budget. A loop repeats a statement, not necessarily proof bytes. The semantic execution is existential on the accepted public input; the guest decoder is run on it, but no efficient extraction from the proof or specific adversary log is claimed. The reduction assumes (hGuest : GuestKnowledgeSoundness decoder) for the given decoder and (hBind : StatementDigestBinds) for statement digests. It does not require an extractor program. No transfer of the ideal-permutation probability bounds to deployed Keccak, signature unforgeability, DA challenge derivation, code membership or Rust refinement is proved."
+}

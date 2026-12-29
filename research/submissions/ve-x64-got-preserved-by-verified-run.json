@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x86-64 GOT preservation at every Kraken step from the final symbolic write footprint of each block",
+  "claim": "Contribution.result transfers a verified run of x86-64 symbolic blocks to a full-memory Kraken execution that preserves every listed GOT byte and keeps DF clear at every concrete successor and at exit. Assume GotAt, StackOk, NoWrap for the declared areas, initial DF false and any submemory d of the initial machine memory. The run premise is Kraken Eventually on block certificates: each block is at the current PC and placed by IsInfixAt, starts in Match under WFRo, succeeds under Sym.exec, uses the correct call return address, and continues for every matching exit with PcOk and the same DF. Environments and blocks may change between exits. Each block's final Written set must lie in the original n bytes below RSP or the listed areas. No concrete SameOutside, intermediate footprint checks or global DfKept assumption is required. The conclusion uses step1 Host.exe with the invariant conjoined inside the successor postcondition, not an implication that filters successors. For every listed l and i < 8, get? at gotAddr l + BitVec.ofNat 64 i equals some (Sym.byteOf (Labels.label l).toBitVec i). The final state also witnesses the submemory postcondition Q with the same PC and non-memory fields, related by MemFrame to the full run. The choices d = m.dmem and d = restrictMemory m.dmem reads are available by MemSub.refl and restrictMemory_sub respectively, including restrictions that retain readable GOT slots.",
+  "novelty": "The block exit theorem exec_sound_ro does not expose the intermediate concrete successors. GotAt.unchanged needs concrete agreement outside the frame, and frame_restrict alone protects only bytes absent from the restricted memory, not a GOT slot retained for reading. The proof shows address coverage is monotone through every successful stepOp and exec even though store deletes shadowed writes: deleted intervals are covered by the new write, while indexed stores prepend slots. Thus the exit footprint bounds every prefix. The proof strengthens instruction soundness to one actual step, accounts for co-located inert directives, and derives DF preservation using the stripped host locally. It lifts guarded blocks in lockstep by proving MemFrame transport only for scalar operations accepted by stepOp. Splitting the interpreter cases keeps proofs within nanoda's stack limits without invoking step1_frame_dmem. For visible bytes it combines symbolic agreement with submemory inclusion; for absent bytes it uses MemFrame.out. This yields one loader-byte invariant for both cases, not a function-specific frame argument or a new defect claim.",
+  "limitations": "Conditional on the given block certificates and loader geometry. The write test uses the symbolic overapproximation, including candidate indexed slots and any inherited writes still covered; it is sufficient, not necessary. The protected stack is fixed at entry, not recomputed from later values of RSP. The conclusion preserves the bytes, not the full GotAt separation predicate relative to a moved stack. The semantics is Kraken Eventually/Effects.All through the certified postcondition, including the zero-step case, not hardware microsteps or execution after that postcondition. No proof of ELF loading, host construction, verification of any particular binary, or support for instructions rejected by Sym.exec. The submemory postcondition is interpreted on the reconstructed substate, not on unrelated additional full-memory bytes.",
+  "research_direction": "leanVM Elf.X64 symbolic execution soundness and stepwise memory confinement for loader-seeded GOT slots",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Got.lean#L19-L76",
+      "relationship": "GotAt.byte and GotAt.unchanged convert initial bytes and an already established SameOutside into slot equalities. This proof derives the required agreement throughout execution."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Sym/Sound.lean#L22-L149",
+      "relationship": "stepOp_ok is reused directly. The proof strengthens the exit-only exec_sound_ro induction because its Eventually conclusion alone cannot give a guard after each instruction."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Sym/Run.lean#L279-L328",
+      "relationship": "Written and Match.sameOutside_ro compare a single matched state with env.mem0. The proof compares successive matches using monotonicity of covered addresses."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Frame.lean#L865-L1500",
+      "relationship": "The proof adapts the argument behind step1_frame_dmem rather than calling it. A modular MemFrame lift for the fetched, stepOp-certified scalar instruction keeps each case small enough for nanoda. The proof uses stripZmmsDfHost_labels and step1_lift_stripZmmsDf directly for local DF preservation."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/WP/Basic.lean#L59-L91",
+      "relationship": "Host.eventually_of_interp motivates the fetch argument. For a positive-size instruction the proof exposes step1 directly, separately eliminating the inert prefix."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/lean_sig_asm/NativeRustcX64/XmssVerify/Frame.lean#L336-L364",
+      "relationship": "The XMSS-specific got_byte and gotAt start from frame agreement or a call invariant. This theorem is parameterized by arbitrary placed symbolic blocks, areas and labels."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3968",
+      "relationship": "Related work on MemFrame composition and mapped load/store windows. No result from that submission is imported; the stepwise GOT preservation argument uses the pinned Elf libraries."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Compared the pinned GOT, symbolic execution and memory framing theorems, the function-specific X64 frame proofs, and related repository submissions and PR listings. The proof extends the block and submemory arguments to guarded transitions. This is not an exhaustive literature search.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Sym/Exec.lean",
+        "title": "x86-64 symbolic executor",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines the stores, operations and block execution for which the proof establishes monotone coverage of written addresses.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679, in particular SState.store, storeSlots and exec."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Frame.lean",
+        "title": "Data-memory monotonicity and framing for x86-64 Host",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The local MemFrame proof adapts the memory and operand lemmas to a scalar-only step lift, splitting cases to fit nanoda's stack. It uses the stripped-host transfer directly, not the general step1_frame_dmem theorem.",
+        "priority_evidence": "The pinned Frame.lean contains the general framing argument and step1_lift_stripZmmsDf."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679/formal/Proofs/elf/Elf/X64/Got.lean",
+        "title": "GOT loads and preservation across calls",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supplies the GOT geometry-to-byte implication used once agreement outside the entry write region has been proved.",
+        "priority_evidence": "The pinned GotAt.unchanged and GotAt.byte precede this extension."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/WP/Basic.lean",
+        "title": "Weakest precondition of a fragment of a host program",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "The fetch proof follows the inert-prefix reasoning of Host.eventually_of_interp, with a positive-size instruction and a direct step1 conclusion.",
+        "priority_evidence": "Kraken revision 6930e39c supplies the Host address and interpreter lemmas."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-x64-got-preserved-by-verified-run.json",
+    "reproduce": "Run pnp check research/submissions/ve-x64-got-preserved-by-verified-run.json --lean with the pinned Policy v7 image (leanVM ce9d18fe2679, Kraken 6930e39c). The source also checks a GOT-indirect call at the stack limit, a one-byte shortfall and fully versus partially covered stores."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "playfaculty formalized and verified the symbolic write-footprint monotonicity and frame-preservation theorem with AI assistance."
+  }
+}

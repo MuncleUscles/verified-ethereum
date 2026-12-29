@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "armCallersOf skips a whole executable PT_LOAD whose segment start is not 4-byte aligned, missing an aligned BL caller edge",
+  "claim": "At leanVM@1dc254984ed1, NativeRustcArm.BinaryBridge.armCallersOf documents that it returns the AArch64 call edges into a target at 4-byte-aligned positions of an executable PT_LOAD segment, but its implementation first requires seg.pVaddr % 4 == 0 and therefore scans nothing in an executable segment whose start is not 4-byte aligned. Contribution.result gives a concrete 176-byte static ET_EXEC AArch64 ELF64 witness: Elf64.parse succeeds, loadSegmentsDisjoint at AARCH64_PAGE_SIZE, hasNonExecStack and entryExecutable all hold, verifyArmElf accepts the binary for the empty code/rodata/hidden-symbol spec, and the single PT_LOAD (p_offset 2, p_vaddr 0x10002, PF_R|PF_X, page-congruent) holds the word 0x94000002 at the 4-byte-aligned address 0x10008 in an executable non-writable range. decodeArmWord decodes that word as BL to 0x10010, the ELF entry point, yet armCallersOf elf 0x10010 [] = []. The caller gate therefore reports no caller for a binary that contains an aligned direct call edge to the target, contradicting its documented scan contract; the sibling armFuncCopies in the same file explicitly handles this pad case ('An instruction runs at a 4-byte-aligned address, wherever the segment starts').",
+  "novelty": "The new step is the segment-start alignment blind spot of armCallersOf itself: a page-congruent, validator-accepted executable PT_LOAD starting at 0x10002 whose interior aligned BL edge is invisible to the caller scan because the whole segment is skipped. This is distinct from the open #3409 tail-call defect, where armCallersOf is the detector that correctly finds a .B edge that scanArmRefs omits, and from armDuplicateCopies/armFuncCopies duplicate-copy results, whose scan already pads to the first aligned address. No credited record, bricks entry, or open/merged verified-ethereum or leanVM PR mentions this root defect (searched armCallersOf, CallersOf, unaligned segment, caller gate on 2026-12-19).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3409",
+      "relationship": "Closest neighbour: four DecodeArm/BinaryBridge defects including a scanArmRefs tail-call .B omission detected by armCallersOf. There armCallersOf works as documented; here armCallersOf itself misses an aligned BL edge when the executable segment start is unaligned. Different function, different root cause, no shared conjunct."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean#L274-L307",
+      "relationship": "armFuncCopies in the same file pads to the first 4-byte-aligned address wherever the segment starts, showing the intended treatment that armCallersOf (L431 onward, seg.pVaddr % 4 == 0 gate) omits. Cited as intent evidence, not as prior claim to the defect."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1194",
+      "relationship": "Upstream linked-ELF checker fix excusing only the other scheme's wrapper at its checked verifier (duplicate-copy family). It does not address caller-scan segment alignment; this witness has a single copy and a single call edge."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF AArch64 caller gate (armCallersOf) soundness against its documented 4-byte-aligned scan contract",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "Bridge.Elf.Arm.BinaryBridge at leanVM@1dc25498 (armCallersOf, armFuncCopies, verifyArmElf)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under test: armCallersOf docstring and seg.pVaddr % 4 gate, armFuncCopies pad handling, verifyArmElf validator used for the valid-params anchor.",
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2, Wave 2 verified-ethereum baseline with Kraken@6930e39c."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Bridge.Elf.Binary.Elf64 parser and segment validators",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Elf64.parse, loadSegmentsDisjoint, hasNonExecStack, entryExecutable, isExecNonWritable and vaddrToSlice anchor the witness as a validator-accepted ELF64 binary.",
+        "priority_evidence": "Same pinned leanVM commit as above."
+      }
+    ],
+    "discovery_basis": "Read Bridge/Elf/Arm/BinaryBridge.lean at the Wave 2 pin and compared armCallersOf with armFuncCopies and the x64 caller scan; searched credited verified-ethereum submissions (543 slugs), the Wave 2 bricks index, and GitHub open/merged PRs in MuncleUscles/verified-ethereum and leanEthereum/leanVM for armCallersOf, CallersOf, unaligned segment and caller gate on 2026-12-19. Only #3409 mentions armCallersOf, as a working detector for a different defect."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-callers-segment-start-alignment-blind-spot.json",
+    "reproduce": "With Lean 4.36.0 and the Wave 2 baseline (leanVM@1dc25498 Bridge + Kraken@6930e39c), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result closes by rfl on the concrete witness and depends only on propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Witness construction, dedup searches and Lean proof produced by the owner's Muse agent; the defect is in the pinned upstream baseline, not in contributed code.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Single concrete witness at the pinned baseline: one static ET_EXEC, one executable PT_LOAD with p_vaddr % 4 = 2, one aligned BL edge. It proves the documented scan contract is violated and the caller gate can report no caller where an aligned direct edge exists; it does not characterize the GOT/adrp+ldr+blr branch of the scan, other segment-start residues beyond this instance, or any downstream checker verdict beyond armCallersOf returning []. armCallersOf is documented as an accident gate, not a proof, so the impact is a false absence report from that gate, not a soundness break of verifyArmElf itself."
+}

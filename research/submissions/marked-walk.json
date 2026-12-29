@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM segment scheduling — exact Stop::At cursor sequence and fault-preserving resumption in Exec.loop",
+  "claim": "If one program position has exactly one stack or heap witness hint for a stream and every other position has none for it, every initial state and budget admits a maximal native step trace. At every successful prefix the step count advances by its length and the named cursor by visits to the position. Resuming the actual Exec.loop with remaining fuel has exactly the original Except result. Across all pre-hint stop opportunities at that position, including the final live state on timeout or step failure but excluding halted and out-of-program states, cursor values are the consecutive range starting at the initial cursor, in order and without duplicates.",
+  "novelty": "The Rust segment scheduler identifies an iteration by a PC and pop count. The planner checks a static property of hint occurrences, while the walk tests a dynamic cursor before the budget check and before applying hints. The theorem derives this correspondence from every native hint and opcode, with no supplied stream trace or cursor preservation premise. It distinguishes successful iterations from a reachable final stop that cannot complete, and covers exact fault and PC on resumption. Stream numbering, payload prefetch and overlay merge do not establish this property.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1192",
+      "relationship": "Static numbering of witness names. Here the named cursor is tracked dynamically."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1225",
+      "relationship": "A single successful pop. Here all instruction and hint cases feed the stopping theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/617",
+      "relationship": "Successful loop preservation under stream extensions. Here the context is fixed and faults and partial executions are included."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+      "relationship": "My batch prefetch theorem starts from an ordered list of requests. The new proof derives visit order from execution without such a list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4432",
+      "relationship": "My event replay theorem concerns overlay memory reconciliation after dispatch. Here the question is how the serial scheduler identifies cuts before dispatch."
+    }
+  ],
+  "research_direction": "Rust walk control flow and the native Lean prover execution specification",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L959-L984",
+        "title": "Rust walk",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Stop checks before the budget and hints. Lines 414–426 identify a singly popped stream.",
+        "priority_evidence": "Public source predating this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L198-L236",
+        "title": "Iteration boundaries",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The serial scheduler asks for visits by stream cursor before dispatch.",
+        "priority_evidence": "Public source predating this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L623",
+        "title": "Native prover semantics",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Direct use of pop, runHint, runOp, step and loop.",
+        "priority_evidence": "Public source predating this proof."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteMem.lean#L21-L38",
+        "title": "Except inversion",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The same standard successful bind, pure and mapError inversion facts are proved locally.",
+        "priority_evidence": "Public source predating this proof."
+      }
+    ],
+    "discovery_basis": "Track the cursor increment of each hint in a step and separate the successful-step prefix from the final pre-hint probe. Projecting the visits yields a consecutive range including that probe exactly when live."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/marked-walk.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/marked-walk.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa proved the per-step cursor and step-count equations and the maximal-trace, checkpoint and resumption theorem."
+  },
+  "limitations": "This validates the stop predicate and serial resumption on native Lean states. Assume stream IDs correspond to names, valid compiled tables, no abandonment and remaining fuel corresponding to the Rust budget. No claim that every stream entry will be visited, the mark predicts a loop or its frames, segment overlays agree, or the Rust binary refines Lean. Failed instruction internals are not resumable. Stream position and visits count successful steps only, while stop opportunities also include a live terminal attempt."
+}

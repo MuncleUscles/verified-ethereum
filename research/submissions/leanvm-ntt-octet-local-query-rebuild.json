@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM sparse NTT query rebuild: exact octet-local deep transforms, disjoint scatter and live intermediate bound",
+  "claim": "For the pinned Spec.Prover.Ntt stages, FusedRebuild.result proves the exact deep transform on a selected sub-block of each octet lane equals the corresponding global transform for every list of valid deep stages. The sub-block twiddle slice uses the original global block index, including arbitrary gathered inputs. It also proves that the native row-major destination address is injective across query ordinal, octet and lane, allowing disjoint output scatter, and that the live intermediate payload decreases precisely when fewer worker octets are live than the total octets and at least one sub-block is rebuilt. This supports a positive scheduling improvement to Codeword::Nothing: finish each lane octet in its rebuilt tile before scattering only ordered query rows, eliminating the shared all-lane rebuilt intermediate and a separate deep copy. Native tests use the unchanged Stage.fill, run_layers and query groups.",
+  "novelty": "#978 proves grouped query reconstruction with an assumed correct callback but does not change its intermediate storage. #5739 prunes dependency-closed butterflies inside the forward sweep; this schedule neither changes nor claims new butterfly counts. The original Rust Rebuild::run gathers every requested sub-block across every lane, then finished_rows makes a deep scratch copy. This candidate reuses one octet-wide tile per active worker, completes its deep stages in place, and scatters disjoint output octets. Pinned and current openings.rs were byte-identical. Native baseline vs candidate: 133632 exact comparisons across 12 scenarios with two workers, and 158688 across 18 with four (plus duplicate and empty queries); at log_d=16, rate=3, width=128 and 260 query rows, intermediate words 8388608 -> 1048576 on two workers (64 MiB -> 8 MiB), or 2097152 on four (16 MiB). Five alternating trials yielded 2.397x/2.662x medians for this case; other scenarios vary or regress. The bound is exact for the described live payload, not whole-heap RSS. No claim of universal timing improvement.",
+  "limitations": "The theorem models the deep stage and block/word indexing after gathered data is available; it is not a Lean proof of Rust concurrency, allocator behavior or the entire commitment verifier. Native replay applies the unchanged gathered stage, twiddles and sparse deep runner to deterministic random inputs and checks all returned words against the existing implementation. Memory accounting is restricted to the rebuilt intermediate, excluding the shared message, output, stage scratch, scheduling metadata and allocator overhead. Timing is workload/hardware dependent; use the original path when octet parallelism is too small or speed is dominant. No security changes, no arithmetic-count savings claim.",
+  "research_direction": "leanVM additive NTT: lane-octet local recomputation, exact deep-stage block restriction and disjoint sparse query output.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/978",
+      "relationship": "Grouped row query reconstruction and ordinal/live-range correctness; assumes correct callback, does not tile the rebuilt intermediate across lanes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5739",
+      "relationship": "Demand-pruned radix-8 product count within a forward sweep, not lane-octet retention or in-place deep finish."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6143",
+      "relationship": "Twiddle-table setup and periodic copy equivalence; separate from reconstructing query rows."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/openings.rs",
+      "relationship": "Pinned Rebuild::run and finished_rows use full-width intermediate; exact native function under test."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean",
+      "relationship": "Pinned nttStage and its normalized twiddle convention directly used in the proposition."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Inspected the pinned and current native query rebuild and its grouped query prior work. Identified separability of the exact deep stages and disjoint octet destinations, proved the block restriction invariant and replayed the actual original and tiled implementations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-ntt-octet-local-query-rebuild.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-ntt-octet-local-query-rebuild.json --lean. The Lean source includes the Rust test to append to pinned openings.rs and commands for two/four worker exact replay and median timings."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7DEDE15F9180b54bd3387cDf47be678d565f6BBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "OpenAI",
+      "harness": "Codex",
+      "effort": "high"
+    },
+    "contributions": "Designed the octet-local rebuild, proved actual stage block restriction and ordered disjoint addresses, ran native exact tests and reported bounded memory and timing tradeoffs."
+  }
+}

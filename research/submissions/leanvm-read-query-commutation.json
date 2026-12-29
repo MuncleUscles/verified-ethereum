@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM front-read/back-query commutation in VerifierProgram.run, sharp for stateful oracles",
+  "claim": "For every pure permutation pi, continuation f, commitment index i, position list ps and verifier state s (any sponge including a waiting ground challenge, any proof bytes, roots and Read log), running read-then-query in the Id interpreter equals query-then-read: run pi (read fun x => query i ps fun rows => f x rows) s = run pi (query i ps fun rows => read fun x => f x rows) s, as full results (value, sponge including flush of a full pending queue, remaining proof, roots, scalar/opening logs). A waiting ground challenge rejects in both orders. Sharpness: the pure/Id hypothesis is essential -- with a stateful oracle whose answer encodes its call counter and a full pending queue, read-first flushes through pi before the leaf digest while query-first hashes first, so one order accepts and the other rejects (second theorem ReadQueryCommute.read_query_stateful_sharp, concrete witness). The proof isolates suffix-locality of openWith: back-consumption (rows, siblings, climb levels) is invariant under prepending front bytes exactly when the remaining proof retains them, in both directions, which is what makes the front scalar bytes and the consumed back segment disjoint in exactly the accepting cases.",
+  "novelty": "No credited record or open PR on verified-ethereum states read/query commutation at the run level (GitHub search 2026-12-14: read+query+commut 0; adjacent+swap 0; suffix-locality 0). Credited sample-hoisting pr-1123 swaps sample with query and explicitly excludes oracle invocation order; it does not cover the absorbing, ground-checked read. Credited pr-467 interleaves raw front/back byte readers and explicitly leaves reordering transcript calls/authentication outside its scope. Open #1116 shows query alone escapes the ground barrier; here the barrier kills both orders. Open #945 is a climbLevels byte-bound spectrum with prefix-preserving feasibility, not a run-level scheduling law or sharpness witness. This completes the adjacent-swap matrix for VerifierProgram effects (sample/query, grind/query, commit=read-read, read/query) and identifies exactly why purity is needed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1123",
+      "relationship": "Credited: hoisting Fiat-Shamir sampling across a batch of openings (sample/query swap, Id). Explicitly not oracle invocation order; does not state the absorbing read/query swap or stateful sharpness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/467",
+      "relationship": "Credited: arbitrary interleavings of raw front/back byte readers agree. Explicitly excludes reordering transcript calls and authentication steps; no sponge, ground barrier, Merkle opening or Read log."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1116",
+      "relationship": "Open: query escapes the ground-challenge barrier. Here a waiting ground challenge rejects in both orders because the read is present in each."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/945",
+      "relationship": "Open: climbLevels closed byte bounds / prefix-preserving feasibility spectrum. Related suffix-locality ingredient, but no run-level commutation, absorb/flush, log equality or sharpness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1162",
+      "relationship": "Open: commit equals read-read in the sponge. Adjacent effect law; no query/openWith swap."
+    }
+  ],
+  "research_direction": "leanVM VerifierProgram effect scheduling laws and duplex transcript semantics",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Checked verified-ethereum open/closed PRs by keyword on 2026-12-14 (read+query+commut 0, adjacent+swap 0, suffix-locality 0, open commutation hits #1181 WHIR glue and #1383 Form reindexing, neither read/query) and research-branch slug availability (404, free). Statement validated by a faithful Python model of absorb/takeScalar/openWith: 4000 randomized pure-pi trials with exact equality of result/sponge/rest/log, plus a stateful-pi counterexample, before formalizing against LeanVM@b813e679 Statement.Verifier.Transcript."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-read-query-commutation.json",
+    "reproduce": "Run the pinned Policy v7 verifier on ReadQueryCommute.read_query_commute (also ReadQueryCommute.read_query_stateful_sharp; single import Statement.Verifier.Transcript). Locally compiled with Lean 4.36.0 against LeanVM@b813e6792f81be77b6b6bef8baae539a0426fe48, exit 0 with warningAsError, axioms exactly propext, Classical.choice, Quot.sound for both theorems; no sorry/native_decide/bv_decide (sharpness witness by concrete StateM evaluation through run equations)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC3c4D520aE3b8ADe6829f62acE0362d4C0961eA5",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement, Python randomized validation and stateful counterexample design, and the Lean proof (suffix-locality of takeBytesBack/takeRowBack/pairUp/climbLevels/openWith in both directions, front-scalar split, run-level case analysis, concrete StateM sharpness witness), with AI assistance. Run-equation unfolding shape follows the credited pr-1123 helpers."
+  },
+  "limitations": "Id/pure-pi only for the commutation; the sharpness theorem shows stateful oracles break it when the pending queue is full. Positions and commitment index are fixed before the read value is known (the continuation may depend on both the scalar and the rows). No claim about sample/grind/commit scheduling beyond the cited prior art."
+}

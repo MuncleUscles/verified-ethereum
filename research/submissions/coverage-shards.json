@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Extend a leanVM coverage plan using only overflow claims and detect holes per batch",
+  "claim": "CoverageShards.result gives an incremental algorithm for LeanVM.Guest.Prover.coveragePlan. Store the initial declaration count and CoverageRegion. When a batch is appended to the declarations, run the pinned planner on that batch with the old duplicates as its raw input and no children. Keep slots below the stored count and translate each remaining slot through a checked lookup in this smaller plan. Replace the overflow with the smaller plan's duplicates.\n\nFor every type with BEq, any base list and finite sequence of batches, arbitrary raw claims and any list of child lists, this fold succeeds and returns exactly the plan from one call on the concatenated declarations. This includes the final count, every direct slot, every individual child row and the ordered duplicates. No fallback is used for a failed lookup.\n\nFor byte keys, a second mode checks at the base and at every extension that the number of declarations plus the new overflow count equals the incoming demand. It returns a given result if and only if that result is the full reference plan and its writes are a permutation of the complete slot range. It can therefore reject at the first underfilled batch, without examining the rest.",
+  "novelty": "A one-run bijection or overflow count cannot locate the new slot of each old writer. A later declaration can absorb an earlier spill, shifting the indices of other spills even across child boundaries. I split the masked first-free search, then simulate two partial scans against the concatenated one. The induction carries an arbitrary prior overflow and an equally long relocation prefix. Its conclusion allows any later positions to follow the current table. This lets raw writes and every child share one final table despite the intervening mask updates. The second argument shows that holes cannot cancel across batches. The capacity and uniqueness facts in #3392 make the local test exact. This preserves the original greedy choice, including repeated keys, without choosing a different child order or slot owner.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L101-L141",
+      "relationship": "The reference is the pinned coveragePlan. Its result determines the duplicate stream and the raw and child offsets in honestPushes."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/aggregation/src/coverage.rs#L35-L108",
+      "relationship": "The native planner sorts and deduplicates candidates, then selects declared keys before assigning slots. I test the transfer on contiguous cuts of the selected list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3392",
+      "relationship": "Direct dependency. CoverageExact gives the output lengths, uniqueness, range and lower bound on capacity for one plan on byte keys. I use these to show that the local count tests are equivalent to covering the whole final range."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1142",
+      "relationship": "Closest earlier result for the planner. It identifies the keys at the returned slots and describes overflow in one scan on an older pin. The update law relates two scans with different declaration lists and gives the entire relocation map."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/107",
+      "relationship": "Studies the Rust planner and its write-once property. Here the question is how to update the old assignments without rescanning the old claims."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4230",
+      "relationship": "My previous child-order proof optimizes an ordering for fixed declarations. The new proof preserves the order of every writer and changes the declaration list."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4705",
+      "relationship": "My previous gap-ownership proof searches alternative assignments for two children. Here the exact assignment of the reference planner must be reproduced, for any number of children."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L531-L558",
+      "relationship": "The two scheme regions are computed separately. Both direct offsets and the grouping by child are observable here."
+    }
+  ],
+  "research_direction": "IV-D. Maintain the exact aggregation guest slot assignments as the selected output grows by a sequence of ordered batches.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L101-L141",
+        "title": "Guest coverage planner at leanVM ce9d18fe2679",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The reference is the pinned coveragePlan. Its result determines the duplicate stream and the raw and child offsets in honestPushes.",
+        "priority_evidence": "Source at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/aggregation/src/coverage.rs#L35-L108",
+        "title": "Rust Region::plan and take_slot",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The native planner sorts and deduplicates candidates, then selects declared keys before assigning slots. I test the transfer on contiguous cuts of the selected list.",
+        "priority_evidence": "Source at ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3392",
+        "title": "leanVM guest coveragePlan exact: one slot per claim, no slot shared, duplicate accounting sharp (formal)",
+        "authors": [
+          "dgho199041395"
+        ],
+        "relationship": "Direct dependency. CoverageExact gives the output lengths, uniqueness, range and lower bound on capacity for one plan on byte keys. I use these to show that the local count tests are equivalent to covering the whole final range.",
+        "priority_evidence": "Credited PR head 6226ea8a2a6059400bad1e790534ad89783bed10."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1142",
+        "title": "leanVM coverage planner is exact: unique slots, slot table holds each claim, duplicates are exactly the overflow occurrences (formal)",
+        "authors": [
+          "dikadion55-cmd"
+        ],
+        "relationship": "Closest earlier result for the planner. It identifies the keys at the returned slots and describes overflow in one scan on an older pin. The update law relates two scans with different declaration lists and gives the entire relocation map.",
+        "priority_evidence": "Credited PR head cb8ecb98cada97095e4c31ec893bf70d44dba5e3."
+      }
+    ],
+    "discovery_basis": "I checked the pinned planner and how honestPushes consumes it, inspected the upstream open PR and issue lists, searched the open track titles and credited records for coverage, slots and incremental planning, and read the earlier coverage results. Open #5062 treats gap coding and #5006 concerns call budgets. This search is limited to those sources."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/coverage-shards.json",
+    "reproduce": "Run pnp check research/submissions/coverage-shards.json --lean. See splitSearch, row, rows, extend, strictStep, fills and CoverageShards.result. The PR includes a separate Rust comparison."
+  },
+  "dependencies": [
+    {
+      "id": "pr-3392-6226ea8a2a60-067dd7e45a23",
+      "use": "Use CoverageExact.result on byte keys for table capacity in strictStep and for the lengths, no repeated slot and range inclusion in fills.",
+      "importance": "Capacity prevents unfilled positions in earlier parts from being cancelled by later parts. Uniqueness and bounds turn the final count equality into a permutation of the complete slot range."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xe4f50527a7B3CD3e0049be1AFCd2A1182917Ad05",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "harness": "Codex",
+      "effort": "persistent"
+    },
+    "contributions": "With Codex I derived the overflow update and the local completeness test, proved both properties, and compared the update against the locked Rust aggregation crate."
+  },
+  "limitations": "The cached input must come from the pinned planner. Only a suffix of declarations is added. Writers and their order stay fixed. The strict test is proved for List UInt8 keys. Rust comparison uses sorted unique declarations in one scheme's Region::plan, with small u8 keys. There is no Rust refinement theorem, speedup claim or assertion that arbitrary request ordering is legal. Each stage still traverses the saved slot indices. The proof concerns coverage records, with no claim about the rest of the guest execution."
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "Elf64 writable DT_RELA table rewrites later entry: GOT slot receives rewritten addend despite all structural checks",
+  "claim": "Elf64.parse and the linked-binary structural checks never require the DT_RELA relocation table to be non-writable or outside relocation target ranges. A 1024-byte ET_EXEC x86-64 witness with a normal PT_INTERP passes loadSegmentsDisjoint, hasNonExecStack, isExecNonWritable, noRelasInRange, isReadOnly, inRelro and resolveGotSlot (GOT slot 0x401240 resolves to 0x4001a0), yet its DT_RELA table sits in a read-write PT_LOAD and its first R_X86_64_RELATIVE entry targets the second entry's r_addend field (0x401228) with addend 0x4001d0. The loader applies entries in order from memory before RELRO takes effect, so the first entry rewrites the second's addend and the GOT slot receives 0x4001d0 instead of the resolved 0x4001a0. A contrast witness whose first entry targets the GOT slot directly is rejected by resolveGotSlot, isolating the missing check: relocation-table placement.",
+  "novelty": "First DT_RELA table-placement defect: local dedup index and GitHub search return 0 hits for DT_RELA, self-modifying and rela table on this track; upstream leanVM search has no such issue. Nearest Elf64 prior art (#3238 INIT_ARRAY, #3300 PT_INTERP, #3283 bindsNow, #3251 IRELATIVE, #3254 inRelro, #3269 unaligned GOT) covers other loader checks; none requires the relocation table itself to be non-writable or outside relocation targets. Concrete existential witness passing every structural check at the supported Elf64.parse entry, per policy v7 priority 1.",
+  "prior_art": [
+    {
+      "reference": "Open #3238 INIT_ARRAY / #3300 PT_INTERP / #3283 bindsNow Elf64 checks",
+      "relationship": "Other loader-entry checks; none covers DT_RELA table writability or self-targeting entries."
+    },
+    {
+      "reference": "Open #3251 IRELATIVE / #3254 inRelro / #3269 unaligned GOT",
+      "relationship": "GOT/RELRO placement checks; do not forbid relocations targeting the DT_RELA table's own later entries."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 loader conformance: relocation table placement and self-modifying DT_RELA entries.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scanned 2026-12-18 pinned Bridge.Elf.Binary.Elf64 checks for relocation-table placement requirements; dedup index DT_RELA/self-modifying/rela table 0 hits; GitHub supplement DT_RELA 0, Elf64 nearest neighbours itemized; readelf parses witness cleanly."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-writable-rela-table-rewrites-later-entry.json",
+    "reproduce": "Compile artifact source with Lean 4.36.0, imports=[Bridge.Elf.Binary.Elf64]; exit 0, zero output, axioms propext/Classical.choice/Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5865a35F12D555d6C9857d8dA097FECE2384bE6E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected unclaimed defect target on new pinned Bridge code, constructed 1024-byte witness plus contrast image, proved in assembled form against pinned Elf64 module."
+  },
+  "limitations": "Witness is one ET_EXEC x86-64 layout; no claim about other architectures, RELA vs RELR tables, or deployed loader mitigations beyond in-order memory processing before RELRO. Fix direction (require table non-writable/outside targets) stated, not formalized."
+}

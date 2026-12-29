@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Exact Kraken step counts and per-step memory confinement of seven whole x86-64 functions of leanVM, through every loop and call, from memcpy to tree_fold",
+  "claim": "Closes, for seven functions of the pinned x86-64 program (leanVM@ce9d18fe), two gaps that formal/Proofs/lean_sig_asm/TCB.md documents under \"Machine state that the postcondition does not constrain\": \"Time: `Eventually` says that every execution reaches the final state, with no bound on the number of steps. The theorems say nothing about running time or its dependence on the inputs\", and \"Intermediate states: the conclusion is about the final state only\".\n`X64ExactTime.exact_time` holds in every `Host` whose program contains `memcpy`, `memset`, `keccak_f`, `keccak256::hash`, `Hasher::update`, `Hasher::finalize` and `tree_fold` (`Placed`). For each of them, from every state that meets the stated precondition:\n(a) every execution is at the return address after exactly N steps of Kraken's `step1`, with RSP 8 higher and the callee-saved registers and mapped memory kept;\n(b) at every step before, the pc is at an instruction of the function or of a listed callee, and at every step every byte of memory has its entry value, except in the function's output (the bytes at RDI) and in 0, 0, 288, 656, 400, 672 and 1264 bytes below RSP;\n(c) for every contract `Spec (addrOf k) P' Q` of the entry, such as the library's: if the entry state also meets the contract's own precondition P' and the program has no code at the return address, its postcondition Q holds at step N. Under these two conditions the functional theorems hold after exactly N steps.\nN, with copy(d,s,n) = 10 if n = 0, 12 + 5(n/8) if 8 divides d, s and n, else 13 + 5n, and fill(d,n) = 8, 13 + 4(n/8) or 11 + 4n in the same cases:\n- memcpy: copy(RDI, RSI, RDX). memset: fill(RDI, RDX).\n- keccak_f: 6005, for every state.\n- hash of n < 136 bytes at d: 6080 + fill(a+n, 136-n) + copy(a, d, n), a = RSP - 360.\n- update of a hasher at h, position p < 136, by any n bytes at d: 45 + copy(h+200+p, d, n) if p + n < 136; otherwise, with q and r the quotient and remainder of p + n by 136 and e = d + 136 - p, 6105 + copy(h+200+p, d, 136-p) + (q-1)(6082 + copy(h+200, e, 136)), plus 22 + copy(h+200, e, r) if r > 0.\n- finalize at position p < 136: 6082 + copy(a+136, h, 200) + fill(a, 136) + copy(a, h+200, p), a = RSP - 368.\n- tree_fold over a path of n >= 1 digests, any n: 41 + 7562 n if 8 divides RSP (as in every ABI-conforming call), else 41 + 10114 n.\nSo the time depends on lengths, the buffer position and addresses modulo 8, and on no byte of the data hashed; tree_fold's does not depend on the leaf index either.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "The core is the composition. For seven real functions it gives the exact number of Kraken steps from entry to return, through all their loops (any copy length, any number of message blocks, any path height) and all their nested calls (tree_fold, finalize, keccak_f), and at each of those steps the values of all memory outside the output and a stated stack frame. For the steps and the memory, placement of the code and the stated precondition on the entry state are the only premises.\nEach earlier result below has one ingredient. Steps: #4490 counts them exactly for one placed AArch64 block; its results on whole wrappers use `Eventually`. #114 counts permutation calls in a model of the Rust source, not machine steps. Every step: #4222 and #4490 check the permission of each access and #4788 keeps GOT bytes and DF; for successful runs of whole functions they take the block certificates or the linked theorem as a premise. A search of the merged records and PR titles on 2026-12-25 found no step count of a whole machine-code function on either architecture.\nNot an unfolding: the counts are proved by induction over the loops and carried across calls. New and reusable: (1) a counting run of the library's symbolic evaluator that checks the write log before each instruction, sound as an exact-length run (`go`, `goSound`, `segF`); (2) a call rule for exact runs that carries registers, saved slots, GOT and confinement (`callP`); (3) contracts that relate memory at the return to the entry where a later call's time needs it: memset zeroes the hasher, update leaves position (p + n) mod 136; (4) a bridge from any `Eventually` contract whose own precondition holds to the exact step.\n#5252 and pq-evm-blueprints#5565 of the same account share no statement or lemma with this record.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "States both gaps (Time; Intermediate states) for the machine-code theorems."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcX64/Spec/Keccak.lean and TreeFold.lean",
+      "relationship": "The functional contracts of these functions at the pin. The preconditions follow them, written inline because the module is outside the baseline; some conditions that the time does not need are dropped (n <= 20, output apart from inputs)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/114 (merged)",
+      "relationship": "Keccak-256 in a hand transcription of the Rust, over an abstract permutation: hash and the streaming Hasher call it exactly len/136 + 1 times, for every split into updates. That counts calls in a source model; here every machine step of the compiled functions is counted, copies and padding included. The two agree: update's formula has q = (p + n)/136 compressions and finalize's has one. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4222 (merged)",
+      "relationship": "x86-64 permission-checked execution. For any placed block accepted by the symbolic evaluator, every read lies in a declared region, every write in a non-read-only one and every fetch in the block; checked wrappers are treated too, on invalid arguments without further hypotheses and otherwise from the linked theorem. It is finer than this record on accesses, since it also sees reads and same-value stores. It has no step count, and it names lifting to the proof tree of the full verifiers as open. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4490 (merged)",
+      "relationship": "AArch64. A placed block accepted by the symbolic evaluator runs in exactly countArmInstrs steps with every access checked; only this part counts steps, and it is per block. The work as a whole is broader: permission-checked runs lift to larger memories, verified ELF files give read-only data and executable code ranges, the linked theorem transfers to all wrapper modes with full caller memory, and both checked wrappers return on invalid arguments without data access. Those parts use `Eventually`. Here: x86-64, and step counts of whole functions. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4788 (merged)",
+      "relationship": "x86-64. A given run of certified symbolic blocks keeps the listed GOT bytes and a clear DF at every concrete step and at exit. So an invariant at every step is not new by itself. There the run and its block certificates are premises and the invariant is about GOT bytes and DF; here whole functions are run without such a premise, the invariant is about all memory outside output and frame, and steps are counted. DF is not treated here. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4962 (merged)",
+      "relationship": "Composition and refinement of `Spec` contracts. Final states only, no step counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5252 (open, same account)",
+      "relationship": "Kraken's x86-64 instruction semantics against the Intel SDM. The semantics used here; no shared statement or lemma."
+    }
+  ],
+  "limitations": "A step is one `step1` of Kraken: an instruction, or an `.align` that execution falls through; labels take none. It is no cycle count and no statement about caches, prediction or side channels.\nConfinement is about values, not access permissions: reads, and a store of the value already there, are not excluded, and what is briefly in the output or the frame is not described. DF is not tracked.\nNot covered: `hash` of 136 bytes or more (`update` takes any length), `wots_leaf`, `sphincs_verify`, `xmss_verify`, the wrappers and AArch64, so no total time of a verification.\nTrusted: Kraken's semantics, the ingestion, the processor. Preconditions as upstream: mapped, non-wrapping buffers apart from the stack frame, and GOT slots (`GotAt`) for functions that call memcpy or memset. (c) needs the contract's own precondition P' at the entry, which can ask for more than ours, and a return address where the program has no code; Kraken's machine stays put there.\nCPU check, not part of the proof: the pinned signatures-x86_64.s (GNU as 2.42) single-stepped on an AMD Ryzen 7 3700X, 612 runs with random data, lengths and alignments. Steps: equal to the formulas when each maximal run of executed padding nops counts as one step. Six of the seven `.align` are passed (update's follows a jump). Each has at least one padding byte in the pinned layout; only the one before memset's byte loop gets two nops, so the raw count is one higher per entry to that loop. Memory: all buffers and the stack lay in one 64 KiB mapping, whose values were compared after every instruction except in the output at RDI and the stated bytes below RSP: no change. Memory outside the mapping (round constants, GOT), reads and same-value stores were not observed.",
+  "research_direction": "Closing the TCB.md gaps \"Time\" and \"Intermediate states\" of leanVM@ce9d18fe's x86-64 machine-code proofs.",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, designed the statement, wrote the Lean proof, compared the formulas with a CPU, ran the checks and drafted this record, at the direction of the contributor. The symbolic evaluator, the contract vocabulary and the verifier programs are by the leanVM contributors; Kraken's semantics are by the Kraken contributors.",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x86-64-hashing-exact-running-time.json",
+    "reproduce": "Run pnp check research/submissions/x86-64-hashing-exact-running-time.json --lean with the pinned verified-ethereum configuration. The declaration is X64ExactTime.exact_time."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+        "title": "What the leanSPHINCS and leanXMSS machine-code proofs trust",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the open gaps. Nothing is copied.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Sym.lean",
+        "title": "Symbolic evaluator for Kraken x86-64 blocks",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported module; its evaluator and soundness lemmas run the straight blocks.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Read TCB.md at the pin, ran the library's symbolic evaluator with a step counter over the ingested code, derived the formulas from the blocks and loops, and proved them. The formulas were compared with single-stepped runs of the assembled code on a CPU."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf and checkLinkedElfX64 certify ET_EXEC code at a non-canonical x86-64 address 2^57+176 (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 (Bridge/Elf/X64/BinaryBridge.lean and Bridge/Elf/Binary/Elf64.lean), X64NonCanonicalExec.result exhibits one stripped 177-byte ET_EXEC EM_X86_64 ELF (no section headers, no symtab, no PT_DYNAMIC, non-executable PT_GNU_STACK) whose only PT_LOAD is PF_R|PF_X at p_vaddr = 2^57, p_offset = 0, p_filesz = p_memsz = 177, holding a single ret (0xC3) at file offset 176. The theorem proves Elf64.parse succeeds with eType = ET_EXEC and exactly those program headers, loadSegmentsDisjoint = true, verifyX64Elf accepts spec [f = label; ret] at layout codeAddrs = [2^57 + 176] with instrSizes [[1]], and checkLinkedElfX64 discovers and certifies the same code address, with 2^56 <= 2^57 + 176. Canonical x86-64 user addresses lie below 2^47 under 4-level paging and below 2^56 under 5-level paging, so 2^57 + 176 is non-canonical under both; because the file is ET_EXEC, its load address is fixed and no loader bias can relocate the page into the canonical range, unlike ET_DYN. Root cause: loadSegmentsDisjoint checks only p_memsz > 0, p_filesz <= p_memsz, file bounds, page congruence p_vaddr % 4096 = p_offset % 4096, pageAlignUp (p_vaddr + p_memsz) < 2^64 and pairwise page-disjointness, and verifyX64ElfBytes adds only 16-byte function alignment, PF_X && !PF_W, no relocations over code, slice extraction and decoded-instruction matching; neither imposes any canonical-address bound. The certified layout therefore names executable code at an address where the kernel can never map this fixed-address binary.",
+  "novelty": "Search log 2026-12-27: GitHub code and PR searches in MuncleUscles/verified-ethereum for 'canonical PT_LOAD', 'non-canonical ELF', 'verifyX64Elf canonical' and 'loadSegmentsDisjoint canonical' each returned 0 hits. On upstream/research, submission slugs containing 'canonical' are kraken-x64-canonical-ret-closure, kraken-x64-tofloat32-tobitvec-nan-canonical-exact-v2, leanvm-canonical-write-pages, leanvm-front-digest-reader-canonical and wire-canonicality-audit, none about ELF load addresses; the only ELF address-acceptance neighbour is leanvm-verify-arm-elf-accepts-unaligned-code (AArch64 alignment, different architecture constraint and mechanism). No submission or PR states a canonical-address bound, or its absence, for verifyX64Elf/checkLinkedElfX64/loadSegmentsDisjoint. The dated searches are evidence of track novelty, not exhaustive literature novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream definitions anchored at: verifyX64Elf/verifyX64ElfBytes (alignment, permissions, relocation, slice and decode checks, no canonical bound) and checkLinkedElfX64/discoverX64ElfLayout. The witness and acceptance proof are this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parse and File.loadSegmentsDisjoint: the segment checks enumerated in the claim, whose only address bound is pageAlignUp (p_vaddr + p_memsz) < 2^64."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-verify-arm-elf-accepts-unaligned-code.json",
+      "relationship": "Nearest credited neighbour: verifyArmElf accepts unaligned AArch64 code. Different defect: an alignment constraint on AArch64 there, the canonical-address constraint on x86-64 ET_EXEC load addresses here, through loadSegmentsDisjoint/verifyX64ElfBytes rather than the Arm verifier."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 validator conformance: load-address constraints the kernel loader imposes.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies verifyX64Elf, checkLinkedElfX64 and loadSegmentsDisjoint in formal/Bridge/Elf/X64/BinaryBridge.lean and formal/Bridge/Elf/Binary/Elf64.lean.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly; the 177-byte non-canonical ET_EXEC witness is constructed here.",
+        "title": "Pinned leanVM x86-64 BinaryBridge and Elf64 validator definitions"
+      }
+    ],
+    "discovery_basis": "Audit 2026-12-27 of pinned loadSegmentsDisjoint and verifyX64ElfBytes: every address check is congruence, disjointness, alignment, permissions or the 2^64 wrap bound, with no canonical user-address bound, and ET_EXEC (unlike ET_DYN) admits no loader bias that could rescue a high link-time address. Duplicate searches recorded in novelty found no canonical-address result on the track."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-verify-accepts-noncanonical-exec.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64-verify-accepts-noncanonical-exec.json for the static bundle check; hosted Lean verification runs after the signed claim. Locally the identical source compiled with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at leanVM@ce9d18fe2679 in about 8s, leanchecker kernel replay of the compiled module about 7s including imports, axioms propext, Classical.choice, Quot.sound only, no sorry. pnp check --lean could not run locally (trusted Lean image differs from policy image pin), as in prior runs."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit, witness construction, statement and proof, novelty search, local Lean verification, assembly and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Validator nonconformance only: no unsound acceptance inside the Nat/Int64 address model is claimed, and the certified ret can never execute at 2^57 + 176 precisely because that address is non-canonical; the defect is that checkLinkedElfX64 certifies a fixed-address ET_EXEC binary the kernel cannot map at its certified layout. The argument does not apply to ET_DYN, where a loader bias can relocate high link-time addresses, which is why the witness is ET_EXEC. A one-instruction spec is used to isolate the missing bound; no claim is made that a shipped scheme binary is linked at a non-canonical address."
+}

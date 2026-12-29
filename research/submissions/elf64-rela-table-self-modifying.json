@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "contributions": "Located the writable DT_RELA table omission in the pinned Elf64 parser, constructed the 768-byte ET_DYN self-modifying relocation witness, and proved acceptance and the stale resolveGotSlot value by kernel reduction with Muse assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM@1dc254984ed1, NativeRustc.Binary.Elf64.parse pre-parses every DT_RELA entry from the file bytes into f.relas and resolveGotSlot reasons about that snapshot, but parseDynamic locates the DT_RELA table only by vaddrToFileOff inside some PT_LOAD: nothing requires the segment non-writable or forbids a relocation writing into the table itself. Witness: a 768-byte ET_DYN x86-64 image, one read-write PT_LOAD at 0x10000, PT_DYNAMIC at 0x10180 with DT_RELA=0x101c0 and DT_RELASZ=48, PT_GNU_RELRO over the page, non-executable PT_GNU_STACK. Entry zero is R_X86_64_RELATIVE with r_offset=0x101e8 (entry one's r_addend field) and addend 0x4141; entry one is R_X86_64_RELATIVE for the GOT slot at 0x10200 with addend 0x10040. parse accepts, loadSegmentsDisjoint and hasNonExecStack hold, the table segment flags are read-write (6), no relocation touches 0x10040, and resolveGotSlot 0x10200 = Except.ok 0x10040. A dynamic loader iterates the table in mapped memory: it applies entry zero first, writing bias+0x4141 over entry one's addend, then writes bias+(bias+0x4141) into the GOT slot, not the certified bias+0x10040.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/elf64-rela-table-self-modifying.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-rela-table-self-modifying.json --lean against leanVM@1dc254984ed1 (Bridge.Elf.Binary.Elf64)."
+  },
+  "kind": "lemma",
+  "limitations": "The witness isolates the parser and GOT-resolution stage (parse, loadSegmentsDisjoint, hasNonExecStack, noRelasInRange, resolveGotSlot); it does not exhibit a full spec/layout pair for the binary bridge, and the single read-write PT_LOAD carries no executable code range, so isExecNonWritable is not among the checks shown. The loader behaviour relied on is the standard sequential in-memory iteration of DT_RELA by glibc and musl, stated in the claim rather than formalized; the kernel-checked content is that the verifier surface accepts the image and certifies 0x10040 while entry zero targets entry one's addend field inside a writable segment. No claim is made about which fix (non-writable table segment, or forbidding relocations into parser-read tables) a repair should choose.",
+  "novelty": "First kernel-checked witness that the pinned Elf64 verifier surface accepts a DT_RELA table in a writable segment whose own entries rewrite later entries before the loader reads them, so resolveGotSlot certifies a stale snapshot value. Corpus search 2026-12-18 for RELACOUNT, PT_PHDR, writable rela table and self-modifying relocation returns no verified-ethereum PR. Distinct root from open Elf64 defects (PT_INTERP, duplicate DT_FLAGS/bindsNow, DT_HASH nchain, disguised SHT_RELA IRELATIVE, DT_STRSZ truncation, unaligned GOT, RELRO overflow, relaWidth IRELATIVE whitelist): those concern interpreter choice, binding words, symbol counts, section disguise, string bounds, slot alignment, RELRO arithmetic and relocation type widths; this is the loader's sequential in-memory iteration of a writable relocation table versus the parser's file-byte snapshot. Concrete malformed payload at the supported Elf64.parse/resolveGotSlot entry points, not a helper characterization or seed exemplar.",
+  "prior_art": [
+    {
+      "reference": "leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean, parseDynamic and File.resolveGotSlot",
+      "relationship": "The pinned definitions under audit: parseDynamic reads DT_RELA/DT_JMPREL tables via vaddrToFileOff with no segment-permission condition, and resolveGotSlot validates the pre-parsed f.relas snapshot. This submission exhibits the accepted malformed payload those definitions miss."
+    },
+    {
+      "reference": "PR #3300 (open), Elf64 PT_INTERP omission",
+      "relationship": "Open Elf64 defect on the kernel-chosen interpreter program. Different root: PT_INTERP contents, not relocation-table writability or loader iteration order."
+    },
+    {
+      "reference": "PR #3283 (open), duplicate DT_FLAGS/bindsNow",
+      "relationship": "Open Elf64 defect on lazy-binding GOT words. Different root: DT_FLAGS duplication, not a writable DT_RELA table rewriting its own entries."
+    },
+    {
+      "reference": "PR #3269 (open), unaligned GOT slot",
+      "relationship": "Open Elf64 defect on GOT slot alignment. Different root: slot address alignment, not the relocation table's segment permissions."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Elf64.lean at leanVM@1dc254984ed1 (parse, parseDynamic, resolveGotSlot): parseDynamic locates DT_RELA/DT_JMPREL tables by vaddrToFileOff with no segment-permission condition, and resolveGotSlot validates the pre-parsed f.relas snapshot. Collision search on 2026-12-18 for RELACOUNT, PT_PHDR, writable rela table and self-modifying relocation returned no verified-ethereum PR. Built the 768-byte ET_DYN witness byte-for-byte and kernel-checked parse acceptance, structural checks and the stale resolveGotSlot value locally on Lean 4.36.0.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 is the wave2 leanVM pin; Bridge.Elf.Binary.Elf64 built locally, Lean 4.36.0, exit 0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Definitions parse, parseDynamic, loadSegmentsDisjoint, hasNonExecStack, noRelasInRange and resolveGotSlot imported and reasoned over directly; code and license remain upstream's.",
+        "title": "leanVM Elf64 parser (pinned 1dc254984ed1)"
+      }
+    ]
+  },
+  "research_direction": "Bug-hunting malformed ELF payloads against the pinned Elf64 parser and GOT-slot resolver: loader-visible state the file-byte snapshot cannot see.",
+  "schema_version": 3,
+  "title": "Elf64 DT_RELA table in writable segment: first RELATIVE entry rewrites second entry's addend, resolveGotSlot certifies stale snapshot value"
+}

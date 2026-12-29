@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM counted flushes are an exact lookup: a balanced memory/bytecode bus is exactly counter chains from its seeds, nonzero and 2^64-1 sharp",
+  "claim": "Let step t = t.set 2 (gen * t.getD 2 0). (1) In the pinned Flushes.memory and Flushes.bytecode, each row appends one push and one pull; the pull evaluates to (sepMem, address, cnt, values) or (sepBytecode, pc, cnt, gpow opcode, operands), and the push evaluates to step of the pull. (2) For read tuples S whose counters are nonzero, with fewer than 2^64 - 1 reads, and any other pushes I and pulls F: I ++ S.map step is a permutation of S ++ F if and only if there is a list J of pairs (u, k) whose first components are a permutation of I, such that S is a permutation of the chains u, step u, ..., step^[k-1] u and F is a permutation of the ends step^[k] u. (3) If every u in I has counter 1, every read s satisfies s.set 2 1 ∈ I and has counter gen^k with k ≤ S.length. (4) A read with counter 0 and arbitrary contents can be added to or removed from any bus without changing whether it balances. (5) There is a balanced bus with seeds of counter 1 and exactly 2^64 - 1 reads, all with nonzero counters, where one read is not a seed off its counter. The statement defines nothing and uses only pinned Spec definitions and core List operations. Deterministic; no probability.",
+  "novelty": "The verifier's memory and bytecode pairs are an offline memory-checking lookup: a read pulls (key, cnt) and pushes (key, g*cnt), the framework seeds push counter 1, the finalize pulls carry counters that the verifier never checks, and verifyBusBalance requires the count root to be nonzero (Spec/Verifier/Bus.lean:183). Credited bus work (#501, #557) turns acceptance into multiset equality of pushes and pulls, and #723 then assumes that pull tuples match program fetch and memory reads. This record proves the step between those two: the exact combinatorial content of a balanced counted bus. Upstream's lookup_sound (Proofs/lean_vm/LeanVM/Arithmetization/Soundness/Lookup.lean:92, an AIR-level lemma this track cannot import) shows only that each read key is a seeded key, and it assumes every finalize key is seeded. Here balance is characterized exactly (an iff), with no hypothesis on the finalize pulls. The characterization fixes every read counter (g^i on the i-th read of a seed) and every finalize counter (g^reads) as a multiset, which upstream describes only in prose ('nothing constrains them; the balance does'). Both hypotheses are shown to be exactly necessary as Lean statements rather than as test comments: a zero counter is a fixed point of step, and a full g-orbit of 2^64 - 1 reads balances with a wrong value. The forward direction is an induction that finds a read equal to a seed, then moves that seed one step. That read exists because otherwise the reads are a sub-multiset of their own steps, and a backward-chain pigeonhole over the order of gen (2^64 - 1, certified in the kernel as in #4982) rules this out. The tuple forms are anchored to the pinned Flushes builders, so the theorem applies to the actual verifier tuples.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/723",
+      "relationship": "Extracts executions from balanced JUMP rows assuming pull tuples match program fetch and memory reads; this record proves what a balanced counted memory/bytecode bus implies about those pulls."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/557",
+      "relationship": "Bus product check error on unequal multisets; this record starts from the multiset equality that check certifies."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/501",
+      "relationship": "Interactive error bound for the bus phase on unequal multisets; same composition point."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1600",
+      "relationship": "Honest side: final memory/bytecode counters of the assembled witness are g^reads and g^fetches. This record is the converse for any balanced bus: balance forces the finalize counters to the chain ends."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4982",
+      "relationship": "Its kernel certificate of orderOf g = 2^64 - 1 (Lagrange plus seven Pohlig-Hellman checks) is reproduced here as a supporting lemma."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3560",
+      "relationship": "memoryIfAny counter forms (flag 0 cancels, flag 1 is g*count); here the plain counted flushes are analysed at the bus level."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2212",
+      "relationship": "Closed, uncredited PR on the count root and zero-count cancellation of a single memory/bytecode pair; conjunct (4) is the bus-level form, stated for any balanced bus."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Arithmetization/Soundness/Lookup.lean#L92-L98",
+      "relationship": "Upstream lookup_sound (AIR level, not importable on this track): read keys are seeded keys, under a finalize-key hypothesis. This record gives the exact iff structure on the Spec verifier tuples, with no finalize hypothesis, and proves both side conditions sharp."
+    }
+  ],
+  "research_direction": "leanVM bus soundness: from multiset balance to memory and bytecode consistency",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Layout.lean#L318-L331",
+        "title": "leanVM Flushes.counted, Flushes.bytecode, Flushes.memory",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Definitions whose push/pull tuples are anchored in conjunct (1).",
+        "priority_evidence": "Pinned public source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Bus.lean#L176-L204",
+        "title": "leanVM verifyBusBalance",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Nonzero count root and framework push counter 1 that motivate the hypotheses.",
+        "priority_evidence": "Pinned public source."
+      }
+    ],
+    "discovery_basis": "#723 assumption on pull tuples; upstream lookup_sound docstring; PR and credited-record search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-counted-lookup-chain-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-counted-lookup-chain-exact.json --lean with the pinned verifier."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE4077390fc54DE126a64F57aEFDcCDC36646893d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Work done by an AI coding agent (Claude Code) operated by the account holder.",
+    "agent": {
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The theorem starts from exact multiset equality of the evaluated push and pull tuples. The probabilistic step from the fingerprint/GKR check to that equality is the credited #501/#557 work and is not reproved. Nonzero read counters are a hypothesis; the verifier gets them from countRoot ≠ 0 over the count tree, which this record does not formalize. The read-count bound 2^64 - 1 is a hypothesis met by deployed traces (at most 2^30 rows per table). memoryIfAny rows with all flags 0 push and pull the same tuple and must be cancelled first; with a flag at 1 they are ordinary reads (#3560). Tuple equality is in E; no claim is made about the Rust prover or about separators of other buses."
+}

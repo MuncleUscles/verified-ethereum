@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM PCS opening shape guards hold in every accepting run: heights, positions and leaf widths follow the ladder (closes #647, #777, #929, #979, #803)",
+  "claim": "PcsReach.result, over leanVM at commit b813e679 (the commit this track pins), Statement.Verifier.Lib imported unchanged, no custom definitions in the statement, no dependency. It closes the reachability question that five credited defect records leave to their limitations: in every accepting run of the stack commitment plus the stacked opening, the shape defects of #647, #777, #929, #979 and #803 are never triggered.\n\n(1) For every permutation pi in Id, logN, R, lanes <= 64 and claims: if Compile.run pi of commitStack logN R lanes (Whir.lean L247-252) then verifyStackedOpening logN R claims (L267-272, through whirLevels L188-235) succeeds from a state with no roots and no openings, then Whir.ladder logN R = some config, (logN, R) is admissible, config has at least 2 levels, and the final roots table and openings record have one entry per level. For level i with fold l_i, rate v_i and S_i the sum of the folds of levels 0..i: S_i <= logN, so no levelHeight call saturates (#979); the commitment level i opens has height logN - S_i + v_i, which is the depth at which level i samples its queries; level 0 folds 6; its width is 2^l_i at level 0 and 2*2^l_i deeper, its row is lanes at level 0 and the width deeper, and row <= width (#929); every opening recorded for it has leafIndex < 2^height, so openWith's reduction modulo 2^height (#647) never changes a queried position, and a leaf of exactly width words, whose lane list (reversed at level 0, extRow deeper) has exactly 2^l_i entries.\n(2) A successful foldRounds n returns n rounds and appends n alphas. (3) 2^n lanes folded by n rounds leave exactly one value, and foldRow (L120-121) returns it (#777). (4) A successful ringSwitch (RingSwitch.lean L56-63) returns ringTarget and ringWeight of challenge rows f, g with |f| = |g| = 8, so the length-9 regime of #803 is not reached.",
+  "novelty": "New here:\n1. A run-level invariant tying the roots table and the openings record to the WHIR ladder, over the whole stacked opening: commitment heights equal query depths, positions stay below 2^height, leaves have exactly the committed width and 2^l_i lanes. It is proved with a Hoare-style triple over the roots and openings, by induction over whirLevels.\n2. An accepted openWith returns one opening per position, in order, each leaf (width - row) + row words.\n3. As consequences, the trigger conditions of #647, #777, #929, #979 and #803 are false in accepting runs; none of these records proves whether deployed runs reach its regime.\nReused or proved again: bind_assoc and the run equations are copied from credited #1098, whose run decomposition is restated shorter; #1098 tracks return values only and has no row lengths or roots. Positions below 2^depth (#1175), the fold halving (#1258) and the ladder fold sums (decided over the 60 admissible pairs; #1320 credits ladderShape) are proved again.",
+  "limitations": "The program is commitStack followed directly by verifyStackedOpening. In verifyExecution the phases between them neither commit nor query (read from the source, not proved), so the result should carry over, but that composition is not stated. lanes <= 64 is a hypothesis; open #1221 argues it for buildLayout layouts. For #777 the theorem gives the lane counts, the round count and the one-value fold as separate conjuncts; that whirLevels applies foldRow to an opened row's lanes with the rounds of foldRounds l_i is read from its text. Runs are in Id for an arbitrary permutation; acceptance is a successful run, without runProof's check that the proof is consumed. The dimensions of glued weights (the regime of rejected #1039) are not covered. No soundness statement.",
+  "research_direction": "leanVM PCS verifier: credited out-of-envelope defects closed over accepting runs; next, the table and bus defects over verifyExecution.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+      "relationship": "The verifier, imported unchanged: commitStack L247-252, verifyStackedOpening L267-272, verifyWhir L240-243, whirLevels L188-235, levelHeight L175-176, foldRow L120-121, extRow L67-69; with Transcript.lean run L335-373 and openWith L308-326, RingSwitch.lean ringSwitch L56-63 and LeanVmVerifier.lean ladder L136-145."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1098",
+      "relationship": "Credited #1098 (gqzy1): every multilinearEval call site is exact-size in accepting runs. Its bind_assoc and run equations are copied here; its specs see return values only, so it has no roots table, row lengths or positions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1175",
+      "relationship": "Credited #1175 (busrolana1212): sampleQueriesAux exact length and nonempty deployed queries, positions below 2^depth. That position bound is proved again here and combined with height = depth."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/647",
+      "relationship": "Credited #647 (Evernode1): openWith acceptance depends on a position only modulo 2^height. Here every queried position is below the height of the commitment it opens."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/777",
+      "relationship": "Credited #777 (koplokoplokoplo): foldRow returns the head of the folded list when rounds are too few. Here opened rows have 2^l lanes, levels fold l rounds, and such a fold leaves one value."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/979",
+      "relationship": "Credited #979 (inescz-cyber): levelHeight saturates when a level folds more than remains, and #929 (openWith accepts row > width; record leanvm-openwith-row-gt-width-defect). Here the fold sums stay within logN and row <= width at every commitment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/803",
+      "relationship": "Credited #803 (koplokoplokoplo): ringTarget ignores a ninth f challenge that ringCoefficients keeps. Here ringSwitch's rows have 8 challenges each. Open #1169 (Rizaltri13) also decomposes the ringSwitch run."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1221",
+      "relationship": "Open #1221 (Iruwae, unclaimed): openWith leaf length max width row and the two commitment shapes, by census of the source, with stackLanes <= 64 from buildLayout. Here the leaf length and shapes are tied to the run; lanes <= 64 is a hypothesis."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Verifier/Whir.lean",
+        "title": "The WHIR opening and the stacked opening (Lean statement)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The verifier, imported unchanged.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "The limitations of credited defect records #647, #777, #929, #979 and #803, which say deployed runs never reach their regimes without proof; the track's PRs up to #1936, 2026-12-14: none proves it over runs."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Verifier specification: leanEthereum contributors. Run plumbing copied from #1098 (gqzy1)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-pcs-opening-shape-defects-unreachable-in-accepting-runs.json",
+    "reproduce": "pnp check research/submissions/leanvm-pcs-opening-shape-defects-unreachable-in-accepting-runs.json --lean"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 ADDS/SUBS-to-XZR then CSINC exact frontier: flag-mediated increment iff unsigned carry / no borrow, NZCV preserved (formal)",
+  "claim": "For the pinned Kraken AArch64 semantics (Kraken@6930e39c, Kraken/AArch64/Semantics.lean, Policy v7), the two-instruction compare-then-conditional-increment sequence at 64-bit width is classified exactly with 0 hypotheses. For every state, continuation, jump handler and registers a b x (each possibly XZR, and x possibly aliasing a or b): (1) ADDS with destination XZR on a and unshifted b, followed by CSINC x x x with condition CC, continues with NZCV replaced by StatusFlags.adds of the sum and x written back incremented by one exactly when 2^64 <= a.toNat + b.toNat (unsigned carry), and unchanged otherwise; the arithmetic result itself is discarded into XZR. (2) SUBS with destination XZR on a and unshifted b, followed by the same CSINC x x x CC, continues with NZCV replaced by StatusFlags.subs of the difference and x incremented by one exactly when b.toNat <= a.toNat (no unsigned borrow), unchanged on borrow. In both arms the first instruction writes no register, the flags it installs survive the second instruction unchanged, and no other register is touched. Dependencies [].",
+  "novelty": "Three-way dedup re-run 2026-12-23 at claim: credited/research slug table (997 submissions, research tree untruncated) has 0 entries matching csinc, adds, carry-increment, conditional-increment or increment; live bricks index (953 bricks) has 0 ADDS_s, carry-increment or conditional-increment and only the cset parser alias result #3586 for CSINC; GitHub search in MuncleUscles/verified-ethereum returned 0 for carry+increment+AArch64, only the nearest neighbours below for CSINC (5 total) and conditional+increment, and no relevant hit for increment on carry. Nearest results are the single-instruction conditional-select frontier CSEL/CSINC/CSINV/CSNEG (#3923), the abstract SUBS-flags-feed-select classification over twelve condition codes (open #4687, closed #4686), the SUBS-then-CSNEG/CSEL sign-decomposition sequence (open #4748, no CSINC, no ADDS), the ADDS NZCV frontier (#4136) and the SUBS/CondCode dichotomy (#3556). None states this sequence observable: an ADDS carry (not SUBS) feeding CSINC, the compare result discarded into XZR so x may alias either source, the exact carry/no-borrow increment dichotomy on a third register, and NZCV preservation across the second instruction, as an Operation.interp composition. The pinned upstream AArch64 semantics states no theorem about ADDS_s, SUBS_s or CSINC (its only theorem is inert_of_size_zero); those names occur only as Operation constructors and interp arms.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Pinned upstream definitions of Operation.interp ADDS_s/SUBS_s/CSINC arms, CondCode.interp, StatusFlags.adds/subs, with no stated sequence frontier theorem."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3923",
+      "relationship": "Closed: single-instruction conditional-select exact frontier CSEL/CSINC/CSINV/CSNEG. Different observable: one instruction against pre-existing flags, no preceding compare, no carry condition, no XZR discard or aliasing."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4687",
+      "relationship": "Open: abstract SUBS flags feed CSEL/CSINC/CSINV/CSNEG selection iff signed/unsigned order, at flag-value level for twelve condition codes. Different observable: no ADDS carry arm, no instruction-sequence composition, no register writeback, XZR discard, aliasing or NZCV preservation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4136",
+      "relationship": "ADDS NZCV exact frontier: flag values of one ADDS. Different observable: no following CSINC, no increment dichotomy."
+    }
+  ],
+  "research_direction": "Kraken AArch64 flag-mediated conditional-increment instruction sequences",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics: Operation.interp, CondCode.interp, StatusFlags.adds/subs",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned upstream definitions proved about; the file states no ADDS/SUBS/CSINC sequence theorem.",
+        "priority_evidence": "Kraken commit 6930e39c named by the Policy v7 libraries table (prefix Kraken) in verified-ethereum .open-math/open-policy.json."
+      }
+    ],
+    "discovery_basis": "ve reserve scan 2026-12-22 with both ve slots active (#4478 ADDPS/SUBPS, #4534 fakeSize): register-file readout/fiber/coherence families excluded after merit rejections #4002/#4042/#4252; AArch64 single-instruction families were occupied, while the ADDS/SUBS-to-XZR plus CSINC carry/no-borrow increment sequence had no claim in slugs, bricks or GitHub search and no upstream theorem."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-adds-subs-csinc-carry-increment-exact-frontier.json",
+    "reproduce": "Lean 4.36.0, imports [Kraken.AArch64.Semantics] from pinned Kraken@6930e39c (Policy v7): compile the artifact source assembled after that import with lean --trust=0 -DwarningAsError=true; exit 0 and #print axioms KrakenAarch64CsincCarryExact.result gives [propext, Classical.choice, Quot.sound]. Locally verified both at declared-imports strength (verbatim-shape stub of the named Kraken declarations, no Mathlib) and at Mathlib.Tactic strength, exit 0 each; pnp format both JSON files, then pnp check the submission (static)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xdfcaF7fA80a9565FcCE3AC2F3373BB7a8463211a",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The exact ADDS/SUBS+CSINC carry-increment frontier and the full Lean formalization were produced for this submission."
+  },
+  "limitations": "Exact frontier for the pinned Kraken definitions at 64-bit width only, unshifted second operand, CSINC x x x CC form: the carry/no-borrow increment dichotomy, XZR discard and NZCV preservation. No claim about 32-bit forms, shifted operands, other condition codes, CSEL/CSINV/CSNEG sequences, or hardware refinement beyond the pinned definitions."
+}

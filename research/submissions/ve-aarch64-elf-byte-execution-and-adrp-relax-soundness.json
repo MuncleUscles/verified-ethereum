@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 ELF execution under Kraken and ADRP/ADD relaxation for leanSPHINCS and leanXMSS",
+  "claim": "Contribution.result establishes four machine-checked results for accepted pinned AArch64 files under leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea and Kraken@6930e39c710ac5e5307612e985f97520858023ab at unshifted virtual addresses (loadBias = 0).\n(1) Decoder refinement: for every 64-bit pc, 32-bit word w32, and decAbs with decodeArmWord pc.toBitVec.toNat w32 = .ok decAbs, decodeArmWord 0 w32 yields decRel such that for all postconditions, the zero-PC decode at (pc, pc + 4) agrees under Effects.All with the absolute decode decAbs at (0, pc + 4) (covering ADR/ADRP/B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ). Whenever armInstrMatches ins decAbs pc.toBitVec.toNat lookup (fun _ => false) = true under a sound label lookup L and ins has no top-level numeric .int64 PC-relative target in those nine families, the matched expected instruction under sound L agrees under Effects.All with decRel under zero labels at (pc, pc + 4).\n(2) Two-for-two ADRP+ADD to NOP+ADR simulation: for any ordinary register rd (X0-X30), nonliteral-at-root ConstExpr e with evalArmConst returning the same target v at pcNat and pcNat + 4 under sound L, and words decoding as NOP at pcNat and ADR rd (.int64 v) at pcNat + 4, two decoded-word Instr.interp calls agree for every postcondition with the symbolic ADRP rd, e and ADD rd, rd, #:lo12:e pair ending at pc + 8 (setting only rd; intermediate states need not agree; the file proof supplies both fetches for live matched pairs).\n(3) Accepted-file transfer for SphincsAsm (sphincsArmElfSpecFor mode) and XmssAsm (xmssArmElfSpecFor mode) across all four WrapperMode values (none, bool, checked, all) and both strict (allowAdrpRelax = false) and relaxed (allowAdrpRelax = true) verifyArmElf acceptance: given each scheme's Arm.Theorems record, acceptance yields a parsed Elf64.File meeting the EM_AARCH64, exec-non-writable, read-only, parsed-range relocation, non-exec-stack, disjoint-load-segment, and selected hidden-symbol checks with rodata labels matching lay.rodataAddrs, and transfers the execution conclusions of the four confinement fields (VerifyConfined, WrapperBoolConfined, WrapperCheckedInvalid, WrapperCheckedValidConfined) on restrictMemory, for the entries enabled by mode, to the ELF-byte relation stepElfArm (fetching via isExecNonWritable, vaddrToSlice, readU32LE, and decodeArmWord 0).\n(4) Three-way differential witness (elfS, elfR, elfT): exhibits one structural layout and three files with all six validator outcomes (elfS passes strict and relaxed; elfR fails strict and passes relaxed; elfT fails both) and, for every initial MachineData, eventual return-PC agreement with equal expected X0 for elfS and elfR and unequal X0 for elfT. The proof uses three 273-byte files and constructs three-step runs ending with X0 = 0x20110, 0x20110, and 0x20114.",
+  "novelty": "At zero load bias this addresses the AArch64 file-execution part of TCB.md:226 and the relaxation case at 140/228 for the pinned verifiers. Unlike the guarded symbolic transfer in #4201, it needs no caller midpoint invariant. Induction on one Eventually derivation carries a second host with a different split of each eight-byte pair. At the first host's interior address the other stutters, and finite Eventually cannot stutter indefinitely without the postcondition. Backward suffix auditing (aSf) and audDead rule out trap-leading suffixes on successful paths (a contradiction with eventual success at a non-returning trap). The invalid checked case isolates the wrapper and traps its verifier call. A separate inventory over the 14 pinned functions confirms 4,867 instructions (19,468 code bytes), 0 data directives, 0 raw PC-relative targets, 0 PC-dependent expressions, 0 BR/BLR, 13 matching adjacent pairs (3 live-label pairs), and 29 external references across 9 panic blocks.\n\nLocally adapted helper crosswalk (disclosed rather than claimed as new): vfySt/vfyB/vfyExt generalize BinaryBridge.lean:109-149, 480-493 (#4201 structural already generalizes the structural half); dZ/bOA/bOff/progLblFst/mGE follow DecodeArm.lean:681-749; spS/spanApp/sbSpan/flatEnd/spanCnt adapt private spanSize/progByteSize_eq_spanSize/flatSecsOk_spanSize_total in ElfWitness.lean:144, 283-348; infG/sPt/pI/lO/stDA adapt BinaryBridge.lean:510-528, 553-607 and Host.lean:108-141; sBt/getWr/lastWr/mrgPg/lN/splPg/a2 adapt #4201's signedBits/getWrite/lastWrite/mergePage/lowNat/encode.split/runLo; mHdr..mL follow the 3-header mini-ELF fixture pattern of BinaryTest.lean:21-107; and stepElfArm/loop/slice/wrapper isolation parallel design patterns of merged x86-64 PRs #4222 and #4358 without exporting #4358's general arbitrary-host simulation or #4222's access permissions.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Documents the AArch64 TCB boundary: L69 notes no theorem covers the compiled linked-file checkers; L140 and L228 flag --allow-aarch64-adrp-relax; L206 points to the Kraken fork and lakefiles; L226 states the upstream linked execution theorems do not use ELF bytes and hold at loadBias = 0."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf",
+      "relationship": "Binary/DecodeArm.lean defines decodeArmWord (L160), evalArmConst (L609), armInstrMatches (L633), label traversal (L685-692), and matchArmProgram (L698-749); Arm/BinaryBridge.lean defines ArmElfSpec/Layout (L41/52), structuralOk (L99-106), verifyArmElfBytes (L109-141), verifyArmElf (L144-149), L480-493 lemmas, mkArmHost (L497), and structuralOk_layout (L553); ElfWitness.lean defines progByteSize (L144) and spanSize helpers (L283-348); Arm/Host.lean (L108-141) supplies the zero-size prefix precedent; separate formal/Proofs/elf/Elf/Arm/BinaryTest.lean (L21-107) supplies the mini-ELF fixture precedent."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab",
+      "relationship": "Provides the pinned AArch64 semantics (Layout.lean:79,121; AArch64/Semantics.lean:226,242,481,881-905,937-941,984-986; AArch64/OmniSemantics.lean:13-25 Effects.All and step1; Kraken/OmniSemantics.lean:13-21 Eventually). Symbolic hosts step via Executable.step while stepElfArm calls Instr.interp directly."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-w8-arm-adrp-loadbias.json",
+      "relationship": "Merged PR #4201 (playfaculty) proves nonzero load-bias layout translation and guarded symbolic-host ADRP+ADD transfer (plus generalized structuralOk). Here we keep loadBias = 0, transfer to ELF-byte stepElfArm execution, and remove the external midpoint guard under the scheme hypotheses via dual-host induction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodearm-pc-relative-absolute-target-defect.json",
+      "relationship": "Merged PR #3370 (sritybissas903-art, on leanVM@1dc25498, alongside merged unaligned-code #3261, TBZ/relax #3409, and eval-position #3967) documents DecodeArm PC-relative target mismatches, motivating the NP/iP, cC, iLv, and aSf audit conditions discharged on the 14 pinned functions (not every dead external call is live)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/kraken-aarch64-adr-adrp-page-selector-frontier.json",
+      "relationship": "Merged PR #4233 (luyan105, alongside PR #4147 on pg_hi21/lo12 page decomposition) characterizes Kraken ADR/ADRP semantics; here page reconstruction is integrated into decodeArmWord refinement and ELF execution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-x64-elf-byte-execution-soundness.json",
+      "relationship": "Merged PR #4358 (playfaculty) proves x86-64 ELF byte-decoder soundness and general byte-fetched execution refinement. This submission targets AArch64 with decodeArmWord 0 normalization, ADRP+ADD relaxation, dual-layout induction, and two-scheme transfer (without exporting a general arbitrary-host file simulation)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-w8b-kraken-allperm.json",
+      "relationship": "Merged PR #4222 (playfaculty) proves x86-64 permission-checked execution and ELF fetch bounds. This submission targets AArch64 byte execution and relaxation under standard Effects.All without modeling per-access memory permissions."
+    }
+  ],
+  "research_direction": "AArch64 ELF binary verification: proved decoder semantics under Kraken, linker ADRP/ADD relaxation, and byte-level confinement for leanSPHINCS and leanXMSS.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM",
+        "authors": [
+          "Tom Wambsgans",
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides pinned DecodeArm, Arm.BinaryBridge, ElfWitness, Arm.Host, BinaryTest, SphincsAsm/XmssAsm Statement.BinaryArm, the 14 audited AArch64 functions, and TCB.md (L69, L140, L206, L226, L228). Local helpers adapt BinaryBridge.lean:109-149, 480-493, 510-528, 553-607; DecodeArm.lean:681-749; ElfWitness.lean:144, 283-348 (spS/spanApp/sbSpan/flatEnd/spanCnt); Host.lean:108-141 (stDA); and formal/Proofs/elf/Elf/Arm/BinaryTest.lean:21-107 (mHdr..mL fixture pattern).",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea in the verified-ethereum Policy v7 baseline."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab",
+        "title": "Kraken",
+        "authors": [
+          "Kevaundray Wedderburn",
+          "Kraken contributors"
+        ],
+        "relationship": "Provides the pinned AArch64 operational semantics (Layout.lean, AArch64/Semantics.lean, AArch64/OmniSemantics.lean, Kraken/OmniSemantics.lean) used by both symbolic hosts and stepElfArm.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab referenced by leanVM's lakefile.toml files (noted in TCB.md L206) and Policy v7."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-w8-arm-adrp-loadbias.json",
+        "title": "AArch64 linked ELF at nonzero load bias: two-step ADRP relaxation and shifted leanSPHINCS and leanXMSS confinement",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Prior merged work (PR #4201) on nonzero load-bias layout and guarded symbolic ADRP+ADD transfer; local helpers sBt/getWr/lastWr/mrgPg/lN/splPg/a2 adapt #4201's signedBits/getWrite/lastWrite/mergePage/lowNat/encode.split/runLo (and vfySt generalizes the structuralOk half already present in #4201). Extended here to stepElfArm byte execution and dual-host midpoint elimination at loadBias = 0.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum research branch (commit f843ecb3b9, PR #4201)."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/ve-x64-elf-byte-execution-soundness.json",
+        "title": "Soundness of x86-64 ELF-byte decoding, verification, and byte-fetched execution for SphincsAsm and XmssAsm",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Prior merged x86-64 ELF byte-execution proof (PR #4358) whose design patterns for byte-fetch stepping, loop extraction, dead-step filtering, and single-wrapper isolation informed the AArch64 architecture here (alongside #4222). No bundle dependency is imported; AArch64 word normalization, ADRP/ADD relaxation, and dual-layout induction are proved fresh.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum research branch (commit 063c8f126e, PR #4358)."
+      }
+    ],
+    "discovery_basis": "Extended pinned leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea and Kraken@6930e39c710ac5e5307612e985f97520858023ab alongside merged PRs #4201, #4222, #4358, #3370, #4233, and #4147 to prove AArch64 ELF-byte execution and ADRP/ADD relaxation transfer for leanSPHINCS and leanXMSS at loadBias = 0. Locally adapted helper families (BinaryBridge, DecodeArm including progLblGo/progLblMem/mExt, ElfWitness, Host, Proofs/elf/Elf/Arm/BinaryTest, and #4201) are disclosed in novelty and sources; descriptive strict static AArch64 byte-execution precedents exist upstream without subsuming relaxed dual-host two-scheme wrapper transfer."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-aarch64-elf-byte-execution-and-adrp-relax-soundness.json",
+    "reproduce": "Run pnp check research/submissions/ve-aarch64-elf-byte-execution-and-adrp-relax-soundness.json --lean under verified-ethereum Policy v7 (leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea, Kraken@6930e39c710ac5e5307612e985f97520858023ab, Lean 4.36.0) to verify Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "contributions": "Formalization and verification with AI assistance.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The confinement transfer holds at loadBias = 0 (nonzero load bias is not combined with stepElfArm here) and is conditional on SphincsAsm.Statement.Arm.Theorems and XmssAsm.Statement.Arm.Theorems because upstream proves theorems_hold in formal/Proofs/lean_sig_asm/{SphincsAsm,XmssAsm}/Arm.lean outside the Bridge import roots permitted by Policy v7, plus Kraken@6930e39c710ac5e5307612e985f97520858023ab semantics and Elf64.parse. No PC alignment check or alignment-fault model. Fetch uses the pinned decoder, not an independent A64 encoding relation. Caller memory must already contain the required tables (for XMSS, 20 bytes are file-checked while 16 bytes are required in data memory). No layout-discovery, duplicate/caller-check, OS dynamic loader, first-exit, intermediate-write, signal, MMU, dynamic relocation beyond noRelasInRange, x86-64, or hardware theorem. Extending the transfer beyond the 14 audited AArch64 functions (4,867 instructions) requires new symbolic contracts, lookup/placement proofs, and suffix audits (NP/iP, cC, iLv, aSf), not merely rerunning predicates."
+}

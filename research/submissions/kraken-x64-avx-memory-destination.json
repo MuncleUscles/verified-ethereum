@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts memory destination for paddd/vpaddd: unencodable forms read-modify-write memory (formal)",
+  "claim": "At Kraken@6930e39c, the destination type of every AvxOperation is AvxDst, an abbreviation for AvxRegOrMem (Kraken/X64/Syntax.lean:158), so arithmetic constructors admit a .mem destination just as the moves do, and the AT&T parser elaborates both AVX operands with elabAvxRegOrMem without restricting the destination to a register for non-move mnemonics. So paddd %xmm1, (%rax) and vpaddd %ymm2, %ymm1, (%rax) parse as ordinary instructions. Neither form has an x86-64 encoding: Intel SDM PADDD xmm1, xmm2/m128 (66 0F FE /r) and VPADDD ymm1, ymm2, ymm3/m256 take a register destination only, the memory operand being a source when present. GNU as --64 rejects both witnesses with \"operand size mismatch\", while accepting the controls paddd (%rax), %xmm1, paddd %xmm1, %xmm2 and vpaddd %ymm2, %ymm1, %ymm3. Contribution.result proves the semantics executes the unencodable forms as a memory read-modify-write in every machine state: the legacy form loads 16 bytes from (%rax) with no alignment check on the destination, adds the packed dwords of %xmm1 and stores 16 bytes back to (%rax); the VEX form stores the packed sum of %ymm1 and %ymm2 to (%rax). The proof pins both witnesses and the encodable controls to the parser's own prog embedding by rfl, so the operations are exactly what the parser produces for that assembly text. A proved Kraken program can thus perform a packed-add store to memory that no x86-64 binary can have.",
+  "novelty": "First record that Kraken's x86-64 parser accepts a memory destination for SSE/AVX arithmetic (paddd/vpaddd witnesses) and that AvxOperation.interp executes it as a 16/32-byte memory read-modify-write/store. Dedup 2026-12-22: GitHub PR search in MuncleUscles/verified-ethereum for \"paddd memory\", \"AVX memory destination\", \"AvxDst\" and \"memory destination xmm\" returns 0 hits; research-branch submission slugs contain no paddd/avx-destination slug; upstream leanEthereum/leanVM and kevaundray/kraken issue/PR search for paddd/memory destination/unencodable returns 0. Nearest records distinguished in prior_art: merged #4259/#3837 are GPR width/index validation, open #4315 is a VPADDD/PADDD semantics frontier (upper-clear/alignment, including that a legacy memory destination is read) which does not state parser acceptance, unencodability, the store back to memory, or the VEX form. This is a top-level parser-entry defect with concrete witnesses under the policy's Kraken bug-hunt priority, not a helper classification: the verified artefact and any binary assembled from the same text part ways at the first such instruction.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum merged PR #4259 Kraken x86-64 parser accepts pushb/pushl/popb/popl: unencodable stack widths execute with RSP moving 1/4 bytes",
+      "relationship": "Same parser-accepts-unencodable family, different root cause and subsystem: stack mnemonic width suffixes in the GPR grammar. Here the missing validation is the AVX destination operand form (AvxDst := AvxRegOrMem shared with moves), and the semantic effect is a packed-add memory read-modify-write, not a stack displacement."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3837 Kraken x86-64 parser accepts %rsp as index register and %rip with an index, semantics executes both",
+      "relationship": "Memory addressing validation in elabMem. Here the address (%rax) is ordinary and encodable as a source; the defect is that an arithmetic destination may be memory at all."
+    },
+    {
+      "reference": "verified-ethereum open PR #4315 Kraken x86-64 VPADDD exact frontier: EVEX upper bits cleared, legacy PADDD preserves, unaligned source faults but destination reads",
+      "relationship": "Semantics frontier over hand-built AvxOperation terms: upper-bit clearing, lane addition and source-vs-destination alignment, including that legacy paddd with a memory destination proceeds to a read-access check. It does not state that the parser accepts paddd %xmm1, (%rax) or vpaddd with a memory destination, that those forms are unencodable, or the store of the packed sum back to memory proved here for both legacy and VEX forms with parser pinning."
+    },
+    {
+      "reference": "verified-ethereum open PRs #4497/#4498/#4526/#4417 Kraken x64 byte CMOV/IMUL, lea/bswap/shld/adcx/mulx widths and 8/16-bit address sizes",
+      "relationship": "GPR width and address-size validation family. None covers the AVX destination operand form or AvxDst."
+    },
+    {
+      "reference": "AeneasVerif/kraken PR #250 (closed, unmerged) add a predicate for instructions GNU as can encode",
+      "relationship": "Generic encodability predicate proposal; its examples are register-range and high-byte-register forms, it does not name the AVX memory destination, and it was not merged into the pinned baseline parser."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Syntax.lean (AvxDst := AvxRegOrMem, AvxOperation paddd/vpaddd), Kraken/X64/Parser/Elab.lean (AVX operand elaboration), Kraken/X64/Semantics.lean (AvxOperation.interp paddd/vpaddd, loadAvx/storeAvx)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.X64.Semantics and Kraken.X64.Parser (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunt: unencodable AVX arithmetic memory destination accepted and executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken X64 syntax, parser elaborator and semantics after two merit rejections (slotGaps helper lemma, BatchingSound frontier), looking for a top-level entry defect rather than another helper frontier. AvxDst is an abbreviation for AvxRegOrMem, so every AvxOperation destination admits .mem; only the moves have a memory-destination encoding. Verified locally that the parser embedding accepts paddd %xmm1, (%rax) and vpaddd %ymm2, %ymm1, (%rax) (and the encodable controls) and elaborates them to the exact AvxOperation terms in the proof, and that GNU as --64 rejects both witnesses with operand size mismatch while accepting the controls. Dedup 2026-12-22 as in novelty. Anchor modules Kraken.X64.Semantics and Kraken.X64.Parser verified present at the policy Kraken pin 6930e39c710ac5e5307612e985f97520858023ab."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-avx-memory-destination.json",
+    "reproduce": "Run pnp check on the submission (imports Kraken.X64.Semantics and Kraken.X64.Parser in the artifact imports array; source has zero import lines; root statement uses only pinned declarations). Locally verified in verifier assembly form (module + public imports + source) against a checkout of Kraken at the policy pin 6930e39c, Lean 4.36.0 --trust=0 exit 0 in about 1 s; #print axioms Contribution.result is [propext, Classical.choice, Quot.sound]; no sorry/native_decide/decide. Assembler contrast: printf 'paddd %%xmm1, (%%rax)' | as --64 rejects with \"operand size mismatch for `paddd'\" (likewise vpaddd %ymm2, %ymm1, (%rax)), while paddd (%rax), %xmm1, paddd %xmm1, %xmm2 and vpaddd %ymm2, %ymm1, %ymm3 assemble."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB5AFEa6bF044D616bC048859df4D00cEa992F836",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Kraken x86-64 AVX syntax, parser and semantics for a top-level entry defect with a concrete witness. Found AvxDst := AvxRegOrMem admitting memory destinations for arithmetic operations, verified the paddd/vpaddd witnesses parse and execute as memory read-modify-write/store against the encodable controls, checked GNU as rejection, ran dedup, and formalized the semantic equation over the pinned declarations with the parser embedding pinned by rfl. AI-assisted (Muse Spark via Muse harness, directed by wallet owner).",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The theorem exhibits parser acceptance plus the exact semantic memory load/store for the paddd and vpaddd witnesses; it does not claim deployed leanVM/leanSPHINCS/leanXMSS assembly uses a memory destination for arithmetic, and the same AvxDst type admits memory destinations for other non-move AvxOperation constructors (pshufb, addps, SHA, vpternlogd, etc.), which are not claimed separately here (one root defect, one award)."
+}

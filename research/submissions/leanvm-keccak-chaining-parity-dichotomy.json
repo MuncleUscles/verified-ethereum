@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM KECCAK chaining parity dichotomy: parity mismatch silently shifts rate lanes and destroys lane 16; val-guard frontier exact",
+  "claim": "Over pinned leanVM@ce9d18fe2679 Spec.LeanIsa (KeccakFlags, cellsOfState, keccakInput, Keccak.lane), KeccakParityFrontier.result is the exact chaining frontier for cells written by a previous KECCAK state output: for valid flags f, a state s written in parity b (13 cells cellsOfState s b, 4 zero value slots), feeding those cells to keccakInput f. (1) f.val=false and f.odd=b: exact recovery, keccakInput f cells = some s. (2) f.val=false, b=false, f.odd=true: accepted with silently shifted state t, lanes 0..15 = s lanes 1..16, lane 16 = 0, capacity lanes 17..24 unchanged. (3) f.val=false, b=true, f.odd=false: accepted with t lane 0 = 0, lanes 1..16 = s lanes 0..15, capacity unchanged, and a 2-to-1 collision witness: s1 != s2 differing only in lane 16 give identical keccakInput results, so lane 16 is destroyed, not merely shifted. (4) f.val=true, b=false, f.odd=false: acceptance (keccakInput f cells = some s) when the 3-limb val guard holds on s (lane 5 >>> 16 = 0, lanes 6..9 = 0, lane 10 &&& 0xFFFF = 0), rejection (none) when it does not. (5) f.val=true, b=true, f.odd=false: the val guard is checked on the shifted state t (lane 0 = 0, lanes 1..16 = s lanes 0..15), not on s: acceptance (some t) when the guard holds on t, rejection (none) when it does not. Parity mismatch is therefore not fail-closed: it silently corrupts the rate lanes. Root statement uses only pinned declarations, no self-definitions.",
+  "novelty": "Searched 2026-12-23 against upstream research a46bd943 (1038 credited submissions/artifacts, local rg) and all 612 open PR titles+bodies: outOdd, chaining and val-guard have zero open-PR hits; no credited or open result states the parity-mismatch behaviour of keccakInput on cellsOfState output. Credited leanvm-keccak-cell-lane-roundtrip-exact covers same-parity roundtrip/fiber only; credited leanvm-keccak-flags-exact is the flag census; credited leanvm-keccak-instruction-exact-reads is the executeWith read/acceptance contract in the chosen layout. None proves the shift formulas, the lane-16 collision, or the val-guard-on-shifted-state interaction.",
+  "prior_art": [
+    {
+      "reference": "leanvm-keccak-cell-lane-roundtrip-exact (credited)",
+      "relationship": "Same-parity stateOfCells/cellsOfState roundtrip and 13-cell fiber (limb 2 + dummy limb). Does not state cross-parity keccakInput behaviour, shift formulas, lane-16 destruction, or val-guard interaction."
+    },
+    {
+      "reference": "leanvm-keccak-flags-exact (credited)",
+      "relationship": "KeccakFlags census: 33 valid combinations, write-mode trichotomy, flag word injective. Does not state keccakInput acceptance/shift behaviour under parity mismatch."
+    },
+    {
+      "reference": "leanvm-keccak-instruction-exact-reads (credited)",
+      "relationship": "executeWith KECCAK read/acceptance contract in the program-chosen layout. Does not classify what keccakInput returns when input cells were written in the opposite parity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4757",
+      "relationship": "Open neighbour: placedBytes window and placed-mode step acceptance. Different mode (placed writes); does not state state-chaining parity dichotomy or val-guard frontier."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3371",
+      "relationship": "Open neighbour: readCells seventeen-cell read frontier. Concerns memory reads, not keccakInput parity-mismatch shift/collision."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/LeanIsa.lean",
+      "relationship": "Pinned definitions formalized over: KeccakFlags (outOdd only with state, val only without odd), cellsOfState, keccakInput."
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM KECCAK instruction chaining contract and input admission frontier",
+  "provenance": {
+    "discovery_basis": "2026-12-23 Wave 2 rescan of verified-ethereum research (1034 credited, 612 open PRs at rescan; re-grepped 2026-12-23 at research a46bd943, 1038 credited, 612 open PR titles+bodies: outOdd/chaining/val-guard zero open hits). Executor pre-check: Spec/Prover/Execute.lean KECCAK arm calls keccakInput f directly and writes cellsOfState output f.outOdd, with no cross-instruction outOdd=odd enforcement; flags are program-fixed, so this is framed as sharp necessity / silent corruption of the chaining contract, not an exploitable bug.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/LeanIsa.lean",
+        "relationship": "Pinned KECCAK flags/cells/input definitions formalized over; parity dichotomy, collision witness and val-guard frontier are the contribution.",
+        "title": "leanVM formal Spec LeanIsa (KECCAK flags, cellsOfState, keccakInput)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-keccak-chaining-parity-dichotomy.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-keccak-chaining-parity-dichotomy.json --lean; locally the artifact source with import Spec.LeanIsa compiles Lean 4.36.0 against pinned leanVM@ce9d18fe Spec, exit 0, no sorry, #print axioms KeccakParityFrontier.result = [propext, Classical.choice, Quot.sound]. 2026-12-25 shrunk resubmission: first signed claim invalid terminal checker-limit (canonical theorem+definitions >32768 B pilot limit; not judged on merit). Statement shrunk (clause-2 witness + clause-4 sharpness witnesses dropped, guard clauses as implication pairs; collision + val-guard-on-shifted-state intact): raw spec 2771 B, pnp check syntax-pass est. 15065/32768 B, no warnings. pnp check --lean blocked locally (trusted-image/policy-pin mismatch); hosted verifier runs final compile at submit. Spec/LeanIsa.lean at ce9d18fe byte-identical to official pin leanVM@1dc25498."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE971c05949cf5F93d905D23c021638d6ddf28c0A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Candidate rescan, proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Noor (GitHub naldyf), with independent cold review of candidate scope via Antigravity (Noor-run): GO-WITH-FIXES on this candidate (collision witness, val+b=true clause, guard sharpness witnesses, valid-flags hypothesis), all fixes applied. Proof compiled locally Lean 4.36.0 against pinned Spec.LeanIsa, exit 0, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "Flags are program-fixed (KeccakFlagBits.valid: outOdd only with state, val only without odd) and the executor does not enforce outOdd of one KECCAK step against odd of the next; this result is the sharp necessity proof for that chaining invariant: violating parity does not fail closed, it silently shifts rate lanes and destroys lane 16, and in val mode the guard is evaluated on the shifted state. It does not claim a reachable exploitable bug in a correctly flagged program, does not reprove Keccak-f[1600], and does not cover placed/two write modes or nonzero value slots."
+}

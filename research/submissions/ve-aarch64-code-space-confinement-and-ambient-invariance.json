@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 code-space confinement, first-exit-via-RET X30, and ambient-code perturbation invariance for SphincsAsm and XmssAsm",
+  "claim": "Given the pinned AArch64 statement records SphincsAsm.Statement.Arm.Theorems and XmssAsm.Statement.Arm.Theorems over Kraken's AArch64 omnisemantics (step1), Contribution.result establishes four results closing the code-space control-flow and return-exit confinement gap documented in leanVM Proofs/lean_sig_asm/TCB.md:97 and Bridge/Elf/Arm/Basic.lean:33-39.\n\nArm 1 (Strict-interior code-space confinement across all 16 AArch64 contracts): Across all four SphincsAsm entry points (sphincs_verify, sphincs_verify_bool, sphincs_verify_checked invalid and valid) and all four XmssAsm entry points (xmss_verify, xmss_verify_bool, xmss_verify_checked invalid and valid), in both confined-memory and full-memory modes (16 contracts total), every run under RetOutside satisfies strictRun: it takes at least one step, every executed instruction is a placed instruction inside the declared function set Fs with PC distinct from retOf m, and the final state both satisfies the full functional/ABI/framing postcondition and lies strictly outside every placed directive of Fs. This is proved universally over arbitrary Host instances by constructing an ambient-trapping host H_trap that preserves layout, addresses, labels, and placements while replacing exterior non-label directives with same-size zero-filled byte arrays (which trap in Kraken whenever nonzero-sized, including every exterior instruction).\n\nArm 2 (First-exit-via-RET X30 across all 8 call graphs / 14 pinned functions): For all 8 verified AArch64 call graphs covering all 14 pinned functions (sphincs_verify, wots_leaf, tree_fold, xmss_verify, memcpy, memset, keccak_f, update, finalize, hash, sphincs_verify_bool, sphincs_verify_checked, xmss_verify_bool, xmss_verify_checked), whenever retAddr lies outside Fs and does not alias the excluded external labels, every strictStep transitioning to retAddr executes a placed RET X30 instruction, upgrading strictRun (strictStep ...) to strictRun (strictRetStep ...).\n\nArm 3 (Ambient-code perturbation invariance): Any two Host instances with matching placements on Fs and identical label tables induce identical step1 semantics on placed instructions of Fs and equivalent strictRun and strictRetStep behavior. Constructively, for any Host H1, placed labeled Fs, and arbitrary instruction advInstr, there exists H2 with identical layout, addresses, labels, and Fs placements where every exterior instruction directive is overwritten with advInstr while strictRun equivalence holds for every retAddr, post, and initial state.\n\nArm 4 (RetOutside sharpness witnesses for strictRun): Three concrete executable AArch64 Host witnesses on sphincs_verify_checked (with X30 = entry and X30 != entry) and xmss_verify_checked (with X30 != entry) satisfy weak Eventually post s0 while violating both eventual code-space exit and strictRun, showing RetOutside is necessary for Arm 1's strengthened conclusion.",
+  "novelty": "In leanEthereum/leanVM@ce9d18fe, SphincsAsm.Statement.Arm.Theorems and XmssAsm.Statement.Arm.Theorems prove data-memory confinement (VerifyConfined, Wrapper*Confined) and full-memory correctness (*Correct) over plain Eventually (step1 Host.exe) post s0, leaving intermediate instruction fetch locations, non-zero step count, strict exit outside placed functions, RET X30 exit provenance, and invariance under ambient code perturbations unstated. Proofs/lean_sig_asm/TCB.md:97 gives an informal argument for return confinement without encoding it in Eventually, Bridge/Elf/Arm/Basic.lean:35-39 explains why Eventually alone allows early interior stops without RetOutside, and Proofs/lean_sig_asm/NativeRustcArm/Sphincs.lean:206-207 notes that the internal proof does not use the statement's RetOutside hypothesis. This contribution supplies the code-space dual of VerifyConfined directly over the abstract statement interface without modifying upstream proofs: an ambient-trapping host transform H_trap lifts all 16 existing AArch64 contracts to strict-interior first-return confinement, a structural checker over all 14 pinned AArch64 functions certifies that any exit into retAddr occurs strictly via placed RET X30, a host-pair bisimulation plus constructive ambient-instruction replacement proves invariance under arbitrary exterior code modifications, and three concrete Kraken AArch64 witnesses establish sharpness of the RetOutside hypothesis for strictRun.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/SphincsAsm/Statement/Arm.lean",
+      "relationship": "Pinned upstream AArch64 leanSPHINCS verifier and wrapper contract record (SphincsAsm.Statement.Arm.Theorems, VerifyConfined, VerifyCorrect, Wrapper*, RetOutside) lifted by Arm 1 and certified by Arm 2."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/XmssAsm/Statement/Arm.lean",
+      "relationship": "Pinned upstream AArch64 leanXMSS verifier and wrapper contract record (XmssAsm.Statement.Arm.Theorems, VerifyConfined, VerifyCorrect, Wrapper*, RetOutside) lifted by Arm 1 and certified by Arm 2."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/Basic.lean",
+      "relationship": "Pinned upstream AArch64 Host contract infrastructure (Spec, Placed, retOf, Saved, label_eq_addrOf, Placed.label) and lines 33-39 documenting why Eventually alone permits interior early stops without RetOutside."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/Host.lean",
+      "relationship": "Pinned upstream NativeRustcArm.Host class, Host.directivesAtAddress_addrOf, Host.addrOf_succ, and Host.exe_getElem? used in patchHost, H_trap, and host-pair bisimulation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Pinned upstream TCB documentation (line 97, 'AArch64 return') assuming RetOutside and giving an informal argument that PC stays within the proved functions until return without encoding confinement in Eventually."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+      "relationship": "Pinned upstream Kraken AArch64 instruction semantics, Directive.interp, Directives.interp, inert_of_size_zero, and Executable.step over which all four arms are proved."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/OmniSemantics.lean",
+      "relationship": "Pinned upstream Kraken AArch64 omnisemantics (Effects.All, step1) and Kraken/OmniSemantics.lean (Eventually) used to define strictStep, strictRetStep, and strictRun."
+    }
+  ],
+  "research_direction": "Code-space control-flow confinement, RET X30 exit soundness, and ambient-code perturbation invariance for AArch64 leanVM assembly verifiers",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/SphincsAsm/Statement/Arm.lean",
+        "title": "leanVM AArch64 SphincsAsm end-theorem statements, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported directly via Bridge.SphincsAsm.Statement.Arm; its Theorems record is an explicit hypothesis of Contribution.result.",
+        "priority_evidence": "Pinned upstream commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/XmssAsm/Statement/Arm.lean",
+        "title": "leanVM AArch64 XmssAsm end-theorem statements, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported directly via Bridge.XmssAsm.Statement.Arm; its Theorems record is an explicit hypothesis of Contribution.result.",
+        "priority_evidence": "Pinned upstream commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "title": "Kraken AArch64 semantics and omnisemantics, pinned",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Transitively imported via Bridge.Elf.Arm.Host; defines the instruction and step1 semantics.",
+        "priority_evidence": "Pinned upstream commit 6930e39c710ac5e5307612e985f97520858023ab."
+      }
+    ],
+    "discovery_basis": "Audited the pinned leanVM Bridge AArch64 statement modules (Bridge/SphincsAsm/Statement/Arm.lean, Bridge/XmssAsm/Statement/Arm.lean, Bridge/Elf/Arm/Basic.lean, Bridge/Elf/Arm/Host.lean, Proofs/lean_sig_asm/TCB.md) and Kraken AArch64 layout and omnisemantics. Designed the ambient-trapping host construction, the static RET X30 exit checker over all 14 AArch64 functions, the host-pair bisimulation and adversarial ambient-instruction patch, and the three concrete RetOutside sharpness witnesses."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-aarch64-code-space-confinement-and-ambient-invariance.json",
+    "reproduce": "Run `pnp format` on the submission and artifact JSON files, then run `pnp check research/submissions/ve-aarch64-code-space-confinement-and-ambient-invariance.json --lean` against the pinned verified-ethereum Docker image to verify Contribution.result across all six checkers."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification with AI assistance."
+  },
+  "limitations": "Contribution.result is parameterized by hSphincs : SphincsAsm.Statement.Arm.Theorems and hXmss : XmssAsm.Statement.Arm.Theorems, matching the statement-only Bridge package interface of leanVM (the concrete theorem proofs live in the separate Proofs/lean_sig_asm package). The theorem covers all 14 pinned AArch64 functions and all 16 AArch64 contracts across SphincsAsm and XmssAsm; x86-64 cannot be imported in the same Lean module due to root namespace collisions between Kraken.AArch64.Syntax and Kraken.X64.Syntax, and x86-64 assembly uses indirect register/GOT calls without a RetOutside hypothesis. In Arm 2, the RET X30 exit certificate excludes retAddr aliasing the two dead Rust panic labels (slice_index_fail, panic_fmt), or the unplaced verifier entry label for the invalid-input checked wrappers, because an abstract Theorems record does not expose internal branch deadness; Arms 1 and 3 require no such exclusion. All results operate over Kraken's instruction-level AArch64 omnisemantics (step1); hardware page permissions, OS signals, dynamic-loader relocations, and ELF64 byte decoding lie outside this theorem's scope."
+}

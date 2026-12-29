@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM assemble success implies the deployed limits: the returned witness is within nodeBudget and has at most 24 children (formal)",
+  "claim": "AssembleLimits.result proves, for every input, that if LeanVM.Aggregate.assemble children rawXmss rawSphincs blobs output logInvRate = .ok (claims, statement, witness) at the pinned leanVM@ce9d18f (Spec.Aggregate, Spec.Guest.Node), then LeanVM.Node.nodeWeight witness.children.length ((witness.daMatrix.map (fun p => p.2.rows.length)).getD 0) witness.xmssSignatures.length witness.sphincsSignatures.length (witness.children.map fun c => c.statement.claims.xmss.length + c.statement.claims.sphincs.length).sum <= LeanVM.Node.nodeBudget, and witness.children.length <= 24. The inequality is stated directly in Spec terms and is exactly the withinBudget field of Security.DeployedLimits, the hypothesis GuestExecutionComplete requires; the root statement does not use DeployedLimits itself. The budget guard inside assemble is checked on the input children, the blob rows, the sorted-deduplicated raw signature lists and the children's published claim counts, while the conclusion is about the witness assemble actually returns: its children are the read children (same count, and each read child's statement claims are its input claims, so the child-claim sum is preserved), its signature lists are the deduplicated raw lists, and its DA matrix has the input blob rows. Inverting assemble's guards and binds and transporting the guard across those identifications gives the bound; 8200 per child against the 200000 budget then caps children at 24, below the arity-32 maxRecursions cap.",
+  "novelty": "This is the connecting theorem for a completeness hypothesis. Security/GuestCompleteness.lean defines DeployedLimits with the comment that the size budget is one 'aggregate enforces', and GuestExecutionComplete assumes DeployedLimits of the node; formal/LIMITATIONS.md likewise leaves completeness assuming the node's witness. No upstream or track theorem we found connects a successful assemble (the node aggregate builds) to that hypothesis: the guard is on deduplicated inputs and published child claims, the hypothesis is on the returned witness, and the identification of the two (read children preserve count and claim counts, witness signatures are the deduplicated lists, DA rows are the blob rows) is the content. The node size budget and arity-32 cap are new upstream (17 Dec 2026, leanVM#1223). Nearest track records: PR #4445 is an error trichotomy for empty-claim children only (nothing-to-publish / budget / arity by child count), not a success implication for arbitrary inputs or the witness form; PR #3289 is a gate taxonomy at an older pin whose success conditions explicitly contain no DeployedLimits bound; PR #2075 characterises GuestChoice.Valid including DeployedLimits as a hypothesis, without deriving it from assemble.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L313-L368",
+      "relationship": "Defines assemble: the nodeWeight guard on input children, blob rows, deduplicated raw lists and child claim counts, and the returned witness (read children, deduplicated signatures, DA matrix). States no theorem that success implies the witness is within budget."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Node.lean#L141-L167",
+      "relationship": "Defines Child, NodeWitness, nodeWeight (8200 per child, 800 per blob row, 16/100 per signature, plus child claims) and nodeBudget = 200000, imported here via Spec.Aggregate and stated over directly."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Security/GuestCompleteness.lean#L23-L55",
+      "relationship": "Defines DeployedLimits (withinBudget in exactly the witness form proved here) with the comment that aggregate enforces the budget, and GuestExecutionComplete assuming it; no connecting theorem from assemble success."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4445",
+      "relationship": "Open: exact assemble error trichotomy for n empty-claim children (budget binds at 25 below arity 32) plus budget-feasible component caps; a special-case error taxonomy, not the universal success-to-witness-budget implication."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3289",
+      "relationship": "Open: assemble gate exactness at an older pin (rate and 16-child cap first, success forces every check); its success conditions contain no DeployedLimits bound and predate the node size budget."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2075",
+      "relationship": "Open: GuestChoice.Valid exact, with DeployedLimits as part of the characterised hypothesis; does not derive DeployedLimits from a successful assemble."
+    }
+  ],
+  "research_direction": "Verified Ethereum, leanVM aggregation completeness: the node assemble builds satisfies the deployed-limits hypothesis GuestExecutionComplete assumes.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L313-L368",
+        "title": "assemble: guards, budget check on deduplicated inputs, returned node witness",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The pinned upstream definition imported (Spec.Aggregate) and inverted: LeanVM.Aggregate.assemble, its nodeWeight guard and the witness it returns.",
+        "priority_evidence": "The cited definition is in the pinned ce9d18f leanVM revision named by the track policy; the size budget landed 17 Dec 2026 (leanVM#1223)."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Node.lean#L141-L167",
+        "title": "Child, NodeWitness, nodeWeight, nodeBudget",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The witness type and budget function the conclusion is stated over: LeanVM.Node.nodeWeight and LeanVM.Node.nodeBudget.",
+        "priority_evidence": "Same pinned ce9d18f revision."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Security/GuestCompleteness.lean#L23-L55",
+        "title": "DeployedLimits and GuestExecutionComplete",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The completeness hypothesis whose withinBudget field this result discharges for assemble's output; cited for framing, not imported or used in the root statement.",
+        "priority_evidence": "Same pinned ce9d18f revision; its comment says aggregate enforces the budget."
+      }
+    ],
+    "discovery_basis": "Read the pinned Spec/Aggregate.lean assemble, Spec/Guest/Node.lean nodeWeight/nodeBudget and Security/GuestCompleteness.lean DeployedLimits/GuestExecutionComplete, and searched verified-ethereum PRs (open and merged) for assemble, nodeBudget and DeployedLimits: no merged record and no open PR proves the universal assemble-success to witness-budget implication; nearest are the empty-children error trichotomy (#4445), the older-pin gate taxonomy without a DeployedLimits bound (#3289) and GuestChoice.Valid with DeployedLimits as hypothesis (#2075). The proof inverts assemble's if/bind structure with generic Except inversion lemmas, identifies the returned witness's counts with the guard's (read children preserve count and per-child claim counts via mapM, witness signatures are the deduplicated lists, DA rows are the blob rows), and derives children <= 24 from 8200 per child against 200000."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-assemble-deployed-limits.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-assemble-deployed-limits.json and pnp preflight PR_NUMBER --wait. AssembleLimits.result is a Lean 4.36.0 proof importing only the pinned upstream Spec.Aggregate module; locally it compiles against that module (with the generated Spec.Data modules stubbed) with no warnings and depends only on propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x488307b8D332bc48F71F696aC6b0c379Ea9BE953",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Prepared with Muse Spark (Rumi). Stated directly over the pinned upstream Spec definitions (LeanVM.Aggregate.assemble, LeanVM.Node.nodeWeight, LeanVM.Node.nodeBudget, NodeWitness fields); inverted assemble's rate/arity/sortedness/budget/published/nothing-to-publish/deferred/announced/verify guards and its Except binds with generic if/bind inversion lemmas; proved a mapM length-and-sum preservation lemma and that a read child's statement claim counts equal its input claims, so the witness child count and child-claim sum equal the guard's; identified witness signature lengths with the deduplicated raw lists and DA rows with the blob rows; transported the budget guard to the returned witness and derived at most 24 children by arithmetic; checked locally under Lean 4.36.0 against the pinned upstream Spec modules.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse",
+      "effort": "medium"
+    }
+  },
+  "limitations": "The theorem discharges only the withinBudget field of DeployedLimits for the node assemble returns; it does not prove NodeRelation, guest execution completeness, that aggregate's prover succeeds, or anything about the Rust implementation. It is about the pinned upstream Lean Spec definitions. The 24-child bound is the arithmetic corollary of the budget (8200 per child, budget 200000), not a separate arity check; assemble's own maxRecursions cap is 32."
+}

@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken X64 signed division by a power of two: the SAR/SHR/ADD/SAR sequence rounds toward zero",
+  "claim": "For every natural k from 1 through 63, the Kraken 6930e39c register sequence MOV RAX, RDI then SAR RAX, 63 then SHR RAX, 64-k then ADD RAX, RDI then SAR RAX, k passes the signed quotient Int.tdiv(initial RDI.toInt, 2^k) in RAX and preserves RDI. The divisor is a mathematical positive integer, including 2^63. The Effects.All statement holds for every choice of undefined flags given the continuation premise on the two register facts. The input range includes INT64_MIN.",
+  "novelty": "This formalizes the sign-bias lowering of a signed quotient through five Kraken x64 operations. For negative inputs, the bias is 2^k - 1. The proof shows that the adjusted integer remains in the signed 64-bit range and that floor division of this adjusted value implements truncation toward zero. Nonnegative inputs receive zero bias. PRs #3769, #4211 and #4984 address single shifts, and #4832 studies carry propagation. PRs #3827 and #4459 use AArch64 division instructions. The same author prepared a separate unsigned MULX quotient draft (kraken-x64-mulx-shr-constant-division). Only some shift and register bookkeeping is shared.",
+  "prior_art": [
+    {
+      "reference": "Granlund and Montgomery, Division by Invariant Integers using Multiplication, PLDI 1994, section on signed division by 2^k; Warren, Hacker's Delight, section 10-1",
+      "relationship": "the known idiom, formalized here against Kraken semantics"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3827 kraken-aarch64-sdiv-udiv-division-frontier-exact (merged)",
+      "relationship": "AArch64 hardware SDIV truncation; different architecture and no shift idiom"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #3769, #4211 and #4984",
+      "relationship": "SHL, SHR and SAR count masks, regions and flags. They do not specify a quotient."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4832 kraken-x64-shl-sar-adc-undefined-cf-propagation-frontier",
+      "relationship": "SAR flag propagation; no quotient claim"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum kraken-x64-mulx-shr-constant-division (same author, companion draft)",
+      "relationship": "unsigned multiply-high division; different instructions and mathematics"
+    }
+  ],
+  "research_direction": "Kraken X64: signed truncating division through the SAR bias composition",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics",
+        "relationship": "Defines Operation.interp for mov, sar, shr and add, which the theorem unfolds.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/OmniSemantics.lean",
+        "title": "Kraken X64 omnisemantics",
+        "relationship": "Defines Effects.All, used to quantify over undefined flag values.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://www.llvm.org/doxygen/ExpandIRInsts_8cpp_source.html",
+        "title": "LLVM ExpandIRInsts.cpp, addSignedBias",
+        "authors": [
+          "LLVM contributors"
+        ],
+        "relationship": "Documents the sign-derived bias and shift lowering at IR level. The proof models the register sequence in Kraken.",
+        "priority_evidence": "Public LLVM CodeGen implementation, helper addSignedBias."
+      }
+    ],
+    "discovery_basis": "The original Duet search covered Kraken arithmetic and shift submissions. The follow-up review compared public evidence records and PR statements including #4984. Native examples are spot checks only."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-signed-pow2-division-truncation.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-signed-pow2-division-truncation.json --lean with the pinned verified-ethereum verifier image. Locally: Kraken 6930e39c and Mathlib fc4f59e5 built with Lean 4.36.0, assemble Candidate.lean with full_lean.bundle.assemble, compile with lean --trust=0 -DmaxHeartbeats=2000000, export with leanexport, then run the six checkers."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "workflow": "Duet proof with local six-checker run and intake probe"
+    },
+    "contributions": "The Duet session chose the target after a prior-art search, wrote the Lean proof of the arithmetic lemma and its lift through Kraken's MOV, SAR, SHR and ADD semantics, and ran the local checks. Codex reviewed the statement and related work and edited the submission record. The proof artifact is unchanged."
+  },
+  "limitations": "The theorem covers the fixed 64-bit register sequence and k from 1 through 63. It makes no formal claim about decoding, hardware, general compiler output, flags at exit, or the behavior of the caller after control passes to the continuation. For k = 63 the positive mathematical divisor is outside the signed 64-bit range. Unsigned carry from the addition is possible even though the signed sum is representable."
+}

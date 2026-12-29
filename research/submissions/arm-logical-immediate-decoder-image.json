@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The exact image of AArch64's logical-immediate decoder: soundness and encoding completeness in one iff",
+  "research_direction": "The AArch64 ingest's unspecified decoders: which 64-bit values the logical-immediate decoder can produce, and whether every such value is reached.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `decodeLogicalImm_image` gives the exact image of AArch64's logical-immediate decoder, both directions in one iff. A 64-bit value is the immediate of some `DecodeBitMasks(immN, immr, imms)` at a register width if and only if it is one rotated run of ones repeated at a power-of-two period: a period 2^len of at least two bits and at most the register width, a run of s + 1 ones strictly shorter than the period, and a rotation r inside it, with every bit at or above the width clear. Left to right is decoder soundness: everything `decodeLogicalImm` accepts has that shape. Because the run is strictly shorter than the period, no accepted immediate is zero or all-ones, which is exactly the architecture's exclusion of the degenerate masks (imms == levels), and the mask is periodic with its period, which is what a disassembler needs in order to re-derive the fields. Right to left is encoding completeness: every such mask is actually reached, by the explicit encoding immN = (len = 6), immr = r, imms = 64 - 2^(len+1) + s. Together the two directions are the round trip - parameters to an encoding, the encoding through `DecodeBitMasks`, and back to exactly the mask those parameters describe - so a decoder for this instruction class can be checked against the bit pattern alone, with no appeal to the table of 2^13 field combinations.",
+  "novelty": "No theorem in the pinned formal tree mentions `decodeLogicalImm`, `highestSetBit7` or `replicateElem`, in the image or outside it, and none of the accepted artifacts or submissions on the research branch mentions them either: the decoder is used by the ELF/AArch64 ingest and has never been specified. The completeness direction is the part that needed new work. It rests on a converse for `highestSetBit7` - that a value in [2^k, 2^(k+1)) answers `some k`, which the pinned tree does not supply - and on the explicit `imms` layout 64 - 2^(len+1) + s, which has to be derived rather than looked up. The supporting lemmas are the rotation law for a replicated element (bit i of the rotated run is `decide ((i + r) % esize <= s)`), the replication law (bit i of a replication is bit i % esize of the element), and the passage of a bit through the width mask and `Int64.ofNat`.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "Defines `decodeLogicalImm`, `highestSetBit7` and `replicateElem`, the decoder this theorem characterizes. The module states and proves nothing about them."
+    },
+    {
+      "reference": "ARM Architecture Reference Manual: DecodeBitMasks",
+      "relationship": "The pseudocode the pinned decoder implements, including the exclusion of the degenerate masks that the strict inequality s + 1 < 2^len captures."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research branch",
+      "relationship": "No accepted artifact or submission mentions any of the three definitions; the AArch64 logical-immediate class is unworked on this track."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened the Bridge ELF/AArch64 modules for definitions with no theorem anywhere in the pinned tree, including the out-of-image `Proofs/lean_vm`, and cross-checked every artifact and submission on the research branch for the same names. `decodeLogicalImm` came back with nothing. The shape of the image came from reading the decoder itself: a run built by `rotOf`, replicated at the period, then masked to the register width."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/arm-logical-immediate-decoder-image.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7, six proof checkers). Theorem decodeLogicalImm_image over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the screen, the characterization, the Lean proof and the pre-filing gates."
+  },
+  "limitations": "One instruction class. It characterizes the immediate `DecodeBitMasks` produces and says nothing about the surrounding instruction encodings, about the other AArch64 decoders in the same module, or about the ingest that calls them. It is an image theorem, not a refinement against the architecture's pseudocode: it shows which values the pinned definition yields, and the correspondence with the manual's text is argued in prose, not proved."
+}

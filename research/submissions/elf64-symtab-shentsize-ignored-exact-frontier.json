@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 .symtab sh_entsize exact frontier: collectSymtab ignores entry size, binds sh_size/24 symbols at 24-byte stride, 48-byte entry fabricates a symbol",
+  "claim": "At leanVM@ce9d18fe, Contribution.result classifies the .symtab decoder stage NativeRustc.Binary.Elf64.collectSymtab, which Elf64.parse binds into File.symtab and File.findSym searches to bind a proved function's address during linked-ELF discovery. ELF requires sh_entsize = 24 for SHT_SYMTAB, and parseDynamic enforces the analogue by rejecting DT_SYMENT != 24, but the section path enforces nothing. Clause 1: for every byte array, section list and k, collectSymtab over the sections with every shEntsize replaced by k equals collectSymtab over the original sections, so sh_entsize is never consulted. Clause 2: an in-bounds SHT_SYMTAB section linked to an in-bounds string table binds exactly parseSymsAux at count sh_size/24, for arbitrary sh_entsize k: the symbol count and 24-byte stride are fixed by sh_size alone. Clause 3: a 54-byte witness with sh_entsize = 48 and sh_size = 48, one conforming 48-byte entry holding the null symbol, instead binds two symbols; the second is fabricated from the entry's padding with name evil, shndx 1, value 4198400 (0x401000) and size 16, and File.findSym \"evil\" returns exactly that value and size. The accept boundary is therefore exact: any sh_entsize is accepted identically, and bytes past the first 24 of a wider declared entry become defined symbols that name-based discovery trusts.",
+  "novelty": "The new step is the sh_entsize field itself: invariance under replacing every section's shEntsize by an arbitrary k, the exact sh_size/24 binding for arbitrary k, and a 48-byte-entry witness whose padding fabricates a defined symbol that File.findSym binds by name, contrasted with parseDynamic rejecting DT_SYMENT != 24. This differs from open #3790, the collectSymtab truncation frontier (sh_size < 24 silently empty, 24 <= sh_size < 48 one symbol, head EOF first failure), which never varies sh_entsize; from credited #3737, the parseSymsAux entry-reading frontier, which classifies how entries decode once count and stride are fixed, not which header field fixes them; and from closed #3677, the findSym first-match frontier, which classifies search over a given symbol list, not which symbols the decoder fabricates. No credited record, bricks entry, or open/merged verified-ethereum PR found mentions sh_entsize or symtab entry size (searched sh_entsize, entsize, symtab stride and shEntsize on 2026-12-24; the sole shEntsize bricks hit is #3287, a disguised SHT_RELA IRELATIVE via SHF_ALLOC and e_shstrndx).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3790",
+      "relationship": "Open collectSymtab neighbour: truncated symtab silently empty below 24 bytes, exactly one symbol for 24 <= sh_size < 48, head section past EOF errors first. It classifies sh_size truncation and first failure; it never varies sh_entsize, proves no entry-size invariance, and gives no wider-entry fabricated-symbol witness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3737",
+      "relationship": "Credited parseSymsAux exact frontier: symbol-table entry reads succeed iff fully in bounds, with exact entry fields. It takes the entry count and 24-byte stride as given; it does not classify the section header's sh_entsize field that collectSymtab should read them from, nor show that field is ignored."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3677",
+      "relationship": "Closed File.findSym/findSymAt exact frontier: first defined nonzero-size name match wins, bind/type/visibility ignored. It classifies search over an existing symbol list; it does not show the .symtab decoder fabricating a defined symbol from a wider declared entry's padding for findSym to bind."
+    }
+  ],
+  "research_direction": "leanVM Elf64 .symtab decoder (collectSymtab) sh_entsize conformance: entry-size invariance, sh_size/24 binding, fabricated symbol",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea",
+        "title": "leanVM@ce9d18fe (Bridge.Elf.Binary.Elf64 collectSymtab/parseSymsAux/File.findSym, formal/Bridge/Elf/Binary/Elf64.lean)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Baseline definitions under classification: Elf64.parse binds File.symtab := collectSymtab bs shdrs; collectSymtab reads sh_type/sh_offset/sh_size/sh_link and calls parseSymsAux with count sh_size/24, never reading sh_entsize, while parseDynamic rejects DT_SYMENT != 24.",
+        "priority_evidence": "Pinned verified-ethereum baseline leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea with Kraken@6930e39c; Elf sources unchanged from 1dc25498 to ce9d18fe."
+      }
+    ],
+    "discovery_basis": "Read Bridge.Elf.Binary.Elf64 collectSymtab/parseSymsAux/parseDynamic/File.findSym at the pinned baseline; noticed DT_SYMENT is enforced to 24 while section sh_entsize is never read; proved fold-level shEntsize invariance by induction, the two-section sh_size/24 binding by unfolding, and a 54-byte sh_entsize=48 witness by decide; searched credited slugs, bricks and GitHub PRs for sh_entsize/entsize/collectSymtab neighbours."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-symtab-shentsize-ignored-exact-frontier.json",
+    "reproduce": "With Lean 4.36.0 and the pinned baseline (leanVM@ce9d18fe), assemble import Init, the artifact imports and source under a fresh namespace and run lean --trust=0; Contribution.result proves collectSymtab shEntsize invariance by foldlM induction, the two-section binding by unfolding collectSymtab, and the 54-byte witness and literal findSym binding by decide, and #print axioms shows only propext, Classical.choice and Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xFfaF44971C7e861f2642d7eDF5C670C88bf18342",
+    "contributions": "Filed by @kakolibissas03-sys. Candidate selection, dedup searches and Lean proof produced by the owner's Muse agent; the classified definitions are the pinned leanVM@ce9d18fe Elf64 parser.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The theorem classifies the .symtab collection stage collectSymtab that Elf64.parse binds into File.symtab, not a full parse of a complete ELF image; the witness is at that stage plus File.findSym binding. It does not claim verifyX64Elf certifies unverified code: discovery binds the fabricated symbol's address, and verification then checks the bytes at that address against the proved program."
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM dead pointer g^maxCells: deref/alloc consumers fault exact, JUMP target iff maxCells<ops.size, never fp (formal)",
+  "research_direction": "leanVM executor allocation frontier and fault classification (dead-pointer consumer exactness)",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea Spec.Prover.Execute, DeadPointer.result: from a state s with fp+ptr < maxCells, nextFree = maxCells, and a no-conflict write of ofK (g^maxCells) at fp+ptr, allocate s ptr 0 succeeds to s' with nextFree = maxCells, fp unchanged, fp+ptr holding ofK (g^maxCells), and maxCells noted in s'.dl at (g^maxCells).lane. Every consumer of that dead pointer then faults exactly, reusing the pointer cell itself as the read cell: (a) for every fault, s'.derefCell (g^maxCells) 0 fault = error fault (the noted logarithm maxCells is not below the bound maxCells, and the offset-0 product is the pointer itself); (b) runHint (allocDyn ptr ptr) = error (notAGPower \"HeapBuf size\" (g^maxCells)); (c) for every sizes, runHint (allocArm ptr ptr sizes) = error (notAGPower \"dispatch selector\" (g^maxCells)), before any sizes lookup, so unlike the credited k<maxCells mislabel this selector is rejected for its logarithm itself; (d) for every frame size and tail, runHint (allocFrames ptr fsize ptr 1 tail) = error (notAGPower \"loop bound\" (g^maxCells)). (e) JUMP bound asymmetry: with condition cell ofK 1, target cell ofK (g^maxCells), fp cell ofK 1, and 0 noted at (1:K).lane, runOp (jump jc jd jf) succeeds with pc = maxCells and fp = 0 (memory ensured at the three operand cells) iff maxCells < C.ops.size, and faults exactly notAGPower \"JUMP target\" (g^maxCells) when C.ops.size <= maxCells, because the target logarithm is bounded by ops.size, not maxCells; swapped, with target ofK 1 and fp cell ofK (g^maxCells), the same jump always faults exactly notAGPower \"JUMP fp\" (g^maxCells) whenever 0 < C.ops.size, because the fp logarithm is bounded by maxCells. (f) The address creators cannot mint or note this exponent: frameAddress off notes exactly fp+off < maxCells, and cellAddress ptr cell, when its write succeeds, writes ofK (g^(fp+cell)) with fp+cell < maxCells; only the frontier allocate above writes and notes exponent maxCells itself. Root statement uses only pinned declarations, no self-definitions.",
+  "novelty": "Closes the exact gap named in the limitations of credited leanvm-alloc-frontier-dead-pointer-allocarm-mislabel: \"Downstream deadness is formally proved for heapBase only, the sharpest live consumer; derefCell/allocDyn rejection is not separately stated or claimed.\" This record proves that downstream deadness for derefCell, allocDyn, allocFrames and allocArm (selector at the frontier, rejected before the sizes lookup, distinct from the credited k<maxCells out-of-range mislabel), adds the JUMP target/fp bound asymmetry (ops.size versus maxCells) for the same noted exponent, and the frameAddress/cellAddress creator bound. It does not restate the credited heapBase clause, the positive-size outOfMemory clause, or the allocArm mislabel/delegation clauses. Dedup 2026-12-27: slug free at upstream research 0067ed8ee3; credited submissions grep: JUMP fp/JUMP target zero hits, allocDyn/allocFrames/derefCell only in the credited alloc-frontier record itself, g^maxCells only there; open PR title search dead-pointer/derefCell/allocDyn/maxCells returns only #3401 and #2101 (see prior_art).",
+  "limitations": "Unguarded executor/advice frontier, as in the credited alloc-frontier record: exact-fill to nextFree = maxCells then a zero-size alloc is a supported Advice shape, but no compiler-emitted program or exploitable bug is claimed. The zero-size success is under the explicit no-conflict write hypothesis for the pointer cell (link-class index in bounds). Consumer clauses (b)-(d) read the dead pointer cell itself as size/selector/stop cell. JUMP clauses are under explicit operand-cell values and 0 noted at (1:K).lane; hypotheses are jointly satisfiable (distinct operand cells below maxCells holding the stated words, 1 noted by an earlier frameAddress/allocate at exponent 0, program size above or below maxCells as stated). Creator clause (f) bounds the exponent written/noted (fp+cell, fp+off < maxCells); it does not claim g^(fp+cell) differs as a field value from g^maxCells. derefCell is stated at offset 0, where the product is the pointer itself.",
+  "prior_art": [
+    {
+      "reference": "leanvm-alloc-frontier-dead-pointer-allocarm-mislabel (credited)",
+      "relationship": "Proves zero-size allocate at nextFree = maxCells writes ofK (g^maxCells) that heapBase rejects, plus allocArm selector mislabel for noted k<maxCells out of sizes range and in-range delegation. Its limitations explicitly leave derefCell/allocDyn rejection unstated; this record closes that consumer gap and adds allocFrames, frontier allocArm, JUMP asymmetry and creator bounds, without restating its clauses. The put_ok_peek/setCell_peek helper shape is adapted from that credited artifact."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3401",
+      "relationship": "Open neighbour: runOp DEREF exact characterization; derefCell failure is exactly the passed fault and success target is below maxCells, for arbitrary pointer/table. It does not state that the noted g^maxCells pointer itself fails derefCell, nor any allocDyn/allocFrames/allocArm/JUMP consumer behaviour."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2101",
+      "relationship": "Open neighbour on the old Statement stack: executor bounds and Dlog note/grow/log exact. Does not state frontier allocate consumers or JUMP target/fp asymmetry at exponent maxCells."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2473",
+      "relationship": "Open neighbour on the old Statement stack: expOf/heapBase/bitsBase exact. Does not state derefCell/allocDyn/allocFrames/allocArm/JUMP rejection of the noted g^maxCells pointer."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+      "relationship": "Pinned definitions formalized over: allocate, runHint allocDyn/allocArm/allocFrames/frameAddress/cellAddress, St.derefCell, runOp jump, Dlog.log/note/grow, maxCells."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+        "title": "leanVM formal Spec Prover Execute (allocate, runHint, derefCell, runOp jump, Dlog)",
+        "relationship": "Pinned executor definitions formalized over; dead-pointer consumer exactness, JUMP bound asymmetry and creator bounds are the contribution.",
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim."
+      }
+    ],
+    "discovery_basis": "Gate 2026-12-27: credited alloc-frontier limitations name derefCell/allocDyn rejection as unstated; credited-contents grep (JUMP fp/target zero hits, allocDyn/allocFrames/derefCell only in that record), open PR #3401/#2101/#2473 statements read, every clause verified against pinned Spec/Prover/Execute.lean definitions, slug free at upstream research 0067ed8ee3."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-dead-pointer-consumers-exact.json",
+    "reproduce": "Run the trusted open-agent check on this submission; imports Spec.Prover.Execute, Mathlib.Tactic at leanVM@ce9d18fe2679. Local Lean 4.36.0 compile of the exact bundle reconstruction (imports + source) exit 0, no sorry; statement uses only pinned declarations (zero DeadPointer.* constants in the statement)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x56B3c2F36B724f989c1b9e7E611d79f0cbC2Cc51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark (Meta AI)"
+    },
+    "contributions": "Candidate gate (credited-contents dedup, open PR #3401/#2101/#2473 statement check, clause verification at pin), proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Rifqi Zain (GitHub rrzoro2201-png). put_ok_peek/setCell_peek helper shape adapted from credited leanvm-alloc-frontier-dead-pointer-allocarm-mislabel artifact, attributed in prior_art."
+  }
+}

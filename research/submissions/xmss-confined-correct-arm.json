@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The leanXMSS verifier AArch64 confined and correct machine-code statements are equivalent",
+  "research_direction": "Close the TCB.md gap: leanXMSS has no confined/correct equivalence while leanSPHINCS has one",
+  "claim": "For the AArch64 machine code of the leanXMSS verifier xmss_verify, the confined statement and the correctness statement say exactly the same thing: XmssAsm.Statement.Arm.VerifyConfined is equivalent to XmssAsm.Statement.Arm.VerifyCorrect. The equivalence is assembled from two directional lemmas. verify_confined_implies_correct frames the confined run back onto any wider memory through Eventually.frame_restrict, without re-running the symbolic proof. verify_correct_implies_confined applies correctness to the entry state whose memory is restricted to the declared stack, input and .rodata regions, and shows that state still meets every hypothesis. Both quantify over the repository own statements at their definition sites and introduce no local definition, so this is an equivalence between the library two statements and not between restatements of them.",
+  "novelty": "`Proofs/lean_sig_asm/TCB.md:24` records the gap in the maintainers' own words: \"No `verifyConfined_iff_verifyCorrect`: the two fields are proved separately.\" The same file at :47 records that leanSPHINCS has the equivalence, and it is proved at `Proofs/lean_sig_asm/SphincsAsm/X64.lean:181` and `SphincsAsm/Arm.lean:163`. leanXMSS had neither direction, so its two fields could not be rewritten into one another; a later proof holding either form now has the other.\n\nScreened three ways before any Lean was written, and re-screened independently at the pin by the filer. By name: grepping the formal tree for `verifyConfined_iff_verifyCorrect` returns four sites, all leanSPHINCS, so the positive control fires, and none under `XmssAsm`. By form, which does not depend on naming: every file mentioning both `VerifyConfined` and `VerifyCorrect` under an Xmss path is either one of the two statement modules that define them (`Bridge/XmssAsm/Statement/{Arm,X64}.lean`) or one of the two witness modules that assume them (`Proofs/lean_sig_asm/XmssAsm/Witness/{Arm,X64}.lean`, whose `hypotheses_hold_together` shows the hypotheses hold together on one host and relates nothing). By shape over the proofs tree: the only `VerifyConfined ↔ VerifyCorrect` occurrences anywhere in `Proofs/` are the two leanSPHINCS siblings. Neither architecture's proof introduces a local definition; both quantify over the library's own statements at their definition sites, so this is not a restatement over redefined helpers.\n\nThe result is the equivalence and not a refutation: the two statements carry identical hypothesis lists and identical conclusions apart from the restricted entry state, so the strict-weakness reading does not arise.",
+  "limitations": "This closes a gap listed in `Proofs/lean_sig_asm/TCB.md`, which `formal/LIMITATIONS.md:18` incorporates by reference as what the machine-code proofs rest on. It is not itself a line item of `LIMITATIONS.md`, which says nothing about confined/correct equivalence, and it is not claimed as one.\n\nThis record covers AArch64 only. The x86-64 counterpart is proved by the same two directional lemmas and holds, but it cannot be filed in this record: importing Kraken.X64.Syntax fails once Kraken.AArch64.Syntax is in the environment (environment already contains ConstExpr.label), which is why the repository itself keeps SphincsAsm/Arm.lean and SphincsAsm/X64.lean apart, and this track admits exactly one record with one matching artifact per pull request. The gap at TCB.md:24 is therefore only half closed by this record, and the AArch64 half is the half that carries the asymmetry described below.\n\nThe whole of the asymmetry that made the maintainers prove the two fields separately is one `min`: the AArch64 statement hypothesises 16 `.rodata` bytes of rustc's framed-context table, and `framedContextBytes` is that table cut to `framedContextSize`, so its length is a `min` rather than the declared size. The membership step the leanSPHINCS proof closes with `simp [A]` needs `framedContextBytes.length = framedContextSize` by `decide` first. That is a reason the fields were proved separately, not a reason they are inequivalent.\n\nNothing here concerns the wrapper modes `none`, `bool` and `checked`, nor the non-vacuity witnesses, nor the leanVM verifier's own machine code. The proofs inherit everything `TCB.md` lists as checked or trusted rather than proved, Kraken's instruction semantics and the assembler, linker and loader among them.",
+  "prior_art": [
+    {
+      "reference": "leanVM Proofs/lean_sig_asm/SphincsAsm/X64.lean:181 and SphincsAsm/Arm.lean:163 at the pinned commit, which prove the same equivalence for leanSPHINCS",
+      "relationship": "the sibling result this record is the leanXMSS counterpart of. It follows their structure and so does not claim a new method; the one place their tactic does not carry over is the AArch64 framed-context length, where simp has to be preceded by decide because framedContextBytes is rustc table cut to framedContextSize. TCB.md:47 records that leanSPHINCS has the equivalence, immediately above the line recording that leanXMSS does not."
+    },
+    {
+      "reference": "leanVM Proofs/lean_sig_asm/XmssAsm/Witness/Arm.lean and Witness/X64.lean at the pinned commit, whose hypotheses_hold_together concerns the same two statements",
+      "relationship": "the nearest existing leanXMSS result, and the reason a screen by file could look positive. It proves that the hypotheses of VerifyCorrect and of the wrapper statements hold together on one concrete host for the mode all, which is a non-vacuity fact about that host. It relates neither statement to the other, and says nothing about any other host, which is what this record supplies."
+    },
+    {
+      "reference": "leanVM Bridge/XmssAsm/Statement/Arm.lean:98 and :134, and Statement/X64.lean:71 and :109, where VerifyCorrect and VerifyConfined are defined",
+      "relationship": "the definitions this record quantifies over. Both proofs refer to these library definitions at their definition sites and introduce no local copy, so the equivalence is between the repository own two statements and not between restatements of them."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/SphincsAsm/Arm.lean#L163",
+        "title": "leanSPHINCS verifyConfined_iff_verifyCorrect, both architectures",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Supplies the proof structure that this record adapts to leanXMSS: the two directional lemmas, the framing of the confined run onto wider memory, and the restriction of the entry state. The adaptation is not mechanical on AArch64, where the framed-context buffer is rustc table cut to framedContextSize, so the membership step closed there by simp needs the length by decide first.",
+        "priority_evidence": "Pinned in the repository at the claimed commit, and recorded in Proofs/lean_sig_asm/TCB.md:47."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md#L24",
+        "title": "TCB.md, the leanXMSS gap in the maintainers own words",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "States the gap this record closes: no verifyConfined_iff_verifyCorrect, the two fields are proved separately.",
+        "priority_evidence": "Pinned at the claimed commit."
+      }
+    ],
+    "discovery_basis": "TCB.md names the gap and names the leanSPHINCS theorem that fills it for the sibling scheme, so the question was whether the leanSPHINCS argument transfers. It does, once the AArch64 framed-context length is supplied, and both directions then go through without re-running any symbolic proof."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/xmss-confined-correct-arm.json",
+    "reproduce": "Run the pinned pnp check research/submissions/xmss-confined-correct-arm.json --lean. To rebuild by hand in a checkout at ce9d18fe2679781bd3e575182234dc4372b176ea: cd formal/Proofs/lean_sig_asm && lake build Bridge.XmssAsm.Statement.Arm Bridge.XmssAsm.Statement.X64 Elf.Arm.Frame Elf.X64.Frame Elf.Arm.Restrict Elf.X64.Restrict Elf.MemMono, then elaborate each artifact's imports and source with lake env lean. Both elaborate with zero errors and zero warnings, and that package builds with warningAsError = true."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The leanXMSS confined/correct equivalence on AArch64, half of the gap TCB.md:24 records, including the framed-context length step that the leanSPHINCS proof does not need."
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "AArch64 leanSPHINCS and leanXMSS: live stack bounds, exact static call budgets and per-instruction memory interference",
+  "claim": "Contribution.result proves three properties of the pinned AArch64 programs. First, each of 14 functions has a directive-indexed SP depth and optional X29 depth starting at zero and unknown, respectively. SP depths are bounded by the function's own frame and are multiples of 16. Labels advance, local branches reach matching label rows, RET X30 uses depth zero and BL uses full depth with the correct link and in-bounds continuation annotations. In a placed function with aligned entry SP E at least the frame size, given the current register annotations and a mapped own frame, every explicit SP/X29-base operation in the stated classes succeeds in Kraken and all its data accesses lie in [E − max(current depth, next depth), E). This covers the negative X29 offsets and SP probes. Other directives at less than full depth need no data memory. Every successful directive satisfies the stated transition postcondition.\nSecond, the maximum sum of own frames along actual in-set BL chains is 19,888 bytes for sphincs_verify and 7,200 for xmss_verify, with 16 more for each bool and checked wrapper. Every rooted sum is aligned. Attaining chains use WotsLeaf → Hash → KeccakF for leanSPHINCS and Hash → KeccakF for leanXMSS.\nThird, a guarded Eventually execution transfers to one allowing arbitrary data-memory replacement inside a fixed zone before each Executable.step. A separate rule derives this from a successful restrictMemory run when the zone misses the allowed regions. Given the respective Arm.Theorems, placements and caller hypotheses, all six entries terminate under this interference at the original return PC, with the specified X0, Saved relative to the restricted input, and memory unchanged outside the zone and the budgeted stack. Core and bool return the verification bit; checked returns its complement for valid arguments and the specified error code otherwise. The rejection case uses empty allowed regions and zero stack budget.",
+  "novelty": "The pinned proof bounds accesses by a reserved region. This proof relates each explicit frame access to the two SP values adjacent to that directive, including writeback and both lanes of a pair. A compositional scan of the actual blocks checks the annotations and a potential inequality at calls. Chain induction and indexed BL witnesses prove that the six published budgets are static extrema rather than just sufficient constants. Separately, the upstream memory framing argument enlarges memory once. Here a relation on two memories is re-established after every adversary choice and propagated through Kraken loads, stores and continuations, including the second lane of a pair. In the restricted-source instance, byte presence forces access inside the declared regions; the relation also retains the initial exterior bytes outside the interference zone. This yields caller-visible results for both schemes without treating the local SP certificates as a moving-zone simulation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "The AArch64 frame accesses below x29 paragraph distinguishes declared stack confinement from the live SP question. The local certificate addresses that distinction at architectural instruction boundaries."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/SphincsAsm/Statement/Arm.lean",
+      "relationship": "Provides the leanSPHINCS budgets, caller assumptions, confined postconditions and Theorems record used for the three entries."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/XmssAsm/Statement/Arm.lean",
+      "relationship": "Provides the leanXMSS budgets, framed context, entry conditions and confined verifier and wrapper fields."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm",
+      "relationship": "SphincsAsm/Arm.lean and XmssAsm/Arm.lean prove the records and use static memory framing. The present theorem takes the records as premises and lifts their confined fields to repeated interference."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcArm/Wrapper/Proof.lean",
+      "relationship": "Proves leanSPHINCS wrapper contracts, including the checked rejection path. These are the clean reference behaviors, not an interference model."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcArm/Wrapper/Xmss/Proof.lean",
+      "relationship": "The corresponding leanXMSS wrapper proofs establish valid and invalid behaviors with their respective memory premises."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64",
+      "relationship": "Syntax.lean, Semantics.lean and OmniSemantics.lean supply the operations, interpreter, access effects and step1. The proof interprets the effects with explicit guards and uses Kraken's Eventually."
+    }
+  ],
+  "research_direction": "AArch64 verifier stack geometry and memory-interference guarantees for the leanVM signature assembly bridge.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "The live-SP question in leanVM@ce9d18fe's signature assembly TCB motivated checking the pinned directive lists and studying per-step memory replacement in Kraken@6930e39c. The plans, chain witnesses and simulation proofs are checked against the two imported statement modules."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-aarch64-live-sp-signal-safety.json",
+    "reproduce": "Run pnp check research/submissions/ve-aarch64-live-sp-signal-safety.json --lean with verified-ethereum Policy v7 89c69349ce, leanVM@ce9d18fe, Kraken@6930e39c and Lean 4.36.0. Check Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification with AI assistance."
+  },
+  "limitations": "The live bound uses the lower of the adjacent SP values, not an already incremented SP during a pop. No interference point is inserted between lanes. Unknown X29 imposes no register constraint. The local proof covers explicit frame bases; for other full-depth pointer accesses it proves only nonfaulting transitions. Run-level confinement there relies on the imported contracts. A BL step does not itself prove callee preservation. The graph includes only the 14 listed functions, excluding external panic and bounds-check labels. Static attainment implies neither jointly feasible calls nor dynamic peak usage.\nThe run result assumes the appropriate Arm.Theorems, placements and RetOutside. Valid calls require the stated stack and buffers; invalid checked calls retain placement and return premises but need no mapped stack or input buffers. Saved includes Kept only for the restricted memory. The adversary may change, map or unmap bytes only in a fixed zone disjoint from all allowed regions, including inputs and tables, not a moving window within the reserved stack. In particular a future spill or probe may need an inactive byte. This is an AArch64 Kraken model, not an x86-64 comparison or a proof of hardware permissions, faults, OS signal delivery, alternate stacks or preemption."
+}

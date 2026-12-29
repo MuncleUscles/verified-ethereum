@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser misclassifies label-difference RIP displacement b-a(%rip): executes b-a instead of after+(b-a) (formal)",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser elaborates leaq b-a(%rip), %rax with displacement (b-a) - after_current_instruction, so AddrExpr.interp executes effective address b-a and lea writes (b-a).toBitVec to %rax for every label assignment, register file and instruction position. In AT&T a difference of two labels is a constant displacement: GNU as --64 encodes b-a(%rip) with disp32 field b-a (disp32 1 when b-a=1, -1 for a-b(%rip)), giving effective address after+(b-a) where after is the next instruction address. Kraken's memory-operand elaborator wraps every non-int64 displacement on a %rip base as disp - after_current_instruction, which is correct for sym(%rip) and sym+8(%rip) but wrong for a label difference, which already denotes a constant. Contribution.result pins both label-difference witnesses and the boundary controls 8(%rip), sym(%rip), sym+8(%rip), sym-8(%rip) to the parser's own prog embedding by rfl, proves the executed witness address and the lea write, proves the exact frontier (executed address equals after+(b-a) iff after=0), and proves the controls execute as the assembler encodes them: after+8, sym and sym+8.",
+  "novelty": "First record that Kraken's x86-64 parser misclassifies a label-difference displacement on a RIP base and executes the wrong address. Dedup 2026-12-24: research-branch ledger 1090 submission slugs has no rip-label/label-difference slug; GitHub issue search in verified-ethereum for 'kraken rip label difference displacement', 'label-difference rip' and 'kraken disp label minus label' all return 0; GitHub code search for 'b-a(%rip)' returns 0. Nearest neighbours are distinguished in prior_art. This is a top-level parser-entry wrong-result defect with concrete witnesses and boundary controls pinned in the same program, not a helper classification: the executed address is missing the after term that every assembler adds.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #4137 Kraken x64 printer RIP-relative label collision",
+      "relationship": "Printer collision: bare-label displacement and label-minus-next-instruction print identically. Here the parser elaboration itself misclassifies the label-difference form and the semantics executes the wrong address; no printing is involved."
+    },
+    {
+      "reference": "verified-ethereum merged PR #3837 Kraken x86-64 parser accepts %rsp as index register and %rip with an index",
+      "relationship": "Unencodable addressing forms with an index register. Here there is no index and the form is encodable; the defect is the displacement expression classification in elabMem, giving a wrong effective address for valid assembly text."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4739 Kraken x86-64 parser accepts displacements outside disp32",
+      "relationship": "Displacement magnitude range check missing. Here the displacement magnitude is fine; a label difference is a constant that must not be rebased by after_current_instruction."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Parser/Elab.lean (elabMem RIP displacement wrap), Kraken/X64/Semantics.lean (AddrExpr.interp, Operation.interp lea)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.X64.Semantics and Kraken.X64.Parser (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunt: label-difference RIP displacement misclassified, wrong effective address executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Audited Kraken X64 parser memory-operand elaboration against AT&T/GNU as --64 displacement semantics, excluding covered parser families (imm32/disp32 range, rsp/rip index, addr8/16, restricted widths, legacy SSE widths, AVX imm8/mem-dest, high-byte REX, movabs alias). elabMem wraps every non-int64 RIP displacement in minus after_current_instruction; a label difference already denotes a constant displacement, so b-a(%rip) executes at b-a instead of after+(b-a), while int64, label and label+8 controls agree with GNU as. Parser acceptance and execution pinned against pinned Kraken@6930e39c sources compiled locally with Lean 4.36.0; axioms propext/Classical.choice/Quot.sound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-parser-rip-label-difference-displacement.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-parser-rip-label-difference-displacement.json --lean. Selected theorem Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xf1b7897e211EAfAaf05365e700aC367af0d0Ee15",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and proved the Kraken x86-64 parser misclassification of label-difference RIP displacements, the wrong executed effective address, the exact after=0 frontier, and the boundary controls."
+  },
+  "limitations": "Witnesses are the leaq label-difference forms pinned in the parser embedding; the address equation covers every label assignment, register file and instruction position at address size W64. Assembler behaviour is stated against GNU as --64 / AT&T displacement semantics, not formalized inside Lean; the iff component formalizes exactly when the executed address coincides with the assembler's."
+}

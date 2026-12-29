@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "leanVM Elf64.readCStrBytes DT_STRSZ truncation bypasses hiddenSyms .dynsym export checks in verifyX64Elf and checkLinkedElfX64",
+  "claim": "Formal counterexample over leanEthereum/leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2 showing that Elf64.parseDynamic bounds .dynsym symbol name reads by DT_STRSZ (passing dtStrsz to vaddrToFileOff and parseSymsAux -> readCStrBytes), whereas real Linux dynamic loaders (glibc elf/dl-lookup.c and musl ldso/dynlink.c) index DT_STRTAB + sym->st_name and match with strcmp up to the first NUL byte without consulting DT_STRSZ. Contribution.result exhibits an x86-64 ET_DYN shared object xb (instantiated by a concrete 465-byte witness xb0, with runsWithoutLoader = false) whose PT_DYNAMIC sets DT_STRSZ = 1 while DT_STRTAB maps \"\\x00sphincs_verify\\x00\" verbatim in PT_LOAD and .dynsym defines an STB_GLOBAL STT_FUNC symbol (shndx != SHN_UNDEF, st_name = 1). Elf64.readCStrBytes truncates its name to \"\", so xf.notExportedInDynsym \"sphincs_verify\" = true, checkLinkedElfX64 xs xb [] = .ok xl, and verifyX64Elf xs xb xl = .ok () even with \"sphincs_verify\" ∈ xs.hiddenSyms. An identical contrast binary xbFull differing only in the single DT_STRSZ field (16 instead of 1, with proved byte-for-byte identity outside dynPh.pOffset + 56 .. + 64) yields xfFull.notExportedInDynsym \"sphincs_verify\" = false and causes both verifyX64Elf xs xbFull xl and checkLinkedElfX64 xs xbFull [] to return .error err (instantiated in the proof with \"symbol `sphincs_verify` is exported in .dynsym\").",
+  "novelty": "Demonstrates a top-level ELF verifier soundness gap in Bridge/Elf/Binary/Elf64.lean (readCStrBytes / parseDynamic) and Bridge/Elf/X64/BinaryBridge.lean (verifyX64Elf / checkLinkedElfX64) with a concrete existential witness and single-field contrast binary. Distinct from previously reported ELF defects (#3228 extended e_shnum, #3238 DT_INIT_ARRAY, #3240 e_phentsize=80, #3251 IRELATIVE, #3254 inRelro overflow, #3261 AArch64 unaligned code) and not excluded by LIMITATIONS.md or Proofs/lean_sig_asm/TCB.md. The explicit PT_DYNAMIC .dynsym non-export / anti-interposition contract is stated in Elf64.lean (L25) and populated via hiddenSyms in Bridge/SphincsAsm/Statement/BinaryX64.lean (L59-66) and Bridge/XmssAsm/Statement/BinaryX64.lean (L64-71).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L177-L180",
+      "relationship": "Defines Elf64.readCStrBytes bounded by tblSize - nameOff, causing truncation to empty list when nameOff >= tblSize."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L556-L586",
+      "relationship": "Elf64.parseDynamic passes dtStrsz as strSize to parseSymsAux for .dynsym entries, unlike glibc and musl dynamic linkers."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L777-L781",
+      "relationship": "Defines File.notExportedInDynsym over parsed dynsym nameBytes; relies on parseDynamic faithfully reading .dynsym names."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L153",
+      "relationship": "Top-level verifyX64ElfBytes / verifyX64Elf / checkLinkedElfX64 enforces spec.hiddenSyms via elf.notExportedInDynsym."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean#L109-L120",
+      "relationship": "AArch64 verifyArmElfBytes / verifyArmElf uses the identical elf.notExportedInDynsym check and is exposed to the same DT_STRSZ truncation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/SphincsAsm/Statement/BinaryX64.lean#L59-L66",
+      "relationship": "Populates hiddenSyms (alongside XmssAsm/Statement/BinaryX64.lean#L64-L71 and Elf64.lean#L25) to require internal verifier symbols to remain absent from PT_DYNAMIC .dynsym."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Documents the linked-ELF checker trusted surface and assumptions outside the model, none of which exclude DT_STRSZ truncation or .dynsym name truncation."
+    }
+  ],
+  "research_direction": "ELF64 dynamic symbol export check soundness in leanVM Bridge.Elf relative to glibc and musl ld.so semantics",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "leanVM Elf64.readCStrBytes (L177-180), parseDynamic (L468-587), and File.notExportedInDynsym (L777-781)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Target pinned Lean implementation under audit: bounds .dynsym string reads with DT_STRSZ while claiming authoritative PT_DYNAMIC parsing matching Linux ld.so (L11-12, L25, L464-465).",
+        "priority_evidence": "Pinned Wave 2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this counterexample."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "title": "leanVM verifyX64ElfBytes/verifyX64Elf (L142-195) and checkLinkedElfX64 (L461-465)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Top-level x86-64 ELF verification entry points bypassed by DT_STRSZ truncation when hiddenSyms contains \"sphincs_verify\".",
+        "priority_evidence": "Pinned Wave 2 commit 1dc254984ed1ec6e8256bced8fe210871df777e2 predates this counterexample."
+      }
+    ],
+    "discovery_basis": "Inspected Bridge/Elf/Binary/Elf64.lean, Bridge/Elf/X64/BinaryBridge.lean, Bridge/Elf/Arm/BinaryBridge.lean, LIMITATIONS.md, and Proofs/lean_sig_asm/TCB.md at leanEthereum/leanVM@1dc254984ed1, comparing parseDynamic string-table bounds against glibc elf/dl-lookup.c and musl ldso/dynlink.c strcmp-based symbol lookup."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-dt-strsz-truncation-bypasses-hidden-syms.json",
+    "reproduce": "Format both JSON files with pnp format and run `TRUSTED_LEAN_IMAGE=ghcr.io/muncleuscles/open-math-verified-ethereum-v7@sha256:8a3ef58bbdd89eb43b1ec551c8828f8d1d3a709bc376877ee95ecc275a1b7b0c pnp check research/submissions/leanvm-elf64-dt-strsz-truncation-bypasses-hidden-syms.json --lean` under Policy v7 (Lean 4.36.0, leanVM@1dc254984ed1). Checks Contribution.result across all 6 kernels (leanchecker, leanchecker-paranoid, lean4lean, nanoda, con-leche, con-ron) using only [propext, Classical.choice, Quot.sound] with reachableDefinitions = []."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the DT_STRSZ truncation bypass in Elf64.readCStrBytes / parseDynamic against glibc and musl dynamic symbol lookup, constructed the 465-byte ET_DYN counterexample and single-field contrast binary, proved byte-level identity outside DT_STRSZ, and verified Contribution.result under Policy v7."
+  },
+  "limitations": "Demonstrates the discrepancy formally on a minimal synthetic 465-byte x86-64 ET_DYN shared object against verifyX64Elf and checkLinkedElfX64. AArch64 verifyArmElf/checkLinkedElfArm shares the identical Elf64.notExportedInDynsym check but is not separately instantiated in the Lean theorem. Real dynamic loader behavior (ignoring DT_STRSZ during strcmp-based symbol resolution) is established from glibc elf/dl-lookup.c and musl ldso/dynlink.c semantics and confirmed empirically via dlopen/dlsym on glibc rather than a formalized dynamic-linker model in Lean."
+}

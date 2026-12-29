@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "DecodeArm & Arm.BinaryBridge TBZ width, ADRP-relax .pg_hi21, duplicate-copy bypass, and tail-call defects (leanVM@1dc25498)",
+  "claim": "Proves four unfixed structural soundness and verification defects connecting Bridge.Elf.Binary.DecodeArm (formal/Bridge/Elf/Binary/DecodeArm.lean) and Bridge.Elf.Arm.BinaryBridge (formal/Bridge/Elf/Arm/BinaryBridge.lean) with Kraken.AArch64.Semantics at leanVM@1dc254984ed1 + Kraken@6930e39c via a four-conjunct existential counterexample theorem (ArmTbzAdrpTailcallDefects.result): (1) DecodeArm.decodeArmWord misinterprets bit 31 (b5) of TBZ as register width W32/W64, forcing W32 for all bitPos < 32 even though A64 encodes tbz x0, #5 and tbz w0, #5 identically as 0x36280020 and Kraken Operation.interp is universally identical for W64 vs W32 at bit 5, causing verifyArmElf to reject the valid W64 TBZ ELF64 while accepting the byte-identical W32 binary; (2) DecodeArm.matchArmProgram (allowAdrpRelax := true) checks syntactic equality e1 == e2 between ADRP's operand e1 and ADD's :lo12: e2 operand, rejecting valid lld-relaxed NOP; ADR binaries whenever ADRP uses ConstExpr.pg_hi21 (.label \"ro\") even though strict verifyArmElf ... false accepts the unrelaxed binary, verifyArmElf ... true accepts the same relaxed binary under .label \"ro\", and Kraken Operation.interp proves ADRP X0 (.pg_hi21 (.label l)) and ADRP X0 (.label l) are universally identical for every Labels, l, p, s, next, and jmp; (3) generalizing leanVM#1194 to AArch64, armFuncCopies pre-filters via armPrefixMatches which ignores allowAdrpRelax := true, so armDuplicateCopies returns [] on an ELF64 holding both a strict ADRP+ADD copy (0x100C0) and a valid lld-relaxed NOP+ADR copy (0x100C8) both accepted by verifyArmElf ... true; (4) scanArmRefs omits tail-call .B (.label tgt), causing armIsOtherWrapper to return false and checkLinkedElfArm to reject a verifyArmElf-accepted tail-calling ELF64 whose B edge is detected by armCallersOf.",
+  "novelty": "Four unfixed AArch64 decoder and linked-ELF bridge defects at leanVM@1dc254984ed1 + Kraken@6930e39c, disjoint from open PR #3370 (which targets DecodeArm PC-relative .int64 branch/ADRP targets), open PR #3261 (unaligned code addresses in verifyArmElf), and armCallersOf scanner bugs. Combines concrete EM_AARCH64 ELF64 witnesses through verifyArmElf, armFuncCopies, armDuplicateCopies, armIsOtherWrapper, and checkLinkedElfArm with universal Kraken Operation.interp equivalence proofs for TBZ W64/W32 and ADRP .pg_hi21.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "Pinned upstream AArch64 word decoder and matcher audited here: decodeArmWord (TBZ bit-31 width) and matchArmProgram (allowAdrpRelax syntactic e1 == e2 check)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned upstream AArch64 linked-ELF verifier audited here: armPrefixMatches / armFuncCopies / armDuplicateCopies and scanArmRefs / armIsOtherWrapper / checkLinkedElfArm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3370",
+      "relationship": "Open PR targeting DecodeArm PC-relative absolute .int64 targets; disjoint from the four TBZ-width, .pg_hi21 ADRP-relax, armPrefixMatches duplicate-copy bypass, and scanArmRefs tail-call defects proved here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/pull/1194",
+      "relationship": "Prior upstream duplicate-copy check issue generalized here to AArch64 lld-relaxed NOP; ADR duplicates bypassed by armPrefixMatches."
+    }
+  ],
+  "research_direction": "IV-D Spotlight: formal bug-hunting across leanVM@1dc254984ed1 Bridge AArch64 decoder, ADRP relaxation, duplicate-copy, and tail-call verification.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeArm at pinned commit 1dc254984ed1",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines decodeArmWord and matchArmProgram.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in verified-ethereum Wave 2 Policy v7."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "leanVM Bridge.Elf.Arm.BinaryBridge at pinned commit 1dc254984ed1",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Defines verifyArmElf, armFuncCopies, armDuplicateCopies, scanArmRefs, armIsOtherWrapper, and checkLinkedElfArm.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in verified-ethereum Wave 2 Policy v7."
+      }
+    ],
+    "discovery_basis": "Audited leanEthereum/leanVM@1dc254984ed1 DecodeArm.lean and Arm/BinaryBridge.lean against Kraken@6930e39c AArch64.Semantics and A64 encoding rules; verified zero collisions across leanEthereum/leanVM issues/PRs and MuncleUscles/verified-ethereum PRs."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-tbz-adrp-relax-tailcall-defects.json",
+    "reproduce": "Wave 2 Policy v7 verified locally on Lean 4.36.0 (--trust=0 -DwarningAsError=true, 9.2s compile), audit_driver (15,534 / 20,000 B rendered stmt, 22,444 / 32,768 B bundle, 0 self-defs, axioms Classical.choice, Quot.sound, propext), IntakeProbe (Bridge: 14, Kraken: 30, Init: 27, fallen: 0/4), and all 6 independent kernels passing (leanchecker 16.0s, leanchecker-paranoid 20.4s, lean4lean 20.3s, nanoda_bin 7.7s, con-leche 19.5s, con-ron 23.8s; total 199.5s); bundle_hash 635baf56484d3ef671d2f441349e797abcff44a5210f759be3d09fa2739735fa, statement_hash 4c9be9384d1351c73670f8200bbd436031c9730bf603c234e6be00846d63d018."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "gemini-3.1-pro",
+      "harness": "antigravity-cli"
+    },
+    "contributions": "AI-assisted: identified four unfixed AArch64 DecodeArm and Arm.BinaryBridge defects (TBZ width, .pg_hi21 allowAdrpRelax mismatch, armPrefixMatches duplicate-copy bypass, and scanArmRefs tail-call .B omission), proved universal Kraken Operation.interp equivalences alongside minimal EM_AARCH64 ELF64 witnesses, and verified the zero-self-def theorem across all six independent Lean 4.36.0 kernels."
+  },
+  "limitations": "Witnesses are minimal valid 64 KiB page-aligned EM_AARCH64 ET_EXEC ELF64 binaries passing Elf64.parse, loadSegmentsDisjoint, and hasNonExecStack; the same decoder, matcher, prefix-scanner, and ref-scanner code paths execute identically on linked ET_DYN shared libraries."
+}

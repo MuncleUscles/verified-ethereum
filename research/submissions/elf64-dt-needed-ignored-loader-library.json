@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64.parse ignores DT_NEEDED: loader-loaded evil.so passes all structural checks (formal)",
+  "claim": "At the pinned leanVM 1dc254984ed1, NativeRustc.Binary.Elf64.parse never inspects DT_NEEDED (tag 1), and without DT_SYMTAB it never validates DT_STRTAB/DT_STRSZ either, although the dynamic loader loads every DT_NEEDED library and runs its initializers before the entry point. Concrete witness: a 304-byte ET_DYN x86-64 image, one read-execute PT_LOAD covering the file at 0x400000, PT_DYNAMIC holding exactly DT_NEEDED = 0, DT_STRTAB = 0x400128, DT_STRSZ = 8, DT_NULL, the string table holding \"evil.so\", plus a non-executable PT_GNU_STACK. Kernel-checked: parse accepts, dynEntries = [(1,0),(5,4194600),(10,8)], the needed name reads back as \"evil.so\", loadSegmentsDisjoint, hasNonExecStack and isExecNonWritable over the whole image hold, and relas/dynsym are empty, so the linked-ELF verifier surface (parse plus those structural checks, hidden-symbol and relocation checks vacuous here) cannot see the library load. Contrast: the same size image with tag 1 replaced by DT_TEXTREL (22) is rejected with \"DT_TEXTREL is forbidden\": the parser polices some loader-behaviour tags while leaving the library-load tag unexamined.",
+  "novelty": "The new defect family is the unexamined library-load tag: DT_NEEDED is the one dynamic entry that makes the loader map and initialize a whole second object, yet parseDynamic's tag loop has no case for it, and the DT_STRTAB it names is only validated inside the DT_SYMTAB branch, so with no symbol table the name is never even read. Neighbouring open defects cover DT_INIT_ARRAY initializers in the same object (#3238), PT_INTERP interpreter selection (#3300), DT_STRSZ truncation of dynsym export checks (#3265) and duplicate DT_FLAGS binding (#3283); none covers a needed-library load, and the contrast witness shows the parser already rejects the neighbouring loader-behaviour tag DT_TEXTREL in the identical image.",
+  "prior_art": [
+    {
+      "reference": "Open PR #3238 Elf64.parse ignores DT_INIT_ARRAY: loader-called initializer at 0x400118 passes all structural checks",
+      "relationship": "Closest neighbour: an unexamined initializer table inside the same object. This result is the distinct DT_NEEDED mechanism: the loader maps and initializes a second named library object, and the string table naming it is unvalidated absent DT_SYMTAB. Different tag, different loader path, different fix (reject or allowlist DT_NEEDED versus DT_INIT_ARRAY)."
+    },
+    {
+      "reference": "Open PR #3300 Elf64 verifier surface ignores PT_INTERP: /bin/sh interpreter passes all structural checks",
+      "relationship": "Interpreter selection via program header, not a dynamic-section library load; the witness here has no PT_INTERP and the unchecked surface is parseDynamic's tag loop."
+    },
+    {
+      "reference": "Open PR #3265 Elf64.readCStrBytes DT_STRSZ truncation bypasses hiddenSyms .dynsym export checks",
+      "relationship": "There DT_SYMTAB is present and symbol names are truncated by a forged DT_STRSZ. Here there is no DT_SYMTAB, dynsym is empty, and the DT_STRTAB/DT_STRSZ pair is never validated because that validation lives inside the DT_SYMTAB branch; the hidden name is a needed library, not an exported symbol."
+    },
+    {
+      "reference": "Open PR #3283 Elf64 bindsNow duplicate DT_FLAGS: GOT[1] accepted, glibc last-wins lazy",
+      "relationship": "Duplicate-tag binding semantics for lazy GOT words; no library load and no unexamined tag."
+    },
+    {
+      "reference": "ELF gABI, Dynamic Section: DT_NEEDED, DT_STRTAB, DT_STRSZ; DT_TEXTREL",
+      "relationship": "Normative loader semantics: DT_NEEDED names a required library the loader loads and initializes; the parser already rejects DT_TEXTREL, the contrast tag in the witness."
+    }
+  ],
+  "research_direction": "leanVM Bridge Elf64 parser: unexamined DT_NEEDED library load at the linked-ELF verifier surface (Bridge.Elf.Binary.Elf64)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Three-gate search 2026-12-19: (1) credited/research slugs: research branch tree 1384 entries, needed/elf64/dt-init/init-array slug hits 0. (2) bricks: local pnp bricks.json grep DT_NEEDED 0 hits. (3) GitHub open+closed PR search on MuncleUscles/verified-ethereum: DT_NEEDED 0, DT_INIT 0, DT_PREINIT 0, DT_RPATH/RUNPATH 0, DT_STRTAB 1 (open #3265 DT_STRSZ truncation of dynsym name checks, different root cause: there DT_SYMTAB is present and names are truncated; here there is no DT_SYMTAB and the needed-library name is never read at all). Upstream leanEthereum/leanVM: DT_NEEDED 0, DT_INIT 0 open+closed. Seed exemplars #1013/#1185/#1194/#1203/#1187 are extRow/sumcheck/WHIR-combiner/novel-basis/extractor-parser, disjoint. Re-scan DT_NEEDED/DT_STRTAB open PRs immediately before signing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-dt-needed-ignored-loader-library.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/elf64-dt-needed-ignored-loader-library.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xD56F4FF59aDc02f38B6C28fA769EDBbc23607D37",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the unexamined DT_NEEDED tag in the Wave 2 Elf64 parser after the ve policy rotation invalidated the Statement-era reserves; built the 304-byte witness, verified it with readelf (NEEDED evil.so), and proved the anchored statement against a locally built Bridge.Elf.Binary.Elf64 olean from leanVM 1dc254984ed1 (Lean 4.36.0, --trust=0, exit 0, axioms propext/Classical.choice/Quot.sound). Three-gate duplicate check 2026-12-19 (see discovery_basis). AI assistance used for search, drafting and proof assembly."
+  },
+  "limitations": "The witness is at the Elf64.parse plus structural-check surface that verifyX64ElfBytes/verifyArmElf apply before code/rodata/GOT matching; it does not exhibit a full spec/layout pair, and the loader behaviour (DT_NEEDED loads the named library and runs its initializers) is the ELF gABI dynamic-section semantics, cited not formalized. The string table in the witness is well-formed and backed by the PT_LOAD; the defect is that neither the tag nor, absent DT_SYMTAB, the table is examined at all. Local draft only: not yet submitted; re-scan open PRs and re-run dry check at claim time under the then-current protocol pin. Note submit_track.py gate whitelist does not yet include Bridge./Spec./Security. prefixes and must be updated by the mainline before claim."
+}

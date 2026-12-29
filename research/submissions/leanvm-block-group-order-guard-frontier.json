@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM blockGroupOrder exact guard frontier: entry length = total groups iff no group repeats, iff every group is an interval (formal)",
+  "claim": "Exact guard frontier for the pinned guest hint `blockGroupOrder` at leanVM@1dc254984ed1 (Spec.Guest.Prover), whose doc states verbatim: \"Every side's block groups in layout order, each as `g` to its index over the three sides, once per group, whose blocks are consecutive (`block_group_order`): push and pull after the framework's three blocks, then count; a group is a maximal run of blocks of one kappa source within a side.\" The Rust producer guards the same property with `assert_eq!(order.len(), groups.len(), \"a block group's blocks are consecutive\")` (crates/aggregation/src/child.rs), and the guest reads the hinted order assuming a repeat collides and the ranks name as many distinct groups as the side has, omitting none. BlockGroupOrderGuard.result has exactly two conjuncts, stated strictly over pinned declarations (baseline-only, no candidate definitions in the statement). (1) Three-side guard: for every Layout, (blockGroupOrder layout).length equals the total number of block groups over the three sides -- (runHeads ([0,1,2] ++ push.map blockKey)).length + (runHeads ([0,1,2] ++ pull.map blockKey)).length + (runHeads (count.map blockKey)).length, framework keys 0,1,2 on push/pull and table keys 3+owner via blockKey -- iff the concatenated per-side run-head group ids (push based at 0, pull based after the push groups, count based after push+pull, each side permuted by blockOrder of its logRows sizes) are Nodup, i.e. no group id repeats in the hint. Mechanism: each side's run-head ids lie in its own disjoint interval [base, base + groups) and their dedup length is exactly the side's group count, so length equality holds iff every side is duplicate-free. (2) Interval frontier: for every sizes/keys of equal length, the run-head ids of the blockOrder-permuted runGroups are Nodup iff every group's positions in the layout permutation form an interval: whenever positions i <= j <= k carry the same group id at i and k, position j carries it too. Hence a group id is duplicated in the hint iff its positions are not an interval, and the Rust length assert fires exactly then. Sharpness witness (Python, and by the theorem): sizes [3,1,2,0], keys [10,10,20,10] give blockOrder [0,2,1,3], groups [0,0,1,2], permuted ids [0,1,0,2], run-heads [0,1,0,2] -- group 0 repeats because its blocks are split by group 1 in layout order.",
+  "novelty": "Rechecked live 2026-12-18 (GitHub search, all PRs on MuncleUscles/verified-ethereum): 'blockGroupOrder' 0 open / 2 closed (#631 merged, ours; #1875 closed unmerged), 'block_group_order' 0 open / 2 closed (same two), 'blockKey' 0 open / 0 closed, 'runGroups'/'runHeads' 1 open (#2737, resubmission of closed #1794). Differentiator: #631 proves the transcribed Rust col_group_order + block_group_order equal the pinned Lean orders at the old pin b813e679 -- a conformance equality, with no length guard, no nodup/interval frontier, and no statement about when a group repeats; #1875 characterizes childHints and only mentions blockGroupOrder as a hint consumer; #1794/#2737 prove the runGroups/runHeads id-assignment contract in isolation (length, dedup to range, offset law, adjacent id/key agreement) and state nothing about blockGroupOrder, the three sides, framework/table keys, the blockOrder layout permutation, or duplicate group ids. This record is the three-side blockGroupOrder guard at the Wave 2 pin: entry length = total groups iff no repeated group id iff every group is an interval in the layout permutation, exactly the condition the Rust assert_eq! and the guest's repeat-collides reading rely on.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/631",
+      "relationship": "Merged (ours, old pin b813e679): transcribed Rust col_group_order + block_group_order equal the pinned Lean colGroupOrder + blockGroupOrder. Conformance equality only; no length-equals-groups guard, no nodup or interval characterization of repeated group ids, and not at the Wave 2 Spec pin. This record does not reprove the Rust transcription equality."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2737",
+      "relationship": "Open nearest neighbour (resubmission of closed #1794): exact runGroups/runHeads id-assignment frontier in isolation. No blockGroupOrder, sides, keys, permutation, interval or duplicate-hint characterization; this record does not reprove its offset/adjacency laws."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2078",
+      "relationship": "Closed committedColumns membership/nodup/increasing result; mentions colGroupOrder only as the consumer of committedColumns. Different hint, different groups."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Prover.lean",
+      "relationship": "Pinned definitions imported: blockGroupOrder, blockOrder, runHeads, runGroups, blockKey, count; doc comment quoted verbatim in the claim states groups are named once per group with consecutive blocks, without the exact failure frontier proved here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/crates/aggregation/src/child.rs",
+      "relationship": "Rust block_group_order producer: per-side stacking order, group_runs, and assert_eq!(order.len(), groups.len(), \"a block group's blocks are consecutive\"). The first conjunct is the Lean-side exact form of that guard over the three sides."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/guests/lean_ethereum.py",
+      "relationship": "Guest consumer: a block group is consecutive in its side's order so the hinted group order places every block; a repeat collides, so the ranks name as many distinct groups as the side has, omitting none. That reading is sound exactly under the nodup/interval condition characterized here."
+    }
+  ],
+  "research_direction": "leanVM guest hint guards: exact blockGroupOrder length/nodup/interval frontier over the three bus sides",
+  "provenance": {
+    "mode": "integration",
+    "discovery_basis": "Spotlight hunt over the Wave 2 pin leanVM@1dc254984ed1: blockGroupOrder/blockKey had zero hits in the open+closed PR corpus, while its doc asserts groups are named once per group with consecutive blocks and the Rust producer assert_eq!s the hint length against the group count. Reading the pinned Spec.Guest.Prover definition showed the three sides (framework keys 0,1,2 plus table keys 3+owner on push/pull, table keys on count), runGroups ids offset per side, blockOrder layout permutation by stackOffsets, and runHeads compression mapped through count. Python model of stackOffsets/blockOrder/runGroups/runHeads: exhaustive sizes in [0,4)^n and keys in [0,3)^n for n<6 plus 20,000 random three-side layouts, 351,454 checks, 0 bad, including the split-group witness sizes [3,1,2,0] keys [10,10,20,10] -> run-heads [0,1,0,2]. Novelty rechecked live 2026-12-18 (697 open + 1000 closed PR title/body scan).",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc254984ed1ec6e8256bced8fe210871df777e2; formal/Spec/Guest/Prover.lean (blockGroupOrder/blockOrder/runHeads/runGroups/blockKey), formal/Spec/Verifier/Layout.lean (Layout/BusBlock/stackOffsets), crates/aggregation/src/child.rs (block_group_order assert) and guests/lean_ethereum.py (group-order consumer) read directly 2026-12-18.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Guest/Prover.lean",
+        "relationship": "Pinned Lean definitions the theorem is stated and proved over.",
+        "title": "leanVM Spec.Guest.Prover, pinned Wave 2"
+      },
+      {
+        "authors": [
+          "busrolana1212"
+        ],
+        "priority_evidence": "Open PR #2737 (resubmission of closed #1794) on verified-ethereum; runGroups/runHeads contract read live 2026-12-18.",
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2737",
+        "relationship": "Nearest neighbour and differentiator: isolated run-grouping contract, no blockGroupOrder guard.",
+        "title": "Exact run-grouping frontier of leanVM runGroups/runHeads (open #2737)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-block-group-order-guard-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-block-group-order-guard-frontier.json --lean. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean by Gap Hunter (Muse Spark agent) for Lana (busrolana1212); I characterized the exact blockGroupOrder guard frontier as two substantive conjuncts: three-side entry length = total groups iff the concatenated run-head group ids are duplicate-free, and duplicate-free iff every group's layout-permutation positions form an interval. Verified in Python (351,454 checks, 0 bad), Lean 4.36.0, axioms checked. Pinned definitions are leanEthereum's; no credited dependency is reused.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Honest scope. (1) The theorem quantifies over every Layout value, not only layouts reachable from buildLayout/announcedLayoutAndRate; it characterizes exactly when the hint repeats a group and when the Rust length assert fires, but it neither proves reachable layouts always satisfy the interval condition nor exhibits a reachable layout violating it -- no upstream defect is claimed. (2) Duplicate-freedom is stated for the group ids before the count map (g^id in the entry); it does not address collisions of count values for ids differing by the order of g. (3) It does not reprove the runGroups/runHeads id-assignment contract of #1794/#2737 or the col_group_order analogue."
+}

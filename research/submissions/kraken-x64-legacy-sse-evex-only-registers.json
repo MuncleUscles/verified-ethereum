@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser gives legacy SSE instructions the EVEX-only registers xmm16 to xmm31, at the width they do encode (formal)",
+  "research_direction": "Kraken@6930e39c x86-64 AT&T parser: register-class checking against the prefix an instruction can carry, in the AVX register path",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser accepts movdqa %xmm16, %xmm17, paddd %xmm16, %xmm17, pshufb %xmm31, %xmm16 and movdqa %xmm16, %xmm1, each at operation width AvxWidth.W128. The registers %xmm16 through %xmm31 arrived with AVX-512 and are reachable only through an EVEX prefix, and the legacy SSE instructions, every non-v mnemonic among them, have no EVEX form at all, so none of them can name one. GNU as --64 rejects each witness with \"no EVEX encoding for\" that mnemonic, and accepts both controls this theorem pins: the same movdqa over %xmm1 and %xmm2, and the EVEX mnemonic vmovdqu32 over the same high registers. The cause is that evalAvxReg (Kraken/X64/Parser/Elab.lean) maps the register suffixes 0 through 31 to RegMm.mm0 through RegMm.mm31 unconditionally, RegMm (Kraken/X64/Syntax.lean) spans the whole AVX-512 register file, and no arm checks the register it produces against the register set the chosen operation can encode. The width is not what is wrong here: every witness parses at W128, the one width these operations do encode, so no operand-width defect can account for it. Nor is it a rule relating two operands: a single high register suffices, which the fourth witness isolates by pairing %xmm16 with the encodable %xmm1. What is absent is a register-class check against the prefix the instruction can carry. Contribution.result pins all six parses to the parser's own instr embedding by rfl, so the instructions are exactly what the parser builds for that assembly text, and proves that the semantics then executes the instruction over the inaccessible register: in every machine state, AvxOperation.interp of movdqa %xmm16, %xmm17 copies the contents of %xmm16 into %xmm17 through the legacy write path.",
+  "novelty": "The first record on register-class validity in this parser. The credited acceptance records turn on operand width or on addressing shape, and the high-byte record turns on a conflict between two operands; here every operand already has the encodable width and one operand is enough to make the instruction unencodable. It is also the widest in reach, since the missing check applies to every legacy SSE mnemonic the parser accepts rather than to one family.",
+  "prior_art": [
+    {
+      "reference": "kraken-x64-sha-ni-ymm-zmm-unencodable",
+      "relationship": "The vector operand-width class: AVX arms that omit the W128 pin, so the register's width becomes the operation width. These witnesses parse at W128, the encodable width, so that cause cannot produce them."
+    },
+    {
+      "reference": "kraken-x64-high-byte-rex-pair-unencodable",
+      "relationship": "The operand-pair class, where both operands are legal alone and only the combination is unencodable. Here one high register is enough, which the movdqa %xmm16, %xmm1 witness isolates."
+    },
+    {
+      "reference": "kraken-x64-rsp-index-unencodable-address (credited) and kraken-x64-cmov-byte-unencodable (credited)",
+      "relationship": "The addressing-shape and integer operand-width classes of the same consequence. Neither inspects register class."
+    },
+    {
+      "reference": "Kraken@6930e39c, Kraken/X64/Parser/Elab.lean evalAvxReg and Kraken/X64/Syntax.lean RegMm",
+      "relationship": "The pinned source: the unconditional suffix-to-register map and the register type that spans the full AVX-512 file."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Checked the register type's range against the register sets the accepted mnemonics can encode, then confirmed each witness and both controls against GNU as --64."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-legacy-sse-evex-only-registers.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken.X64.Parser and Kraken.X64.Semantics; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the register-range screen, the EVEX encoding argument, the assembler checks and the Lean witnesses."
+  },
+  "limitations": "A parser and model-level defect, not a miscompilation of any shipped binary: the pinned leanSPHINCS and leanXMSS assembly proofs use no register above %xmm15. The record shows the model admits and executes instructions over registers they cannot reach; it does not exhibit a pinned proof that relies on one. The execution clause is proved for the movdqa witness; the other three are pinned at the parser only. Whether every mnemonic in the parser's legacy set is affected is stated from the encodings, not proved: the theorem exhibits three of them."
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x86-64 memset-then-memcpy chain exact frontier: fill, source, return slot and stack survive",
+  "claim": "Over pinned leanVM@ce9d18fe2679 Bridge.Elf.X64.Spec.Mem, the two-call chain a rustc x86-64 call site actually runs has an exact frame-preservation frontier: whenever MemsetPre/MemsetPost relate the first entry to the intermediate state and MemcpyPre/MemcpyPost relate it to the exit, and the copy destination is apart from the fill buffer and from the first return-address slot while the copy source is apart from the fill buffer, then (1) the 8-byte return-address word Mem.loadInt reads at the first rspOf is unchanged after both calls, (2) every BytesAt contents claim of length at most 8 on that return slot survives, (3) the memset fill of replicated low bytes survives the copy, (4) the copy destination holds bytesOf of the source as it was before the memset, so the fill cannot pollute the copy, (5) every mapped stack window of StackOk at the first entry stays mapped, and (6) every calleeSaved register of the first entry is preserved across the chain.",
+  "novelty": "Wave 2 x86-64 contract composition: the AArch64 memcpy/memset predicates had apart-geometry, postcondition-uniqueness and Saved-composition laws (closed #3860/#3782), the x86-64 predicates had Apart/NoWrap geometry (closed #3666) and single-call memcpy frame preservation is a separate local queue candidate, but no result composes the x86-64 Memset and Memcpy contracts in sequence: the three apartness conditions above are exactly what makes the fill, the pre-fill source bytes, the first return slot, the stack window and the callee-saved registers survive both calls, and AArch64 has no memory return slot, so the return-slot parts have no AArch64 analogue. Dedup 2026-12-23: slug, theorem name and memset+memcpy+Apart+rspOf searches returned 0; MemsetPre+MemcpyPre returned only closed #3666 and MemsetPost+MemcpyPost only closed #3860/#3782; research slug 404 in submissions and artifacts.",
+  "prior_art": [
+    {
+      "reference": "Closed verified-ethereum PR #3666 Exact frontier of leanVM Elf x64 memcpy/memset Apart/NoWrap: disjoint ranges and no wrap",
+      "relationship": "Apart/NoWrap geometry of the two x86-64 contracts separately; it does not compose MemsetPost with MemcpyPost in sequence or state fill, source, return-slot, stack or callee-saved survival across the chain."
+    },
+    {
+      "reference": "Closed verified-ethereum PR #3860 AArch64 memcpy/memset contracts exact: apart ranges disjoint, post memory unique, Saved composes",
+      "relationship": "AArch64 contract-predicate geometry and Saved composition; AArch64 keeps its return address in X30 and the result is not the x86-64 two-call chain with a memory return slot proved here."
+    },
+    {
+      "reference": "Closed verified-ethereum PR #3782 AArch64 memcpy/memset contracts exact (earlier submission of the same AArch64 family)",
+      "relationship": "Same AArch64 family as #3860; no x86-64 memset-then-memcpy sequential composition."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 Bridge.Elf.X64.Spec.Mem: memset-then-memcpy chain frame-preservation exact frontier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/Spec/Mem.lean",
+        "title": "leanVM Bridge Elf X64 Spec Mem (pinned ce9d18fe2679)",
+        "relationship": "Defines NativeRustcX64.MemsetPre, MemsetPost, MemcpyPre, MemcpyPost, Apart, NoWrap and bytesOf used unchanged; local file byte-identical to the pinned blob.",
+        "priority_evidence": "Pinned upstream definitions predate this work; the two-call chain composition is proved here.",
+        "authors": [
+          "leanEthereum"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/Basic.lean",
+        "title": "leanVM Bridge Elf X64 Basic (pinned ce9d18fe2679)",
+        "relationship": "Defines rspOf, BytesAt, Mapped, StackOk, SameOutside, InRange, Saved, Kept and calleeSaved used unchanged; local file byte-identical to the pinned blob.",
+        "priority_evidence": "Pinned upstream definitions predate this work; the two-call chain composition is proved here.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-23: GitHub search in MuncleUscles/verified-ethereum for slug, theorem name and memset+memcpy+Apart+rspOf returned 0; MemsetPre+MemcpyPre returned only closed #3666, MemsetPost+MemcpyPost only closed #3860/#3782; research submissions/artifacts slug 404. Near prior art disclosed in prior_art."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-memset-memcpy-chain-frame-exact-frontier.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64-memset-memcpy-chain-frame-exact-frontier.json --lean with the pinned Policy v7 verifier (leanVM@ce9d18fe2679, protocol da044c0f); proof_gate.py --dir drafts/leanvm-x64-memset-memcpy-chain-frame-exact-frontier passes locally; assembled bundle-namespace Lean --trust=0 exit 0 with axioms within propext, Classical.choice and Quot.sound; declaration list is theorems only with no match/private splitter or pattern-matching declarations; each of the six parts resisted grind/simp_all/decide/aesop."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xeaf2A8479d54E0B7FC33593E598527b443983142",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after dedup against open/closed/merged verified-ethereum PRs by slug, theorem name and key function, authored the exact frontier statement and complete Lean proof, and prepared this submission record locally; no credited dependency is reused."
+  },
+  "limitations": "Theorem about the pinned Memset/Memcpy contract predicates in sequence only, under the three stated apartness conditions; it does not prove the compiled memset/memcpy executions meet their contracts, anything about overlapping fill/copy ranges, or preservation of registers other than calleeSaved and of the second call's return slot."
+}

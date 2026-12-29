@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 permissions: exact symbolic steps, full-memory ELF transfer and checked returns without data access",
+  "claim": "Contribution.result interprets Kraken AArch64 read, write and fetch requests as separate obligations, universally over undefined choices. (1) A placed block accepted by NativeRustcArm.Sym.exec, with a well-formed environment and matching initial state, reaches Match and PcOk in exactly countArmInstrs steps. Each read fits a region. Each store fits one interval in the final symbolic write log and misses every byte of every region absent from that log. Fetches stay within the block. (2) A permission-checked run lifts along any MemSub extension, retaining its permissions and adding initial-domain mapping for data accesses, host instruction spans for fetches and a final MemFrame relating the runs. (3) Successful verifyArmElf in either strict or ADRP-relaxed mode yields read-only, relocation-free data ranges and exact four-byte, executable, non-writable, relocation-free instruction spans within checked functions. For each of the four wrapper modes of each scheme, the corresponding LinkedElfVerifyConfined hypothesis transfers to strict-mode execution on full caller memory. The result checks table permissions at runtime labels, bounds intermediate accesses and gives the core and selected wrapper verdicts, Saved and final framing. (4) Independently of those linked hypotheses, for either placed checked wrapper and any state rejected by checkedErrorCode, execution reaches a placed RET X30 and takes that step. It returns the specified error in X0, preserves memory and Saved, and permits no data reads or writes.",
+  "novelty": "A final memory comparison cannot tell whether a store wrote the original byte back. The symbolic proof instead propagates interval coverage through log filtering: if a later store deletes an older record, the new head covers its entire interval. Indexed slots use the evaluated index, and the first lane of STP retains coverage through the second. This works without an explicit WFRo field. Separately, the frame simulation threads permissions through AArch64 addressing, writeback and paired accesses. Applying it to restrictMemory_sub moves the linked conclusion to the actual initial memory. For fetches, disjoint page-rounded segments keep the file's segment selection stable on subranges; exact total code size forces the instruction prefix to occupy four bytes per instruction even in relaxed mode. Finally, the two error proofs check all nine guards per scheme and the return instruction itself, even if X30 equals the entry address. A private LDRB/STRB regression isolates the difference between unchanged memory and permission to write.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal",
+      "relationship": "LIMITATIONS.md:18 and Proofs/lean_sig_asm/TCB.md:95-96,126 describe the machine-code assumptions. We build on Proofs/elf/Elf/Arm/{Sym/Sound,Frame}.lean, Elf/MemMono.lean, Bridge/Elf/Arm/BinaryBridge.lean and Bridge/{SphincsAsm,XmssAsm}/Statement/{Arm,BinaryArm}.lean. The new conclusions track permission requests rather than just reachability, layout and final memory."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcArm/Wrapper",
+      "relationship": "Proof.lean and Xmss/Proof.lean already establish ordinary invalid-path reachability with empty confined memory. We instead step the placed wrappers on arbitrary caller memory with both data permissions false, require a placed RET X30 and prove its checked transition."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64",
+      "relationship": "Semantics.lean already emits separate read, write and execute requests. OmniSemantics.lean:13-22 already rejects unaligned_sp, but Effects.All continues past permission requests without imposing predicates on them. We strengthen that interpretation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4222",
+      "relationship": "The merged x86-64 result ve-w8b-kraken-allperm treats X64 effects, explicit roRegions/WFRo, verifyX64Elf and return-slot reads. The AArch64 proof recovers intervals from the final log, counts symbolic steps, lifts linked runs to full memory, checks four-byte subranges and executes register returns without a return-slot read."
+    }
+  ],
+  "research_direction": "Reduce the intermediate-access assumptions of the AArch64 leanSPHINCS and leanXMSS machine-code proofs.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal",
+        "title": "leanVM AArch64 symbolic soundness, memory frames and linked ELF statements",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Adapts the proof structure of Elf/Arm/{Sym/Sound,Frame}.lean, reuses symbolic match and memory lemmas, and takes the linked confinement statements as hypotheses rather than importing the verifier proofs.",
+        "priority_evidence": "Pinned leanVM@ce9d18fe baseline under Policy v7."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcArm/Wrapper",
+        "title": "AArch64 checked-wrapper proofs for leanSPHINCS and leanXMSS",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "NativeRustcArm/Wrapper/{Proof,Xmss/Proof}.lean provide the earlier invalid-argument arguments and guard ordering. The permission-sensitive prefix and return proofs here operate directly on the ingested code.",
+        "priority_evidence": "Both verify_checked_invalid proofs are present at leanVM@ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64",
+        "title": "Kraken AArch64 instruction and omni-semantics",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Provides the effect constructors, Executable.step and ordinary Effects.All used to state and compare the checked interpretation.",
+        "priority_evidence": "Kraken@6930e39c is the pinned semantics dependency."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4222",
+        "title": "Permission-checked Kraken x86-64 execution: symbolic RO exclusion, ELF fetch bounds and write-free checked-wrapper errors",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Adapts the Effects.rec pattern and same-byte store test idea from ve-w8b-kraken-allperm. The proofs use the separate AArch64 semantics and do not import the x86-64 theorem.",
+        "priority_evidence": "VE #4222 was merged into research at e1a25cf173b9de0fc21882727ad5fba507f2bbd0."
+      }
+    ],
+    "discovery_basis": "This extends the pinned AArch64 execution model and the approach of the merged x86-64 proof. The comparison is limited to those sources and the verified-ethereum research tree. No credited proof bundle is a formal dependency."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-kraken-aarch64-allperm.json",
+    "reproduce": "Run pnp check research/submissions/ve-kraken-aarch64-allperm.json --lean with Policy v7 89c69349ce, leanVM@ce9d18fe and Kraken@6930e39c. The artifact includes executable guards for instruction counts, the checked wrappers and boundary bytes."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization and verification with AI assistance."
+  },
+  "limitations": "The linked transfers assume each scheme's LinkedElfVerifyConfined mode at unshifted virtual addresses (loadBias = 0), using strict ELF verification. Valid runs retain RetOutside, stack and buffer preconditions. Their read and write permissions both cover the allowed regions, including inputs and read-only tables. SameOutside is a final-state guarantee, not a proof that intermediate writes are stack-only. Such a result for full verifier calls would require lifting the lean_sig_asm proof tree to the symbolic block theorem. The independent invalid-argument result needs only placement and the specified error, with no stack, memory or return-address restriction. The general ELF theorem covers both relaxation settings and proves (lo - va) % 4 = 0, not absolute alignment unless the function entry is aligned. It certifies checked ranges, not global W^X, dynamic loading, caller validation, hardware page tables or fault behavior."
+}

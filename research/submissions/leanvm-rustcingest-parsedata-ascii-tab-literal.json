@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest parseData rewrites a literal tab inside an .ascii string to a space (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.dataItems collects a data label body as the lines after the label up to its .size line, trimming only line ends, Ingest.ingestScheme calls Ingest.parseData on the body collected for every referenced data label and uses the result as that label rodata contents, and Ingest.dataItemsOf emits those contents as byteArray directives in the generated program. parseData begins each body line with an unconditional replacement of every tab character by a space, before splitting the directive from its argument and before the .ascii branch extracts and unescapes the quoted string. The theorem gives a concrete body whose single line is .ascii with a literal tab byte between a and b inside the quotes. It ingests as Except.ok #[Datum.bytes #[97, 32, 98]], so the tab byte has become a space byte. The plain contrast body with a space between a and b ingests as the same Except.ok #[Datum.bytes #[97, 32, 98]], and the theorem proves the two bodies differ. The theorem also proves Ingest.unescape on the literal contents a, tab, b gives Except.ok #[97, 9, 98], so the string decoder itself produces the tab byte and the loss happens in the preprocessing replacement, before unescape runs. The existential dataSize is the constant none function, which matches the .ascii branch: the match arm for .ascii fires regardless of dataSize, and both architecture dataSize tables give none for .ascii. In assembler layout a literal tab inside an .ascii string is byte 9, so the generated Kraken rodata silently contains byte 32 instead, the item contents differ from the assembly the label names, and two distinct rodata items collapse to one contents, instead of the literal being preserved or rejected. A fix would replace tabs only outside quoted string literals, tokenize respecting quotes, or reject a literal tab inside a quoted string.",
+  "novelty": "Checked 2026-12-24 against fresh research 2e5689cefe04: the research tree contains only three RustcIngest slugs, fnlabels-exact-frontier, parsedata-unescaped-quote and splitaddend-exact-frontier, and none states tab preprocessing of a quoted string. GitHub PR search for tab ascii on MuncleUscles/verified-ethereum returned only the unescaped quote family (merged PR 4630), whose root defect is quote termination checking in the .ascii branch, not the unconditional tab replacement before tokenizing proved here. Open parseData family PRs at check time cover a dropped .section switch, dropped in-body .p2align padding, a duplicate data label overwrite and a rejected hex float constant, each a different root defect from literal tab corruption inside a quoted string.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+      "relationship": "Pinned Ingest.parseData: each body line is tab replaced before the space split, and the .ascii arm then extracts and unescapes the quoted argument, so a literal tab inside the quotes is already a space when unescape runs."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L164-L181",
+      "relationship": "Pinned Ingest.dataItems: a data label body is the lines after the label up to its .size line with only line ends trimmed, so an interior literal tab in an .ascii line reaches parseData unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L576-L585",
+      "relationship": "Pinned ingestScheme rodata closure: it calls parseData on each referenced data label body and uses the result as that label rodata contents, so the corrupted space byte lands in the generated rodata item."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L207-L234",
+      "relationship": "Pinned Ingest.unescape: the string literal decoder pushes the byte of each non escape character, including tab byte 9, which the theorem proves directly; the decoder is not the source of the loss."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L755-L769",
+      "relationship": "Pinned Ingest.dataItemsOf: rodata Datum bytes are emitted as byteArray directives, the downstream program contents that carry the wrong byte."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: data directive parsing and rodata byte fidelity",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L237-L272",
+        "title": "Ingest.parseData",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned data directive parser whose unconditional tab replacement corrupts a literal tab inside a quoted .ascii string; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned top-level scheme ingestion entry point that feeds data item bodies to parseData and uses the results as rodata.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.RustcIngest.Core source at leanVM@ce9d18fe2679, including dataItems, unescape, parseData, ingestScheme and dataItemsOf. Noted parseData replaces every tab in a body line with a space before tokenizing, while dataItems preserves interior tabs and unescape itself decodes a tab character to byte 9, so a literal tab inside a quoted .ascii string is silently rewritten. Checked novelty on 2026-12-24 against fresh research 2e5689cefe04 as recorded in the novelty field. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge.RustcIngest.Core source, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide, and printed every bundle declaration: the only generated equation lemmas referenced are String.splitOn.eq_1 and String.splitOnAux.eq_1."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-parsedata-ascii-tab-literal.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-parsedata-ascii-tab-literal.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The witness body, the plain contrast body and the unescape result are visible in the theorem statement; evaluating Ingest.parseData on both bodies gives the same Datum array stated, while Ingest.unescape on the tab contents gives the tab byte stated."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the unconditional tab replacement at the start of Ingest.parseData line handling in the pinned source, traced its dataItems and ingestScheme call sites and the dataItemsOf emission downstream, constructed the literal tab witness body and the plain space contrast body, proved the unescape decoder itself yields byte 9 for the tab contents, checked novelty against fresh research on 2026-12-24, proved a general tab replacement lemma through the forward searcher model, and compiled the kernel checked proof, with no cbv and no native_decide, locally against the pinned Bridge.RustcIngest.Core with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The theorem proves the ingest results for one concrete literal tab .ascii body, its plain space contrast and the unescape result for the tab contents; it does not characterize every string literal a data body can contain. Current committed rustc assembly may spell a tab inside a string with the backslash t escape, which unescape handles correctly; the defect proved here is for a literal tab byte inside the quotes, which is valid assembler input whose byte is 9. No claim is made that the currently committed assembly contains such a literal."
+}

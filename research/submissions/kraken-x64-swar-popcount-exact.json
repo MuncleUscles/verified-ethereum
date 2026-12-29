@@ -1,0 +1,80 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x64 SWAR popcount computes BitVec.cpop_ across a 19-instruction sequence",
+  "claim": "At Kraken 6930e39c, the 19-instruction register sequence MOV RAX,RDI; SHR RAX,1; MOV RCX,0x5555555555555555; AND RCX,RAX; SUB RDI,RCX; MOV RAX,0x3333333333333333; MOV RCX,RDI; AND RCX,RAX; SHR RDI,2; AND RAX,RDI; ADD RAX,RCX; MOV RCX,RAX; SHR RCX,4; ADD RCX,RAX; MOV RDX,0x0F0F0F0F0F0F0F0F; AND RDX,RCX; MOV RAX,0x0101010101010101; IMUL RAX,RDX; SHR RAX,56 (the sequence obtained from clang 23.1.1 at -O2 for __builtin_popcountll on x86-64 without POPCNT, which is provenance and not part of the theorem; movabs is modeled as MOV of an int64 immediate) passes the population count of the initial RDI, expressed as Kraken's BitVec.cpop_, to the continuation in RAX. Every Reg64 outside RAX, RCX, RDX and RDI retains its input value. RCX, RDX and RDI may be overwritten. For any Labels and AddressSize instances, initial machine data, program range and continuations, the theorem assumes that the next continuation establishes the chosen postcondition whenever these register facts hold. Under this premise the sequence satisfies Effects.All for every resolution of undefined flags. No restriction is placed on the 64-bit input.",
+  "novelty": "The proof connects a specific 19-instruction x64 software population count to Kraken's BitVec.cpop_. It shows that borrows and carries stay within their bytes, checks identities inside each byte by kernel decide over 256 possibilities, and proves that multiplying by 0x0101010101010101 places the sum of all eight byte counts in the high byte. Generic step lemmas then lift this to Operation.interp. The algorithm is classical. PR #3539 already establishes the meaning of cpop_ and its use for parity. The contribution here is the full instruction sequence with register preservation. PR #4969 concerns AArch64 bit interleaving. My x64 division submissions #4994 and #4995 use similar instruction-level reasoning for different computations.",
+  "prior_art": [
+    {
+      "reference": "Henry S. Warren, Jr., Hacker's Delight, 2nd ed., section 5-1 (counting 1-bits)",
+      "relationship": "the known SWAR algorithm, formalized here against Kraken semantics"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3539 kraken-cpop-parity-flag-exact-frontier",
+      "relationship": "Proves the set-bit characterization of Kraken's cpop_ and its parity-flag use. The local lemma cpopRec_sum re-establishes the sum identity for this proof. No novelty is claimed for that identity."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4969 kraken-aarch64-morton-spread-exact-frontier",
+      "relationship": "an AArch64 mask-and-shift bit-interleave program with the same 0x5555.../0x3333... masks; different architecture and a different function"
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4307",
+      "relationship": "Related proposal on logic operations and undefined AF. Here the continuation premise specifies the resulting count and preserved registers across a whole sequence."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PRs #4994 and #4995 by the same author",
+      "relationship": "The unsigned reciprocal and signed shift division submissions share the style of register reasoning. The private generic step lemmas here support byte counting and accumulation."
+    }
+  ],
+  "research_direction": "Kraken x64 instruction sequences implementing standard bit-count operations",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics",
+        "relationship": "Defines Operation.interp for mov, shr, and, sub, add and imul, and BitVec.cpop_, which the theorem uses as its specification.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/OmniSemantics.lean",
+        "title": "Kraken X64 omnisemantics",
+        "relationship": "Defines Effects.All, used to quantify over undefined flag values.",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned by the verified-ethereum policy at Kraken 6930e39c."
+      },
+      {
+        "reference": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/CodeGen/SelectionDAG/TargetLowering.cpp",
+        "title": "LLVM TargetLowering::expandCTPOP",
+        "authors": [
+          "LLVM contributors"
+        ],
+        "relationship": "The LLVM expansion that produces this instruction sequence when POPCNT is unavailable; the sequence in the claim was obtained by compiling with clang 23.1.1.",
+        "priority_evidence": "Public LLVM CodeGen source, function expandCTPOP; the sequence was reproduced by compiling with clang 23.1.1."
+      }
+    ],
+    "discovery_basis": "The author reports a search through verified-ethereum PR #4999 for cpop_, popcount, population count, SWAR and the mask constants. A follow-up search checked the cited PRs and the merged cpop_ proof. Keyword searches can miss different terminology."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-swar-popcount-exact.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-swar-popcount-exact.json --lean with the pinned verified-ethereum verifier image. Locally: Kraken 6930e39c and Mathlib fc4f59e5 built with Lean 4.36.0, assemble Candidate.lean with full_lean.bundle.assemble, compile with lean --trust=0 -DmaxHeartbeats=2000000, export with leanexport, then run the six checkers."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "claude-code",
+      "workflow": "Duet proof with local six-checker run, intake probe and official Docker check"
+    },
+    "contributions": "Duet chose the target after a prior-art search, compiled the sequence with clang, wrote the byte-decomposition proof and the generic register step lemmas, and ran the local checks. Codex checked the prior work and revised the submission text. The proof bundle is unchanged."
+  },
+  "limitations": "The theorem covers the fixed 64-bit register sequence as Kraken operations, with movabs modeled as MOV of an int64 immediate. It makes no formal claim about instruction decoding or encoding, about hardware, about other compilers' output, about the flags at exit or memory, or about the behavior of the caller after control passes to the continuation. RCX, RDX and RDI are clobbered."
+}

@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM allocation frontier: zero-size alloc at maxCells succeeds writing a dead pointer heapBase rejects; allocArm selector out of range mislabelled notAGPower",
+  "claim": "Over pinned leanVM@ce9d18fe2679 Spec.Prover.Execute (allocate, runHint allocArm, heapBase, Dlog), AllocFrontier.result is the exact allocation boundary frontier at nextFree = maxCells, for a state s whose pointer cell fp+ptr and selector cell fp+sel lie below maxCells, whose pointer-cell write of ofK (g^maxCells) succeeds (no conflict; link-class index in bounds), and whose selector cell holds ofK (g^k) with k < maxCells noted in the dlog table. (1) Every positive size faults exactly outOfMemory: allocate s ptr size = error outOfMemory for 0 < size. (2) Size 0 nevertheless succeeds: allocate s ptr 0 = ok s' with s'.nextFree = maxCells and the pointer cell holding ofK (g^maxCells), yet that pointer is dead for the live heap consumer: heapBase s' (fp+ptr) faults exactly notAGPower (g^maxCells), because the noted logarithm maxCells is not below the bound maxCells. (3) allocArm mislabels its selector boundary: if sizes.length <= k, runHint (allocArm ptr sel sizes) faults exactly notAGPower \"dispatch selector\" (g^k), even though g^k is a valid noted power with k < maxCells; the fault is the arm index being out of range, not the selector failing to be a g-power. (4) In range it delegates exactly: sizes[k]? = some n implies runHint (allocArm ptr sel sizes) = allocate s ptr n. Root statement uses only pinned declarations, no self-definitions; raw signature about 1.0 KB.",
+  "novelty": "Searched 2026-12-25 against upstream research 377d80b6 (1191 credited submissions, 1152 artifacts, local rg) and all 503 open PR titles+bodies: allocArm, allocFrames, allocDyn, dead pointer and zero-size have zero open-PR hits; no credited or open result states the nextFree = maxCells zero-size dichotomy, the dead ofK (g^maxCells) pointer, or the allocArm selector mislabel. Credited artifacts mentioning allocArm (stream-retention, replay-cache, marked-walk) only case-split runHint for cursor/stream invariants. Open PR #2101 (executor bounds/dlog exact) and #1295 (bitsBase/heapBase exact, old Statement stack) are adjacent prior art, cited below; neither states the allocate boundary dichotomy or allocArm behaviour.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2101",
+      "relationship": "Open neighbour: executor bounds and Dlog table exact (maxCells, cellAt/runAt/inK faults, boundedDlog/bsgs/resolve/fill, Dlog note/grow/log). Does not state allocate at nextFree = maxCells, the zero-size dead pointer, or allocArm selector behaviour."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1295",
+      "relationship": "Open neighbour on the old Statement stack: bitsBase/heapBase exact success/fault precedence. Does not state that allocate size 0 at maxCells writes a pointer heapBase then rejects, nor the allocArm mislabel."
+    },
+    {
+      "reference": "leanvm-keccak-chaining-parity-dichotomy (credited, PR #4907)",
+      "relationship": "Our session-2 credited dichotomy in the KECCAK subsystem; different subsystem (executor allocation hints), no overlap."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+      "relationship": "Pinned definitions formalized over: allocate, runHint allocArm/allocDyn, heapBase, Dlog.log/note/grow, maxCells."
+    }
+  ],
+  "research_direction": "verified-ethereum leanVM executor allocation-hint frontier and fault classification",
+  "provenance": {
+    "discovery_basis": "2026-12-25 session-3 rescan of verified-ethereum research (1188 credited, ~505 open PRs at rescan; re-grepped 2026-12-25 at research 377d80b6, 1191 submissions, 503 open PR titles+bodies: allocArm/allocFrames/allocDyn/dead pointer/zero-size zero open hits). Reachability pre-check: allocate faults only when maxCells < nextFree + size, so exact-fill allocations legitimately reach nextFree = maxCells and a following Hint.alloc ptr 0 is a supported Advice entry; no caller guard forbids size 0 or an out-of-range arm selector. Framed as unguarded executor/advice frontier, not a compiler-reachable crash or exploitable bug.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim.",
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+        "relationship": "Pinned executor allocation definitions formalized over; boundary dichotomy, dead-pointer consumer rejection and selector mislabel are the contribution.",
+        "title": "leanVM formal Spec Prover Execute (allocate, allocArm, heapBase, Dlog)"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-alloc-frontier-dead-pointer-allocarm-mislabel.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-alloc-frontier-dead-pointer-allocarm-mislabel.json --lean; locally pnp check --lean was skipped due to the trusted-image/policy-pin mismatch, so the hosted verifier runs the final compile on submit. Locally the artifact source with import Spec.Prover.Execute compiles with Lean 4.36.0 against pinned leanVM@ce9d18fe Spec (lake build Spec.Prover.Execute, then lake env lean), exit 0, no sorry, no maxHeartbeats, and #print axioms AllocFrontier.result lists only propext, Classical.choice, Quot.sound. Spec/Prover/Execute.lean in the local ce9d18fe checkout is byte-identical to the pinned upstream file (git blob c66394bbc649f3722080ee31b84ca2f15dace42c on both sides). Raw theorem signature is about 1.0 KB, far under the canonical statement limit."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xE971c05949cf5F93d905D23c021638d6ddf28c0A",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Candidate rescan, proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Noor (GitHub naldyf), with independent cold review of candidate scope via Antigravity (Noor-run): GO-WITH-FIXES on this candidate (trim framing clause for statement size, verify reachability, cite PR #2101), all fixes applied. Proof compiled locally Lean 4.36.0 against pinned Spec.Prover.Execute, exit 0, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "limitations": "Unguarded executor/advice frontier: the boundary is reachable through the supported Advice entry (exact-fill to nextFree = maxCells, then Hint.alloc ptr 0; an arm selector noted in the dlog table with k beyond sizes.length), but it is not a shape the compiler normally emits, and no exploitable bug in a correctly compiled program is claimed. The zero-size success is stated under the explicit no-conflict write hypothesis for the pointer cell (and link-class index in bounds); the allocArm clauses under the selector being a noted g^k with k < maxCells. Downstream deadness is formally proved for heapBase only, the sharpest live consumer; derefCell/allocDyn rejection is not separately stated or claimed. The combined preconditions are jointly satisfiable (non-vacuous): e.g. ptr != sel, s.nextFree = maxCells, the pointer cell empty so its write has no conflict, and the selector cell holding a noted ofK (g^k) with k < maxCells; the noted-selector hypothesis rules out an unnoted-selector explanation for the notAGPower fault, so the allocArm label is unambiguously a misclassification."
+}

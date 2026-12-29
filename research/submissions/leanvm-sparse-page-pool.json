@@ -1,0 +1,88 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the bank and profiling algorithm, wrote the Lean refinement proofs and tested replay. The original leanVM control logic and memory semantics are upstream. No prior submission is imported."
+  },
+  "title": "Size and reuse sparse leanVM memory pages across successful and failed executions",
+  "claim": "PagePool.result proves that one address profile per guest job gives the exact backing array budget for any positive page width and any serial suite. A job consists of a program, public input and advice. If decoding succeeds the program must contain only SET, XOR, MUL, DEREF or JUMP in every slot. All fifteen hint handlers are covered. The implementation preserves Exec.execute in full, including the padded image and steps on success and the PC and fault on failure.\n\nA run at width one records its distinct nonfree logical addresses in the page directory. For a candidate width w, cover those addresses by page numbers i / w. A clean incoming array and budget b cells suffice iff the array fits and every job admits such a cover of length at most b / w. The same physical array passes from job to job after release. The sequence of arbitrary scalar observations agrees with native execution. The exact point-clear count is the sum of profile lengths.\n\nA physical packet holds a virtual length, class metadata, logical extent, mutually inverse directory and owner array, backing cells and dirty offsets. Unpacking reproduces all memory fields after every successful prefix of a resolved operation batch or just before its first fault. The proof preserves even written zeros, unresolved classes, duplicate members and historical links. Every active page has a nonfree address. Every dirty offset is in bounds and occurs once. Clearing these offsets returns the entire bank free with the fewest point clears. Terminal memory, step count and fault agree across page widths and starting capacities, including on failures.",
+  "novelty": "Two one-instruction jobs with identical 2^27-word outputs, exact extents and highest nonfree address need two and three frames respectively at width 65536. The sparse backend separates logical reservations and virtual doubling from physical frame acquisition. Its ordinary instruction and hint plans use sparse reads and ordered memory operations. For MUL the back-solve runs before the operand reads. Failed range writes retain the successful prefix for reset. Exact comparison of these retained states makes the same profile valid for sizing across widths even though Exec.execute discards memory on errors.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4541",
+      "relationship": "A contiguous paged refinement for unlinked stores and ensures. This implementation allocates only nonfree pages, handles linked memory, clears and reuses the bank and lifts to guarded execution."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5693",
+      "relationship": "Our earlier preallocation proof minimizes a dense free suffix from the highest nonfree cell. The two jobs above have the same dense minimum."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5286",
+      "relationship": "Preserves already written cells through native execution. The new invariant includes unresolved classes, exact virtual array length and physical offsets."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5789",
+      "relationship": "Our checkpoint compaction changes class storage. Here all class rows and links remain verbatim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5932",
+      "relationship": "Reconstructs resumption data from an unpadded image. The pooled backend runs directly on tags and resets only after observation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5936",
+      "relationship": "Our checkpoint planner budgets reads of witness input pages. Here mutable memory is retained through a job and then cleared."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5950",
+      "relationship": "Our earlier CPU profiler derives visits by PC. Those counts coincide in the two jobs above."
+    }
+  ],
+  "research_direction": "Physical memory accounting for repeated leanVM guest execution",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L222-L312",
+        "title": "leanVM memory and link operations",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The sparse array preserves the original Cell tags, class rows and logical extent.",
+        "priority_evidence": "Pinned commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L429-L649",
+        "title": "leanVM hint and instruction handlers and executor",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Plans follow the original control and fault order, reusing value operations and the decoder.",
+        "priority_evidence": "Pinned commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L537-L599",
+        "title": "CPU page reservation and address lookup",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Motivates whole-page storage with implicit free cells and the case study at PAGE_LOG 16.",
+        "priority_evidence": "Pinned commit ce9d18fe."
+      }
+    ],
+    "discovery_basis": "We compared the pinned growth and final-image rules with earlier page and checkpoint work. We implemented the sparse service, proved refinement and tested mixed batches, guarded guest calls and reuse after a fault."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-sparse-page-pool.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-sparse-page-pool.json --lean under the pinned configuration. Inspect PagePool.result, batchPrefix, runEq, runSame, recorded, pageCount, suiteEq and replyEquation."
+  },
+  "dependencies": [],
+  "limitations": "The budget counts lengths of Lean Cell arrays. Each active logical page occupies an exclusive whole frame until the result is consumed. Reset means clearing that bank in place by point writes. Directory, metadata, scratch, output, auxiliary tables, allocator behavior, runtime copying and elapsed time are excluded. Reading all padded words still requires a dense output pass. This is a Lean backend. Rust also stores counters, can change unwritten cells on reads and has parallel worker state. No Rust equivalence or measured speedup is claimed."
+}

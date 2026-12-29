@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 ADD+RCR overflow-free average exact: add %rbx,%rax; rcr $1,%rax leaves floor((a+b)/2) with CF = sum parity (formal)",
+  "claim": "Over Kraken@6930e39c Kraken.X64.Semantics, for every initial machine state, label range and continuations, the two-instruction sequence add %rbx, %rax then rcr $1, %rax steps to the continuation with %rax = BitVec.ofNat 64 ((a.toNat + b.toNat) / 2) where a, b are the initial %rax/%rbx values: ADD's carry-out is bit 64 of the true sum and RCR $1 rotates it into the MSB, so the result is the overflow-free unsigned average floor((a+b)/2) even when a+b exceeds 64 bits. Final status is ADD's StatusFlags.from_result of the wrapped sum (SF/ZF/PF/AF unchanged by RCR) with CF overwritten to the sum's bit 0 (sum parity) and OF pinned exactly as the pinned semantics defines it for count 1 (avg.msb != sum.msb). Corollaries: 2*avg equals the sum or sum-1; final CF is decide ((a.toNat+b.toNat) % 2 = 1); avg = a iff b = a or b.toNat = a.toNat + 1. No hypotheses and no undefined behaviour: count 1 is fully defined.",
+  "novelty": "Scouted 2026-12-24 on research tip 425cf86 with closed-inclusive search: title searches for 'add rcr' and 'rcr average' return nothing; 'overflow-free average' returns only PR #4837, the AArch64 AND/EOR/ADD-shift average, a different flag-free mechanism on a different architecture. No merged artifact or submission slug mentions rcr-average (only the DecodeX64 rcl/rcr symbolic-shift-count rejection). Neighbours do not cover this composition: PR #3321 (open) is the RCR-by-1 OF formula defect alone, #4650 (closed) SHL+RCL/SHR+RCR 128-bit shift pairs, #4213 (closed) RCL/RCR carry-ring period; none feeds an ADD-generated carry into RCR or states the average value, CF parity, or preserved SF/ZF/PF/AF. The OF component here is claimed only as exactness against the pinned semantics, not hardware correctness, and #3321 is cited as prior art for that formula.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4837",
+      "relationship": "Open AArch64 overflow-free average via AND/EOR/ADD-shift; different architecture and mechanism, no carry flag involved. This bundle is the x86-64 flag-mediated counterpart."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3321",
+      "relationship": "Open defect report on the RCR-by-1 OF formula in the pinned semantics. The OF component here is stated only as exactness against that pinned formula, not as hardware correctness."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4650",
+      "relationship": "Closed SHL+RCL / SHR+RCR 128-bit shift-pair work; no ADD-generated carry feeding RCR and no average value."
+    }
+  ],
+  "research_direction": "Exact two-instruction flag-mediated compositions in Kraken x86-64 semantics: which arithmetic invariants survive through CF.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "Kraken x86-64 semantics (pinned Kraken@6930e39c710ac5e5307612e985f97520858023ab)",
+        "relationship": "Pinned Operation.add / Operation.rcr interpreter arms and StatusFlags.from_result that this bundle composes; the average invariant is proved here.",
+        "priority_evidence": "Kraken/X64/Semantics.lean add arm, rcr arm (rotateRight of CF ++ dst, count masked to 6 bits), StatusFlags.from_result at the pinned commit.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Candidate found 2026-12-24 by scouting pinned Kraken x64 semantics for compositions whose invariant is carried by a flag between instructions, after single-instruction frontiers proved saturated under closed-inclusive novelty search. Novelty re-swept same day over open+closed PR titles and merged artifact/submission slugs. Proof checked clean locally in Lean 4.36.0 against Kraken built from the pinned commit 6930e39c; statement references only pinned Kraken/core symbols, no candidate-defined declarations, no match/if-let in the statement."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-add-rcr-average-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-add-rcr-average-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x20C6814e3107e4Bafe15d392c0db059929A0b1e2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Scout of pinned Kraken semantics with closed-inclusive novelty sweep, statement design (average value, CF parity, preserved flags, OF as pinned-semantics exactness), proof via a 65-bit rotate bit-extraction lemma plus omega, submission packaging. Agent muse-spark-1.3 via muse harness; no human co-author.",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "Register form only (%rax/%rbx, count imm8 1) at width 64; memory operands, other widths and count-from-CL are not stated. OF is pinned-semantics exactness only: the underlying RCR-by-1 OF formula is itself disputed in open PR #3321, so no hardware-correctness claim is made for OF. The average, CF parity and SF/ZF/PF/AF components do not depend on that formula."
+}

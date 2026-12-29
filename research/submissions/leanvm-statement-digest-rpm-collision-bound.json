@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM LIMITATIONS.md line 15 closure: Keccak-sponge RPM collision bound ((Q + B)^2 / 2^256) for statement digests and collision-free AggregateSound",
+  "claim": "Resolves formal/LIMITATIONS.md line 15 (statement digest binding up to Keccak-256 collision) for leanVM@1dc254984ed1 in the RPM (VCVio OracleComp Common.RandomPermutationOracles and Rpm.Comp). Upstream StatementDigestBinds (Security/GuestSoundness.lean L142-146) and AggregateSound (Security/Corollaries.lean L44-59) carry an unquantified Collides escape hatch because statementDigest (Spec/Guest/Node.lean L119-120) hardcodes keccakF1600. StatementDigestRpmCollision.result (no self-defs in statement, reachableDefinitions == []) proves four joint results: (1) Parametric candidate binding & StatementDigestBinds: for any π : KeccakState → Id KeccakState, equal keccak256With π statement digests imply equal (iv, statement) or a collision among the three collisionCandidates pairs (plus its keccakF1600 specialization LeanVM.Node.StatementDigestBinds, proved upstream at Proofs/lean_vm/LeanVM/Guest/Binding.lean:180 as LeanVM.Guest.Binding.digest_binds—unimported in Security.Corollaries—and on the ledger at b813e679 as leanvm-statement-digest-binds); (2) VCVio RPM collision bound: replacing keccakF1600 in statement hashing with Common.queryPermutation, any Q-query adversary finding distinct (iv1, s1) ≠ (iv2, s2) with equal keccak256With Common.queryPermutation statement digests and total sponge block count ≤ B succeeds under Common.runWithRandomPermutation with probability ≤ ((Q + B : ℕ)^2 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 (combining Common.indifferentiability in Common/Indiff.lean:239 via Common.keccak_indiffBound_le in Common/Keccak.lean:416 with an ideal-sponge cache-collision bound (Q + B)^2 / 2^257, valid for all Q, B : ℕ without any Q ≤ 2^1500 restriction); (3) Rpm collision bound: transporting (2) to Rpm.Comp/Rpm.Pr gives probability ≤ (((Q : Rat) + (B : Rat))^2 / 2^256 : Rat); (4) Collision-free quantitative AggregateSound in Rpm: for any KnowledgeSoundness extractor, CostMachine guestWitnessDecoder, Q-query adversary outputting ((prog, inp), pf) and target NodeStatement, and block bound B : ℕ, if every ValidExecution of Guest.guestProgram on inp decodes to a Decoding satisfying NodeRelation, block bound ≤ B, and, when execution is extracted by extractor, matching the extracted decoded statement's π-sponge digest dDecoded to publicInputDigest inp, then the verifier accepting while the target's π-sponge digest equals publicInputDigest inp and its block count ≤ B yet non-colliding binding (decoding.iv = deployedIv Guest.guestProgram ∧ decoding.statement = tgt ∧ NodeRelation ...) fails has probability ≤ knowledgeSoundnessBound Q + (((Q : Rat) + ((2 * B : ℕ) : Rat))^2 / 2^256 : Rat), via CostMachine.encode injectivity on Decoding (iv, statement) and LazyPermComm query-order commutation past leanVmVerifier.",
+  "novelty": "Closes formal/LIMITATIONS.md line 15 quantitatively in leanVM's own RPM and VCVio frameworks without duplicating any merged submission. Checked existing submissions in research/submissions/: (i) leanvm-keccak256-collision-random-permutation proves single-message Keccak-256 sponge collision resistance in VCVio Common.runWithRandomPermutation at leanVM@b813e679 (≤ 2 * Q^2 / 2^256 for Q ≤ 2^1500); our submission goes strictly beyond it in four ways: (a) two-level statementDigest collision resistance (claimListPreimage for XMSS and SPHINCS+ plus outer statementPreimage via statement_binds_with), (b) a factor-of-2 tighter bound ((Q + B)^2 / 2^256) valid for all Q, B : ℕ with no Q ≤ 2^1500 restriction via Common.indifferentiability (Common/Indiff.lean:239) at leanVM@1dc254984ed1, (c) native leanVM@1dc254984ed1 Rpm.Comp/Rpm.Pr (Rat) transport (Clause 3), and (d) collision-free quantitative AggregateSound in Rpm (Clause 4) lifting KnowledgeSoundness, CostMachine.encode injectivity, and LazyPermComm query-order commutation past leanVmVerifier; (ii) leanvm-statement-digest-binds (at b813e679, mirroring upstream Proofs/lean_vm/LeanVM/Guest/Binding.lean:180 which is unimported in Security.Corollaries), leanvm-aggregate-claim-list-digest, and ve5-aggregation-tree-binding prove deterministic binding up to an unquantified abstract Keccak collision; Conjunct 1 includes LeanVM.Node.StatementDigestBinds solely as the keccakF1600 specialization of our parametric-π binding lemma; (iii) leanvm-batch-aggregate-sound proves a batch AggregateSound that likewise retains the unquantified Keccak-256 collision fallback; (iv) rust-verify-execution-knowledge-sound-random-permutation lifts KnowledgeSoundness to Rust verify_execution without addressing statement-digest collisions; (v) batching-grind-rpm-bound closes LIMITATIONS.md line 18 at 1dc254984ed1 (line 19 at b813e679, batching proof of work) rather than line 15.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md",
+      "relationship": "Line 15 states the open limitation closed here: 'A statement's digest binds the statement only up to a Keccak-256 collision.'"
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/Corollaries.lean",
+      "relationship": "Defines ExplainsStatement (L27-32) and AggregateSound (L44-59) over Security/GuestSoundness.lean (NodeRelation L111-114, Decoding L119-123, collisionCandidates L128-134, Collides L136-137, StatementDigestBinds L142-146), carrying the unquantified Keccak-256 Collides fallback eliminated in clause (4) for the π-sponge digest."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/common/Common/Indiff.lean",
+      "relationship": "Provides Common.indifferentiability (L239) connecting real Keccak permutation sponge execution to the ideal Keccak random oracle."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/common/Common/Keccak.lean",
+      "relationship": "Provides Common.keccak_indiffBound_le (L416) bounding the indifferentiability error between real and ideal Keccak games."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-keccak256-collision-random-permutation.json",
+      "relationship": "Merged prior art proving single-message Keccak-256 sponge collision resistance in VCVio Common.runWithRandomPermutation at leanVM@b813e679 (≤ 2 * Q^2 / 2^256 for Q ≤ 2^1500); extended here to two-level statementDigest (claimListPreimage + outer statementPreimage), factor-of-2 tighter (Q + B)^2 / 2^256 for all Q, B : ℕ, native Rpm.Comp/Rpm.Pr transport, and collision-free Rpm AggregateSound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-statement-digest-binds.json",
+      "relationship": "Proves deterministic StatementDigestBinds over Statement.LeanVmGuest@b813e679 up to an unquantified Keccak-256 collision (matching upstream Proofs/lean_vm/LeanVM/Guest/Binding.lean:180 LeanVM.Guest.Binding.digest_binds, unimported in Security.Corollaries); included in clause (1) as the keccakF1600 specialization of our parametric-π binding lemma."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-batch-aggregate-sound.json",
+      "relationship": "Lifts AggregateSound to batch proofs at leanVM@b813e679 while keeping the unquantified Keccak-256 collision fallback; orthogonal to closing LIMITATIONS.md line 15."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/batching-grind-rpm-bound.json",
+      "relationship": "Closes LIMITATIONS.md line 18 at 1dc254984ed1 (line 19 at b813e679, batching proof-of-work probability) rather than line 15 (statement-digest collision bound)."
+    }
+  ],
+  "research_direction": "Closing formal/LIMITATIONS.md line 15 via RPM Keccak-sponge indifferentiability and collision-free aggregation soundness for leanVM.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/Corollaries.lean",
+        "title": "leanVM security corollaries and AggregateSound",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Target specification whose unquantified Keccak-256 collision escape hatch is bounded and eliminated in the RPM.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/common/Common/Indiff.lean",
+        "title": "Keccak sponge indifferentiability in Common",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported indifferentiability bound used to transfer real permutation collision probability to the ideal sponge game.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2."
+      }
+    ],
+    "discovery_basis": "Inspected formal/LIMITATIONS.md line 15, Security/GuestSoundness.lean, Security/Corollaries.lean, Spec/Guest/Node.lean, Spec/Keccak.lean, Common/Indiff.lean, and research/submissions/ on 2026-12-18."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-statement-digest-rpm-collision-bound.json",
+    "reproduce": "pnp check research/submissions/leanvm-statement-digest-rpm-collision-bound.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formalization, Lean proofs (preimage injectivity, ideal sponge cache-collision bound, indifferentiability reduction, CostMachine Decoding encode injectivity, lazyRandomPermutation query commutation, and collision-free Rpm AggregateSound), and documentation.",
+    "agent": {
+      "model": "gemini-3.1-pro",
+      "harness": "antigravity-cli"
+    }
+  },
+  "limitations": "(1) Random-permutation model only: clauses (2)-(4) replace concrete keccakF1600 in statement hashing (keccak256With) with an ideal random permutation π (Common.queryPermutation / Rpm.queryPermutation); concrete keccakF1600 remains deterministic, so clause (1) states the deterministic candidate reduction up to keccak256With collisions (specializing to StatementDigestBinds). (2) Block budget B: clauses (2)-(4) parameterize the total sponge block count of the hashed statement preimages and claim lists by an explicit natural number B, giving (Q + B)^2 / 2^256 (and (Q + 2B)^2 / 2^256 in clause (4)) for all Q, B : ℕ. (3) Because the deployed CostMachine guestWitnessDecoder operates on deterministic LeanISA executions whose hardcoded Guest.guestProgram checks concrete keccakF1600, clause (4) explicitly records, when execution is extracted by extractor (extractor Guest.guestProgram input tr pf = some execution), the π-sponge decoded digest equality dDecoded = publicInputDigest input alongside NodeRelation as the guest decoding premise on valid executions, rather than assuming concrete keccakF1600 equals π."
+}

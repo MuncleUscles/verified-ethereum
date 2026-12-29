@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "LeanDA systematic encoder: fused inverse/forward boundary and one-table parity-only NTT",
+  "claim": "For every dimension 2^(k+1), intermediate row, coset and output position, the pinned Spec.Prover.Ntt rate-one-half transform after the zero-twiddle inverse boundary equals the restricted half-domain transform. The original half uses the unshifted twiddle table and the pre-boundary row unchanged. The parity half uses index-shifted twiddle rows and a single fused boundary product t*(u+v), added to both u and v. The result proves exact cross-coset routing and cancellation for the entire pinned stage sweep, not a fixed-size sample. In the native LeanDA two-limb encoder, preserving the original systematic payload and applying this schedule to the parity half avoids the redundant full-domain sweep, the zero top layer, and a duplicate twiddle table. Explicit scalar butterfly products per blob drop from 335872 to 204800. Differential replay at the pinned native commit matched 48 configurations, 402 encoded rows and 6586368 symbols, plus every one of the 8191 left-coset twiddles.",
+  "novelty": "Credited #765 proves dense encode_rows conforms to the older specification; credited #5739 proves sparse demand-gated radix-eight openings, not systematic encoding from raw payloads. This contribution uses the stage-address lemma from #5739 with attribution, but introduces a full half-domain stage-and-sweep factorization, exact left-coset table aliasing, and cancellation of the consecutive inverse and shifted-forward top butterflies. It computes all parity symbols in their original order, copies the already-known payload rather than recomputing it, and reuses a single dimension-14 native table for inverse and forward work. The native replay compares the actual pinned encoder, not a synthetic arithmetic-only estimate.",
+  "research_direction": "LeanDA Reed-Solomon encoding and native additive NTT parity-only evaluation at rate one half",
+  "limitations": "The formal theorem begins at the intermediate row before the final zero-twiddle inverse stage; it proves the exact pinned forward-stage equivalence and boundary algebra, not a Lean model of the Rust allocator or compiler. Earlier inverse stages and full encode_rows outputs are independently exercised by the native replay; the proof does not assert a new coding-theory distance or cryptographic security claim. Product counts are explicit scalar butterfly multiplications including zero-twiddle calls, not hardware instruction counts. Timings are measured local sample medians for isolated encoding, including table construction, output allocation and copies; no universal speedup or end-to-end commitment claim. Local 1, 8 and 32-blob batches measured 1.95x, 1.91x and 1.82x respectively.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/765",
+      "relationship": "Dense older encode_rows conformance, not a parity-only or fused inverse/forward encoder."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5739",
+      "relationship": "Credited prior stage-address lemma adapted with attribution; sparse radix-eight pruning is distinct from full systematic half-domain factorization and boundary fusion."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/lean_da/src/encode.rs",
+      "relationship": "Exact pinned native systematic encoder; compare full output row against the proposed parity-only schedule."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean",
+      "relationship": "Exact pinned nttStage, ntt.go, nttTwiddles and hatAt anchor the full formal equivalence."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5739",
+        "title": "leanVM additive NTT sparse openings",
+        "authors": [
+          "DikaCream and assisted contributors"
+        ],
+        "relationship": "Adapted the stage_at index-address lemma from our earlier credited result; no claim to its prior sparse-opening theorem.",
+        "priority_evidence": "Public merged #5739 includes stage_at."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/765",
+        "title": "DA encode_rows conformance",
+        "authors": [
+          "busrolana1212 and assisted contributors"
+        ],
+        "relationship": "Prior dense encoder reference conformance; different algorithmic goal.",
+        "priority_evidence": "Public merged #765 compares the old full dense transform to the older encodeRow specification."
+      }
+    ],
+    "discovery_basis": "Read native encode_rows, scalar twiddle generation and stage loops at ce9d18fe, then derive the cancellation across the zero inverse boundary and shifted parity boundary in characteristic two. Checked local full-row outputs on synthetic blobs and searched current public track and upstream PRs for encode_rows, systematic parity, and shifted-coset optimizations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanda-fused-parity-encoder.json",
+    "reproduce": "Run pnp check research/submissions/leanda-fused-parity-encoder.json --lean using pinned policy. Append Rust replay within the Lean block comment to the pinned crates/lean_da/src/encode.rs; run RUSTFLAGS=\"-C target-cpu=native\" cargo test --locked --release -p lean_da honest_parity_replay -- --nocapture --test-threads=1. Compare all encoded rows and the 8191 left-coset twiddles."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7DEDE15F9180b54bd3387cDf47be678d565f6BBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "OpenAI",
+      "harness": "Codex",
+      "effort": "high"
+    },
+    "contributions": "Designed fused inverse/forward parity-only encoding, exact coset-sweep and twiddle factorization proof, and native full-row differential replay."
+  }
+}

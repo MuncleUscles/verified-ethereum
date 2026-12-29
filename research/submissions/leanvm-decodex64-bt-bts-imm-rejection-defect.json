@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 rejects bt/bts immediate encodings (Group 8 0F BA /4,/5) although Kraken and the matcher support them (formal)",
+  "claim": "At leanVM@ce9d18fe2679 with Kraken@6930e39c, Kraken's Operation.bt and Operation.bts take a register base and a BitOffset that is either a register or an immediate (BitOffset.imm); the Kraken parser accepts an immediate bit offset, the semantics reads bit imm mod width into CF (bts also sets it), and the pinned assembly already uses the register forms, so bt/bts are inside the bridge's scope. The matcher x64InstrMatches is ready for the immediate form: its dedicated .bt/.bts cases compare .imm offsets with constMatches .W8. The linked-ELF decoder decodeX64Instr, however, decodes only the register forms 0F A3 (BT r/m, r) and 0F AB (BTS r/m, r); the canonical immediate encodings Group 8 0F BA /4 (BT r/m, imm8) and 0F BA /5 (BTS r/m, imm8) have no case and fall through to unsupported 0x0F opcode. The theorem proves the concrete defect at the top-level entry matchX64Program: the one-instruction proved programs bt eax, 5 (bytes 0F BA E0 05), bts eax, 5 (0F BA E8 05), bt rax, 5 (48 0F BA E0 05) and bts rax, 5 (48 0F BA E8 05) are all rejected against their own correctly linked bytes, at W32 and W64. Contrast clauses pin the asymmetry: bt eax, ecx (0F A3 C8) and bts rax, rcx (48 0F AB C8) decode to exactly the proved register forms, matchX64Program certifies the register-form bt bytes with size [3], and x64InstrMatches accepts an expected bt eax, 2+3 / bts rax, 2+3 against a decoded immediate 5 through its .imm/.imm arm, so only the decoder is missing the form. A linked function whose proved program contains an immediate bt/bts is therefore rejected by verifyX64Elf/checkLinkedElfX64 for a decoder-coverage reason, not because its bytes disagree with the proved program. The decoder header lists its documented rejections (VEX/EVEX/SSE/AVX/x87/0x67/unknown encodings); the Group 8 immediate forms of two supported instructions are not among them.",
+  "novelty": "Checked 2026-12-27 against research head e932ab20f86b (1310 credited submissions) and 434 open PRs: searches for bt-imm, group8 and 0f-ba in credited slugs and open PR titles are empty. The only bt/bts neighbours are different layers: credited kraken-x64-bt-bts-exact-frontier (and open #4323, same slug) characterise Kraken Operation.interp semantics, and open #5826 is a Kraken-semantics bt CF materialization splice; neither states a DecodeX64 rejection. Credited decoder-rejection neighbours have different roots and opcodes: leanvm-decodex64-stos-rejection-defect (string ops), leanvm-x64-decoder-rejects-movsxd, decodex64-push-imm-pop-mem-rejected, leanvm-decodex64-group3-test-alias-reg1-rejection-defect, leanvm-decodex64-rcl-rcr-symbolic-shift-count-rejection (there the decoder produces a form the matcher rejects; here the matcher accepts a form the decoder cannot produce), and leanvm-decodex64-jcc-hex-label-collision. No credited slug or open PR claims the Group 8 immediate bt/bts root.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean#L336-L347",
+      "relationship": "Pinned decoder bt/bts arm: only 0F A3/0F AB register forms are decoded; 0F BA falls through to unsupported 0x0F opcode. The theorem evaluates exactly this function through matchX64Program."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean#L725-L736",
+      "relationship": "Pinned matcher .bt/.bts cases with .imm/.imm arms via constMatches .W8: the matcher already supports the immediate form the decoder cannot produce."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean#L187-L243",
+      "relationship": "Pinned Kraken BitOffset (reg or imm) and Operation.bt/bts constructors: the immediate form is a first-class proved instruction."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Elab.lean#L432-L441",
+      "relationship": "Pinned Kraken elabBitOffset accepts an immediate operand for bt/bts, so a proved program can legitimately contain the immediate form."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 completeness versus Kraken: supported-instruction encodings the linked-ELF decoder rejects",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean#L258-L347",
+        "title": "NativeRustc.Binary.X64.decodeX64Instr",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned decoder whose missing 0F BA arm the theorem witnesses; imported by the artifact.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean#L187-L243",
+        "title": "Kraken BitOffset and Operation.bt/bts",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned instruction-form type supplying the immediate bit offset; reached through Bridge.Elf.Binary.DecodeX64 imports.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710a predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge/Elf/Binary/DecodeX64.lean decodeX64Instr and x64InstrMatches at leanVM@ce9d18fe2679 (DecodeX64.lean and Elf64.lean blobs identical in the local clone) and Kraken's BitOffset/Operation.bt/bts and elabBitOffset at 6930e39c. Noted the decoder arm covers only 0F A3/0F AB register forms while the matcher .bt/.bts cases already compare .imm offsets, and Group 8 0F BA /4,/5 has no decoder case. Checked novelty on 2026-12-27 against research e932ab20f86b, 1310 credited submissions and 434 open PRs, including credited Kraken bt/bts semantics, open #4323/#5826 semantics neighbours, and credited decoder-rejection roots for other opcodes. Compiled locally with Lean 4.36.0 against the pinned Bridge.Elf.Binary.DecodeX64, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv, no native_decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-bt-bts-imm-rejection-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-bt-bts-imm-rejection-defect.json --lean against leanVM@ce9d18fe2679 (import Bridge.Elf.Binary.DecodeX64). The four rejected immediate encodings, the two decoded register forms, the certified register-form match and the two matcher .imm acceptances are visible in the theorem statement."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the missing Group 8 0F BA /4,/5 decoder arm in the pinned DecodeX64 source, traced Kraken's BitOffset.imm through parser and semantics and the matcher's .imm/.imm arms, constructed the concrete rejection theorem with register-form and matcher contrast clauses, checked novelty against 1310 credited slugs and 434 open PRs on 2026-12-27, and compiled the kernel-checked proof locally against the pinned Bridge.Elf.Binary.DecodeX64 with Lean 4.36.0, axioms clean, before submission."
+  },
+  "limitations": "The witnesses are register-base immediate forms at W32/W64 (the widths the decoder's bt/bts arm supports); memory-base bt/bts is separately rejected by the decoder and Kraken's bt base is register-only, so it is not claimed. The pinned assembly currently uses register-form bt/bts, so this is a completeness defect for a supported instruction's canonical immediate encoding that a future proved program may contain, not a corruption of present artifacts."
+}

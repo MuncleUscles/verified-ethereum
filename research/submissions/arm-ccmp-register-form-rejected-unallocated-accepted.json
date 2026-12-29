@@ -1,0 +1,50 @@
+{
+  "attribution": {
+    "contributions": "Original defect witness and proof. Compared the two conditional-compare encoding bases bit by bit against the decoder branch condition and exhibited the three words.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At the pinned leanVM commit, Bridge.Elf.Binary.DecodeArm.decodeArmWord mishandles the AArch64 conditional-compare encodings. The register form ccmp x0, x1, #0, eq (word 0xFA810800, bits [24:21] = 0100) is rejected, the immediate form ccmp x0, #1, #0, eq (0xFA410800, bits [24:21] = 0010) is accepted, and the unallocated word 0xFA410000 (immediate-form base with bits [11:10] = 00 instead of the fixed 10) is accepted as the register compare ccmp x0, x1, #0, eq. The branch keys on the immediate form's bits [24:21] and reads bit 11, part of the fixed bits [11:10] = 10, as an immediate/register selector.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/arm-ccmp-register-form-rejected-unallocated-accepted.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check ArmCcmpDefect.ccmp_register_rejected_unallocated_accepted; decodeArmWord is evaluated on the three concrete words."
+  },
+  "kind": "lemma",
+  "limitations": "The witness uses sf=1, op=1 (CCMP), cond=EQ, nzcv=0 and registers x0/x1 at every pc. It does not by itself classify every conditional-compare field combination, and it makes no claim about the Kraken semantics of CCMP once decoded.",
+  "novelty": "This is a concrete accept/reject inversion at the top-level AArch64 word decoder: a valid register conditional compare cannot be certified against its linked bytes, while an unallocated encoding is certified as that compare. Prior decoder work covers other instruction families (sign-extending loads, widening multiplies, CRC32, carry chains) and the Kraken conditional-compare semantics; no open or credited work states this encoding-base confusion.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #3663",
+      "relationship": "Sign-extending AArch64 loads rejected by the same decoder; a different instruction family and a pure rejection, with no unallocated encoding accepted."
+    },
+    {
+      "reference": "verified-ethereum #3723",
+      "relationship": "Widening and high multiply family rejected by the same decoder; again rejection-only and a different encoding class."
+    },
+    {
+      "reference": "Bridge/Elf/Binary/DecodeArm.lean at ce9d18fe, conditional-compare branch",
+      "relationship": "The exact branch condition (bits [24:21] = 0010, bit 11 as selector) that the three words exercise."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Bridge/Elf/Binary/DecodeArm.lean conditional-compare branch and compared its bit tests with the AArch64 encoding bases for the register form (bits [24:21] = 0100) and immediate form (0010), both with fixed bits [11:10] = 10. Searched open and credited verified-ethereum work for CCMP with decodeArmWord and for decoder rejection families; the CCMP encoding-base confusion was absent. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea is the wave2 leanVM pin in the current Policy v7 objective; Bridge.Elf.Binary.DecodeArm built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "Decoder imported and evaluated directly on concrete words; code and license remain upstream's.",
+        "title": "leanVM DecodeArm (pinned ce9d18fe2679)"
+      }
+    ]
+  },
+  "research_direction": "DecodeArm soundness: conditional-compare encoding bases and fixed-bit checks",
+  "schema_version": 3,
+  "title": "DecodeArm CCMP defect: register form rejected, unallocated bits [11:10]=00 accepted as register compare"
+}

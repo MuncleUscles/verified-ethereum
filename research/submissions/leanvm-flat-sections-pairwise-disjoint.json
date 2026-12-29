@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The leanVM ELF witness's flat layout: pairwise disjointness, a faithful size tree, and a sort that sorts",
+  "research_direction": "The leanVM ELF witness's flat section layout: whether the adjacency check that `flatSecsOk` performs really gives the pairwise non-overlap its docstring claims.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, this bundle establishes the facts the ELF witness's flat section layout rests on, none of which the pinned tree proves. The selected theorem, `flatSecsOk_pairwise_disjoint`, closes the gap between what `flatSecsOk` checks and what its docstring claims. The docstring says the check establishes that a section list \"is pairwise non-overlapping\", but the definition only compares each section with the next one: `decide (s1.vaddr + s1.byteLen <= s2.vaddr)` and then recurses. This theorem proves the two agree: whenever `flatSecsOk l secs k = true`, then for every pair of indices `i < j` in range, `secs[i].vaddr + secs[i].byteLen <= secs[j].vaddr`, so no two sections of the flattened executable share an address, however far apart they sit in the list. That is the property the flat layout needs. `flattenProg` fills each gap with `.word (s2.vaddr - (s1.vaddr + s1.byteLen)) zeroConst` in `Nat` arithmetic, which truncates to zero rather than failing if a later section starts below the end of an earlier one, so an overlap would not be caught there; and `flatSecsOk_addrOf`, which places section `m` at `Int64.ofNat secs[m].vaddr`, says where each section goes but not that two sections cannot claim the same bytes. Two supporting theorems close the other half of the same story for the sort that produces those lists: `sortByVaddr_pairwise`, that the output really is ascending at every pair and not only adjacently, and `sortByVaddr_perm`, that sorting keeps every section with multiplicity, so no section is dropped or duplicated on the way in. The fourth theorem, `get_ofList`, does the same for the other structure the same layout depends on: the balanced radix-2 tree that `NatTree.ofList` builds for O(log N) kernel instruction-size lookup returns, at every index in range and for any list of up to `2 ^ 16` entries, exactly the entry the list holds. `X64ElfLayout.flatLayout` sets `instrSize := fun i => max 1 (tree.get i)` over `NatTree.ofList (flattenDirSizes secs)` and every instruction address in the flattened layout is a running sum of those sizes, so one index where the tree disagreed with the list would put every later directive at the wrong address; with this theorem the layout argument may use the list and forget the tree. Together the four give the layout what it needs: the sections arrive in order and intact, no two of them claim the same bytes, and the sizes the addresses are built from are the sizes the witness supplied.",
+  "novelty": "The pinned module proves `mem_sortByVaddr` and `mem_insertByVaddr` - membership, both directions - and nothing else about the sort: not that it sorts, and not that it preserves multiplicity, so as pinned a section could in principle be duplicated or lost without any theorem noticing. Nothing anywhere states a pairwise consequence of `flatSecsOk`; the theorems that consume it (`flatSecsOk_noWrap`, `flatSecsOk_addr_determines_offset`, `flatSecsOk_addrOf`) all take the adjacent check as given and reason about total size and about each section's own address. The induction here is where the content is: at `i = 0` against a far-away `j`, the adjacent bound only reaches the next section, so the step has to chain through the tail's own pairwise conclusion, and the `byteLen` of the intermediate sections has to be absorbed rather than dropped.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Bridge/Elf/ElfWitness.lean",
+      "relationship": "Defines `flatSecsOk`, whose docstring asserts pairwise non-overlap while the definition checks adjacent pairs, and `sortByVaddr`, about which it proves only membership."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: `flatSecsOk_noWrap`, `flatSecsOk_addr_determines_offset`, `flatSecsOk_addrOf`",
+      "relationship": "The three consumers of `flatSecsOk` in the pinned tree. They give total size, offset determinacy and each section's own address; none gives a relation between two sections."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research branch",
+      "relationship": "No artifact or submission mentions `flatSecsOk` or `sortByVaddr`. The credited ELF result, `ve-x64-elf-byte-execution-soundness`, covers byte execution and the relocation and segment checks."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read each definition of the module against the theorems that mention it, looking for a docstring that asserts more than the definition checks. `flatSecsOk` says \"pairwise non-overlapping\" and compares only neighbours, and the gap filler uses `Nat` subtraction, which hides an inversion rather than reporting it. `NatTree` states its lookup purpose and its 2^16 capacity in docstrings and proves neither, and the sort is covered only by membership lemmas."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-flat-sections-pairwise-disjoint.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7). Theorem flatSecsOk_pairwise_disjoint over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the docstring-versus-definition screen, the proofs and the gates."
+  },
+  "limitations": "Disjointness of the declared ranges `[vaddr, vaddr + byteLen)` as `flatSecsOk` records them; it does not prove that a section's emitted bytes stay inside its own `byteLen`, which is the separate `progByteSize` equality the same check carries. The sort results are about `vaddr` order and multiplicity only, not about the layout of a sorted list. Nothing here touches the relocation or segment checks, and no claim is made that a caller actually sorts before checking - the point is that if it does, the whole list is disjoint. `get_ofList` holds at indices in range: past `2 ^ 16` entries the fixed fuel of `ofList` makes the tree lose entries, and tightness of that capacity is not proved. Nothing here touches the relocation or segment checks, `allDistinct` or `flatOffsetOf`."
+}

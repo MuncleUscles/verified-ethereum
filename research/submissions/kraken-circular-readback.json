@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken.Mem: exact readback after arbitrary laps and unrestricted ordered chunk fusion",
+  "claim": "For any Kraken Mem w, start a and list of byte chunks, fold storeBytes while advancing a modular cursor. The final memory and cursor equal those of one flattened write. For the flattened stream x of length n put N = 2^w and d = n - N (saturating). The entire final memory equals a single store of drop d x at a+d, over the original memory. The proof includes the known existence of a length-n readout at a. For every y of length n the load returns y iff drop d y = drop d x and y[i] = y[i+N] for all i < d. Consequently a stream reads back unchanged exactly when it is N-periodic on overlapping indices. This lets a trace replayer coalesce consecutive stores (even spanning arbitrarily many laps), retain only the last N bytes and check a proposed readout by two list comparisons, without replaying a memory map.",
+  "novelty": "PR #4977 already guarantees a length-n result for every over-capacity input, equality of its positions 0 and N, and failure of recovery when those input bytes differ. Neither success nor this necessary test is new. Our increment is a sufficient as well as necessary output criterion: pin the final min(n,N) bytes and propagate equality across every pair i,i+N in range. For N=4, input [1,2,3,4,1,6] passes the first-pair test but reads as [1,6,3,4,1,6]. The proof reduces the entire memory to the last lap before applying bounded lookup, then uses strong induction on remaining length for the converse. Full coverage alone (#3864) does not specify the winning values. Iterating #5163 handles chunking within capacity. Here right-biased union is related to bulk insertion and split at any cut, so even one chunk may exceed capacity; the ordered fold preserves memory and cursor. This is a Kraken formalization, not a new buffer algorithm.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3232",
+      "relationship": "Proves bounded roundtrip, a pointwise characterization of successful reads, locality and an over-capacity example. The pointwise read criterion is prior work."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4977",
+      "relationship": "For every n > N a length-n output exists and its bytes 0 and N agree. Different input bytes at 0 and N rule out recovery. We characterize every output by all overlapping pairs plus the surviving suffix, in both directions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5163",
+      "relationship": "Two adjacent writes compose for combined length at most N; iteration already covers ordinary in-capacity batching. We allow an arbitrary total and individual size and normalize to the final window."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3864",
+      "relationship": "The frame result already identifies full address coverage at length at least N. We identify which values survive, not just which addresses are covered."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4752",
+      "relationship": "Covers commutation on agreement and same-base overwrite; our fold keeps order and accepts conflicting values."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5008",
+      "relationship": "Block-copy schedules involve intermediate reads. Here all input bytes are supplied before the writes, with no intermediate observations."
+    }
+  ],
+  "research_direction": "Kraken functional semantics: exact trace coalescing and circular memory readback",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/Mem.lean",
+        "title": "Kraken Memory Access",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Imports the pinned Mem and List.At definitions and finite-window lookup lemma get?_At_idx. Finite-window append facts are not assumed outside their domain.",
+        "priority_evidence": "Published Kraken revision 6930e39c710ac5e5307612e985f97520858023ab pinned by verified-ethereum Policy v7."
+      }
+    ],
+    "discovery_basis": "Reviewed upstream memory operations, indexed loadBytes/storeBytes bricks and related verified-ethereum PRs including open neighbors on 2026-12-24. No matching unrestricted readback theorem found in that search; not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-circular-readback.json",
+    "reproduce": "Use the pinned verified-ethereum Policy v7 environment and run pnp check research/submissions/kraken-circular-readback.json --lean. Root: Contribution.circular_readback."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "contributions": "Devin designed the statement, authored the Lean proofs, reviewed related work and ran local verification and differential examples.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Positive Kraken.Mem functional correctness only, not a defect or an end-to-end CPU or leanVM result. Applies to ordered contiguous writes with supplied data and no intervening observations. No claim about MMIO, exceptions, concurrency or performance. Multiple full laps are relevant to small modeled widths, not a realistic 64-bit trace. Crossing address zero without repeating a cell is already in the bounded composition regime of #5163. The separate equal-effect corollary for equal lengths, common initial memory and base is not a second submission theorem."
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 absolute-value idiom exact frontier: mov/neg/cmovs computes abs at W64 and W32, OF iff INT_MIN, aliased source degenerates to negation",
+  "claim": "At Kraken@6930e39c710a, the compiler absolute-value idiom mov rax, rcx; neg rax; cmovs rax, rcx, composed through Operation.interp in Kraken.X64.Semantics, computes the exact absolute value for every initial state and every 64-bit source value with no hypothesis beyond rcx holding the value: the composition ends done with rax = if x.msb then -x else x, the status flags are exactly those of the intervening neg (StatusFlags.from_result (-x) with cf = (x != 0), af = (x.take 4 != 0), of = ((-x).signed != -x.signed)), and every other field of the machine state is untouched, pinned by a full state equality. The frontier is sharp in three directions proved in the same statement: (1) the neg overflow flag fires iff x = BitVec.intMin 64, the unique fixed point absolute value cannot move; (2) the same idiom at 32 bits (mov eax, ecx; neg eax; cmovs eax, ecx) computes the 32-bit absolute value zero-extended into rax, clearing the upper half, with 32-bit neg flags; (3) aliasing the conditional-move source to the destination (mov rax, rax; neg rax; cmovs rax, rax) degenerates the idiom to plain negation -y for every input, because the sign test then reads the already-negated value from both sides, so the absolute-value behaviour depends exactly on the source register being distinct from the destination. The three Operation values are explicit in the statement itself, composed through Operation.interp; nothing rests on an external assembler comparison.",
+  "novelty": "Track searches on 2026-12-23 for 'kraken absolute value cmov', 'kraken cmovs', 'kraken neg cmov frontier', 'kraken intmin absolute' and the slug returned no x86-64 absolute-value claim. Nearest neighbours are different roots: #3929 (closed) is the DEC/NEG flag frontier for single instructions, not the three-instruction abs composition with aliasing degeneration; #4428 (closed) is CMP ordering with setcc/cmov min, a different idiom; #4660 (merged) is the 128-bit pair-negation frontier; #4748 (open) is AArch64 sign decomposition via SUBS+CSNEG/CSEL in Kraken.AArch64.Semantics - a different architecture, instruction set and code path. The x64-specific content here (partial-register W32 upper-half clearing, cmovcc sign test on neg flags, source-destination aliasing degeneration) has no counterpart in the AArch64 CSNEG/CSEL idiom. No prior claim states the abs frontier, its INT_MIN overflow corner, and its aliasing sharpness together.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/X64/Semantics.lean (Operation.interp mov/neg/cmovcc arms, CondCode.interp, StatusFlags.from_result)",
+      "relationship": "The pinned code under discussion: the theorem composes its mov, neg and cmovcc operations exactly as defined there."
+    },
+    {
+      "reference": "This track #3929 (closed) DEC/NEG flag frontier; #4428 (closed) CMP ordering cmp+setcc/cmov; #4660 (merged) 128-bit pair negation frontier",
+      "relationship": "Nearest x64 flag/idiom frontiers; different roots - single-instruction flags, compare ordering, and pair negation respectively, none states the abs idiom or its aliasing degeneration."
+    },
+    {
+      "reference": "This track #4748 (open) AArch64 absolute value via SUBS+CSNEG/CSEL sign decomposition",
+      "relationship": "Same mathematical function on a different architecture and code path (Kraken.AArch64.Semantics); the x64 partial-register, cmovcc-flag and aliasing facts proved here do not transfer from it."
+    }
+  ],
+  "research_direction": "Kraken x86-64 idiom frontier: exact composition semantics of compiler instruction sequences.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "I read the pinned Kraken x86-64 semantics directly (Operation.interp mov/neg/cmovcc arms, CondCode.interp sign test, StatusFlags.from_result) and composed the standard compiler abs idiom mov/neg/cmovs through it, checking the W64 and W32 forms, the INT_MIN overflow corner, and the aliased-source degeneration. For prior art I searched this track on 2026-12-23 for absolute-value/cmovs/neg-cmov/intmin terms (all empty for x64) and read the nearest neighbours #3929, #4428, #4660 and the open AArch64 #4748 to confirm different roots. No code was copied from any unmerged PR. I verified the bundle locally against the pinned modules built with Lean 4.36.0, including the intake triviality probe and axiom list (numbers in evidence)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-abs-neg-cmovs-intmin-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-abs-neg-cmovs-intmin-frontier.json --lean against Kraken@6930e39c710a (imports Kraken.X64.Semantics + Kraken.X64.Parser, the same two as our credited #3837). Locally the same source compiles clean on Lean 4.36.0 in about 3 seconds with no sorry, axioms [propext, Classical.choice, Quot.sound], and the intake triviality probe falls 0 of 4 parts. The proof is simp only over the Operation.interp equation lemmas plus get/set register lemmas and one sign-case key lemma via BitVec.msb_neg; no decide beyond one small Bool check in the INT_MIN corner, no unfolding of match-heavy definitions. Two candidate iff corners that the probe's grind closed were removed from the statement before submission."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc5868FFf3e37BA31A0B8Bab56366f5Aedb566B53",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Composed the mov/neg/cmovs absolute-value idiom through the pinned Kraken x86-64 Operation.interp, proved the exact W64 and W32 frontier with full state equality and neg flags, the INT_MIN overflow iff, and the aliased-source degeneration to plain negation, and scoped novelty against the nearest flag/idiom frontiers and the open AArch64 abs claim. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The theorem is about the pinned Kraken semantics at Operation.interp level: it proves what the three composed operations compute in the model for all states and inputs, not that any particular compiler emits this idiom or that the encoding layer accepts these forms. The INT_MIN corner is stated through the neg overflow flag rather than a separate abs fixed-point clause. The W32 clause assumes the low 32 bits of rcx hold the value; it says nothing about the upper half of the source. No claim is made about other widths, other condition codes, or the AArch64 idiom."
+}

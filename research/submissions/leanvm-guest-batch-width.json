@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "algorithm",
+  "title": "Compute the fewest width-limited batches that reproduce a leanVM guest stream table",
+  "claim": "BatchWidth.result minimizes the number of batches whose flattened pushes reproduce an arbitrary ordered stream table under the imported LeanVM.Guest.Prover.group. A batch may contain at most b pushes, with at most one per name. Its list order determines the order of simultaneous first appearances. A table is in the image of group exactly when names are distinct and every stream has at least one entry. Empty entries and repeated payloads are allowed.\n\nWith q rounds remaining, let p be the position of the last stream longer than q, counting from one and using zero if absent. Set D(q) = p + Σ max(0,L−q−1) over stream lengths L. Keep q=0 and scan lengths right to left, adding L−1 when L exceeds every later length. These record cuts are exactly where the required prefix shortens as q increases by one.\n\nFor all natural b,T a valid table fits in at most T batches iff D(q) ≤ b max(0,T−q) at every retained cut. For b>0 the minimum is the maximum of q + ceil(D(q)/b) over these cuts. A nonempty legal schedule is optimal iff one retained cut rules out one fewer round. At width three, lengths [3,1,1,1,1,2] have volume nine and largest length three but D(1)=7 forces four rounds.\n\nThe executable plan attains the minimum for every valid table and positive width. Its batches are nonempty and each lists a subsequence of the table names. Competitors need no such subsequence restriction. Applied to guestStreams, the reconstructed stream field gives identical guestAdvice and exactly the same Exec.execute result for every program and public input.",
+  "novelty": "The longest stream and total volume miss a dependency. To send a late stream early enough, the writer must also open every preceding name. The proof counts those openings without double charging longer streams, and shows that only suffix records and volume matter.\n\nConstruct batches backwards. Choose the longest streams first, favoring later names on ties. Only a terminal run of singletons may disappear in one round. The residual demand at q is bounded by max(D(q)−b,D(q+1)). At the tie length, the rightmost rule either moves the required prefix far enough left or reaches the prefix forced by strictly longer streams. Each removal preserves all residual deadlines. A separate native fold argument replays the original final entries in the right order. This yields a constructive converse and a numerical optimality certificate for any proposed schedule.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5131",
+      "relationship": "Minimizes adjacent swaps between two schedules with fixed ends. Here only the target grouped table is given and the objective is parallel batch count."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5419",
+      "relationship": "Finds precedence edges for whole workers under an all-reads contract. Here individual pushes may move, and the actual first-appearance order of names is required."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5471",
+      "relationship": "Resumes stream assembly from a grouped prefix using a map. Here the grouped table is the target to realize in the fewest bounded batches."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5099",
+      "relationship": "Minimizes resident pages for ordered checkpoint replays. This proof schedules the pushes that build the table."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5772",
+      "relationship": "Our earlier reader suspends and resumes on arbitrary delivery pages. Here a producer constructs the shortest legal sequence of pages."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4036",
+      "relationship": "Studies append, flatten and equality of grouped tables. The present inverse has width limits, a per-name constraint and an exact optimum."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1767",
+      "relationship": "Establishes first appearances, filter entries and counts. Related work includes #1880 on native advice and #307 on per-name order across supplied batches. Here we construct the batches and prove an exact resource optimum."
+    },
+    {
+      "reference": "https://ideas.repec.org/a/inm/oropre/v9y1961i6p841-848.html",
+      "relationship": "Hu studies parallel scheduling under order restrictions. Here the order between stream openings allows several in the same round, while pushes to one name require distinct rounds. The exact cuts and native payload reconstruction concern that mixed constraint."
+    }
+  ],
+  "research_direction": "Optimal batch scheduling and exact ordered replay of leanVM guest stream tables",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Guest/Prover.lean#L35-L45",
+        "title": "Native stream grouping and guest advice",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines grouping at lines 35–45 and the application to guest streams and advice at lines 579–587.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5131",
+        "relationship": "Minimizes adjacent swaps between two schedules with fixed ends. Here only the target grouped table is given and the objective is parallel batch count.",
+        "title": "Minimum swaps for leanVM witness schedules",
+        "authors": [
+          "kimpers"
+        ],
+        "priority_evidence": "Public Verified Ethereum PR 5131."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5772",
+        "relationship": "Our earlier reader suspends and resumes on arbitrary delivery pages. Here a producer constructs the shortest legal sequence of pages.",
+        "title": "Resume leanVM at the first unavailable witness row",
+        "authors": [
+          "evgk"
+        ],
+        "priority_evidence": "Earlier work by this account in PR 5772."
+      },
+      {
+        "reference": "https://ideas.repec.org/a/inm/oropre/v9y1961i6p841-848.html",
+        "relationship": "Hu studies parallel scheduling under order restrictions. Here the order between stream openings allows several in the same round, while pushes to one name require distinct rounds. The exact cuts and native payload reconstruction concern that mixed constraint.",
+        "title": "Parallel Sequencing and Assembly Line Problems",
+        "authors": [
+          "T. C. Hu"
+        ],
+        "priority_evidence": "Operations Research 9, 1961, pages 841–848."
+      }
+    ],
+    "discovery_basis": "We compared the pinned grouping and advice definitions with public grouping, swap, worker and checkpoint submissions. We developed the deadline bounds and backwards construction directly, checked a classical scheduling comparison separately and tested the formula with an independent forward enumeration. The proof uses only the pinned source import."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-guest-batch-width.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-guest-batch-width.json --lean with the pinned configuration. Inspect BatchWidth.result, lower, peel_middle, peel_demand, build_correct, fits_iff, optimal and certificate. Evaluate plan 3 (sample []) for the example."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk formulated the scheduling model, derived the cut formula and construction, wrote the Lean proofs and tested the algorithm. Native definitions are upstream. Prior guest scheduling work is cited for context. No earlier research artifact is imported."
+  },
+  "limitations": "The model counts pushes, including empty entries, with uniform batch capacity and at most one push per name per batch. The complete target table is known in advance. The optimizer may choose any interleaving with the same grouped table. It need not preserve additional worker dependencies or the original global push order. The width and per-name restrictions are proposed scheduling constraints. The proof concerns the pinned Lean functions and makes no hardware, latency, byte budget, compiled implementation or deployed batching claim."
+}

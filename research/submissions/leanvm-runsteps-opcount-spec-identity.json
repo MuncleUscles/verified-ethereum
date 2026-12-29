@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM prover step counts are the specification's opcode counts; committed size from the prover's counts (formal)",
+  "claim": "Theorem RunStepsOpCountSpecIdentity.result, with zero custom definitions over the pinned leanVM definitions (LeanVM@b813e679, Policy v7), imported from Statement.Prover.Witness and Statement.LeanVm: for every program prog : LeanIsaProgram, every execution t : Execution prog, every pair of address indices memIdx codeIdx : Std.HashMap UInt64 Nat that read and fetch exactly as the specification does -- (forall a, readIn memIdx t.memory a = t.memory.read a) and (forall a, (gLogIn codeIdx prog.logSize a).map prog.instructions = prog.fetch a) -- and every successful replay runSteps memIdx codeIdx prog t = some steps, the conjunction of: (1) for every opcode op, opCount steps op = t.opcodeCount op -- the prover's count of the recorded steps of each opcode is the specification's opcodeCountInRun count; and (2) committedSizeOf prog.logSize t.logMemorySize (opCount steps) = t.committedSize -- the committed size the prover computes from its own replayed counts is the specification's Execution.committedSize, the quantity the completeness cap committedSize <= 2^30 is stated in. No ValidExecution or public-input hypothesis is needed: success of the replay alone, under the two index-correctness hypotheses, forces both identities. The index hypotheses are discharged for the canonical powIndex tables by credited pr-752 (gLogIn (powIndex k) k = addressIndex? k for k <= 63; prog.logSize <= 30 always, so the code-index hypothesis is unconditional for powIndex, and the memory-index one needs t.logMemorySize <= 63).",
+  "novelty": "Credited pr-778 (ve-committed-size-exact) proves committedSizeOf at the specification's counts equals Execution.committedSize and states in its limitations (1): 'the prover computes its own counts, opCount steps, from a replayed run ... and this record does not relate the two'. This record closes exactly that gap: the replayed steps' opCount is the specification's opcodeCount opcode by opcode, hence committedSizeOf evaluated at the prover's own counts -- the number the prover actually sizes its tables by -- is Execution.committedSize. Mechanism: induction on stepsFrom against opcodeCountInRun -- each replayed step fetches through the code index the instruction fetch fetches, and executeWith through the memory index is execute on the image (funext), so the specification step succeeds with the same next registers and instruction counted; the size identity then needs funext of the counts and log2Ceil = Nat.clog 2 (reproved; the size identity at given counts is pr-778's). Credited pr-752 (ve-address-index-exact) proves the canonical powIndex index answers as addressIndex?, discharging the index hypotheses, but states no count or size identity. Credited pr-416 (leanvm-run-opcode-accounting) accounts opcodeCountInRun counters among themselves (sum to n, suffix extension, terminal uniqueness) with no prover replay. Searched 2026-12-13: open PRs mentioning opCount/opcodeCount/committedSize: none; runSteps/stepsFrom: open #1158 only (stepsFrom/runSteps success-failure-trace characterisation for arbitrary indices, no opcode counts and no specification count or size identity; its steps.size conjunct is not restated here); open #240 is the 2^30 cap ceilings, disjoint. Credited slug matches: ve-committed-size-exact (pr-778), ve-address-index-exact (pr-752), leanvm-run-opcode-accounting (pr-416), leanvm-opcode-support-rigidity (runSteps array assumed, no count identity), leanvm-committed-lanes + defect (lanes, not counts). Slug absent on research.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/778",
+      "relationship": "Credited: committedSizeOf at the specification's opcodeCount equals Execution.committedSize, with floor characterisation. Its limitation (1) explicitly leaves the prover's opCount steps unrelated to the specification counts; this result is that relation, and the committed-size identity at the prover's own counts. The log2Ceil = Nat.clog 2 step is reproved; no dependency is pinned."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/752",
+      "relationship": "Credited: gLogIn through powIndex k is addressIndex? k for k <= 63. This discharges the two index-correctness hypotheses for the canonical tables (code index unconditionally since prog.logSize <= 30; memory index when t.logMemorySize <= 63). It states no count identity."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1158",
+      "relationship": "Open: exact success/failure/trace characterisation of stepsFrom/runSteps for arbitrary indices, code and memory. Disjoint: no opcode counts, no relation to opcodeCountInRun or committedSize; this result assumes a successful replay and index correctness and identifies the counts."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/416",
+      "relationship": "Credited opcode accounting inside opcodeCountInRun (counters sum to n, suffix extension, unique terminal length). No prover replay or opCount; the present identity is between the two counting machines."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Witness.lean",
+      "relationship": "runSteps, stepsFrom, opCount, committedSizeOf, readIn, gLogIn: the pinned prover replay and its counts whose identity with the specification is proved."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+      "relationship": "opcodeCountInRun, Execution.opcodeCount, fetch, step, executeWith/execute: the pinned specification counting walk identified with the replay."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVm.lean",
+      "relationship": "Execution.committedSize: the pinned specification committed size shown equal to committedSizeOf at the prover's counts."
+    }
+  ],
+  "research_direction": "leanVM prover/specification count identity: replayed step counts equal specification opcode counts, committed size from prover counts",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Witness.lean",
+        "title": "leanVM Statement prover witness builder, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "runSteps/stepsFrom/opCount/committedSizeOf/readIn/gLogIn, read at the pinned commit.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-13."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanIsa.lean",
+        "title": "leanVM Statement ISA semantics, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "opcodeCountInRun/Execution.opcodeCount/fetch/step, read at the pinned commit.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-13."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/LeanVm.lean",
+        "title": "leanVM Statement committed size, pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Execution.committedSize, read at the pinned commit.",
+        "priority_evidence": "Pinned commit b813e679 predates this submission; read on 2026-12-13."
+      }
+    ],
+    "discovery_basis": "Closing limitation (1) of credited pr-778: inducting stepsFrom against opcodeCountInRun under the two index-correctness hypotheses (fetch through the code index is fetch; executeWith through the memory index is execute, by funext), so each replayed step is counted by the specification walk with the same instruction; committedSizeOf at the prover's counts then equals Execution.committedSize by funext of the count identity and log2Ceil = Nat.clog 2."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-runsteps-opcount-spec-identity.json",
+    "reproduce": "pnp check research/submissions/leanvm-runsteps-opcount-spec-identity.json --lean with the track-pinned tools (Policy v7). No dependencies. Imports: Statement.Prover.Witness, Statement.LeanVm, Mathlib.Tactic. Selected theorem RunStepsOpCountSpecIdentity.result; stepsFrom_count (the stepsFrom/opcodeCountInRun induction), log2Ceil_eq_clog. Local Lean 4.36.0 compile of the assembled artifact (imports prepended to the source): exit 0, axioms propext, Classical.choice, Quot.sound only; pp.all rendering of the selected type is 2,114 bytes (the HashMap indices render as types only)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b1EB8533B6a8a2FaE101a782C13984BD9cE4d75",
+    "contributions": "Chose the target from credited pr-778's stated limitation, measured the canonical statement size risk from the HashMap index arguments first (pp.all type 2,114 B, no blowup), pinned the two index-correctness hypotheses in readIn/fetch form (discharged for powIndex by credited pr-752), proved the stepsFrom/opcodeCountInRun induction and log2Ceil = Nat.clog 2, wrote and compiled the Lean proof and this record. Work done by an AI coding agent operated by the account holder.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Conditional on the two index-correctness hypotheses and on the replay succeeding: this record does not prove that runSteps succeeds for a valid execution (the completeness direction; open #1158 characterises success/failure for arbitrary indices), nor that the deployed prover builds the canonical powIndex tables (credited pr-752 characterises powIndex itself for log-sizes <= 63, which discharges the hypotheses there; t.logMemorySize >= 64 is outside that discharge, though the statement holds for any indices satisfying the hypotheses). It is about the pinned Lean definitions: Rust prover conformance, rowsOf/table-row correctness and the layout heights built from these counts are not stated, and no claim is made about which executions satisfy the 2^30 committed-size cap (open #240)."
+}

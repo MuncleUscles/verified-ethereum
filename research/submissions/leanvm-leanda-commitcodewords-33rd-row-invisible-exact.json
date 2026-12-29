@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM LeanDA commitCodewords capacity defect: 33rd row invisible for every hash, only first 32 rows bind (formal)",
+  "claim": "Theorem Contribution.result proves, over the pinned leanVM@1dc25498 Common LeanDA commitment entry LeanDa.commitCodewordsWithHash (Common/LeanDa/WithHash.lean, documented as BlobMatrix::commitment as the crate computes it), the exact one-past-capacity frontier: for every hash H : List UInt8 -> Common.DigestBytes, every 32-row matrix rows and every pair of 33rd rows a b, commitCodewordsWithHash H (rows ++ [a]) = commitCodewordsWithHash H (rows ++ [b]); the commitment reduces exactly to H (pairBytes (treeRootWithHash H (treeLevelWithHash H (rows.map (listBlobRootWithHash H) ++ [listBlobRootWithHash H a]))) (countBytes 33)); and the two inputs differ unless a = b. Mechanism: padding is replicate (maxRows - 33) _ = replicate (32 - 33) _ = [] by truncated subtraction, and the first Merkle level treeLevelWithHash reads only node indices 2i, 2i+1 for i < 16, all below 32, so blob root node 32 (the 33rd row) is dropped before its content is hashed; countBytes 33 binds the count, not the row. The deployed algorithms take 1 <= r <= maxRows = 32 (Spec/Schemes/LeanDa.lean) and BlobMatrix::build rejects other counts, but this total Lean entry neither rejects r = 33 nor binds the extra row: a capacity-envelope defect at the supported commitment entry, for every hash, with no collision assumption. It does not claim the deployed Rust builder accepts 33 rows.",
+  "novelty": "New root defect for this track: row-count capacity invisibility inside the Common commitment entry itself. Dedup 2026-12-19: local novelty index (6231 docs) commitcodewords/commitcodewordswithhash/treerootwithhash 0 hits; GitHub issue search on MuncleUscles/verified-ethereum for commitCodewords, commitCodewordsWithHash, treeRootWithHash and '33rd row' all 0. Closest open #3256 is BlobMatrix.build/Aggregate.assemble accepting malformed row lengths (short/overlong rows aliasing via cellsOfRows) while build still checks rows.length <= maxRows; it does not state that commitCodewordsWithHash itself drops a 33rd row. Open #3188 is honest cell-opening completeness past maxRows against commitCells (Spec), and merged #942 is verifyCellWith acceptance without an r <= maxRows check; neither evaluates commitCodewordsWithHash at r = 33. This result is the exact all-hashes equality at the commitment entry, one row past capacity, with the reduction form pinning where the row is lost.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM @ 1dc254984ed1ec6e8256bced8fe210871df777e2, formal/Proofs/common/Common/LeanDa/WithHash.lean (commitCodewordsWithHash, treeLevelWithHash, treeRootWithHash)",
+      "relationship": "Pinned Wave 2 code under test: commitCodewordsWithHash is documented as BlobMatrix::commitment as the crate computes it, rows padded to maxRows; treeRootWithHash docstring says other lengths are ones commitCodewords never passes and the crate panics. This submission proves at r = 33 the entry silently drops node 32 instead."
+    },
+    {
+      "reference": "leanEthereum/leanVM @ 1dc254984ed1ec6e8256bced8fe210871df777e2, formal/Spec/Schemes/LeanDa.lean (maxRows = 32, deployed algorithms take 1 <= r <= maxRows)",
+      "relationship": "Normative capacity clause: the deployed LeanDA algorithms are stated for at most maxRows = 32 rows. The defect is that the total Common entry accepts r = 33 and does not bind the extra row, rather than rejecting it."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3256 (BlobMatrix.build and Aggregate.assemble accept malformed/non-codeword blob rows)",
+      "relationship": "Closest open defect: build checks 1 <= rows.length <= maxRows but omits row-length and orthogonality invariants, so short/overlong rows alias commitments. Different root: row count is checked there; here the commitment entry itself, called directly at 33 rows, drops the 33rd row for every hash."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3188 (honest cell openings verify exactly on the first 32 rows) and merged PR #942 (verifyCellWith row-count envelope defect)",
+      "relationship": "Capacity-envelope neighbours on the opening/verifier side: openings past row 31 fail or alias, and verifyCellWith never checks r <= maxRows. Neither states the commitment-side equality commitCodewordsWithHash at 33 rows, which is proved here for every hash with no collision disjunct."
+    }
+  ],
+  "research_direction": "leanVM LeanDA commitment capacity: exact row-count envelope of commitCodewordsWithHash at maxRows = 32.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Proofs/common/Common/LeanDa/WithHash.lean",
+        "title": "LeanDA with a hash of its own (pinned leanVM@1dc25498)",
+        "relationship": "Pinned definitions of commitCodewordsWithHash, treeLevelWithHash, treeRootWithHash, listBlobRootWithHash and pairBytes/countBytes that the theorem is stated and proved over.",
+        "priority_evidence": "Pinned by verified-ethereum Wave 2 Policy v7 (leanVM@1dc254984ed1); definitions read at that commit.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Schemes/LeanDa.lean",
+        "title": "LeanDA specification (pinned leanVM@1dc25498)",
+        "relationship": "Normative capacity clause: maxRows = 2^5 = 32 and the deployed algorithms take 1 <= r <= maxRows; also defines LeanDa.Symbol.",
+        "priority_evidence": "Pinned by verified-ethereum Wave 2 Policy v7 (leanVM@1dc254984ed1); clause read at that commit.",
+        "authors": [
+          "leanEthereum contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Dedup 2026-12-19: local novelty index commitcodewords/commitcodewordswithhash/treerootwithhash 0 hits (6231 docs); GitHub issue search commitCodewords/commitCodewordsWithHash/treeRootWithHash/'33rd row' 0; maxRows search neighbours #3256/#3188/#942 read and distinguished in prior_art. Mechanism found by reading pinned WithHash.lean: truncated-subtraction padding plus treeLevelWithHash range (33/2) = 16 dropping node 32."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-leanda-commitcodewords-33rd-row-invisible-exact.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/leanvm-leanda-commitcodewords-33rd-row-invisible-exact.json with --lean; the bundle imports Common.LeanDa.WithHash (imports in the bundle, not the source). Locally the assembled source compiles against a shape-identical stub of the pinned WithHash definitions with Lean 4.36.0 (lean --trust=0, exit 0, axioms propext and Quot.sound only)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x98a965C9a2390C075C9D130CbFDa4e9688b0a594",
+    "contributions": "Found the one-past-capacity invisibility in the pinned Common LeanDA commitment entry, formalized the all-hashes 33rd-row equality and its exact tree-level reduction form over the pinned declarations, and distinguished it from the open row-length and opening-envelope results.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Scope is exactly r = 33 (one row past maxRows = 32) at the Common commitCodewordsWithHash entry for an arbitrary hash: it does not claim the deployed Rust BlobMatrix builder or Aggregate.assemble accepts 33 rows (build checks the count), does not classify r >= 34, and does not state a soundness break inside the deployed 1 <= r <= 32 envelope."
+}

@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM additive NTT plan: exact doubling and periodic copies for twiddle byte tables",
+  "claim": "TwiddleBuild.result proves that an s-bit table built in index order by doubling a list of subset sums and periodically copying its 2^s-entry prefix exactly equals all 256 bit-scan values for every s <= 8 and every base-field row, including zeros and dependencies. For the pinned Spec.Prover.stageTwiddles and hatTable, the three corresponding periodic prefix lookups sum to the exact native block twiddle for all N <= 63, i+1 <= N, b < 2^(N-i-1), b < 2^24. It also proves the doubling schedule uses exactly 2^s-1 XOR additions, in contrast to 128s source-level additions in the byte scan. The native candidate changes only table initialization in AdditiveNttF64::new; normalized rows, fixed table layout, existing twiddle/radix8 lookup, out-of-cache fallback and transform functions stay unchanged.",
+  "novelty": "Prior #272 establishes conformance of the older additive NTT, #4319 establishes the normalized-polynomial and stageTwiddles bridge, and unmerged #1140/#1153 concern cache lookup algebra. These results do not implement or account for the constructor byte-table schedule. Instead of rescanning up to eight selected weights separately for every index, this contribution proves exact periodic copying and ordered doubling, and links the constructor to all native cached stage values; no new cache layout or hot-path check is introduced. At dim 24, the source-level XOR count for the entire byte table build falls 35328 to 6861 (-80.6%); zero-fills, copies and normalization remain. Independent native replay compares all actual eval and byte-table entries across dims 0..63, 128 arbitrary rows per width 0..8, 129024 native twiddle lookups and 84 native forward/inverse transforms. All 1,843,200 entries are identical. Local setup timing (nine interleaved paired trials per dimension) improves 1.625-5.633x in the first run; a repeat on a single pinned CPU improves 3.292-4.281x across dims 8,13,14,16,20,24,32,63. This is plan construction only, not overall NTT or prover latency.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/272",
+      "relationship": "Credited older additive NTT subspace table and transform conformance; not byte-table constructor speed or doubling/periodic-copy schedule."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4319",
+      "relationship": "Credited normalized subspace polynomial and stageTwiddles identities; does not implement the native byte-table constructor."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1140",
+      "relationship": "Unmerged cache lookup and seven radix-eight values model, starting from normalized row tails."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1153",
+      "relationship": "Unmerged earlier twiddle table conformance; no faster byte-table initialization schedule."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/pcs/src/ntt/twiddles.rs",
+      "relationship": "Pinned native standard plan, repeated span_get scans, and cached twiddle lookup. Existing hot methods stay unchanged."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Ntt.lean",
+      "relationship": "Pinned hatTable, hatAt and stageTwiddles directly used in the formal proposition."
+    }
+  ],
+  "research_direction": "leanVM additive NTT: reduce plan initialization by building exact byte tables with doubling and repeated periods.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared the exact pinned and current native twiddles.rs; screened existing track PRs and upstream NTT optimization PRs/issues. Designed the periodic doubling constructor and proved the bit scan and stageTwiddles bridge."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-ntt-twiddle-doubling.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-ntt-twiddle-doubling.json --lean. The artifact contains a deterministic native Rust test module comparing the exact plan, lookup and transforms at the pinned source plus commands and output."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7DEDE15F9180b54bd3387cDf47be678d565f6BBd",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "OpenAI",
+      "harness": "Codex",
+      "effort": "high"
+    },
+    "contributions": "Designed the constructor, formally verified periodic copies, exact stage tables and doubling cost, and ran the deterministic native replay and setup timing."
+  },
+  "limitations": "Optimization is limited to plan construction. Fixed table footprint and all lookup/transform code are intentionally unchanged; no claim of full-prover or NTT transform speedup. Source-level XOR counts do not count copies, writes, inversions, or compiler optimizations. The pinned cache theorem covers valid b < 2^24; the existing larger-index fallback is unchanged and native-tested. Timing is isolated, hardware-dependent and not a guarantee. No new proof-system or security assumptions."
+}

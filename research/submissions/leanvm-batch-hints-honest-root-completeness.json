@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Deterministic batching-hints completeness and honest aggregate root completeness for leanVM (closing formal/LIMITATIONS.md line 18)",
+  "claim": "One Lean theorem, BatchHintsCompleteness.result, over the pinned baseline imports `Spec.Aggregate`, `Security.Corollaries`, and `Common.FieldLaws` (leanVM@1dc254984ed1ec6e8256bced8fe210871df777e2, zero custom definitions, `match`, or `if let` in the statement, zero `sorry`, standard axioms only), closing both open halves of `formal/LIMITATIONS.md` line 18:\n\n1. **Part A (deterministic batching-hints completeness):** For every `vars`, `bytecode : List K` of length `2 ^ vars`, and `bch : List ChildClaims` with `bch.length <= maxRecursions` satisfying `ChildBytecodeClaimsHold bytecode bch`, `let p := prove vars (bytecode.map ofK) bch` satisfies `batch vars bch p.1 = some p.2` and `p.2.Holds bytecode`.\n\n2. **Part B (honest root assembly and `AggregateProof.verify` completeness):** Given honest inputs within `DeployedLimits` (`1 <= r <= 4`, `ch.length <= maxRecursions`, child claims sum `<= 2^16`, `xs.length <= 2048`, `ss.length <= 512`, all children accepted by `AggregateProof.verify`, all raw leanXMSS and leanSPHINCS signatures verifying, any `BlobMatrix` having `2 ^ logM`-length rows orthogonal to `dualCodewordAt (membershipChallenge m.commitment)`, and valid non-empty `.all` or sorted/covered `.only req` output claims), `LeanVM.Aggregate.assemble` returns `.ok (claims, statement, witness)` satisfying `claims.Sorted = true`, `statement.deferredClaim.Holds guestBytecode`, `NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness`, and `DeployedLimits statement witness`. Moreover: (i) assuming `GuestProverComplete`, the random-permutation completeness experiment `proveAndVerify Rpm.queryPermutation guestProgram ... (guestProve ...)` rejects with probability at most `completenessBound 0`; (ii) `AggregateProof.verify ⟨statement.deferredClaim, p⟩ claims = true` whenever `Id.run (leanVmVerifier keccakF1600 guestProgram (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) p) = true`; and (iii) whenever `aggregate ch xs ss blobs output r f = .ok (claims', root)`, `claims' = claims`, `root.deferredClaim = statement.deferredClaim`, and `root.verify claims' = true` whenever `leanVmVerifier keccakF1600` accepts `root.proof`.",
+  "novelty": "Closes both open completeness directions noted in upstream `leanVM/formal/LIMITATIONS.md` line 18 directly against the pinned LeanVM@1dc25498 specifications (`Spec.Aggregate`, `Spec.Guest.Batching`, `Security.Corollaries`) without wrapper predicates, extending prior earlier-commit (`b813e679`) batching-only and statement-refinement results:\n1. **Deterministic batching hints completeness (`part_a`):** Unlike prior `b813e679` batching-only theorems (PR #421 `leanvm-batching-honest-hints-complete` for `batchWith` given existential hints/nonces, and PR #570 `rust-aggregation-prover-batching-complete-for-true-claims` for Rust `aggregate_deferred_claims`), proves deterministic completeness of the actual `1dc25498` `Guest.Batch.prove` / `Guest.Batch.batch` pair (`roundMessage`, `proveRounds`, `batchRounds`, `batchedBytecodeWeight`, `batchedClaim`) over `keccakF1600`.\n2. **Child proof to `NodeRelation` lifting (`verifyWith_child_ok`):** Generalizes deferred-bytecode recovery (`leanvm-deferred-bytecode-restores-direct-verification`) and `b813e679` statement refinement (`aggregate-verify-leanvmguest-statement-refinement`) to the full `1dc25498` `AggregateProof.verify` -> `announcedLayoutAndRate` -> `Aggregate.child` -> `verifyDeferred` chain via `readAnnouncedSizes` sponge-independence and `2^23`-word `guestBytecode` prefix reconstruction.\n3. **Full `assemble` + `DeployedLimits` + `GuestProverComplete` + `AggregateProof.verify` closure:** Discharges `SignatureClaimsHeld`, `DaDigestHeld` (including the `hblobs` invariants required beyond `BlobMatrix.build`, complementing PR #3256), `DeferredClaimBatched`, `DeployedLimits`, the `Rpm` `GuestProverComplete` singleton-choice bridge, and `Aggregate.aggregate` / `AggregateProof.verify` acceptance in one unified baseline-only theorem.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/LIMITATIONS.md#L18",
+      "relationship": "Upstream limitations statement noting that node completeness assumes a witness, and neither batching-hint construction nor AggregateProof::verify acceptance of an honest root is proved; this submission formally closes both parts in Lean at commit 1dc25498."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+      "relationship": "Pinned upstream Lean specifications (Spec/Aggregate.lean, Spec/Guest/Batching.lean, Security/Corollaries.lean) defining prove, batch, assemble, aggregate, child, AggregateProof.verify, and GuestProverComplete, imported and verified directly."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #421 (research/submissions/leanvm-batching-honest-hints-complete.json)",
+      "relationship": "Merged prior work at leanVM@b813e679 proving `batchWith` completeness for existential honest hints/nonces; does not prove deterministic `Guest.Batch.prove` / `Guest.Batch.batch` at `1dc25498` or node `assemble` / `AggregateProof.verify` root completeness."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #570 (research/submissions/rust-aggregation-prover-batching-complete-for-true-claims.json)",
+      "relationship": "Merged prior work at leanVM@b813e679 proving Rust `aggregate_deferred_claims` completeness into `batchWith`; covers Rust batching hints at `b813e679`, not Lean `Spec.Aggregate` root assembly, `NodeRelation`, `GuestProverComplete`, or `AggregateProof.verify` at `1dc25498`."
+    },
+    {
+      "reference": "research/submissions/leanvm-deferred-bytecode-restores-direct-verification.json",
+      "relationship": "Prior work recovering direct verification from deferred bytecode verification; here we also prove the converse direction inside `verifyWith_child_ok` (`AggregateProof.verify` implies `verifyDeferred`, `announcedLayoutAndRate.isSome`, and `Aggregate.child = some c`) and `aggregateProof_verify_of_leanVmVerifier`."
+    },
+    {
+      "reference": "research/submissions/aggregate-verify-leanvmguest-statement-refinement.json",
+      "relationship": "Prior work at leanVM@b813e679 relating Rust `AggregateProof::verify` to `statement_digest`; does not prove `assemble` completeness, `NodeRelation`, `DeployedLimits`, `GuestProverComplete`, or `Aggregate.aggregate` at `1dc25498`."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PRs #3250, #3239, #2792",
+      "relationship": "Concurrent Policy-v7 leanVM completeness and aggregation-soundness tracks (child-proof / statement-digest / aggregation invariants); none jointly close both `Guest.Batch.prove`/`batch` deterministic completeness and full `assemble` -> `NodeRelation` -> `GuestProverComplete` -> `AggregateProof.verify` completeness at `1dc25498`."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3256 (BlobMatrix.build defect / LeanDA specification)",
+      "relationship": "Complementary finding showing `BlobMatrix.build` enforces only row count (`1 <= rows.length <= LeanDa.maxRows`) and omits `2 ^ LeanDa.logM` row length and dual-codeword orthogonality, which directly explains why `hb` (`hblobs`) is necessary in `BatchHintsCompleteness.result`."
+    }
+  ],
+  "research_direction": "Close leanVM formal/LIMITATIONS.md line 18: deterministic batching-hints completeness and honest aggregate root completeness.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Spec/Aggregate.lean",
+        "title": "leanVM Aggregate Specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned upstream formal specification imported unchanged.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in Policy v7 workspace."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Security/Corollaries.lean",
+        "title": "leanVM Security Corollaries (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned upstream completeness specification imported unchanged.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in Policy v7 workspace."
+      }
+    ],
+    "discovery_basis": "Direct formalization of both clauses of formal/LIMITATIONS.md line 18 in the Policy v7 verified-ethereum Lean 4.36.0 environment."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-batch-hints-honest-root-completeness.json",
+    "reproduce": "pnp check research/submissions/leanvm-batch-hints-honest-root-completeness.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xd5994dab72861D3258B98449a9444f35D5aEFEbE",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Formal proof of deterministic batching-hints completeness and honest aggregate root completeness in Lean 4 against upstream leanVM@1dc25498."
+  },
+  "limitations": "In the random-permutation model, guest prover completeness is conditioned on `Guest.Completeness.GuestProverComplete` (`Security/Corollaries.lean` defines `GuestProverComplete` and `Security.Corollaries`, whereas upstream `Proofs/lean_vm` proves `LeanVM.corollaries_of_theorems` and `LeanVM.corollaries_hold`), giving rejection probability at most `completenessBound 0`; deterministic execution of `Aggregate.aggregate` over `keccakF1600` conditions `root.verify claims' = true` on `leanVmVerifier keccakF1600` accepting `root.proof`, matching the random-permutation model boundary of upstream `LeanVmCompleteness`. Two additional specification boundaries apply: (a) completeness is proved for the pinned Lean specification (`Spec/Aggregate.lean` and `Spec/Guest/Batching.lean` at `1dc25498`), while Rust-to-Lean prover/verifier equivalence remains open per `formal/LIMITATIONS.md` line 16; and (b) `hb` (the `2 ^ logM` row-length and dual-codeword orthogonality invariant on any `BlobMatrix`) is required as an explicit hypothesis because upstream `BlobMatrix.build` enforces only `1 <= rows.length <= LeanDa.maxRows` (cf. PR #3256)."
+}

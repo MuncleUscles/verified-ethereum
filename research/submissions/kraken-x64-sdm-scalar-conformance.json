@@ -1,0 +1,83 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 scalar semantics equal the Intel SDM: all 28 flag-writing operations at every operand, with coverage of the pinned verifiers",
+  "claim": "Closes, for the 28 flag-writing scalar operations and for the flags of the other 21, the x86-64 side of the formal/LIMITATIONS.md item that the machine-code proofs rest on Kraken's instruction semantics as trusted, not proved (TCB.md, row \"Kraken semantics\"). `KrakenX64Sdm.scalar_conformance` (Kraken@6930e39c, leanVM@ce9d18fe) has two conjuncts and no hypothesis beyond W16, W32 or W64 for BT and BTS.\n(1) For every width, register or memory operand, immediate, count, label environment, address size, state and continuation, `Operation.interp` of Kraken.X64.Semantics equals the Operation and Flags Affected sections of the Intel SDM, volume 2, written inline over core `BitVec`. ADD, ADC, SUB, SBB, CMP, INC, DEC, NEG, ADCX, ADOX: a bit-serial carry or borrow chain gives the result, CF (carry out of the top bit), AF (carry into bit 4) and OF (the last two carries differ); INC and DEC keep CF, NEG sets CF iff the operand is not 0, and ADCX and ADOX write only CF or only OF. AND, OR, XOR, TEST: bitwise results, CF = OF = 0, AF undefined. MUL and IMUL: the double-width product, its split over AL/AX or rDX:rAX, CF = OF iff the upper half is significant, the other four flags undefined. SHL, SHR, SAR, ROL, ROR, RCL, RCR: the manual's WHILE loops on (CF, DEST), with countMASK and the MOD 9 and MOD 17 counts of RCL and RCR. SHLD, SHRD: the manual's two FOR loops, bit by bit in the manual's order. BT and BTS: the selected bit. PF is the XNOR of the low eight result bits. Each flag or result that the manual leaves undefined is a separate `undefined` choice, exactly in the manual's cases: CF of SHL and SHR from count = width, OF for counts above 1, everything for SHLD and SHRD with count above the width. The other 21 operations, whose Flags Affected section is \"None\", keep all six flags on every path, including REP MOVS and STOS, memory accesses and jumps. The 28 and the 21 are all 49 constructors of `Operation`.\n(2) Every instruction of the 14 x86-64 programs named by the leanSPHINCS and leanXMSS statements (`sphincs_verify`, `wots_leaf`, `tree_fold`, `xmss_verify`, `hash`, `update`, `finalize`, `keccak_f`, `memcpy`, `memset` and the four wrappers) is one of these scalar operations, never a vector instruction or an 8-bit BT or BTS, so (1) applies to each of them.\nAxioms: propext, Classical.choice, Quot.sound.",
+  "novelty": "TCB.md supports Kraken's x86-64 semantics by runs against a CPU, which check the states they reach. This is a proof for all operands against the manual. The x86-64 counterpart of credited #4464 (AArch64, four definitions) was missing: a search of the 1,147 merged records and the open PR titles on 2026-12-25 found records that cite the SDM for single instructions or encodings, but no proof that Kraken x86-64 equals its Operation sections.\nThe two sides are different algorithms, so this is not an unfolding. Kraken computes CF and OF by comparing unbounded integers, AF by the same on low nibbles, PF by a population count, shifts and rotates in closed form, RCL and RCR as a rotation of a (width+1)-bit vector, SHLD and SHRD as one shift of a double-width vector. The manual gives carries, loops and per-bit assignments. New steps: the carry chain equals Kraken's integer comparisons with an incoming carry; each loop equals its closed form by induction on the count, including the carry ring modulo 9 and 17; the in-place FOR loops of SHLD and SHRD read each bit before it is overwritten.\nRejected #4984, #4211, #4213, #4059 and #3769 restate Kraken's own shift definitions and name no gap. Here the right-hand side is the manual, the family is complete, the gap is documented, and conjunct 2 ties it to the programs that rely on it: 1,000 of their 5,048 instructions write flags. Credited records (#3326, #3539, #3926, #3932, #3938, #3947, #4060, #4174) describe single instructions in Kraken's terms; those facts are not claimed as new. #4994, #4995 and #5028 of the same account prove three instruction sequences inside Kraken's semantics; this record is about whether those semantics follow the manual and reuses nothing of them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md (and Proofs/lean_sig_asm/TCB.md at the same pin)",
+      "relationship": "States the gap: the machine-code proofs rest on Kraken's instruction semantics, listed as trusted and checked by runs on a CPU (diff_kraken_cpu.py, diff_callees_cpu.py, fuzz_kraken_x64.py)."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "`Operation.interp`, `StatusFlags.from_result`, `ShiftCountExpr.interpMasked`: the definitions on the left-hand sides."
+    },
+    {
+      "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relationship": "Intel SDM, volume 2 (instruction set reference): Operation and Flags Affected sections, transcribed inline. Read through the HTML copy at https://www.felixcloutier.com/x86/."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4464 (credited)",
+      "relationship": "The AArch64 counterpart: UBFM, BFM, EXTR and condition codes against the ARM ARM. Nothing of it is restated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3326, 3539, 3926, 3932, 3938, 3947, 4060, 4174 (credited); 4994, 4995, 5028 (credited, same account)",
+      "relationship": "Flag facts of single x86-64 instructions (ADCX/ADOX, from_result and PF, INC, MUL/IMUL, CMP, BT/BTS, ROL/ROR, ADC/SBB) in Kraken's own terms. Overlap in subject; none compares with the manual's algorithms. The last three prove instruction sequences (two divisions, a population count) inside those semantics and share no statement or lemma with this record."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4984, 4211, 4213, 4059, 3769 (rejected)",
+      "relationship": "Definedness, undefined-flag and period facts of Kraken's shifts, judged definitional and without a documented gap. This record proves the manual's loops equal to those definitions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4323, 4194 (open)",
+      "relationship": "Frontiers of Kraken's BT/BTS and ADD/SUB on Kraken's side. Complementary."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3321 (open)",
+      "relationship": "Reports OF of a one-bit RCR as a defect. The manual sets OF := MSB(DEST) XOR CF before the loop of RCR, so on the old operand and the old CF. The RCR case here proves that Kraken does the same, and the CPU comparison below agrees with it and not with that report."
+    }
+  ],
+  "limitations": "The manual is prose and pseudocode; its transcription into the statement is by hand and must be compared by reading. For ADD, SUB and the like the manual describes the flags in words; they are formalised as carries (AF: carry out of bit 3; OF: the carries into and out of the top bit differ). The HTML copy prints the bit rotated in by ROR and RCR as `CF * 2SIZE`; it is read as 2^(SIZE-1), the top bit. For a zero count the manual says no operation, while Kraken writes DEST back unchanged; the statement says so, and for a 32-bit register this write clears the upper half. Operand evaluation is Kraken's on both sides: addresses, memory, sign extension of immediates, CL or imm8 counts, the bit offset modulo the width. For the 21 operations that write no flags only the flags are covered, not the data they move (4,048 of the 5,048 instructions of conjunct 2). W8 BT and BTS, which no encoding has, are excluded. Vector instructions, decoding, parsing, faults, timing and the processor itself are out of scope: Kraken's semantics stay trusted for these.",
+  "research_direction": "Closing the formal/LIMITATIONS.md and TCB.md gap of leanVM@ce9d18fe: Kraken x86-64 semantics that the machine-code proofs trust.",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, transcribed the manual, designed the statement, wrote the Lean proof, compared the transcription with a CPU, ran the checks and drafted this record, at the direction of the contributor. Kraken's semantics are by the Kraken contributors; the verifier programs are by the leanVM contributors.",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-sdm-scalar-conformance.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-sdm-scalar-conformance.json --lean with the pinned verified-ethereum configuration. The declaration is KrakenX64Sdm.scalar_conformance."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+        "title": "What the leanSPHINCS and leanXMSS machine-code proofs trust",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Source of the open gap. Nothing is copied.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken x86-64 semantics (Lean)",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Imported module; its definitions are the left-hand sides of the equalities.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab."
+      }
+    ],
+    "discovery_basis": "Read LIMITATIONS.md and TCB.md at the pin and listed the constructors of `Operation` against the manual's Flags Affected sections. As a check of the transcription, a Python copy of the right-hand sides of the 28 flag-writing operations was compared with an AMD Ryzen 7 3700X on 103,000 generated register inputs at all widths, with no difference in the results or defined flags."
+  }
+}

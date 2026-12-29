@@ -1,0 +1,85 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "rustc's x86-64 memcpy keeps its shared bytes in every leanVM Host",
+  "research_direction": "leanVM x86-64 memcpy: prove the keeping-shared-bytes run in every Host",
+  "claim": "For every Host H' that places rustc's x86-64 memcpy code at the same labels, and every machine state m satisfying MemcpyPre (destination and source mapped and apart, no wraparound, stack ok), there is an Eventually run from the memcpy entry in which EVERY pre-step state and the end state keep the source buffer equal to the start memory: for every address a in the source range [src m, src m + len m), s.data.dmem.get? a = m.dmem.get? a. The end state also satisfies the memcpy postcondition (pc at the return address, RSP 8 above m's, MemcpyPost m). That is exactly the `written_apart` premise of the merged threads record kraken-x64-contracts-under-threads (#5816): its written_apart lemma converts this stronger run property into the per-step property that x64_threads hypothesis (a) needs. The credited #5996 record (leanvm-x64-contract-memcpy-every-host) proves only the Spec/Eventually form of (a) and names this run verbatim in its Limitations as the sequel it does not prove; this record is that sequel. This record is a rework of the closed PR #6129, whose verification stopped on an elaborator-generated match_3 splitter for Sym.exec outside the bundle namespace. The proof of exec_sound_keep_prefix was rewritten to avoid simp on exec (rw with the exec equation lemmas plus cases on the exit), so the bundle no longer generates that splitter. The statement and the mathematics are unchanged.",
+  "novelty": "Credited PR #5996 (`leanvm-x64-contract-memcpy-every-host`, merged Dec 27, 2026, +225) states the gap verbatim in its Limitations: \"Scope A only: this record proves the Spec/Eventually form of (a) for memcpy. It does not prove the keeping-shared-bytes run (the written_apart premise: the source buffer unchanged at every intermediate state); that is a sequel, not this record.\" This record is that sequel: the first proof in the track of per-step shared-bytes preservation for a leanVM function.\n\nThe per-instruction write-address analysis inside each word_step / byte_step block is new proof engineering. The proof threads a Keep predicate (the source buffer equal to the start memory) through a strengthened Eventually transition, with a per-prefix hMP discharge: regions-nil for the six no-write blocks, and a computed mem enumeration (the only writes are the single store in each of the word and byte blocks, both inside the destination range, disjoint from the source by Apart) for the two store blocks and the return block. The Loop invariant's SameOutside plus src_same supplies Keep at each loop head.\n\nIt is new content in this track, not a restatement: no research submission proves the keeping-shared-bytes run, and the repo proof is not in the verifier image, so the proof must be re-derived in the bundle's restricted import context (no lean_sig_asm imports, the Host made explicit, the nine sym_block executions re-elaborated in-bundle). The precedent is the NTT re-proof job, credited +150 (PR #3953) and +564 (PR #4226) for re-proving existing material in a new form.\n\nRework note: this resubmits closed PR #6129 (verification stopped on a Sym.exec match_3 splitter from simp on exec). Fix: exec_sound_keep_prefix uses rw on the exec equation lemmas and cases on the exit; no splitter is generated. Statement and math unchanged.",
+  "limitations": "Scope B only: this record proves the keeping-shared-bytes run (the written_apart premise). It does not by itself prove the x64_threads per-step property; that needs the written_apart lemma of the merged threads record (#5816) applied to this run, which is that record's lemma, not restated here. The run covers disjoint destination and source only (MemcpyPre requires Apart), so it does not cover dst = src, which the code handles too. It says nothing about the direction flag or the vector registers. x86-64 only; the AArch64 memcpy contract is a different object. The proof adapts leanVM's repo proof at the pinned commit ce9d18fe (formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean); the adaptation is the work this record files (Host made explicit, lean_sig_asm helpers inlined, sym_block executions re-elaborated in-bundle, Keep threaded through a strengthened Eventually transition), and the record inherits everything the repo proof and the machine-code proofs take as trusted rather than proved, Kraken's instruction semantics and the assembler, linker and loader among them.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5996",
+      "relationship": "MERGED and credited +225, Dec 27, 2026: our own record (leanvm-x64-contract-memcpy-every-host). Its Limitations state the gap verbatim: Scope A only, it proves the Spec/Eventually form of (a) for memcpy and does not prove the keeping-shared-bytes run (the written_apart premise); that is a sequel, not this record. This record is that sequel."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5816",
+      "relationship": "MERGED and credited +325, Dec 27, 2026: the merged threads record (kraken-x64-contracts-under-threads). Its written_apart lemma converts a stronger run property (this record's statement) into the per-step property that x64_threads hypothesis (a) needs. This record supplies the premise that lemma consumes; the lemma itself is not restated here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5815",
+      "relationship": "MERGED and credited +475, Dec 27, 2026: the framing record (leanvm-x64-contracts-state-the-return). Its theorem x64_contract_returns takes (a) as its `contract` hypothesis, and its Limitations state the gap verbatim: no contract of a leanVM function is proved or restated in the bundle, and a dependent submission has to prove (a) or take it as a hypothesis. The Spec form of (a) is #5996; this record is the stronger per-step form."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6129",
+      "relationship": "CLOSED, not merged, 0 pts, Dec 28, 2026: our own first filing of this record (leanvm-x64-memcpy-written-apart-every-host). Verification stopped before merit review on an elaborator-generated match_3 splitter for Sym.exec outside the bundle namespace (tracker 8158800776). This record is its rework: the same statement and math, with exec_sound_keep_prefix proved without simp on exec so no splitter is generated."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean",
+      "relationship": "The repo proof this record adapts: leanVM's own memcpy_spec (486 lines) with the Mem/Common.lean (157 lines) and Mem/MemcpyBlocks.lean (47 lines) helpers, at the pinned commit. The repo proof lives in Proofs/lean_sig_asm, which the verifier image does not materialize, so it is not available to a dependent submission; this record re-derives it in the bundle with the Host explicit, the helpers inlined, and a Keep predicate threaded through a strengthened Eventually transition. The repo proof proves only the Spec form; the per-step preservation is new."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5996",
+        "title": "leanvm-x64-contract-memcpy-every-host, our credited memcpy contract (+225)",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "Our own record whose Limitations name this run verbatim as the sequel it does not prove.",
+        "priority_evidence": "Merged Dec 27, 2026, credited +225, tracker 8133225538."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5816",
+        "title": "kraken-x64-contracts-under-threads, the merged threads record (+325)",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "The merged threads record. Its written_apart lemma consumes exactly this run property and converts it into the per-step property x64_threads hypothesis (a) needs.",
+        "priority_evidence": "Merged Dec 27, 2026, credited +325, tracker 8113685299."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6129",
+        "title": "leanvm-x64-memcpy-written-apart-every-host, our first filing of this record (closed, 0 pts)",
+        "authors": [
+          "PowerVANO"
+        ],
+        "relationship": "The first filing of this same record. Its verification stopped on a match_3 splitter; this record is the rework with the proof fixed.",
+        "priority_evidence": "Closed Dec 28, 2026, 0 pts, tracker 8158800776."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean",
+        "title": "Mem/Memcpy.lean, leanVM's repo proof of memcpy_spec",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The proof this record adapts and strengthens: the word loop and byte loop with their invariants, the final retq by ret_then, and the nine sym_block executions, with a Keep predicate threaded through a strengthened Eventually transition.",
+        "priority_evidence": "Pinned at the claimed commit."
+      }
+    ],
+    "discovery_basis": "Credited PR #5996 names this run as its open sequel in its own Limitations, and the merged threads record #5816 names written_apart as the lemma that consumes it. The repo proof at the pinned commit confirms the Spec form is statable and provable, and the Loop invariant's SameOutside plus src_same supplies Keep at each loop head; the per-step property needs the per-prefix write-address analysis this record supplies."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-memcpy-written-apart-every-host.json",
+    "reproduce": "Run the pinned pnp check research/submissions/leanvm-x64-memcpy-written-apart-every-host.json --lean. To rebuild by hand in a checkout at ce9d18fe2679781bd3e575182234dc4372b176ea: cd formal/Proofs/elf && lake build Elf.X64.Sym, then elaborate the artifact imports and the artifact source with lake env lean. Both elaborate with zero errors and zero warnings."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9480bb0Dc7aAe5b13B239132105083481eE94f8C",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "The leanVM x86-64 memcpy keeping-shared-bytes run in every Host: an Eventually run in which every pre-step state and the end state keep the source buffer equal to the start memory, the written_apart premise of the merged threads record. Rework of closed PR #6129 (match_3 splitter fix, same statement and math). Work done 2026-12-28, rework 2026-12-29."
+  }
+}

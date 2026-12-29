@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf ignores PT_PHDR: ET_DYN phdr table pointer at 0x210 accepted (formal)",
+  "claim": "At leanVM@1dc254984ed1 the complete linked-ELF validator verifyX64Elf and the discovering entry point checkLinkedElfX64 never inspect the PT_PHDR program header: Elf64 defines no PT_PHDR constant and no check reads a pType 6 entry. The artifact proves acceptance of a 1024-byte ET_DYN x86-64 shared object whose only verified function f is a ret at 0x200 and whose e_entry is 0x200. Its real program header table is at e_phoff 64 with four entries, but the PT_PHDR entry claims the table is at p_offset and p_vaddr 0x210, where the bytes form a fake table whose first entry is PT_GNU_RELRO covering 0x200. parse accepts exactly those four program headers, loadSegmentsDisjoint and hasNonExecStack hold, there are no relocations, and both verifyX64Elf and checkLinkedElfX64 with an f address hint accept. The contrast image differs only in the PT_PHDR location fields, which point at the real table at 64, and is also accepted, so acceptance is invariant under the PT_PHDR location. The ELF specification requires PT_PHDR to give the location and size of the program header table itself. glibc ld.so records the PT_PHDR p_vaddr as the object phdr pointer, so dl_iterate_phdr on the witness reports the fake PT_GNU_RELRO table instead of the real program headers the validator parsed.",
+  "novelty": "Novelty searches on 2026-12-19: verified-ethereum code search for PT_PHDR returned 0 hits and for this slug 0 hits; 600 open verified-ethereum PR titles contain no phdr title; the research branch submissions contain no phdr slug; leanVM issue search for PT_PHDR returned 0 hits and no open leanVM PR or issue title mentions phdr or this defect. One merged leanVM PR, #984, mentions PT_PHDR only as part of implementing the ELF verifier. Closest related work is the separate e_entry candidate on branch leanvm-verify-x64-elf-ignores-e-entry, where the entry point leaves verified code; here e_entry points at the verified function and the root defect is the unchecked PT_PHDR table location, a different field and a different loader consumer. Open PRs on PT_INTERP (#3300) and e_phentsize stride (#3240) concern other header fields and do not check PT_PHDR.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L196",
+      "relationship": "Pinned complete linked-ELF validator imported by the artifact. Its check list covers machine, disjoint PT_LOAD segments, non-executable stack, hidden symbols, code, rodata and GOT slots, but contains no PT_PHDR clause, which is the omission proved here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L46-L50",
+      "relationship": "Pinned parser program header type constants. PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_GNU_STACK and PT_GNU_RELRO are defined, but there is no PT_PHDR constant anywhere in Elf64, so no later check can reference the PT_PHDR entry by name."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L630-L663",
+      "relationship": "Pinned Elf64.parse entry point. It reads the program header table at e_phoff, stores every entry including PT_PHDR, parses PT_DYNAMIC authoritatively, and never validates a PT_PHDR entry against the table location it just parsed."
+    },
+    {
+      "reference": "https://gabi.xinuos.com/elf/08-pheader.html#program-header",
+      "relationship": "Normative gABI clause for segment types. PT_PHDR specifies the location and size of the program header table itself, both in the file and in the memory image, may occur at most once, and must precede any loadable segment entry."
+    },
+    {
+      "reference": "https://git.zx2c4.com/glibc/tree/elf/dl-load.c?id=046e3001f9370904c1efd764cfe49c472818ddfb",
+      "relationship": "glibc loader behavior in _dl_map_object_from_fd. The PT_PHDR case records l_phdr from p_vaddr verbatim and later corrects it for the load address, so the fake PT_PHDR in the witness becomes the phdr table glibc reports for the object."
+    },
+    {
+      "reference": "https://man.archlinux.org/man/dl_iterate_phdr.3.en.raw",
+      "relationship": "Public dl_iterate_phdr contract. The dlpi_phdr field is documented as a pointer to the array of ELF program headers for the shared object; on the witness it points at the fake table, so consumers read headers the validator never saw."
+    }
+  ],
+  "research_direction": "leanVM Wave 2 Bridge bug-hunting: linked ELF validator program header conformance",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean#L142-L196",
+        "title": "verifyX64ElfBytes and verifyX64Elf",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned complete linked-ELF validator imported by the artifact; its check list has no PT_PHDR clause.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L46-L50",
+        "title": "Elf64 program header type constants",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned parser defines PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_GNU_STACK and PT_GNU_RELRO, but no PT_PHDR constant.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean#L630-L663",
+        "title": "Elf64.parse",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned parser reads the program header table at e_phoff and stores all entries without validating a PT_PHDR entry against that table.",
+        "priority_evidence": "Pinned commit 1dc254984ed1 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Bridge.Elf.X64.BinaryBridge and Bridge.Elf.Binary.Elf64 sources at leanVM@1dc254984ed1, including verifyX64ElfBytes, verifyX64Elf, checkLinkedElfX64, parse, parseDynamic, loadSegmentsDisjoint and hasNonExecStack, and confirmed no PT_PHDR constant or pType 6 check exists. Searched verified-ethereum code, open PR titles and research submissions, and leanVM issues and open PRs read-only for PT_PHDR with zero defect hits. Built the 1024-byte ET_DYN witness byte by byte, confirmed with readelf that PHDR is at 0x210 while the table starts at offset 64, loaded it with dlopen, and observed dl_iterate_phdr report the fake PT_GNU_RELRO entry; the contrast image reports the real headers. Compiled the artifact locally with Lean 4.36.0 against the pinned Bridge and Kraken source chain."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verify-x64-elf-ignores-pt-phdr.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-verify-x64-elf-ignores-pt-phdr.json --lean against leanVM@1dc254984ed1 (import Bridge.Elf.X64.BinaryBridge). The witness bytes are visible in the artifact source; writing them to a .so file, dlopen it and calling dl_iterate_phdr shows a fake PT_GNU_RELRO first header instead of the real PT_PHDR, PT_LOAD, PT_DYNAMIC and PT_GNU_STACK entries."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fa5dcb4553a365944651c29d",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Located the PT_PHDR omission in the pinned verifyX64Elf and checkLinkedElfX64, constructed the 1024-byte ET_DYN witness and the PT_PHDR-location contrast image, verified the loader divergence with readelf, dlopen and dl_iterate_phdr, checked novelty against open PRs, merged submissions and leanVM issues, and drafted the existential kernel-reduction proof with Muse Spark (Meta AI) assistance in the Muse harness."
+  },
+  "limitations": "The theorem proves validator acceptance and PT_PHDR invariance for one concrete ET_DYN witness; it does not prove a loader crash, code execution, or a kernel AT_PHDR divergence, and no such claim is made. The demonstrated runtime effect is the glibc l_phdr and dl_iterate_phdr divergence. Duplicate PT_PHDR entries, wrong PT_PHDR size, and PT_PHDR order violations are the same root omission and are not separately claimed. The pinned Docker Lean check was not run locally because Docker is unavailable in this environment; the artifact was compiled locally with Lean 4.36.0 against the pinned source chain and pnp check was run in static mode."
+}

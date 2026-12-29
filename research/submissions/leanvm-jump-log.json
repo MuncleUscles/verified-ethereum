@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the recorder, proved the Lean result and checked it against native calls and exhaustive partition enumeration. The executor is upstream. The proof imports no earlier submission."
+  },
+  "kind": "algorithm",
+  "title": "Recover leanVM visits and every witness stream interval from a sparse jump log",
+  "claim": "JumpLog.result gives an online recorder for native Exec.loop. With arbitrary fuel, starting state and accumulator, projecting the recorder result to its state gives exactly the native return, including the error PC and fault on failure. A completed step adds a record precisely when its next PC and frame differ from the ordinary successor. Every such record comes from a JUMP.\n\nFor any successful call, split its ordered visits at any two positions. Native step folds recover the exact three parts and both intermediate states. Restarting from either checkpoint with the unused fuel gives the original final state. The three logs concatenate in order. In each segment, expanding the two endpoint register pairs and the local records recovers the exact path, including its right endpoint. The expansion is the unique partition with the fewest consecutive fixed-frame blocks. Its cost is one plus the number of redirects.\n\nProject the effective stack and heap hints along the recovered visits, excluding the right endpoint. For each name, the resulting list of widths is exactly the corresponding slice of the actual supplied rows. The ending cursor equals the starting cursor plus the number of requests. The result also identifies a native call and actual step count behind every successful Exec.execute.",
+  "novelty": "The recorder needs no marked stream, instruction histogram or precomputed request sequence. In an eight-step example the same PC consumes both stack and heap data across distinct frames. A jump from PC 3 in frame 32 to PC 4 in frame 0 must be saved. A taken jump from PC 5 to PC 6 in the same frame needs no record. Three records recover the eight visits and the seven widths [0,2,1,2,1,0,1] for one stream. Zero-word requests advance the cursor.\n\nWe derive the demand directly from native hint success, relate every control change to the fetched instruction and prove that a segment boundary neither duplicates nor removes a redirect. The lower bound charges each reported block and the equality proof forces every boundary. A witness reader can use a checkpoint and a segment log to identify the ordered stream intervals without another execution.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4452",
+      "relationship": "Relates one stream consumed at a single marked PC to Stop::At visits. The jump log works across repeated and shared stack or heap sites and identifies the ordered widths of every stream."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4232",
+      "relationship": "Starts from a given sequence of pop requests. This result reconstructs that sequence per name from the native control path."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4234",
+      "relationship": "Uses final cursors to minimize retained prefixes. Here the exact ordered widths between arbitrary checkpoints are recovered from sparse redirects."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5552",
+      "relationship": "Our earlier dispatch algorithm moves names to slots. The recorder keeps the native name table and reconstructs which visits used each row."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5772",
+      "relationship": "Our paged reader resumes when an unavailable row arrives. The log records completed control transitions and answers interval queries after a successful call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5837",
+      "relationship": "Audits function totals from an existing runSteps histogram. Here an Exec.loop recording preserves the order and frame of every visit and reconstructs actual stream slices."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5843",
+      "relationship": "Fuses a hint-free block of consecutive SET instructions. The recorder calls the original step on arbitrary mixed instructions and leaves execution order intact."
+    }
+  ],
+  "research_direction": "Sparse execution traces for exact checkpoint replay and witness demand in leanVM",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L443-L488",
+        "title": "Native witness reads",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Source of pop, runHint, destination ordering and cursor checks.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L528-L649",
+        "title": "Native instruction dispatch and loop",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Source of the imported control transitions, halting rule, step count and executor entry point.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L1123-L1137",
+        "title": "CPU witness dispatch",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Motivates the demand query for named stack and heap rows.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L53-L99",
+        "title": "Segment checkpoints",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Motivates cuts at PCs with different frames and stream cursors.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      }
+    ],
+    "discovery_basis": "We compared the native loop, Rust checkpoint and CPU profiling code with the submission index and open pull requests. The repeated-frame example led to recording only departures from the ordinary successor. We proved the full return, reconstruction, partition and cursor properties and checked small instances independently."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-jump-log.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-jump-log.json --lean under Policy v7. Inspect JumpLog.result, stepControl, Walk.slices, Walk.decode, Best.unique, capture_return, Walk.join and Walk.finished."
+  },
+  "dependencies": [],
+  "limitations": "The online result preserves errors. Recovery, minimum partition and width claims concern successful calls and intervals of completed steps. Input to decoding includes both endpoint register pairs and the ordered source and destination pairs of the redirects. Reading widths also requires the effective hint table, with the starting cursor for absolute row positions. The log does not encode payloads or full memory states. Each fixed-frame block has unit cost and PCs inside it increase by one. This gives no bit bound or timing claim. The checked implementation is the pinned Lean model. Rust motivates the use case and has no asserted implementation equivalence."
+}

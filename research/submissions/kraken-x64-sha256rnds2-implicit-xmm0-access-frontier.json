@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 SHA256RNDS2 implicit-xmm0 exact frontier: low-64 round constants, legacy upper bits, source faults unaligned but destination does not (formal)",
+  "claim": "At pinned Kraken@6930e39c, x86-64 SHA256RNDS2 reads its round constants implicitly from xmm0 and only the low 64 bits matter: the destination low 128 bits become Sha256.rounds2 of destination, source and xmm0 with upper bits preserved, xmm0 as destination is read before it is written, an unaligned memory source faults, but an unaligned mapped memory destination is loaded and stored with no alignment check.",
+  "novelty": "First instruction-level record of the pinned Kraken x86-64 AvxOperation.interp sha256rnds2 arm: the round-constant operand is implicit in xmm0 and only its low 64 bits (lanes 0 and 1) can affect the result, the high two lanes are invisible; the destination receives Sha256.rounds2 in its low 128 bits with all upper bits preserved (legacy write), and the implicit operand is read before the write so destination xmm0 is exact, not clobbered. The access frontier is asymmetric and is a defect against the encoding: a memory source is alignment-checked and an unaligned source satisfies no postcondition, while a memory destination -- which the hardware encoding does not admit -- is both loaded and stored through the unchecked legacy path, so an unaligned mapped destination steps successfully. One root cause: the sha256rnds2 arm reads zmms xmm0 directly and calls setAvxLegacy without checkAlign on the destination.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4328",
+      "relationship": "Open Sha256.State.round exact frontier (bijectivity, wk fiber, a/e sensitivity) at the single-round function level. It states nothing about the sha256rnds2 instruction, its implicit xmm0 operand, lane packing into rounds2, legacy upper-bit preservation, or memory access alignment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3842",
+      "relationship": "Closed SHA-256 unaligned-memory fault frontier: the SHA instructions fault on unaligned memory operands hardware accepts. Source-operand alignment only; it does not state the implicit-xmm0 value frontier or that a memory destination escapes the alignment check entirely."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4228",
+      "relationship": "Closed regrouping of the SHA unaligned-operand fault with paddd/pshufb. Same source-alignment scope as #3842; no implicit operand, destination-memory, or rounds2 value statement."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4409",
+      "relationship": "Open SHA256MSG1/MSG2 schedule-lane frontier. Message schedule instructions, not SHA256RNDS2 rounds, implicit xmm0, or access alignment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4407",
+      "relationship": "Open Sha256 ch/maj bit laws and #4413 Sigma0 bit law: component mixing functions, not the instruction-level implicit operand or access frontier proved here."
+    }
+  ],
+  "research_direction": "Bug-hunting over pinned Kraken@6930e39c x86-64 omni-semantics: SHA256RNDS2 implicit xmm0 operand and destination access check at AvxOperation.interp",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the sha256rnds2 arm of Kraken X64 AvxOperation.interp (wk read from zmms xmm0, src checkAlign true, dst interp and setAvxLegacy unchecked) and scouted occupied families (INC/DEC/NEG closed #3929, MOVSX/MOVZX closed #4160, CSINV/CSNEG closed #3923, CCMP/CCMN closed #3709, NatTree open #3342, decodeLogicalImm closed #3830, checkNopPadding closed #3527, readCells open #3371, placedBytes closed #4084, busEntry closed #4198, digestCells open #2107, hasSlot closed #4111, vmovIn/vmovOut closed #4121, sseBinOp closed #3771). Dedup: PR sha256rnds2 only #4328 open round, #4228/#3842 closed unaligned source, all distinguished; bricks live 4397 (ve 896) slug/sha256rnds2/rounds2/implicit xmm0 all 0; slug research submissions/artifacts 404/404."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-sha256rnds2-implicit-xmm0-access-frontier.json",
+    "reproduce": "Extract artifact source, prepend bundle import Kraken.X64.OmniSemantics from Kraken@6930e39c, compile Lean 4.36.0 --trust=0; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8E1c15F099CD4Ad1Ae93d7467911023f446414C3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected SHA256RNDS2 implicit-operand target after dedup, formalized low-64 wk invisibility, legacy upper-bit preservation, xmm0-destination self-read, and source/destination alignment asymmetry over pinned Kraken declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner)."
+  },
+  "limitations": "Instruction-level frontier for W128 sha256rnds2 with register operands and base-register memory operands only; no claim about State.round bijectivity (open #4328), message schedule (open #4409), or the source-alignment fault grouping (closed #3842/#4228). If the jury reads the instruction arm as a split of the SHA component family, do not retry the template."
+}

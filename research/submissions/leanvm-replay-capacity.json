@@ -1,0 +1,92 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM preallocation preserves Exec.execute and a fixed decoded program attains every allowed replay size",
+  "claim": "Reserve.result proves that starting Exec.execute with n free cells gives exactly the same result for every program, public input and advice, including the pc and fault. At any Exec.loop checkpoint one may trim or extend the free suffix. Every fuel budget preserves faults or returns equal tags up to free padding, link data, registers, cursors, counters, logical usage and memory image.\n\nLet k be one past the last non-free tag, zero for none. At public entry, success forces 2 ≤ k ≤ used ≤ maxCells. Put b = max(n,2) because both public words are written before dispatch. For a checkpoint use b = n. The final physical length z is b if k ≤ b. Otherwise it is max(k,2b) or 2j with 2b ≤ j < k < 2j. Thus k is the least initial capacity that avoids growth on replay.\n\nFor each public input, one fixed two-slot decoded program realizes exactly these pairs (k,z) after the two public writes, with 2 ≤ k ≤ maxCells. Only zero to two hints vary. At any fixed frame f below maxCells each witness takes one step, has used = max(f,k) and shows just the public words followed by zeros. For every operand decoding to cell 0, the encoded SET program gives the same states via Ctx.of and exactly this Exec.execute output. Separate hint-free loop witnesses realize the checkpoint formula for every positive k ≤ maxCells.",
+  "novelty": "A worker can choose a sufficient initial capacity from one completed run without collecting a log. Missing cells and spare cells coincide, while written zeros and unvalued class members count. We preserve that distinction through all fifteen hints, six instructions, links and merges. No class well-formedness or future read assumptions are needed.\n\nIf the last growth overshoots k it doubled some j below k, since occupied tags never disappear. Any such j above b is at least 2b. The converse uses the same one-step program and the same output even as the capacity changes. A fresh inverse hint reads zero and materializes zero. With frame 20 and n=8, touching cell 19 gives length 20. Touching 15, 16, 17 or 18 first gives respectively 32, 34, 36 or 38. No other length occurs at k=20. Removing both hints leaves the same public output and usage but requires only k=2. Thus a worker cannot recover k even from those two observables together. With n=0 or 1, k=3 forces 4 after initialization.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4541",
+      "relationship": "Compares paged and single-cell stores from empty memory without links. Here entire continuations replay with all links and faults."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4983",
+      "relationship": "Computes length from growth events in a write batch. Here only the initial size and final support are given, with a constructive converse."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4662",
+      "relationship": "The setCell growth and padding rule is the local starting point. The result here quantifies over complete runs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5286",
+      "relationship": "Preserves written values through execution. Replay needs even unvalued tags and compares different physical capacities."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4603",
+      "relationship": "Replays link batches before writes. Here links and writes can interleave throughout arbitrary programs."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4716",
+      "relationship": "Bounds logical usage. We reprove the bound to exclude k beyond maxCells. Equal usage can hide distinct minimum capacities, even with identical public executions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5552",
+      "relationship": "Changes the representation of dispatch in another component. Here the change is spare backing storage at execution and loop entry."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4683",
+      "relationship": "Characterizes decoded instructions. We use a cell-zero operand for native SET and prove the subsequent capacity and output behavior."
+    }
+  ],
+  "research_direction": "Certify preallocation and exact storage requirements for leanVM replay",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L219-L248",
+        "title": "CPU loop dispatch reserves storage before running segments",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The advance reservation motivates the distinction between physical capacity and logical usage.",
+        "priority_evidence": "Source at pinned leanVM revision ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4541",
+        "relationship": "Motivates equating a missing cell with a spare cell at the same index.",
+        "title": "leanVM paged memory refinement",
+        "authors": [
+          "kirilaa"
+        ],
+        "priority_evidence": "Earlier public Verified Ethereum pull request."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4983",
+        "relationship": "Motivates studying the growth rule independently of logical contents.",
+        "title": "leanVM executor free-cell writes reorder exactly up to padding",
+        "authors": [
+          "busrolana1212"
+        ],
+        "priority_evidence": "Earlier public Verified Ethereum pull request."
+      }
+    ],
+    "discovery_basis": "I compared Verified Ethereum titles and prior claims on replay, writes, capacity, links and execution, including #4432, #4338 and #4207. I found no exact set of backing sizes for complete runs at fixed output. Unindexed work may exist. The pinned CPU preserves used at https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L562-L577. The Lean growth rule is at https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L254-L264."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-replay-capacity.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-replay-capacity.json --lean. Inspect Reserve.result, Tracks.store, Twin.loop, seedEq, exactDrive, startBounds, achieve, actual and oracle. The only import is Spec.Prover.Execute."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk developed the replay simulation, capacity proof and witnesses. The Lean executor and CPU reservation design are upstream."
+  },
+  "limitations": "Sizes are Mem.cells.size in the pinned Lean executor. Rust pages, host allocation and speed are outside the claim. The set of lengths ranges across advice choices. A fixed replay is deterministic. The decoded witnesses are unconditional. The encoded witness implication takes offOf o = some 0 explicitly. Local evaluation checked o = 1 separately. Decoder completeness and compiler generation of the advice are outside the proof. The general Exec.execute preservation and capacity bounds are unconditional."
+}

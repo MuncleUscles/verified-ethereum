@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts ymm and zmm SHA-NI: 256- and 512-bit SHA256RNDS2/MSG1/MSG2 execute in the semantics (formal)",
+  "research_direction": "Kraken@6930e39c x86-64 AT&T parser: vector operand-width acceptance in the x64_avx_op arms against the SHA-NI encodings",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser accepts sha256rnds2, sha256msg1 and sha256msg2 with %ymm operands, at operation width W256, and with %zmm operands, at W512. SHA256RNDS2, SHA256MSG1 and SHA256MSG2 are legacy SSE: XMM only, 128 bits, with no VEX or EVEX form in any x86-64 extension, so no assembler can emit a 256- or 512-bit one, and GNU as --64 rejects every ymm and zmm form with operand size mismatch while accepting the xmm forms. The cause is a missing width pin: the sha256rnds2 arms of elabInstr and the generic x64_avx_op binary arm that routes sha256msg1 and sha256msg2 (Kraken/X64/Parser/Elab.lean) build the operation without passing a width, so the operation width is unified from the operand register alone (evalAvxReg maps xmm to W128, ymm to W256 and zmm to W512). The vmov arms of the same elaborator show the intended discipline: they pass width? := some .W128. Contribution.result pins all six wide forms to the parser's own instr embedding by rfl, with the encodable 128-bit form as the control, so the operations are exactly what the parser builds for that assembly text, and proves that the 256-bit sha256msg1 then runs to completion in the semantics: in every machine state it truncates both operands to 128 bits, computes the real SHA-256 message schedule, and writes the result back through the legacy path, which preserves the destination's upper bits. A proved Kraken program can therefore contain a 256- or 512-bit SHA-NI instruction that no x86-64 binary can encode.",
+  "novelty": "A distinct root cause from the two credited general-purpose acceptance records. Those are the integer path, where the width comes from a mnemonic affix set that admits the empty suffix; this is the vector path, a different grammar category (x64_avx_op) and a different omission (a missing explicit width argument in arms whose siblings supply one), affecting a different register file. No record covers SHA-NI operand width.",
+  "prior_art": [
+    {
+      "reference": "kraken-x64-sha256rnds2-implicit-xmm0-access-frontier (credited)",
+      "relationship": "Covers the implicit xmm0 operand's semantics at the encodable width, not which operand widths the parser admits."
+    },
+    {
+      "reference": "kraken-x64-cmov-byte-unencodable (credited) and kraken-x64-adx-byte-word-unencodable",
+      "relationship": "The integer-path acceptance records. Same family of consequence, different grammar category and different missing check; this record states the vector-path cause explicitly rather than restating theirs."
+    },
+    {
+      "reference": "Kraken@6930e39c, Kraken/X64/Parser/Elab.lean vmov arms",
+      "relationship": "The sibling arms that do pin width? := some .W128, which is the evidence that the omission in the SHA arms is an omission."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Compared every x64_avx_op elaborator arm against its siblings for a width pin, then checked each unpinned mnemonic's legal operand widths against the SHA-NI and AVX encodings and against GNU as --64."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-sha-ni-ymm-zmm-unencodable.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken.X64.Parser and Kraken.X64.Semantics; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the sibling-arm comparison that found the missing width pin, the encoding and assembler checks, and the Lean witnesses."
+  },
+  "limitations": "A parser and model-level defect, not a miscompilation of any shipped binary: the pinned SHA-256 assembly proofs use the xmm forms only. The record shows the model admits and executes widths no assembler will emit; it does not exhibit a pinned proof that relies on one. The execution clause is proved for the 256-bit sha256msg1; the other five wide forms are pinned at the parser only."
+}

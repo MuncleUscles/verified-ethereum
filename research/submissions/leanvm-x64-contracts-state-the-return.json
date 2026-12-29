@@ -1,0 +1,101 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x86-64 contracts that end outside their code and hold in every leanVM Host placing it describe the first exit: only that code runs, no other memory changes",
+  "claim": "leanVM's contract `Spec` for a compiled x86-64 function says that every run reaches a state at the return address with the right results. It does not say that the run stays in the function until then, or that other memory is left alone on the way. leanVM's TCB.md lists this (\"Memory in the final state only\", \"Intermediate states\"), and leanVM issue 1187 (open on 2026-12-27) asks for contracts that state the return. `X64ContractReturns.x64_contract_returns` derives such a statement from contracts of the present form, over Kraken@6930e39c and leanVM@ce9d18fe, with no new proof per function.\n\nGiven are a Host H, a list `code` of directive lists F with places k, each `Placed F k` in H (for example a function and all that it calls), a start state, and a nonempty family of goals. Assume:\n(a) each goal is reached from the start (`Eventually` over `step1`) in every Host H' in which all of `code` is placed at the same places and which has the addresses of all directive indices and the label table of H. A contract proved for every Host that places the code gives this;\n(b) no state of a goal has its pc at an instruction of `code`.\nLet d be the data memory of the start state and `memory` any data memory that contains d. Then every run of H from the start state with `memory` in place of d reaches a final state, and at every state before it\n(1) the pc is the address of an instruction of `code`;\n(2) every byte that d does not have is as in `memory`.\nThe final state satisfies all goals at once, when its data memory is cut down to a part `own` with the addresses of d; the bytes outside are again as in `memory`. If `memory` is d, `own` is the whole data memory.\nBy (b) and (1) the final state is the first one that is at no instruction of `code`. So the run was not at the return address before, if the goals ask for it, and ran no code of another function. (2) is about the values of these bytes between instructions: it excludes neither reads of them nor a write of the value that is there already. The instruction that leaves `code` need not be a RET.\n\n(a) cannot be weakened to H alone. `x64_one_program_not_enough`, in the bundle, gives a Host, a list F of one instruction placed at 0, and a goal that satisfies (b) and is reached, but not by a run that stays at the instruction of F: the run leaves F, sets RAX behind it and then jumps back to the address after F, where the goal holds only the second time.\n\nA dependent submission has to use `x64_contract_returns` itself in its proof. Its input is the contract as leanVM states it; the contract's own memory can be as small as its precondition allows, and (2) then covers all other bytes.",
+  "novelty": "New is a rule that turns \"the goal is reached in every Host with this code\" into \"the goal is reached in this Host by a run that stays in this code\". It needs no look into the code and no proof per function. I found no such rule for x86-64 in Kraken, leanVM or this ledger.\nThe proof uses a Host in which every instruction that is not in `code` is replaced by one that Kraken does not implement. This idea is leanVM's: `stripZmmsDfHost` replaces all vector, `cld` and `std` instructions, to show that contracts keep the vector registers and the direction flag. Here the place of an instruction decides, and the result is about where the run goes. A second lemma, a step in a larger memory, is leanVM's `step1_frame_dmem`, proved again because the checker nanoda overflows its stack on leanVM's proof. It is not counted as new.\nNearest results:\n#4555 (credited) is about AArch64. For 16 contracts of leanSPHINCS and leanXMSS it proves, under conditions on the return address, that the run stays in the declared functions and ends by RET X30, also with a trapping Host. Here the contracts are a hypothesis of any form, on x86-64, and (2), the larger memory and the family of goals are added. How the run leaves is not said.\n#5310 (credited, same contributor) runs seven x86-64 functions and gives exact step counts, pcs and memory at every step. Here there are no counts, and no function has to be run.\n#5732 (open) carries runs and `Spec` contracts of one Host to every Host that has its instructions at the same addresses. It does not say where a run goes or what happens to other memory on the way.\n#5179 (credited, AArch64) and #5672 (open, x86-64) show for one verifier that the confined and the full-memory contract are equivalent. #5587 (credited, same contributor) moves an AArch64 proof about code alone into a Host.\nleanVM's `Eventually.frame_dmem` puts a run in a larger memory and speaks about the bytes outside only at the end.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Lists what the contracts leave open: memory is compared at entry and return only, and intermediate states are not constrained."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/issues/1187",
+      "relationship": "Open on 2026-12-27. Asks for contracts that state the return, so that the premise RetOutside is used. This result does it for x86-64 as a rule applied to the present contracts."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Frame.lean",
+      "relationship": "Has the idea of a Host with some instructions replaced (`stripZmmsDfHost`, for vector registers and the direction flag), the step lemma `step1_frame_dmem`, which is proved again here because nanoda overflows its stack on this proof, and `Eventually.frame_dmem`, whose conclusion is about the final state."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4555",
+      "relationship": "Credited. AArch64: under conditions on the return address, the runs of the 16 leanSPHINCS and leanXMSS contracts stay in the declared functions and end by RET X30. Also uses a trapping Host."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5310",
+      "relationship": "Credited, same contributor. Exact step counts, pcs and memory at every step for seven x86-64 functions, by running them. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5732",
+      "relationship": "Open. Runs and `Spec` contracts of one x86-64 Host hold in every Host with the same instructions at the same addresses. Nothing about where a run goes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5179",
+      "relationship": "Credited. For one AArch64 verifier the confined and the full-memory contract are equivalent. #5672 (open) is the x86-64 counterpart."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5587",
+      "relationship": "Credited, same contributor. Moves an AArch64 proof about code alone into every Host that places the code. Not a dependency."
+    }
+  ],
+  "limitations": "No contract of a leanVM function is proved or restated in the bundle. The official image does not contain leanVM's proofs of its x86-64 contracts, so a dependent submission in this track has to prove (a) or take it as a hypothesis.\n(a) must hold for every Host of the described kind. A fact about one program does not suffice, see `x64_one_program_not_enough`.\n(b) stays a hypothesis on the caller: the return address must not be the address of an instruction of `code`.\nWrites to bytes of d on the way are not excluded, also when they are undone before the end. (2) covers the bytes that d does not have. It is about their values at the states between instructions; it does not say that such a byte is never read, or never written with the value that it has.\n(1) is about addresses: the pc is the address of an instruction of `code`. Which instruction leaves `code`, a RET or another one, is not said.\nleanVM issue 1187 is not closed by this. It asks for a change of leanVM's own statements for both instruction sets, and for a use of the AArch64 premise `RetOutside`. This result is for x86-64 only; Kraken's AArch64 module declares the same names and cannot be imported with it.\nThere is no bound on the number of steps. Signals, page permissions, the loader, ELF bytes, timing and side channels are outside the model. Kraken's semantics as a model of the processor stays trusted.",
+  "research_direction": "Proof rules for x86-64 machine code: what leanVM's contracts say about the run before the return",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, designed the statement, wrote the Lean proof, ran the checks and drafted this record, at the direction of the contributor. `Host`, `Spec`, `Placed`, `MemFrame`, the idea to replace instructions of a Host by one that Kraken does not implement (`stripZmmsDfHost`), and the statement of the memory framing lemma (`step1_frame_dmem`, proved again here) are by the leanVM contributors. The private proof of this lemma, 344 lines, and two private lemmas about `Effects.All`, 27 lines, are the same in the submission kraken-x64-contracts-under-threads by the same contributor. They support both results and are not counted as new in either.",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-contracts-state-the-return.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64-contracts-state-the-return.json --lean with the pinned verified-ethereum configuration. The declaration is X64ContractReturns.x64_contract_returns."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/Basic.lean",
+        "title": "leanVM: contracts of compiled x86-64 functions",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported; defines `Spec` and `Placed`, the form of the contracts that the theorem starts from.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+        "title": "leanVM: trusted base and limits of the machine-code theorems",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "States that the contracts are about the final state only.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Frame.lean",
+        "title": "leanVM: memory framing and replaced instructions for x86-64 programs",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported; `unimplInstr` is the instruction that Kraken does not implement. The step lemma `step1_frame_dmem` is proved again.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/MemMono.lean",
+        "title": "leanVM: memories with more bytes",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported; defines `MemSub` and `MemFrame`, with the lemmas for one read and one write.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      }
+    ],
+    "discovery_basis": "Read which limits leanVM documents for its machine-code contracts, looked for a rule that removes this one from the contracts as they are, found none for x86-64, and proved it."
+  }
+}

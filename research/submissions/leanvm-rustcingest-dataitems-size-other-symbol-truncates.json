@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest dataItems truncates a data item at another symbol's .size: interleaved .size .Lbar silently drops .byte 2 from .Lfoo rodata (formal)",
+  "claim": "At pinned leanVM ce9d18fe2679, Ingest.dataItems (Bridge/RustcIngest/Core.lean) collects a data label's body until any trimmed line starting with .size, without checking which symbol that .size names, although its docstring says the body runs up to its .size. GNU as and clang both assemble .Lfoo: .byte 1 / .size .Lbar, 4 / .byte 2 / .size .Lfoo, .-.Lfoo / .Lbar: .byte 9 / .size .Lbar, 1 to .rodata bytes 01 02 09, so .Lfoo spans the two bytes 01 02 and the interleaved .size .Lbar, 4 is per-symbol bookkeeping, not a terminator. The theorem proves dataItems collects .Lfoo with body exactly [\".byte 1\"] for that input (the outer scan resumes at the .size line and .byte 2 is dropped as a non-label line, never recovered), while the same item without the interleaved .size collects [\".byte 1\", \".byte 2\"]; and for a dataSize table with .byte=1, Ingest.parseData parses the truncated body to the single rodata byte #[1] versus #[1, 2] for the full body. Downstream ingestScheme feeds the collected body to parseData and emits it as the label's rodata contents, so generated rodata silently loses a byte with no error.",
+  "novelty": "New silent-truncation root in dataItems body-boundary handling: stopping too early at a supported .size directive naming a different symbol. Checked 2026-12-27: slug absent from research, PR search 'dataItems size' returns no other-symbol item. Closest prior items are distinct roots and opposite failure directions: PR #5865 open is a body with no .size between .LCPI labels swallowing the next label and ingestScheme throwing unsupported-directive (stop too late, loud); PR #5794 open is named (non-.L) labels never collected (label filter, not body boundary); PR #4123 closed is duplicate-label overwrite in the HashMap. No credited or open work states that an interleaved .size for another symbol truncates the current item and silently drops its remaining bytes.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5865 (open): dataItems swallows the next .LCPI constant pool label, ingestScheme throws unsupported data directive",
+      "relationship": "Same body-collection loop, opposite boundary failure: no .size between labels so collection stops too late and throws; here a valid .size naming another symbol stops collection too early and the byte loss is silent."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5794 (open): dataItems never collects a named rodata label",
+      "relationship": "Label-eligibility filter (.L prefix), not the .size body-boundary condition."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4123 (closed): dataItems silently overwrites a duplicate data label",
+      "relationship": "HashMap insert overwrite on duplicate labels, not truncation at another symbol's .size."
+    }
+  ],
+  "research_direction": "RustcIngest assembly ingestion fidelity: data item body boundaries in dataItems/parseData rodata collection.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Scouted Bridge/RustcIngest at leanVM ce9d18fe2679 in parallel across Spec/Schemes/Bridge areas; assembler behaviour verified locally with GNU as and clang (interleaved .size .Lbar assembles, .rodata 01 02 09, .Lfoo spans two bytes). Dedup 2026-12-27: slug absent from research submissions/artifacts, PR searches 'dataItems size' and 'dataItems' show only distinct roots #5865/#5794/#4123."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-dataitems-size-other-symbol-truncates.json",
+    "reproduce": "Lean 4.36.0 exit 0, axioms propext/Classical.choice/Quot.sound only, compiled locally against the actual pinned Bridge.RustcIngest.Core oleans (leanVM ce9d18fe2679) in the verifier's assembled Candidate.lean form (import Init + Bridge.RustcIngest.Core + Mathlib.Tactic + namespace Candidate + source); environment audit: 41 declarations in the Candidate module, 0 outside the Candidate namespace. Assembler side checked with GNU as and clang: the interleaved-.size input assembles to .rodata 01 02 09. Trusted worker reruns isolated Lean plus six checkers on the signed PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6CbC9c2c2a9A52eB4E5081d0B310876B2BA7f107",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Scouted Spec, Schemes, and Bridge/RustcIngest in parallel for a genuine bug/soundness target, rejected already-claimed defects, verified the interleaved-.size assembler behaviour with GNU as and clang, collision-checked slug and PR searches including the opposite-boundary #5865, and stated and proved the dataItems other-symbol-.size truncation with the full-body and parseData contrast clauses."
+  },
+  "limitations": "Proves the ingestion-side collection and parseData readings for the concrete valid assembler input; the assembler's two-byte .Lfoo span is documented from GNU as/clang behaviour, not formalized in Lean. Pinned rustc assembly normally emits each .size immediately after its own item, so this is a valid-input ingestion defect rather than a divergence observed in the pinned build; any interleaved .size for another symbol reaching ingestion (hand-written or differently generated assembly) silently truncates the item's rodata."
+}

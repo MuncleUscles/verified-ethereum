@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Elf.X64.RepMovs"
+  ],
+  "source": "/-! Elf X64 movsqIter symbolic-iteration exact frontier (Elf.X64.RepMovs, leanVM@1dc25498). -/\n\nnamespace MovsqIterFrontier\n\nopen NativeRustcX64\n\ntheorem result :\n    (∀ (S : Sym.SState) (m n : Nat),\n      S.movsqIter (m + n) = (S.movsqIter m).bind (fun S' => S'.movsqIter n)) ∧\n    (∀ (S : Sym.SState) (m n : Nat) (S' : Sym.SState),\n      S.movsqIter (m + n) = some S' ↔\n        ∃ S₁, S.movsqIter m = some S₁ ∧ S₁.movsqIter n = some S') ∧\n    (∀ (S : Sym.SState) (m n : Nat),\n      S.movsqIter (m + n) = none ↔\n        S.movsqIter m = none ∨\n          ∃ S₁, S.movsqIter m = some S₁ ∧ S₁.movsqIter n = none) ∧\n    (∀ (S : Sym.SState) (n : Nat) (S' : Sym.SState),\n      S.movsqIter (n + 1) = some S' ↔\n        ∃ S₁, S.movsqStep = some S₁ ∧ S₁.movsqIter n = some S') := by\n  have iter_add : ∀ (S : Sym.SState) (m n : Nat),\n      S.movsqIter (m + n) = (S.movsqIter m).bind (fun S' => S'.movsqIter n) := by\n    intro S m n\n    induction m generalizing S with\n    | zero =>\n      rw [Nat.zero_add]\n      rfl\n    | succ m ih =>\n      have h : (m + 1) + n = (m + n) + 1 := by omega\n      rw [h]\n      show S.movsqStep.bind (fun S₁ => S₁.movsqIter (m + n)) =\n        (S.movsqStep.bind (fun S₁ => S₁.movsqIter m)).bind\n          (fun S' => S'.movsqIter n)\n      rw [Option.bind_assoc]\n      exact congrArg _ (funext fun S₁ => ih S₁)\n  refine ⟨iter_add, ?_, ?_, ?_⟩\n  · intro S m n S'\n    rw [iter_add]\n    exact Option.bind_eq_some_iff\n  · intro S m n\n    rw [iter_add]\n    cases hm : S.movsqIter m with\n    | none => simp\n    | some S₁ => simp\n  · intro S n S'\n    show (S.movsqStep.bind (fun S₁ => S₁.movsqIter n)) = some S' ↔ _\n    exact Option.bind_eq_some_iff\n\nend MovsqIterFrontier\n",
+  "theorem": "MovsqIterFrontier.result",
+  "dependencies": []
+}

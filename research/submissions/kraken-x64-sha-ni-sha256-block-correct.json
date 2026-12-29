@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64: a looped SHA-NI block routine computes the SHA-256 compression function, for every K table and code layout (formal)",
+  "claim": "Contribution.result proves full functional correctness of a 51-directive x86-64 program in Kraken's semantics (kevaundray/kraken@6930e39c). The program is the usual SHA-NI block function: load eight state words from [rdi] and repack them as ABEF/CDGH, load the 64-byte block from [rsi] and byte-swap it with pshufb, run 16 turns of a 17-instruction loop (vpaddd from [rdx], sha256rnds2 twice, palignr, sha256msg1, paddd, sha256msg2, register rotation, add/dec/jnz), add the saved state, unpack, store. For every machine state whose memory holds little-endian state words H at rdi, a big-endian block W(0..15) at rsi and 64 little-endian words K at rdx, and for every instruction layout with total size below 2^64 bytes: execution reaches the end of the program without an error; the 32 bytes at rdi then hold H(i) + G(i), where G is the result of 64 applications of Sha256.State.round to H with inputs W(t) + K(t), and W(16..63) follows the SHA-256 schedule recurrence; every byte outside those 32 is unchanged; and every general register except rax and rdx is unchanged. The buffers may overlap. K is arbitrary, so the standard constants are one instance.",
+  "novelty": "Searched 2026-12-19 over verified-ethereum pull requests (open and closed) and the research branch for sha256rnds2, SHA-NI, sha256msg, Sha256.State and OmniSemantics: no result about Kraken's SHA instructions and none about a whole x86-64 program. The open Kraken entries treat one operation each (BSWAP, CMOVcc, VPTERNLOGD, ADCX/ADOX, RCR) or address lookup and memory bounds. Kraken itself defines these instructions and tests them one at a time, but has no theorem that composes them. The work here is in the composition: the two-register state split, the sliding four-register schedule window whose partial sums are completed by msg1, palignr and msg2 one turn ahead, the byte-order change, a 16-turn loop invariant that stays true on the last turns, where the code computes schedule words past index 63, and a layout argument showing that the backward jump lands on the loop head for every assignment of instruction sizes.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c, Kraken/X64/Semantics.lean (Sha256.rounds2, msg1, msg2, State.round) and Kraken/Layout.lean",
+      "relationship": "Pinned definitions and address lemmas the theorem is stated over. They define the single instructions; no upstream theorem composes them into SHA-256."
+    },
+    {
+      "reference": "FIPS 180-4, sections 4.1.2 and 6.2.2",
+      "relationship": "Source of the round and schedule equations. Kraken's State.round and sigma functions are these equations."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3275 (open)",
+      "relationship": "Characterizes Kraken address lookup for a fresh index; the loop jump here needs the same kind of fact for one label, proved from Kraken's own withAddresses_dropWhile_addrOf."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #3290 (open)",
+      "relationship": "Bit formula of one AVX-512 operation, VPTERNLOGD; disjoint from the SHA and SSE instructions used here."
+    }
+  ],
+  "research_direction": "Kraken x86-64 semantics: end-to-end correctness of a cryptographic vector routine",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read Kraken's x86-64 semantics looking for defects and found that the SHA instructions are defined and tested singly but never composed. Wrote a block routine in the well-known SHA-NI style (the pattern is public; the instruction sequence, invariant and proof are new here), then found the loop invariant by following the four-word schedule window through one turn, including the last turns, where the window runs past word 63."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-sha-ni-sha256-block-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: audit of Kraken's x86-64 semantics, choice of the target, duplicate checks, the program and the Lean proof."
+  },
+  "limitations": "One block per call, for this one program, which was written for this result and is not taken from leanVM. Padding and multi-block hashing are not covered. The statement abbreviates operands and instruction wrappers by functions x, m, v and g, each fixed by an equation. It is relative to Kraken's semantics: alignment, timing and the encoding of instructions to bytes are outside it, and flags and vector registers at exit are not described."
+}

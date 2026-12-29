@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 bindsNow any-wins duplicate DT_FLAGS: GOT[1] file value accepted, glibc last-wins lazy overwrites it",
+  "claim": "Bug in pinned leanVM@1dc25498 Bridge.Elf.Binary.Elf64 (NativeRustc.Binary.Elf64.File.bindsNow / lazyBindWords / resolveGotSlot). The theorem gives a concrete 1056-byte ET_EXEC + PT_INTERP ELF64 witness whose PT_DYNAMIC entries end (30, 8), (30, 0): DT_FLAGS=DF_BIND_NOW followed by DT_FLAGS=0, with DT_PLTGOT=0x401400, a DT_JMPREL JUMP_SLOT at GOT[3]=0x401418, GOT[1]=0x401408 inside the PT_GNU_RELRO segment holding 0x400100 in the file, and no relocation at GOT[1]. Elf64.parse accepts it; bindsNow=true because bindsNow scans all dynamic entries (any-wins); hence lazyBindWords=[] and resolveGotSlot 0x401408 = ok 0x400100, certifying the file value at GOT[1]; runsWithoutLoader=false. glibc interprets the same accepted input differently: elf_get_dynamic_info records each tag into l_info[tag] in order (elf/get-dynamic-info.h, info[i] = dyn), so the trailing DT_FLAGS=0 is the entry that sets l_flags and no DT_BIND_NOW is synthesized; the object binds lazily, and with DT_JMPREL present elf_machine_runtime_setup (sysdeps/x86_64/dl-machine.h) writes the link map into GOT[1] and the runtime resolver into GOT[2] before RELRO protection. The GOT[1] value the verifier certifies is therefore not the value the loader leaves there: an unsafe-accept divergence between verifier and loader on an input both accept, at the supported parse/resolveGotSlot entry points.",
+  "novelty": "Prior-art search over the verified-ethereum index (3252 PRs at 2026-12-18, title/body/diff identifiers bindsNow, DT_FLAGS, lazyBindWords, resolveGotSlot) found no duplicate-DT_FLAGS / bindsNow root defect. Nearest open Elf64 peers have different roots: #3254 inRelro Nat overflow, #3251 relaWidth IRELATIVE whitelist, #3240 e_phentsize stride, #3238 DT_INIT_ARRAY ignored, #3228 extended e_shnum; none states the any-wins vs last-wins DT_FLAGS divergence or the GOT[1] acceptance. No code copied from unmerged PRs; AI-assisted formalization disclosed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3269",
+      "relationship": "Open Elf64 peer mentioning resolveGotSlot: unaligned GOT slot accepted by verifyX64Elf/checkLinkedElfX64. Different root; no DT_FLAGS duplication or bindsNow interpretation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3254",
+      "relationship": "Nearest open Elf64 peer: inRelro 64-bit Nat overflow wrapping PT_GNU_RELRO. Different root; no bindsNow/DT_FLAGS duplicate handling."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3251",
+      "relationship": "Open Elf64 peer: relaWidth IRELATIVE whitelist. Different root; no lazy-binding flag interpretation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3240",
+      "relationship": "Open Elf64 peer: parse strides phdrs by unvalidated e_phentsize. Different root; dynamic-entry flag semantics not stated."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3238",
+      "relationship": "Open Elf64 peer: parse ignores DT_INIT_ARRAY. Different dynamic tag and root; no DT_FLAGS duplication."
+    },
+    {
+      "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/get-dynamic-info.h",
+      "relationship": "glibc elf_get_dynamic_info: info[i] = dyn per dynamic entry in order (last duplicate tag wins); l_flags and synthesized DT_BIND_NOW come from the final DT_FLAGS entry."
+    },
+    {
+      "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/x86_64/dl-machine.h",
+      "relationship": "glibc elf_machine_runtime_setup: when lazy and DT_JMPREL present, writes link map to GOT[1] and runtime resolver to GOT[2]."
+    }
+  ],
+  "research_direction": "leanVM Elf64 loader-semantics divergence: duplicate dynamic tags, bindsNow/lazyBindWords, GOT slot resolution under RELRO",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Bridge.Elf.Binary.Elf64 (pinned leanVM)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned Elf64.parse, File.bindsNow, File.lazyBindWords, File.resolveGotSlot, File.dynEntries, File.runsWithoutLoader definitions characterized here.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in verified-ethereum Policy v7 libraries."
+      },
+      {
+        "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/get-dynamic-info.h",
+        "title": "glibc elf/get-dynamic-info.h",
+        "authors": [
+          "glibc contributors"
+        ],
+        "relationship": "Normative loader behavior for duplicate dynamic tags: last entry per tag wins in l_info; DT_FLAGS translation to l_flags/DT_BIND_NOW uses that final entry.",
+        "priority_evidence": "glibc source elf/get-dynamic-info.h, elf_get_dynamic_info loop info[i] = dyn."
+      }
+    ],
+    "discovery_basis": "Bug-hunt over pinned Elf64 entry points: bindsNow uses List.any over dynEntries while parseDynamic records singleton tags last-wins; comparing with glibc elf_get_dynamic_info (l_info[tag] overwrite) gives the duplicate DT_FLAGS 8-then-0 divergence. Witness shaped ET_EXEC+PT_INTERP with GOT[1] as last RELRO word and a JUMP_SLOT at GOT[3] so lazy setup writes GOT[1]/GOT[2] while resolveGotSlot accepts the GOT[1] file value; verified by kernel decide on the sparse byte witness."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-bindsnow-duplicate-dt-flags-got1.json",
+    "reproduce": "Run pnp check research/submissions/elf64-bindsnow-duplicate-dt-flags-got1.json --lean on the pinned verifier, or comment Open-Mathematics-Check on the PR for hosted preflight. Theorem ElfBindsNowDuplicateFlags.result; axioms propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49B84407d6a9a2434cc02B19811E5E8F16f93caD",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found and proved the duplicate-DT_FLAGS any-wins vs glibc last-wins divergence in pinned Elf64 bindsNow/lazyBindWords/resolveGotSlot with a concrete sparse ET_EXEC+PT_INTERP witness; GOT[1] file value accepted by the verifier but overwritten by lazy loader setup. AI-assisted formalization; no code copied from unmerged PRs.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "Duplicate DT_FLAGS entries are not specified by the gABI and no linker emits them; the claim is not that the witness is a gABI-valid ELF, but that it is an input both the verifier and glibc accept and interpret divergently, so the verifier certifies a GOT[1] value the loader does not leave there. musl and other loaders may differ; the divergence is stated against glibc, whose last-wins l_info recording and lazy GOT[1]/GOT[2] setup are cited. A fix is to reject duplicate singleton dynamic tags in parse, or make bindsNow last-wins per tag like the loader."
+}

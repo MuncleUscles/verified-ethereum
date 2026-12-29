@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser pairs a high-byte register with a REX-only one: movb %ah, %r8b parses and executes (formal)",
+  "research_direction": "Kraken@6930e39c x86-64 AT&T parser: operand-pair encodability, the register-class constraints no arm compares across operands",
+  "claim": "At Kraken@6930e39c the x86-64 AT&T parser accepts movb %ah, %r8b, addb %ah, %sil and movb %bh, %dil as well-typed instructions of operation width W8. In 64-bit mode these have no encoding: the byte registers %spl, %bpl, %sil, %dil and %r8b through %r15b exist only in an instruction carrying a REX prefix, and in such an instruction the byte-operand encodings 100 through 111 denote those registers rather than the high bytes %ah, %bh, %ch and %dh, so no instruction can name a high byte and a REX-only register at once. GNU as --64 rejects each witness with \"can't encode register '%ah' in an instruction requiring REX/REX2 prefix\" and accepts both controls this theorem pins, movb %ah, %bl and movb %al, %r8b, which drop one half of the obstruction each. The cause is that no elaborator arm compares the operands against one another: the register grammar gives each x64_reg_name its own subregister affix (declare_affixes reg_abcd_sub, with h for bits 8 to 15, and reg_ext_widths, with b for the low byte), evalReg resolves each operand independently, and Reg.ah and Reg.low Reg64.r8 Width.W8 are both well-typed Reg Width.W8, so a mov between them typechecks. This is not operand-width inference: each operand already has the width its mnemonic suffix demands, and the defect is the pair. Kraken's own source shows the constraint class was considered, since Kraken/X64/Syntax.lean records that high-byte registers cannot appear in memory operands and the parser does enforce that one. Contribution.result pins all five parses to the parser's own prog embedding by rfl, so the instructions are exactly what the parser builds for that assembly text, and proves the semantics executes the pair: in every machine state, instruction span and jump continuation, Operation.interp of movb %ah, %r8b writes the value of Reg.ah into the low byte of %r8 and changes nothing else, a data movement no x86-64 instruction can make.",
+  "novelty": "A third, distinct class of unencodable form admitted by this parser, after operand width and addressing shape. It is the first that is a property of an operand pair rather than of any one operand: both registers here are legal in isolation and legal together with other operands, and no width, suffix or addressing check can see the conflict. Nothing in the corpus covers register-class or REX-prefix compatibility.",
+  "prior_art": [
+    {
+      "reference": "kraken-x64-rsp-index-unencodable-address (credited)",
+      "relationship": "The addressing-shape class of the same consequence: elabMem accepting %rsp as a scaled index. A different arm and a different constraint; this record is about register operands and the REX interaction."
+    },
+    {
+      "reference": "kraken-x64-cmov-byte-unencodable (credited) and kraken-x64-adx-byte-word-unencodable",
+      "relationship": "The operand-width class, where the width is inferred from one operand. Here every operand's width is already fixed by its mnemonic suffix and is correct; only the combination is unencodable."
+    },
+    {
+      "reference": "kraken-replacelow-exact-frontier (credited)",
+      "relationship": "Proves the partial-register write laws over BitVec.replaceLow, which is how a high-byte write lands in the register file. It says nothing about which operands the parser admits."
+    },
+    {
+      "reference": "Kraken@6930e39c, Kraken/X64/Syntax.lean high-byte note and Kraken/X64/Parser/Syntax.lean reg_abcd_sub",
+      "relationship": "The pinned source: the one high-byte constraint the parser does enforce, and the independent per-operand affix resolution that lets this pair through."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Looked for encodability constraints that relate two operands rather than describing one, then checked the high-byte and REX-only byte registers against GNU as --64 and against every check the elaborator performs."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-high-byte-rex-pair-unencodable.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken.X64.Parser and Kraken.X64.Semantics; axioms propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the search for cross-operand constraints, the REX encoding argument, the assembler checks and the Lean witnesses."
+  },
+  "limitations": "A parser and model-level defect, not a miscompilation of any shipped binary: the pinned leanSPHINCS and leanXMSS assembly proofs use no high-byte register. The record shows the model admits and executes a register pair no assembler will encode; it does not exhibit a pinned proof that relies on one. The execution clause is proved for the mov witness; the add and the second mov are pinned at the parser only."
+}

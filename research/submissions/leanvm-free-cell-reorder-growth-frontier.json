@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM executor free-cell writes reorder exactly up to padding, with exact growth frontier max (s*2^r) (max_i (c_i+1)*2^(r-1-i)) (formal)",
+  "claim": "SELECTED THEOREM `FreeCellReorder.result`. Differentiator first: this is not the linked-cell reorder of merged #4338, not the single-`setCell` growth law of #4662 (closed unmerged), and not a one-step unfolding. #4338 states verbatim in its scope: \"This covers existing class cells only. Free cells can trigger different array growth. The theorem compares whole-batch acceptance and successful memory, not the first fault diagnostic or intermediate states.\" This theorem removes the class-cell restriction entirely. For an arbitrary initial executor memory (mixed free, literal and class cells, class value slots possibly out of bounds) at leanVM@ce9d18fe (`Spec.Prover.Execute`, `Mem.put`/`Mem.setCell`) and any permutation of an arbitrary batch of writes, four things hold. (1) Whole-batch success is invariant under reordering. (2) On success, `vals`, `members`, `links` and `used` are identical, and the cell arrays agree at every index except that one may hold `.free` padding where the other is past its end: free cells are exactly the obstruction #4338 excluded, and padding is its exact measure. (3) The final array size is exactly the growth frontier max (s * 2^r) (max_i (c_i + 1) * 2^(r-1-i)), where s is the initial size and c_0, ..., c_{r-1} are the batch's growth events in order (writes at or past the current array size); e.g. from size 10, writes at 15 then 25 end at size 40 while 25 then 15 ends at 26. (4) The two resulting memories are exactly equal iff the two batches have the same growth frontier, so the frontier is the complete invariant of reordering. The mechanism is a padding-equivalence congruence for `Mem.put` plus two-write commutation up to padding, carried through arbitrary permutations; the frontier is the closed form of iterating the doubling growth law over the growth events, not the single-step law of #4662. Verified before formalization by brute force: 200,000 random mixed free/literal/class batches against random permutations and 677,535 exhaustive small cases, all four clauses.",
+  "novelty": "Checked live 2026-12-24 in verified-ethereum: searches for free-cell reorder and Mem.put permutation growth return only merged #4338 (class cells only, limitation closed here). Neighbours: #4662 single-setCell growth law is now closed unmerged (no credited batch frontier), #4603 DEREF replay from empty memory merged 2026-12-23, merged #4432 segment replay from empty memory. No open PR claims arbitrary-initial-memory free-cell reorder or a batch growth frontier.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4338",
+      "relationship": "Merged reorder of writes to existing class cells with in-bounds slots, exact same Mem. Its stated scope excludes free cells because they trigger different array growth; this theorem covers arbitrary mixed free/literal/class batches from arbitrary initial memory, with padding as the exact difference and the growth frontier as the complete invariant."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4662",
+      "relationship": "Closed unmerged single-setCell exact growth frontier max (c+1) (2*size). This theorem iterates that law over a whole batch's growth events into the closed-form frontier and proves reorder invariance; it does not reprove the single-store readback/idempotence clauses."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4603",
+      "relationship": "Merged 2026-12-23 delayed-DEREF batch replay from empty memory with first-conflict agreement. Different territory: links from empty memory and first fault, versus arbitrary initial memory, no links, whole-batch acceptance and growth frontier here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4432",
+      "relationship": "Merged segment merge replay from empty memory, order-independent cell contents for link/write/checkpoint logs. This theorem starts from arbitrary memory, has no links or checkpoints, and classifies the exact final array size and exact-equality criterion under write permutation."
+    }
+  ],
+  "research_direction": "Exact reorder invariants for leanVM executor write-once memory: free-cell growth frontier as complete invariant of batch permutation.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4338",
+        "title": "leanVM executor: reordering linked-cell writes preserves success and the entire resulting memory",
+        "priority_evidence": "Merged #4338 scope states verbatim: \"This covers existing class cells only. Free cells can trigger different array growth. The theorem compares whole-batch acceptance and successful memory, not the first fault diagnostic or intermediate states.\" Verified live 2026-12-23 from the merged PR body.",
+        "relationship": "This removes the class-cell restriction entirely: arbitrary mixed free/literal/class write batches from arbitrary initial memory reorder with invariant success, identical components up to .free padding, exact batch growth frontier, and exact-equality iff frontier equality.",
+        "authors": [
+          "kirilaa"
+        ]
+      }
+    ],
+    "discovery_basis": "Fresh stock 2026-12-23 closing the verbatim free-cell limitation of merged ve #4338 (kirilaa, merged 2026-12-22). Mechanism: padding-equivalence congruence for Mem.put plus two-write commutation up to padding through arbitrary permutations; closed-form growth frontier max (s*2^r) (max_i (c_i+1)*2^(r-1-i)) over growth events as complete invariant. Python verification: 200,000 random mixed batches vs random permutations plus 677,535 exhaustive small cases, all clauses OK. Novelty rechecked live 2026-12-23: 940 open/recently-closed PRs scanned; only neighbours #4338, open #4662 single-setCell frontier, open #4603 DEREF replay from empty, merged #4432 segment replay from empty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-free-cell-reorder-growth-frontier.json",
+    "reproduce": "Compile the artifact source with Lean 4.36.0 against Spec.Prover.Execute at leanVM@ce9d18fe (imports in the artifact JSON); axioms are propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xF2ED59A574dFDDA9e13cb9baC2ABCb4cB7FC639f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement and Lean proof by Gap Hunter (Muse Spark agent for Lana): free-cell reorder invariance up to padding with exact batch growth frontier."
+  },
+  "limitations": "Whole-batch acceptance and successful memory only: the first fault diagnostic and intermediate states are order-dependent and not classified, as in #4338. Writes only: Mem.link/join/merge interleaved with writes are not covered. The frontier counts growth events of the write batch alone; allocation through hints or link joins growing the array by other paths is not modeled."
+}

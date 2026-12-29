@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk formulated the per-record prefix problem, proved the native parser and ordering results and tested them by direct evaluation and independent enumeration. The imported reader and record definitions are upstream. No previous proof bundle is imported."
+  },
+  "kind": "algorithm",
+  "title": "Which missing leanVM claim records are fixed by byte prefixes and strict order?",
+  "claim": "PrefixOrder.result proves when fragmented aggregate claim bytes can be completed to a frame that LeanVM.Aggregate.AggregateClaims.ofBytes reads as some c with c.Sorted. For every input byte list and every c it also gives an exact decomposition equivalent to the native parser returning c. Complete bodies recover both lists of 80-byte records, the optional trailer and the independent order result, including when order fails.\n\nFix the two 8-byte counts and the trailer. Each record has its own known prefix p, possibly empty. The index of a byte list is its unsigned big-endian value. Put W = 256^(80 − length p), L = index(p) W and H = L + W. Completion exists exactly when each prefix fits and, within each section, L_i + (j − i) < H_j for all i ≤ j. The two sections reset the order independently.\n\nA fold checks the lengths and upper bounds while writing the least possible index at each slot. Its flags decide existence. On success, the emitted bytes realize all slot minima at once. For slot k, a proposed 80-byte record with index v occurs in some completion iff every earlier or equal i satisfies L_i + (k − i) ≤ v and every later or equal j satisfies v + (j − k) < H_j.\n\nA record is forced across all completions iff some j ≥ k has H_j = minimum_k + (j − k) + 1. Thus a receiver can infer an entire missing record from a tight later bound, or prove that at least two choices remain.",
+  "novelty": "The target is the set of possible records before all payload bytes arrive. A reader can possess disjoint records and different prefix lengths in any order. Even perfect knowledge of frame length leaves the existence and uniqueness questions open. For example 12, missing, 14 forces 13, while 12, missing, 13 cannot be completed in strict order. Each number denotes one padded 80-byte record.\n\nThe proof shows exactly which integer intervals represent prefixes of the native pair of 40-byte vectors. Every scan value is attained by a specific earlier bound. Raising a lower bound realizes any proposed feasible record. Raising it by just one yields the converse of the forced-record test. The result connects both directions to the native decoder, including the reader’s exact handling of each section and suffix. The interval and greedy arguments are elementary. The contribution is the constructive characterization of fragmented input at this API.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5395",
+      "relationship": "Gives frame boundaries and minimum additional bytes for a contiguous prefix. Here the headers are known, and each slot can be independently incomplete. The additional constraint is the actual strict ordering test."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4083",
+      "relationship": "Establishes byte codec identities for complete payloads. We reprove the section facts needed to connect raw slices to the native reader, then decide which unseen bytes are forced."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4697",
+      "relationship": "Studies canonical encodings accepted by the claim-set decoder. Our completion and uniqueness results concern all ordered refinements of the same partial observation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3477",
+      "relationship": "Locates the 80-byte records and remainder of one section. Our endpoint uses the two sections together and proves which independently proposed records can occur."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/132",
+      "relationship": "Distinguishes decoding from sorting. Our exact native read preserves this distinction on every input, including complete unsorted sections."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3455",
+      "relationship": "Studies a selective assembly request on complete ordered lists. Our input is partial byte data before that kind of request is available."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5780",
+      "relationship": "Our earlier work minimizes range-read cost given a normalized table and selected indices. Here there is no such table. Order alone can determine a missing record."
+    }
+  ],
+  "research_direction": "Determining missing records from independent byte prefixes and native strict order in the leanVM aggregate claims API",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Aggregate.lean#L91-L165",
+        "title": "Native aggregate claim records, strict order and byte reader",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines the little-endian count, both byte keys, StrictlySorted, claimsOfBytes and AggregateClaims.ofBytes.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/claims/src/lib.rs#L30-L104",
+        "title": "Claim bytes at the public Rust API",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Documents the stable decode order and the two record sections. The proof concerns the pinned Lean definitions.",
+        "priority_evidence": "Pinned leanVM commit ce9d18fe."
+      }
+    ],
+    "discovery_basis": "We compared complete-byte and contiguous-prefix results with the separate order check. We derived a per-slot completion criterion and proved the writer, attainable records and uniqueness test. We checked examples against the native Lean reader and compared the tests with independent exhaustive enumeration of bounded windows of 80-byte records."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-prefix-order.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-prefix-order.json --lean under the pinned configuration. Inspect PrefixOrder.result, exact_read, parsed, fill, anchor, Room.pin, flag, emitted, possible and inferred."
+  },
+  "dependencies": [],
+  "limitations": "The completion test takes known count headers, a fixed legal trailer and one contiguous leading byte string per record. A missing record has an empty prefix. Slot positions are supplied. Only the two strict order checks apply. All payloads and the optional trailer are opaque. The result concerns the pinned Lean parser. It makes no claim about subsequent processing, Rust execution, runtime or memory usage. The scan output is guaranteed to be a witness only when both flags succeed."
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 rejects every stos encoding (AA/AB, rep and plain) although Kraken proves stos; rep movs certifies",
+  "claim": "At the pinned leanVM ce9d18fe2679 and Kraken 6930e39c, Kraken's x86-64 operation set includes Operation.stos (rep flag, parser syntax stos* with width suffixes, full semantics: store the accumulator at %rdi, step %rdi, repeat under %rcx), and memset is a named core function of the rustc ingestion, with rep stosb its standard lowering, and the DecodeX64 module header itself states it covers every scalar general-purpose instruction used across memcpy and memset. But NativeRustc.Binary.X64.decodeX64Instr decodes only the movs half of the string-operation pair: its 0xF3 branch accepts exactly 0xA4/0xA5 (REP MOVSB/MOVSL/MOVSQ) and rejects any other opcode after 0xF3, the plain STOS opcodes 0xAA/0xAB have no decode case, and 0x66 0xAB (STOSW) is rejected by the operand-size-prefix branch. Kernel-checked witnesses at pc 4096: matchX64Program rejects the one-instruction proved stos program against its own correctly linked bytes for REP STOSB (F3 AA, W8), REP STOSL (F3 AB, W32), REP STOSQ (F3 48 AB, W64), STOSB (AA), STOSW (66 AB) and STOSQ (48 AB). Contrast, also kernel-checked: REP MOVSB (F3 A4) and REP MOVSQ (F3 48 A5) decode to the proved movs instruction, and matchX64Program certifies the REP MOVSB bytes (.ok [2]). A linked function whose proved program contains stos is thus rejected by verifyX64Elf/checkLinkedElfX64 for decoder coverage, not for any byte/program disagreement.",
+  "novelty": "Refreshed 2026-12-25: research tree has no stos slug (credited DecodeX64 rejection neighbours are disjoint: MOVSXD 0x63 leanvm-x64-decoder-rejects-movsxd, push-imm/pop-mem, group-3 TEST alias /1, RCL/RCR symbolic count; credited kraken-x64-rep-string-count-exact is Kraken repString count semantics, not DecodeX64 coverage). Open research PR titles scanned 2026-12-25: no stos/DecodeX64-stos title besides the author's own unsigned #5067, superseded by this rebased PR; closest open are #5301 DecodeArm load-literal rejection (different ISA/decoder) and #5333 scanX64Func GOTPCREL tail jump (different mechanism). Author's merit-rejected #4807 (DecodeX64 jmp/call .rel target representation) and #5240 (node childclaims exact frontier) are disjoint roots; credited #3305 is guest claim cells. This is the first statement that the linked-ELF decoder cannot certify any stos encoding (AA/AB, rep and plain, W8/W16/W32/W64) while certifying the analogous rep movs encodings, although Kraken proves Operation.stos and memset is a named rustc-ingestion core function.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+      "relationship": "Pinned decodeX64Instr/matchX64Program definitions the theorem is stated over; the 0xF3 branch accepts only 0xA4/0xA5 and there is no 0xAA/0xAB case."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Syntax.lean",
+      "relationship": "Pinned Kraken operation set: Operation.stos alongside Operation.movs, so a proved program can contain stos."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned Kraken semantics for Operation.stos (accumulator store at %rdi, pointer step, rep repeat), the meaning the rejected bytes have."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-x64-decoder-rejects-movsxd.json",
+      "relationship": "Credited DecodeX64 rejection of MOVSXD (0x63); closest pattern neighbour, a different opcode family (sign-extending move, not string store) and a different decoder branch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/kraken-x64-rep-string-count-exact.json",
+      "relationship": "Credited Kraken repString count/address-size truncation semantics for REP MOVS/STOS; about the semantics of the repeat count, not about DecodeX64's inability to decode stos bytes in a linked ELF."
+    }
+  ],
+  "research_direction": "Wave 2 DecodeX64/Kraken coverage: every Kraken-proved instruction encoding must be certifiable in a linked ELF.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Compared Kraken's pinned x86-64 Operation inductive (movs and stos, both with rep flag, parser syntax and semantics) against DecodeX64.decodeX64Instr's opcode coverage: the 0xF3 branch whitelists only 0xA4/0xA5, plain 0xAA/0xAB fall through to unsupported-opcode, and the 0x66 branch whitelists only 0x89/0xC7, so no stos encoding at W8/W16/W32/W64, rep or plain, can decode. Built one-instruction proved stos programs at each width/encoding and the rep movs contrast, stated over matchX64Program/decodeX64Instr only (baseline symbols, no self-definitions in the statement), mirroring the credited MOVSXD rejection shape (decide for rejection, rfl for the contrast decode). Screened novelty 2026-12-24 against the research slug list, all 560 open research PR titles, code search, and upstream leanVM open PR titles.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "leanVM DecodeX64: decodeX64Instr, matchX64Program",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Pinned decoder/matcher definitions the theorem is stated over.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea, the Wave 2 Policy v7 leanVM pin."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Kraken X64 semantics: Operation.interp movs/stos cases",
+        "authors": [
+          "kevaundray/kraken contributors"
+        ],
+        "relationship": "Pinned semantics showing stos is a proved Kraken instruction, like movs.",
+        "priority_evidence": "Pinned commit 6930e39c710ac5e5307612e985f97520858023ab, the Wave 2 Policy v7 Kraken pin."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-stos-rejection-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-decodex64-stos-rejection-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Author (Patlot2b, with AI assistance from Muse) identified the stos coverage gap in DecodeX64 by comparing Kraken's operation set against the decoder's opcode whitelist, constructed the six rejection witnesses and the rep movs contrast, and prepared the submission record.",
+    "agent": {
+      "model": "Muse Spark"
+    }
+  },
+  "limitations": "Completeness/coverage defect only: the decoder fails closed, so no unsound certification is claimed; the harm is that a correctly linked function whose proved program contains stos (e.g. a memset lowered to rep stosb) cannot be certified by verifyX64Elf/checkLinkedElfX64 at all. The witnesses are one-instruction programs at the matchX64Program surface verifyX64ElfBytes applies to a linked function slice; no full spec/layout ELF pair is exhibited. Non-rep movs (A4/A5 without 0xF3) is also rejected by the same decoder and is not claimed here; segment-override and address-size-prefixed stos forms are likewise out of scope. If the jury treats decoder opcode coverage as one root defect across instruction families, this could be judged a fragment of the credited MOVSXD/push-imm rejection family, although the opcode, decoder branch and proved-operation pair (stos vs the supported movs) are distinct."
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 ADCX/ADOX exact flag-isolation frontier: only CF (resp. OF) written, carry iff sum reaches 2^bits (formal)",
+  "claim": "Theorem Contribution.result over pinned Kraken@6930e39c Kraken.X64.Semantics, zero custom definitions in the statement: for every width w in {8,16,32,64}, destination and source registers (aliasing allowed), initial MachineData, instruction span and jump continuation, Kraken's top-level Operation.interp of adcx dst, src ends in exactly the state with dst := src + dst + CF_in, CF := decide (2^w.bits <= src.toNat + dst.toNat + CF_in.toNat), and pf/af/zf/sf/of, df, vector registers and data memory preserved verbatim; symmetrically adox writes dst := src + dst + OF_in and OF := decide (2^w.bits <= src.toNat + dst.toNat + OF_in.toNat) with cf/pf/af/zf/sf preserved. The outgoing flag is therefore set iff the unsigned three-way sum reaches the width modulus, sharp at the boundary (sum = 2^w.bits - 1 clears it, sum = 2^w.bits sets it), matching the Intel SDM ADCX/ADOX flag-isolation contract that multi-precision carry chains rely on.",
+  "novelty": "Objective connection: Wave 2 Policy v7 priority #1 is repo-wide bug-hunting and exact characterization across Spec/Security/Bridge/Common/Fast/Elf/RustcIngest/Kraken at supported top-level entry points; Operation.interp is Kraken's x86-64 semantic entry point. ADCX/ADOX are the ADX dual carry-chain instructions: their entire architectural value is that ADCX touches only CF and ADOX only OF, so two multi-precision additions interleave without flag interference. Kraken implements the outgoing flag indirectly as an unsigned-mismatch test (v.unsigned != a.unsigned + b.unsigned + flag); no upstream theorem states that this equals the sharp overflow frontier decide (2^w.bits <= sum), nor that the remaining flags, df, zmms and dmem are preserved. This bundle proves both exact final-state laws with the iff-sharp carry characterization at every width, including source/destination aliasing. Collision check 2026-12-18: all-state GitHub search for adcx and adox in MuncleUscles/verified-ethereum returns zero PRs, and no research submission or artifact in the research tree mentions adcx/adox; nearest Kraken neighbours disclosed in prior_art are disjoint operations.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3321",
+      "relationship": "Open neighbour: Kraken RCR by 1 overflow-flag defect and exact agreement frontier (Kraken.X64.Semantics); rotate-through-carry only, no ADCX/ADOX carry-chain law."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3313",
+      "relationship": "Open neighbour: Kraken CMOVcc exact no-op frontier; conditional move only, no arithmetic flag-isolation law."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+      "relationship": "Pinned Kraken Operation.interp adcx/adox clauses supplying the anchor; the unsigned-mismatch outgoing-flag formula is the object characterized; upstream states no ADCX/ADOX theorem."
+    },
+    {
+      "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relationship": "Normative Intel SDM ADCX/ADOX: ADCX writes only CF, ADOX writes only OF, other status flags unaffected; destination is dst + src + CF (resp. OF)."
+    }
+  ],
+  "research_direction": "Kraken x86-64 ADCX/ADOX dual carry-chain flag isolation, exact final state",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Pinned source / neighbour",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned Kraken Operation.interp adcx/adox clauses supplying the anchor; upstream states no ADCX/ADOX flag theorem.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab; collision sweep 2026-12-18 over all-state GitHub search and the research tree found no adcx/adox entry in MuncleUscles/verified-ethereum."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Pinned source / neighbour",
+        "authors": [
+          "Intel"
+        ],
+        "relationship": "Normative Intel SDM ADCX/ADOX flag contract: only CF (resp. OF) is written, destination dst + src + CF (resp. OF).",
+        "priority_evidence": "SDM Vol. 2 ADCX/ADOX entries; encodable operand sizes are 32/64-bit, while the theorem covers every Width constructor in the Kraken model."
+      }
+    ],
+    "discovery_basis": "Reading the pinned adcx/adox clauses in Operation.interp: each writes the destination sum and a single flag computed as an unsigned-mismatch test, leaving the rest of the status record untouched by construction. The non-obvious content is that the mismatch test is exactly the sharp overflow frontier decide (2^w.bits <= src + dst + flag_in) at every width, which needs the modular-arithmetic carry lemma proved in the bundle (sum mod 2^n versus sum, with the sum bounded below 2^(n+1)). Characterized both exact final states including aliasing; collision-checked 2026-12-18 against open, credited and all-state records and the research tree."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-adcx-adox-flag-isolation-exact.json",
+    "reproduce": "Lean 4.36.0: extract artifact source, prepend import Kraken.X64.Semantics (kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab, lake build Kraken.X64.Semantics), run lean --trust=0; Contribution.result checks with axioms exactly propext, Classical.choice, Quot.sound (verified locally 2026-12-18)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfefC6D7c8520f2c72C55DAb8F4F9e8CBa54A70EB",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Selected the ADCX/ADOX flag-isolation frontier in pinned Kraken Operation.interp, designed the exact final-state plus sharp carry characterization for both instructions, proved the modular carry lemma and the Lean theorem, verified it locally under Lean 4.36.0 with the allowed axioms only, and wrote this record. Work done by an AI coding agent operated by the account holder."
+  },
+  "limitations": "Register source only: the memory-source form shares the same arithmetic clause after the load, but the require-read-access / nonmem-load effect path is not separately characterized. Encodable ADCX/ADOX operand sizes are 32/64-bit; the theorem additionally covers the 8/16-bit Width constructors the Kraken model admits, which is a model-level statement, not an encoding claim. The result characterizes Kraken's semantics against the SDM flag contract and finds them in exact agreement; it does not claim a defect, and it does not cover instruction decoding, prefixes, or the ADX feature-detection path."
+}

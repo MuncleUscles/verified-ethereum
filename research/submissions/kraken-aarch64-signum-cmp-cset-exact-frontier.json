@@ -1,0 +1,52 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 signum exact frontier: cmp/cset gt/cset lt/sub leaves -1, 0 or 1 iff input negative, zero or positive, both widths (formal)",
+  "claim": "At Kraken@6930e39c710a, the AArch64 sequence cmp x1, #0; cset x0, gt; cset x2, lt; sub x0, x0, x2 computes the exact signed signum of its input at both register widths, with no exceptional input. The root statement's first clause pins the parser elaboration by rfl: cmp elaborates to SUBS_e against XZR with immediate 0, and the cset aliases elaborate to CSINC against XZR/XZR with the inverted conditions LE (for gt) and GE (for lt), so the two conditional increments materialise the positive and negative indicators respectively. The second clause is the executed law for every RegWidth (W32 and W64), Labels instance, initial MachineData, instruction span and continuation: starting from any state whose X1/W1 holds a, the sequence reaches the continuation in exactly the state whose status flags are <a.msb, a == 0, true, false> (the NZCV a compare against zero leaves: n is the sign bit, z is input-equals-zero, carry set because subtracting zero never borrows, overflow clear), whose X0/W0 was first written with the positive indicator (1 iff 0 < a.toInt), whose X2/W2 holds the negative indicator (1 iff a.toInt < 0), and whose X0/W0 is finally overwritten with the signum value if 0 < a.toInt then 1 else if a.toInt < 0 then -1 else 0, with every other register and all of data memory untouched because the final state is given as nested setRegOrZr updates on the initial register file. The remaining clauses are the sharp trichotomy: the result's signed value equals that same three-way case split, the result is 0 iff a = 0, is 1 iff 0 < a.toInt, and is -1 iff a.toInt < 0. In particular INT_MIN is not exceptional, unlike the branchless absolute-value idiom whose single corner is INT_MIN: here the most negative input maps to -1 like every other negative input, at both widths, and the W32 form zero-extends its result into the full 64-bit register through setRegOrZr as the exact final-state equation records.",
+  "novelty": "Duplicate sweep on 2026-12-24 before writing the proof, rechecked against fresh research head b46cc1e before the PR: the 1070 credited research/submissions slugs contain no signum, sign-function or three-way record (grep over the full slug list returns nothing), and the 2000 most recent PRs on MuncleUscles/verified-ethereum (#3011-#5014, open, closed and merged) contain no title mentioning signum, sign function, cmp+cset, or a gt/lt cset pair; the only three-way hit is an unrelated leanVM coefficient-sum split (#3107). The closest neighbours differ in the function computed and in the mechanism: the open sign-decomposition record #4748 splits one input into absolute value and positive/negative parts via SUBS against zero then CSNEG/CSEL, never forming the -1/0/1 signum or the two indicator registers; the closed compare-select records #4686/#4687 classify which operand CSINC/CSINV/CSNEG/CSEL pick from SUBS flags in general, without composing two cset indicators and a subtraction into a three-valued arithmetic result; the credited SUBS/CondCode dichotomy classifies condition codes on subtraction flags but executes no instruction sequence and materialises no value; the merged cset AL/NV alias record is a parser defect about inverted-condition aliases accepting AL, whereas here the gt/lt aliases elaborate to the architecturally correct inverted conditions LE/GE and the claim is the executed arithmetic law. No credited or queued result states that this cmp/cset/cset/sub sequence leaves the signum, its exact flag state, or its trichotomy characterisation at either width.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/AArch64/Semantics.lean (Operation.interp SUBS_e/CSINC/SUB_s, StatusFlags.subs, CondCode.interp LE/GE), Kraken/AArch64/Syntax.lean (Operation, CondCode), Kraken/AArch64/Parser (cmp/cset alias elaboration)",
+      "relationship": "The code under discussion: the pinned semantics executes the sequence and the parser elaborates the aliases. No upstream theorem states the composed signum law."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4748 (open), Kraken AArch64 sign-decomposition exact frontier",
+      "relationship": "Closest sign-handling neighbour: SUBS XZR,X0,#0 then CSNEG/CSEL GE split the input into abs, positive part and negative part, with INT_MIN as the sole exception. Different outputs, different second stage (CSNEG/CSEL versus two CSINC indicators and a SUB), and the signum here has no exceptional input."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4686/#4687 (closed), Kraken AArch64 compare-select exact frontier",
+      "relationship": "General flag-to-selection classification for CSEL/CSINC/CSINV/CSNEG after SUBS. It does not compose two selections against XZR with a subtraction, does not name the -1/0/1 result, and gives no final-state or trichotomy characterisation."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited kraken-aarch64-subs-condcode-exact-dichotomy",
+      "relationship": "Classifies CS/HI/GE/GT/VS on StatusFlags.subs output. A flag-interface fact used implicitly by any compare-based idiom; it executes no sequence and materialises no indicator or signum value."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum credited kraken-aarch64-cset-al-inverted-alias (PR #3586 merged)",
+      "relationship": "Parser defect: cset with AL/NV accepted through the inverted-condition alias. Here gt/lt elaborate correctly to LE/GE and the claim is the executed law, not an acceptance defect."
+    }
+  ],
+  "research_direction": "Kraken AArch64 compiler-idiom semantics: exact frontiers for compare/select/arithmetic sequences.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken@6930e39c710a AArch64 Semantics.lean (Operation.interp cases SUBS_e, CSINC, SUB_s; StatusFlags.subs; CondCode.interp) and tested the assembly text against the parser's prog embedding in Lean 4.36.0: cmp x1, #0 / cset x0, gt / cset x2, lt / sub x0, x0, x2 elaborates exactly to the SUBS_e/CSINC-LE/CSINC-GE/SUB_s list pinned by rfl in the root statement. Duplicate sweep on 2026-12-24 as described in novelty (1070 credited slugs at research b46cc1e; 2000 most recent PR titles #3011-#5014). No code was copied from any unmerged PR; the proof is self-contained against the pinned semantics. Verified locally: source compiles clean with imports Kraken.AArch64.Semantics and Kraken.AArch64.Parser, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-signum-cmp-cset-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-signum-cmp-cset-exact-frontier.json --lean against Kraken@6930e39c710a (imports Kraken.AArch64.Semantics, Kraken.AArch64.Parser; theorem Contribution.result). Locally the same source compiles on Lean 4.36.0 with no sorry and axioms [propext, Classical.choice, Quot.sound]. The parser equation is the first clause of the root statement itself, pinned by rfl to the prog embedding, and the executed law plus trichotomy are the remaining root clauses, quantified over both RegWidths, all initial states, spans, labels and continuations."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9e70249fe5f41fe4fe3969c9fce6191a600fbe51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Selected the signum idiom after a duplicate sweep over credited slugs and recent PR titles found no signum record; verified the cmp/cset alias elaboration against the prog embedding; and proved the both-widths executed law with exact final register file, exact NZCV flags and sharp -1/0/1 trichotomy in the kernel, with the parser equation as a clause of the root statement. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "Exact-spec idiom frontier, not a defect: the pinned parser and semantics behave architecturally correctly on this sequence, and the value is the machine-checked composition law (indicators, flags, final state, trichotomy, both widths, no exceptional input) rather than a bug. The sequence is stated with fixed registers X1/X0/X2 (W1/W0/W2 at W32); aliasing variants where the destination overwrites the input before the compare are a different program and are not claimed, although overwriting X1 after the compare would still work because both indicators are materialised from flags alone. A judge could read this as a routine composition of the credited SUBS/CondCode dichotomy with CSINC selection; my answer is that no credited or queued record composes the two inverted-condition cset indicators with the subtraction into the three-valued signum, states the exact flag and register end-state, or covers the W32 zero-extension and INT_MIN non-exception, and the neighbouring sign-decomposition and compare-select records compute different functions by different mechanisms."
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts vmovdqu at ZMM width and registers 16-31: no EVEX plain vmovdqu encoding exists (formal)",
+  "claim": "At Kraken@6930e39c, the x86-64 parser accepts plain vmovdqu %zmm0, %zmm1, vmovdqu %ymm16, %ymm0, vmovdqu %xmm16, %xmm0 and the ZMM memory forms vmovdqu %zmm0, (%rax) / vmovdqu (%rax), %zmm1, elaborating them to AvxOperation.vmovdqu at widths W512/W256/W128 with register indices up to 16, and AvxOperation.interp executes the ZMM form as a full 512-bit register move for arbitrary r1 r2 : AvxReg .W512. Plain VMOVDQU exists only as VEX.128/256 naming registers 0-15; there is no EVEX plain vmovdqu, the EVEX forms being the suffixed vmovdqu8/16/32/64 that the parser already spells separately, so none of these five forms has any encoding (GNU as --64 rejects each). The encodable controls vmovdqu %ymm0, %ymm1 (VEX.256) and vmovdqu32 %zmm0, %zmm1 (EVEX) parse to vmovdqu W256 and vmovdqu32 W512 respectively, isolating the defect to the missing width/register restriction on the plain mnemonic.",
+  "novelty": "Rechecked live 2026-12-22: gh search prs on MuncleUscles/verified-ethereum for vmovdqu returns 0 PRs (open, closed and merged), and the research tree slug list has no vmovdqu slug. Nearest neighbours are distinct root causes: open #4543 is the legacy SSE movdqu register-number escape (xmm16-31, legacy encoding class), open #4560 is legacy SSE/SHA mnemonics at YMM/ZMM width, and closed #4593 is EVEX memory destinations. Plain vmovdqu is the parser's only VEX-only AVX move: unlike vmovups/vmovd/vmovq, which have EVEX forms and must stay wide/high, vmovdqu must be restricted to W128/W256 and registers 0-15, so neither sibling covers this mnemonic without also rejecting encodable forms.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum open PR #4543 Kraken x86-64 legacy MOVDQU register-number escape: xmm16-xmm31 execute",
+      "relationship": "Legacy SSE movdqu naming registers 16-31; different encoding class (legacy vs VEX-only vmovdqu) and no ZMM width or memory-form witnesses. This submission is the plain VEX mnemonic, whose EVEX sibling vmovdqu32 already exists separately in the parser."
+    },
+    {
+      "reference": "verified-ethereum open PR #4560 Kraken x86-64 parser accepts legacy SSE/SHA mnemonics at YMM/ZMM width",
+      "relationship": "Legacy mnemonics (movups/addps/sha256msg1) at wide widths; vmovdqu is not a legacy mnemonic and is not named there. The correct fix also differs: legacy forms must be capped at W128/xmm0-15, vmovdqu at W256/ymm0-15."
+    },
+    {
+      "reference": "verified-ethereum merged PR #4259 Kraken x86-64 parser accepts pushb/pushl/popb/popl unencodable stack widths",
+      "relationship": "Same parser-accepts-unencodable shape and statement style (parser embedding equalities plus exact interp equation), different instruction family and root cause."
+    }
+  ],
+  "research_direction": "Kraken x86-64 parser bug-hunt: unencodable AVX operand widths and register indices accepted and executed",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Parser/Syntax.lean",
+        "title": "Pinned Kraken x86-64 parser syntax",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "vmovdqu is an x64_avx_op over x64_avx_operand (xmm/ymm/zmm 0-31) with no width or register-index restriction; vmovdqu32 is a separate mnemonic.",
+        "priority_evidence": "File at commit 6930e39c710ac5e5307612e985f97520858023ab, checked 2026-12-22."
+      },
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "title": "Pinned Kraken x86-64 semantics",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "AvxOperation.interp executes .vmovdqu dst src at whatever width and register index the AST carries via setAvx.",
+        "priority_evidence": "File at commit 6930e39c710ac5e5307612e985f97520858023ab, checked 2026-12-22."
+      }
+    ],
+    "discovery_basis": "Audited the pinned Kraken X64 parser AVX operand validation: elabInstr's AVX arm elaborates any x64_avx_operand (xmm/ymm/zmm, indices 0-31) for every x64_avx_op with no per-mnemonic width/index restriction, while other restrictions (two memory operands, immediate destination, scale set, sha256rnds2 implicit xmm0) are enforced, marking the missing check as an omission. Plain VMOVDQU is VEX.128/256 only; verified each witness and control with GNU as --64 locally (5 unencodable forms rejected, vmovdqu ymm and vmovdqu32 zmm accepted), then deduplicated with per-symbol PR search (vmovdqu = 0) on 2026-12-22."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-vmovdqu-zmm-highreg-unencodable.json",
+    "reproduce": "pnp check research/submissions/kraken-x64-vmovdqu-zmm-highreg-unencodable.json (imports Kraken.X64.Parser and Kraken.X64.Semantics at Kraken@6930e39c, Lean 4.36.0). Locally the exact artifact source was compiled against a real pinned Kraken checkout built with lake under Lean 4.36.0 (--trust=0, warnings as errors), axioms exactly propext/Classical.choice/Quot.sound, and again inside a closed wrapper namespace; simp/decide/omega/aesop probes on the full statement all fail."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x6753dba61e6b09d79a3a7fe4ec54b4faee0b9094",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected vmovdqu after a five-direction scout (DecodeArm, DecodeX64, Spec/Security, Elf64, Kraken x86 parser) and per-symbol deduplication; verified unencodability of all five witnesses and encodability of both controls with GNU as; proved parser-acceptance equalities for the five unencodable forms and two controls plus the general ZMM interp equation; compiled the exact source against the real pinned Kraken library and checked axioms, wrapper-namespace behaviour and automation probes before submitting."
+  },
+  "limitations": "The theorem exhibits parser acceptance of five concrete unencodable vmovdqu forms, two encodable controls, and the general ZMM register-move semantics; it does not claim the deployed leanVM guest programs use vmovdqu, nor that other AVX mnemonics are correctly restricted (legacy movdqu/SSE width escapes are separate open submissions). Unencodability is an architecture fact stated in the claim and corroborated with GNU as, not itself a Lean theorem."
+}

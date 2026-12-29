@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust prover: stack_open::commit (root, grind, point, mle_eval_par) is honestScript's commitment and OOD steps on the zero-padded stack",
+  "claim": "One Lean theorem, `CommitOod.result`, for leanVM at b813e679 (the commit this track pins), `Statement.Prover.Prove` and `Statement.Prover.Whir` imported unchanged, three dependencies: credited #563 (`Cr.result`), #267 (`LeanVMRows.result`) and #826 (`MleArrayExact.mle_array_exact`).\n\ncpu::prove (lean_vm_core/src/cpu/mod.rs L176) calls pcs::commit(&mut ps, &w.q, mu, log_inv_rate). stack_open::commit (pcs/src/stack_open.rs L72-84) runs whir::commit, sends the root, grinds OOD_GRINDING_BITS, samples log_n challenges z and sends mle_eval_par(stack, z). The pinned honestScript does `Script.commitS (stackWordFast stackLog rho W.stack)` and then `oodFast stackLog W.stack`. They are not on the same array: the pinned W.stack has all 2^stackLog cells (#518), the Rust w.q only the n lane blocks that carry data (1 <= n <= 64), read as zero past its end.\n\nModel `commit` (in the statement): #563's Cr.commit for whir::commit; add_root of the level-0 tree as Script.commit of its leaves, a leaf being the row of n codeword words behind 64 - n zeros (whir.rs L71-72, L112; the convention of #1036); grind; sample_vec; #267's LeanVMRows.sourceEval for mle_eval_par on the words embedded by ofK; send. A failed assertion is none.\n\nFor kappa >= 10, 1 <= rate, kappa + rate <= 63 (every size and rate Whir.ladder admits), mu = kappa + 6, a vector q of n * 2^kappa words with 1 <= n <= 64, and any array S of 2^mu cells with S.getD i 0 = q.getD i 0 for every i (q followed by zeros):\n\n(1) commit pi threads q mu rate = ((Script.commitS word).bind fun _ => oodFast mu S).bind fun ood => ret (some ((codeword, Mp.enc (buildTreeM pi (kappa + rate) word)), ood.1)), with word = stackWordFast mu rate S and codeword = the last n words of each leaf of word. So the Rust commit makes, move for move, the two steps of honestScript on S; no assertion fires; the root it sends is that of buildTreeM on the pinned word.\n\n(2) Padding invariance: stackWordFast mu rate q.toArray = stackWordFast mu rate S, and for every R and claim list openingFast mu R q.toArray claims = openingFast mu R S claims. #1124 states the Rust open with openingFast on the vector it is given; this moves it to honestScript's own W.stack.\n\n(3) For every z of mu coordinates, mleEvalPar q z = some (mleK S z): the value the Rust sends is the pinned out-of-domain value of the padded stack.\n\n(4) The padding is needed: if n < 64 then mleK q.toArray z = 0 for every z of mu coordinates, so the pinned oodFast on the Rust vector itself would send 0, not the Rust prover's value.\n\n(5) The returned codeword has n * 2^(kappa + rate) words: the block_len that open reads from the commitment (whir.rs L82-84, codeword.len() / row_words) is 2^(kappa + rate), which #1036 and #1124 fix as a parameter \"not derived from commit\".\n\nChecked: the pinned six-checker pipeline passes locally on the exact artifact bytes, with the 4 accepted artifacts of the closure. No sorry.",
+  "novelty": "New on this track: a model of stack_open::commit and the proof that it is honestScript's commitment and out-of-domain steps. #1124's record names it as open: \"The stack commitment and its OOD sample (stack_open::commit) are not covered\". Also new: the padding invariance of stackWordFast and openingFast, which is what lets results stated on the Rust vector (#563, #1124) speak about the pinned W.stack, the observation (4) that the pinned mleK is 0 on the unpadded vector, and (5): #1036's record says \"The stack commitment's block_len is a parameter fixed to 2^(b+R), not derived from commit\" (#1124: \"block_len as 2^(b+R), as in #1036\"); here it is derived.\n\nNot new, and not claimed:\n- whir::commit = the last n words of stackWordFast's leaves with buildTreeM's tree is #563. Dependency, used by name.\n- mle_eval_par equals the zero-extended list interpolation is #267, over an abstract semiring. Dependency; here it is instantiated at the pinned E and tied to the pinned mleK.\n- mleK = multilinearEval on the embedded list is #826 (#807 has it too). Dependency.\n- That the pinned stackArray has 2^stackLog cells is #518. That the Rust w.q is the pinned stack's leading lane blocks is not proved; it is the hypothesis on S here.\n- Rejected #201 stated zero-padding of an OOD evaluation over an abstract ring with no Rust transcription. This result models the stable prover's commit with its transcript moves, the grind, the commitment and the pinned Script type.\n\nSearch, 2026-12-13 15:50 UTC: records and artifacts on research at 4e10d79, the diffs of open PR heads #1100 to #1312 for stack_open::commit, oodFast, mle_eval_par, commitS, stackWordFast and zero-padded, and the evidence index. Eleven hits on other subjects, our own #1287, and open #1309 (opened while this was being checked): oodFast beside the verifier's readOod, pinned Lean only; its record says it \"does not prove the Rust prover implements oodFast\", which is item (1) here.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+      "relationship": "Credited (pyggie). Dependency. Models whir::commit (Cr.commit) and proves it returns the last n words of every leaf of stackWordFast on the message and buildTreeM's tree, the other 64 - n words zero. It does not model stack_open::commit's transcript moves or the out-of-domain value; item (1) adds them."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/267",
+      "relationship": "Credited (playfaculty). Dependency. A model of the stable prover's row evaluator (mle_eval, mle_eval_par, eq_table, eq_table_serial) over any commutative semiring, equal to the list interpolation of the zero-extended input. Its record says the pinned field and the protocol are outside it; item (3) instantiates it at E and identifies the value with the pinned mleK."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/826",
+      "relationship": "Credited (acastellana). Dependency. mleA = multilinearEval and mleK = multilinearEval on the embedded list, with no size hypothesis. Used to turn the list value of #267 into the pinned mleK S z."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1124",
+      "relationship": "Credited (pyggie). The Rust stack_open::open equals ringFast then openingFast on the stack vector it is given. Its record lists stack_open::commit as not covered and takes block_len as 2^(b+R); this result covers the first, item (5) derives the second, and item (2) lets its openingFast be read on the padded W.stack. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/518",
+      "relationship": "Credited. The pinned honest stack stackArray has 2^stackLog cells and opens every column claim. It is why the pinned side is the full array; its commitment and out-of-domain value are outside it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/201",
+      "relationship": "Rejected. Zero-padded OOD evaluation as generic facts over an abstract characteristic-2 ring, experimental prover, no transcription. Disclosed as the nearest rejected attempt; the jury asked for a transcription with the sampling, the grind and pinned semantics, which this result has."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/pcs/src/stack_open.rs",
+      "relationship": "commit L72-84, the function modelled. whir::commit and the level-0 leaf are in pcs/src/whir.rs L103-129 and L71-72; mle_eval_par in primitives/src/multilinear.rs L144-155; the call in lean_vm_core/src/cpu/mod.rs L176."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Prove.lean",
+      "relationship": "The pinned honestScript and oodFast, imported unchanged: the right-hand side of item (1) is its second and third steps. stackWordFast is in Prover/Ntt.lean, openingFast in Prover/Whir.lean, mleK in Prover/Mle.lean."
+    }
+  ],
+  "research_direction": "Rust-to-pinned-Lean conformance of the leanVM stable prover: the commitment step of cpu::prove",
+  "provenance": {
+    "mode": "integration",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/563",
+        "title": "leanVM Rust prover commitments (parallel Reed-Solomon encoder, LeafHasher, tree) equal the imported stackWordFast, levelWordFast and buildTreeM",
+        "authors": [
+          "pyggie"
+        ],
+        "relationship": "Integrated: its model Cr.commit is the first line of the modelled function and its theorem gives the codeword, the tree and the zero words of each leaf, from which the committed leaves are shown to be stackWordFast's.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-563-42a69c80573c-e7301f53a6bc before this work started."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/267",
+        "title": "Stable leanVM prover row evaluation refines verifier interpolation, with exact optimal splits",
+        "authors": [
+          "playfaculty"
+        ],
+        "relationship": "Integrated: its model sourceEval is the out-of-domain value of the modelled function; its theorem is instantiated at the pinned field and the stack's embedded words.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-267-e9ea1cb8ae7d-5d04630f9997 before this work started."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/826",
+        "title": "leanVM's prover's array multilinear extension mleA is the verifier's multilinearEval on every table and point, and mleK is its lift over K: no size hypothesis",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Integrated: its second clause rewrites the list interpolation into the pinned mleK of the padded stack.",
+        "priority_evidence": "Merged on MuncleUscles/verified-ethereum:research and credited as pr-826-dfbb9c853c99-92f9d97c9d66 before this work started."
+      }
+    ],
+    "discovery_basis": "Found on 2026-12-13 by reading the limitations of credited #1124 (stack_open::commit not covered) next to the pinned oodFast: oodFast applies mleK to the stack array itself, and mleK of an array shorter than 2^mu is 0, while the Rust commits and evaluates a vector of only the data lanes. A search of the merged records and artifacts, the evidence index and the open PR heads found no model of stack_open::commit and no statement of the padding. The search is dated (15:50 UTC) and not exhaustive."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-stack-commit-and-ood-sample-are-honestscript-steps.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-stack-commit-and-ood-sample-are-honestscript-steps.json --lean on the pinned Policy v7 verifier (image ba418ed1). Dependencies pr-563-42a69c80573c-e7301f53a6bc, pr-267-e9ea1cb8ae7d-5d04630f9997 and pr-826-dfbb9c853c99-92f9d97c9d66. Selected theorem CommitOod.result. A local run of scripts/verify_full_lean.py at pnp a99d0004 (the verifier files are identical at the track pin 4990e5ec), with the 4 accepted artifacts of the closure passed as --dependencies, passed all six checkers in 370 s on 4 CPUs: axioms propext, Classical.choice, Quot.sound; proof_body_uses lists the three dependencies; rendered statement 21,768 bytes."
+  },
+  "dependencies": [
+    {
+      "id": "pr-563-42a69c80573c-e7301f53a6bc",
+      "use": "Its selected theorem Cr.result (first clause) is applied to the Rust vector q: it gives Cr.commit's value, the tree Mp.enc (buildTreeM ..) and the 64 - n zero words of every leaf. Its model Cr.commit is the first line of the modelled function, and its lemmas word_len, word_get, code_get and word_zeros identify the committed leaves with stackWordFast's.",
+      "importance": "Without it the Reed-Solomon encoder, the leaf hasher and the tree would have to be transcribed and proved again; item (1) could then only say what is sent after an assumed commitment."
+    },
+    {
+      "id": "pr-267-e9ea1cb8ae7d-5d04630f9997",
+      "use": "Its selected theorem LeanVMRows.result (first clause) is applied at the pinned field E, the point z, the length of q and the table i -> ofK (q.getD i 0); its model sourceEval is the value the modelled function sends. Its acceptance condition is discharged from q's length (n * 2^kappa, kappa >= 10).",
+      "importance": "Without it the row evaluator with its two equality tables and its dispatch would have to be transcribed and proved again; items (1) and (3) rest on it."
+    },
+    {
+      "id": "pr-826-dfbb9c853c99-92f9d97c9d66",
+      "use": "Its selected theorem MleArrayExact.mle_array_exact (second clause) is applied to the padded array S and the point z, to rewrite multilinearEval of S's embedded list into the pinned mleK S z.",
+      "importance": "It is the link from the list value #267 gives to the term oodFast sends; without it that link would be reproved here (a fold induction)."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-fable-5-2",
+      "harness": "claude-code"
+    },
+    "contributions": "Stated, proved and checked by an AI coding agent (Claude Code, model claude-fable-5-2) working for the owner of the GitHub account brilliantnodes, who directed the work: the choice of the target, the model of stack_open::commit, the padding statements and the observation on the unpadded vector, the proofs, the prior-art search and the local six-checker run. The commitment theorem (#563, with #545) is pyggie's, the row evaluator (#267) playfaculty's, the mleK identity (#826) acastellana's; the pinned definitions and the Rust prover are by leanEthereum contributors."
+  },
+  "limitations": "An integration of three credited results. New here: the transcript model of stack_open::commit (ten lines, hand-transcribed), the leaf identification, the padding invariance, the zero value on a short array and the codeword length; each proof is short.\nFidelity rests on the hand transcriptions of #563 (whir::commit) and #267 (mle_eval_par), with their stated limits: usize as a natural number, parallel maps by their results, exact field arithmetic, the embedding of a base word as ofK. add_root of a tree is modelled as Script.commit of its leaves, the pinned Script having no other move for a root (the convention of #1036); #563 supplies that the Rust tree is buildTreeM of those leaves. The returned Committed is modelled as the commitment data and the point; log_n and log_inv_rate are the arguments.\nS is any array of 2^mu cells that extends q by zeros. That the pinned W.stack (stackArray) extends the Rust w.q in this way, and that w.q has n lane blocks, is witness-generation conformance and is not proved here, so this is not yet cpu::prove = honestScript. Item (2) is stated for openingFast, not for the Rust open; composing it with #1124 is by inspection.\nItem (4) is about the pinned definitions on an array they are not run on by honestScript; it is not a defect of leanVM. The hypotheses kappa >= 10, rate >= 1, kappa + rate <= 63 cover the admissible ladder; other sizes are not treated. No soundness statement."
+}

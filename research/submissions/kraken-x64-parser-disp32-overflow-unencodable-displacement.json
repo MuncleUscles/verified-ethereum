@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 parser accepts displacements outside disp32 (4294967296(%rax)): unencodable displacement executes at full 64 bits",
+  "claim": "At Kraken@6930e39c710a, the x86-64 AT&T parser accepts memory displacements that no x86-64 encoding can carry, and AddrExpr.interp executes them at full 64-bit width, in every register file. Every memory operand encodes its displacement as a signed 32-bit field, so movq 4294967296(%rax), %rbx, leaq 4294967296(%rax), %rbx and movq -4294967296(%rax), %rbx have no encoding: clang rejects the positive form with 'displacement 4294967296 is not within [-2147483648, 2147483647]' and GNU as --64 rejects both signs as out of range of signed 32bit displacement, while the control movq 2147483647(%rax), %rbx assembles under both. Kraken elaborates all of them anyway, because the displacement is stored in AddrExpr.disp as a ConstExpr.int64 and the memory-operand elaborator never checks it against the disp32 range. The theorem's first clause states this parser fact directly in the root statement, pinned by rfl to the parser's prog embedding: the three unencodable forms elaborate to instructions whose address expression carries .int64 4294967296 / .int64 (-4294967296), next to the encodable disp32-maximum control. The remaining clauses prove the executed address law: at address size W64 the effective address of 4294967296(%rax) is exactly rax + 4294967296 and of -4294967296(%rax) exactly rax + ofInt 64 (-4294967296), for every Labels instance, register state and instruction position, with no truncation to 32 bits anywhere. For a verification framework this is the bad direction to fail: the program parses, executes in the semantics (through Instr.interp the lea case puts that address in the destination, and a load/store accesses it) and supports proofs, while no assembler will ever emit it, so the verified artefact and any binary built from the same text part ways at the first such operand. The fix is one validation in the memory-operand elaborator: reject a displacement outside [-2147483648, 2147483647].",
+  "novelty": "Duplicate sweep on 2026-12-23 before writing the proof, rechecked before the PR: GitHub PR search on MuncleUscles/verified-ethereum (open and closed) for the exact slug returned 0 hits, 'displacement overflow' returned 0 hits, and 'disp32' returned only two closed unrelated PRs (#3527 Elf x64 decoder NOP frontier, #4370 leanVM DecodeX64 addrMatches frontier), neither about the Kraken parser's displacement range. Among the 990 credited research/submissions on research head 1ff7693, slug search for disp/displacement returned only leanvm dispatch records, nothing about parser displacement range. The closest family neighbours differ in mechanism: the addr8/addr16 address-size acceptance (rejected PR #4417, headline not in its root statement) is about which register widths may address, not the displacement field; the merged rsp-index record #3837 is which registers may appear as index/base at encodable sizes; the merged addr32 frontier #3952 characterises architecturally correct truncation and claims no parser defect. No credited or queued result states that the parser produces address expressions carrying displacements outside disp32 or the full-64-bit executed displacement law; that is the new step here, and unlike #4417 the parser equation is a clause of the root statement itself.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710a Kraken/X64/Parser/Elab.lean (memory-operand elaboration stores the displacement as ConstExpr.int64 in AddrExpr.disp with no disp32 range check), Kraken/X64/Syntax.lean (AddrExpr, ConstExpr, Instr.regular), Kraken/X64/Semantics.lean (AddrExpr.interp adds the full displacement)",
+      "relationship": "The code under discussion: one shared memory-operand elaborator that accepts any Int64 displacement, and an address semantics that adds it at full width. No upstream theorem states the out-of-disp32 behaviour."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4417 (closed, rejected on merit), kraken-x64-parser-addr8-addr16-unencodable-address",
+      "relationship": "Closest parser-encodability neighbour and the direct lesson applied here: its headline parser fact lived only in an unexported have, so the root statement never mentioned the parser. This record is a different root defect (displacement field range, not address-size width) and puts the parser equation in the root statement."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3837 (merged), kraken-x64-rsp-index-unencodable-address",
+      "relationship": "Same unencodable-forms family, different root: rsp as scaled index and rip with an index, versus the displacement value range. No shared witness."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3952 (merged), kraken-x64-addr32-base-index-aliasing-frontier",
+      "relationship": "Closest address-arithmetic neighbour: the exact, architecturally correct addr32 truncation frontier. It claims no parser defect and does not state that out-of-disp32 displacements parse or execute."
+    }
+  ],
+  "research_direction": "Operand-validation bug-hunting at the Kraken x86-64 parser boundary: displacements a real assembler rejects that Kraken accepts and executes.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken x86-64 parser and semantics directly (memory-operand elaboration, AddrExpr.disp as ConstExpr.int64, AddrExpr.interp at kraken@6930e39c710a). No disp32 range check is visible in the elaborator, so I tested the out-of-range forms empirically: they parse to instructions carrying .int64 4294967296 / .int64 (-4294967296) by rfl in Lean 4.36.0 against the pinned modules, while clang and GNU as --64 reject the same text and accept the 2147483647 control. Prior-art search on 2026-12-23 as described in novelty (PR search open/closed plus credited slug sweep over 990 submissions at research 1ff7693). No code was copied from any unmerged PR. Verified locally: source compiles clean with imports Kraken.X64.Semantics and Kraken.X64.Parser, no sorry, axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-parser-disp32-overflow-unencodable-displacement.json",
+    "reproduce": "Run the trusted open-agent check on this submission with --lean against Kraken@6930e39c710a (imports Kraken.X64.Semantics, Kraken.X64.Parser; theorem Contribution.result). Locally the same source compiles on Lean 4.36.0, no sorry, axioms [propext, Classical.choice, Quot.sound]. Unencodability is an encoding fact: the x86-64 displacement field is signed 32-bit. Checked on the same text: clang rejects movq 4294967296(%rax), %rbx ('displacement 4294967296 is not within [-2147483648, 2147483647]'), GNU as --64 rejects both signs ('out of range of signed 32bit displacement'), and both accept movq 2147483647(%rax), %rbx. Kraken acceptance is kernel-checked in the root statement: clause one pins the parsed program by rfl to the prog embedding."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9e70249fe5f41fe4fe3969c9fce6191a600fbe51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Found the missing disp32 range validation by reading the pinned memory-operand elaborator and testing out-of-range displacements against Kraken's prog embedding and against clang/GNU as; scoped it to both signs with the disp32-maximum encodable control; and proved the parser equation plus the all-states full-64-bit displacement law in the kernel, with the parser fact as a clause of the root statement. AI-assisted formalization, disclosed here rather than hidden."
+  },
+  "limitations": "The kernel theorem proves what Kraken accepts and computes; that displacements outside [-2147483648, 2147483647] are unencodable is an x86-64 encoding fact (the displacement field is signed 32-bit in every addressing form) supported by clang and GNU as rejecting the same text, not by a Kraken-internal contract, because the parser nowhere states which displacements it intends to reject. A judge could read this as a permissive front end rather than a defect; my answer is that Kraken programs are meant to be assembly a real toolchain assembles, the semantics executes these forms as if they were real instructions, and the same elaborator does validate other constraints (width agreement between address registers, scales, high-byte registers in addressing), so the missing range check looks like an oversight rather than a design. Severity is bounded: nothing mis-executes relative to the text as written, and the failure appears when the verified program is handed to a real assembler, not inside Kraken. I deliberately did not bundle other accepted-but-unencodable forms (address sizes, rsp index, push/pop widths); they are different roots, already claimed, queued or rejected separately."
+}

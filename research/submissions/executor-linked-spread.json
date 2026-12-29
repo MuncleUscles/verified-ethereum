@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM delayed DEREF writes: Rust spread traversal, exact store count and agreement with Mem.put",
+  "claim": "For the first write to a linked cell in a fresh class, model the Rust LIFO worklist with the written set represented by processed and pending cells. The loop drains within cells.size pops and processes each reachable cell exactly once. Every visited cell was unwritten and receives the new value. The number of neighbor store attempts equals twice the number of historical link records in the visited component, including duplicate edges and self-links. Equality of every resulting optional read with the imported Mem.put holds if and only if the seed reaches its entire class.",
+  "novelty": "The deployed CPU uses a mutable adjacency map and a Vec stack where the formal executor updates a class value. A class invariant alone does not establish that the stack drains, that discovering a vertex marks it before it is popped, or that duplicate neighbor stores are benign. The proof maintains disjoint pending and processed lists, a path for every discovered cell and edge closure for every processed cell. It connects the traversal to the concrete class update in both directions. The exact work count uses the two insertions in Rust link, allowing any order of each adjacency list.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L609-L644",
+      "relationship": "Models first-discovery marking, LIFO pop, neighbor insertion and both link incidences."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L686-L716",
+      "relationship": "The branch is the first store of a linked cell, followed by propagation."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L231-L312",
+      "relationship": "Compares all Mem.get observations after the imported Mem.put and uses the actual Mem.links ledger."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteLinked.lean",
+      "relationship": "Provides background for class locality. No source or proof dependency is imported from this file."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1076",
+      "relationship": "Historical path and class equivalence on legal native traces. The new proof addresses the separate deployed spread traversal, its termination, repeated store attempts and its exact agreement criterion."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/967",
+      "relationship": "Earlier Mem.put laws. No novelty claimed for the native class write in isolation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/2403",
+      "relationship": "Class membership and merge invariants, distinct from executing the adjacency worklist."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3401",
+      "relationship": "DEREF operation and fault precedence. Here the focus is propagation after an initially linked write."
+    }
+  ],
+  "research_direction": "Functional conformance of the linked-cell write path in the deployed leanVM CPU executor to the imported write-once memory",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L609-L644",
+        "title": "Rust store, spread and link",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Models first-discovery marking, LIFO pop, neighbor insertion and both link incidences.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/execute.rs#L686-L716",
+        "title": "Rust put and deref_cell",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The branch is the first store of a linked cell, followed by propagation.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L231-L312",
+        "title": "Lean memory API",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Compares all Mem.get observations after the imported Mem.put and uses the actual Mem.links ledger.",
+        "priority_evidence": "Pinned upstream source."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_vm/LeanVM/Prover/ExecuteLinked.lean",
+        "title": "Executor link soundness",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Provides background for class locality. No source or proof dependency is imported from this file.",
+        "priority_evidence": "Pinned upstream source."
+      }
+    ],
+    "discovery_basis": "Replace each fresh-to-written transition by membership in the pending or processed list. Prove discovery and closure invariants, bound distinct pops by the cell array and count the two incidence streams separately."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/executor-linked-spread.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/executor-linked-spread.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa transcribed the Rust worklist and wrote the original Lean proofs of traversal, exact neighbor store counts and observational agreement with the imported memory."
+  },
+  "limitations": "This concerns a fresh linked write. It assumes class-local edges and that the live lists on the fresh class are permutations of the two directed incidences of each historical Mem.links record. It does not derive these invariants from all executions. The model tracks written membership by lists and leaves popped adjacency lists in place because a popped cell never re-enters the stack. It counts neighbor calls to store, excluding the initial seed write. It does not model allocator costs, pointer safety, reads of uninitialized memory or other execution paths."
+}

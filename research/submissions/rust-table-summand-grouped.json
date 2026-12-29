@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's Rust table summands (cpu::airs batching by xi, Grouped::new sort and merge) are the pinned tableTermsOf, so the Rust table stage is tableFast",
+  "claim": "One Lean theorem, `result`, for leanVM at b813e679, with dependency #1271. It transcribes by hand, with line citations, how the stable prover builds each table's summand. That is cpu/mod.rs `airs` (L82-104): pows = powers(xi, n_xi_powers()), the three trees' bus forms `bus.forms[s][t]` scaled by pows[xi_form_base() + s], and the identities `table.constraint(pows[offsets[t]..][..n_constraints])`, combined by `Form::sum`. The identities are tables.rs `n_constraints` and `constraint`: JumpTable L672-691, the default L285-293. It also transcribes constraints.rs `Form`, `scaled` and `sum` (L25-66) and `Grouped::new` (L244-270). That function keeps the nonzero coefficients, orients each product as (min, max), sorts by that key and merges the pairs into groups by their lesser column, adding the weights of repeated pairs. The theorem proves that, for every xi, table t < 6 and row, Grouped::new of the Rust summand has the value and the products part of the pinned `tableTermsOf xi bus` (Statement/Prover/Table.lean) entry t. That entry is JUMP's jumpTerms by the first two powers and formTerms by the last three. It then passes this to #1271's `result`, which had taken it as a hypothesis. The conclusion is `rust_stage cols logs bus (fun xi t => grouped_new (airs_form xi rbus t)) = tableFast cols logs bus`. Its hypotheses are #1271's own (degree-two forms, six heights, a long enough point, column sizes) plus two on the Rust bus forms `rbus s t`: each spans its table's columns (Form::sum asserts this), and each has the value and products part of the pinned form s of table t. Lean 4.36.0 in the ba418ed1 Policy v7 image, no sorry, axioms [propext, Classical.choice, Quot.sound].",
+  "novelty": "#1271's limitation (2) says that Grouped::new (L244-270, the sort and merge of products) and cpu/mod.rs airs (Form batching by xi) are not transcribed, and that each table's summand enters as a Grouped value with the hypothesis that it evaluates to the pinned tableTermsOf. This bundle closes that gap. The new arguments: Grouped::new preserves the form's value and products part (a fold invariant for the last-group merge, invariance under the sort, (min, max) orientation, dropping zero coefficients). Form::sum and scaled are linear under the column-count assertion. airs' power indexing (offsets and base as prefix sums of n_constraints, 2 and 0) matches xiPowers' split of powers xi xiCount. The Rust JUMP form (B = 13, V_COND = 5, W = 12) equals jumpTerms through columnIndexByName. The zip in formTerms agrees with the three Rust trees, missing forms counting as zero. With #1271 the Rust table stage is now tableFast from the Rust forms, not from a hypothesis on its summand. Open #1213 proves a different, greedy grouping in the experimental prover; open #1916 keeps the whole table phase as a hypothesis.",
+  "limitations": "(1) The Rust bus forms are inputs. This bundle assumes that each has its table's column count and the value and products part of the pinned form s of table t; it does not transcribe leaf.rs, which builds them. (2) Hand transcription, not extraction: Form values are field values (the Rust test eval), Vec indexing is getD, and Rust panics are not modeled except as the column-count hypothesis. sort_unstable_by_key is modeled by List.mergeSort on the same key; equal keys are merged by adding weights, so the order among them does not change the Grouped value. (3) Every table except JUMP uses the default constraint, Form::new over table_width t (the pinned width; the Rust uses n_committed_columns, which a Rust test checks against the verifier's widths). (4) All of #1271's limitations other than (2) still apply. This is conformance of the table phase only, not a soundness claim.",
+  "research_direction": "Direct conformance of the stable Rust prover against imported Statement.* specs, phase by phase.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/cpu/mod.rs, constraints.rs and tables.rs",
+      "relationship": "The Rust code transcribed by hand with line citations: airs and xi_form_base (cpu/mod.rs L82-111), Form, scaled, sum, xi_offsets and Grouped::new (constraints.rs L25-113, L244-270), n_constraints and JumpTable::constraint (tables.rs L285-293, L672-691)."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Table.lean",
+      "relationship": "The pinned tableTermsOf, rowTerms, jumpTerms, formTerms and xiPowers that the Rust summands are proved equal to (imported, nothing copied)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #1271 (rust-table-sumcheck-prover, result)",
+      "relationship": "Declared dependency. Its limitation (2) names the gap closed here: Grouped::new and airs were not transcribed and the summand was a hypothesis (hrep). This bundle proves that hypothesis for the Rust summands and applies #1271's result."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open #1213 (experimental prover AIR product grouping)",
+      "relationship": "Proves a greedy grouping in the experimental prover's constraints.rs L82-152 preserves the quadratic form. The stable prover's Grouped::new is a different algorithm (sort then merge by lesser column), and #1213 does not connect it to tableTermsOf or a transcript."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open #1916 (cpu::prove is honestScript)",
+      "relationship": "Keeps each phase prover, the table sumcheck included, as a hypothesis (Phases). This bundle is about the table phase's own summand construction and does not overlap."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum #1106, #1702, #1945 (open)",
+      "relationship": "Lean-side facts about xi batching and rowTerms (#1106, #1702) and Rust xi_offsets prefix sums alone (#1945). None relates the Rust Form and Grouped values to tableTermsOf."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/stable_prover/lean_vm_core/src/constraints.rs",
+        "title": "leanVM stable prover, table sumcheck (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Form, scaled, sum, xi_offsets and Grouped::new transcribed by hand, with cpu/mod.rs airs and tables.rs JumpTable::constraint; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/formal/Statement/Prover/Table.lean",
+        "title": "leanVM table sumcheck specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as the Policy v7 library module Statement.Prover.Table; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit b813e679."
+      }
+    ],
+    "discovery_basis": "#1271's own limitation (2). Searched open and credited PRs for Grouped, airs, tableTermsOf, table sumcheck, constraints.rs, Form::sum, jump constraint and cpu::prove at start and end: only #1213 (experimental grouping) and #1916 (phase hypothesis) are near."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/rust-table-summand-grouped.json",
+    "reproduce": "pnp check research/submissions/rust-table-summand-grouped.json --lean. Locally: scripts/verify_full_lean.py (pnp a99d0004) with the ba418ed1 image, policy 70093dfc, and a manifest of #623's and #1271's artifacts: pass, axioms [propext, Classical.choice, Quot.sound], proof_body_uses [#1271]."
+  },
+  "dependencies": [
+    {
+      "id": "pr-1271-8b11f421ad09-cdb188e800f1",
+      "use": "result is #1271's result applied with gs := fun xi t => grouped_new (airs_form xi rbus t). #1271's hypotheses degree, hl, hn and hsz are passed through. Its summand hypothesis hrep is proved here from value_grouped, quad_grouped, rust_parts and pinned_parts, for every xi, table and row.",
+      "importance": "It supplies the whole-phase simulation of the Rust prove loop against tableFast. Without it this bundle would only prove that the Rust summands evaluate to tableTermsOf; with it the Rust table stage, from the Rust bus forms, is tableFast."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x215BF2d21A85010E3C2Fa20ca50E45dF476993CC",
+    "contributions": "filipm, with Claude Opus subagents: transcription and proof. Rust code and Lean specification: leanEthereum contributors. Whole-phase simulation: #1271.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}

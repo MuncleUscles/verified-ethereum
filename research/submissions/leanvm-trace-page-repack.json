@@ -1,0 +1,93 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "attribution": {
+    "wallet": "0x8d594416821aca329a18C9C9a25f8B1DE6f3e297",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "GPT-6",
+      "harness": "Codex"
+    },
+    "contributions": "Codex agents working with evgk designed the schedule, proved the result and ran independent checks. We consulted our row scatter and publication copy work for native array access patterns and cost models. No previous submission is imported."
+  },
+  "kind": "algorithm",
+  "title": "Repack leanVM CPU trace pages in place with the fewest tagged row copies",
+  "claim": "Repack.result flushes the six tables between arbitrary segments of native leanVM Step values. Each segment runs stepRows with fresh table buffers and the memory and bytecode counters left by the preceding segment. The per-table lengths are the native opCounts. After repacking, reading the chosen physical pages gives exactly rowsOf on the concatenation, including every payload and both counter arrays. This also holds directly for existing buffers with arbitrary unused slots.\n\nEvery segment starts a fresh page in each table. Let c be the positive page capacity, n the length of one segment in that table and t the preceding row count. Sum n over the segments for which t mod c is nonzero. That sum is the minimum number of individual tagged row copies across all choices of physical output pages and arbitrary copy scripts. The minimum number of retained pages is the ceiling of total rows divided by c. Both bounds hold together with any number of extra initially empty cells, including zero.\n\nFor logical page j retain the page containing source row c*j. The retained page numbers increase strictly. Process rows in order and skip all self-copies. At every cut, the complete output prefix and every unread source are simultaneously present. This handles empty segments, partial pages, a resident prefix and rows of equal value.",
+  "novelty": "Choosing physical pages changes what can stay put. The first row of each output page identifies an existing page on which all writes go to the left of, or coincide with, their sources. A segment that starts aligned stays in place even after earlier gaps. Every row in any other segment changes its slot within a page under every possible directory.\n\nA successful script needs distinct final addresses because it must deliver the original occurrence tags. Its destination list must include every displaced address. Equality of the displaced count with the optimum is equivalent to keeping all rows whose slot offsets agree. This separates a geometric lower bound from the copy order required to attain it. At width four the lengths [2,6,0,1,3] need nine copies and can retain pages 0, 1 and 3. The proof links that storage argument to native row production by tracking a shared counter state and the existing prefix of each table.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/1137",
+      "relationship": "Proves that fresh destination chunks receive the correct rebased rows. The present directory can reassign source pages to the output and copy within the same store."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3985",
+      "relationship": "Rebases local memory and bytecode counters. We thread native counters through fresh buffers and optimize movement of already corrected rows."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5831",
+      "relationship": "Prices peak added capacity when completed tables release their source storage. Here source pages themselves may form the final table, and individual tagged copies have a matching lower bound."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5774",
+      "relationship": "Our scatter proof handles unordered arrivals and retries into reserved slots. The present store initially contains all rows on separate segment pages and the directory is variable."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5785",
+      "relationship": "Our stack merge varies point writes in a fixed destination. Here every charged operation reads its current source and page selection can avoid moving a whole segment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5838",
+      "relationship": "Our publication copy plan can choose among equal records for a fixed output prefix. Here occurrence tags matter, the directory is variable, and slot congruence determines the optimum."
+    }
+  ],
+  "research_direction": "Exact copying and page requirements for segmented leanVM CPU trace storage",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Witness.lean#L225-L249",
+        "title": "Native table writer",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Supplies stepRows, rowsOf and the complete Rows type against which readback is checked.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/trace.rs#L119-L191",
+        "title": "CPU trace chunks",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Motivates fixed-size row chunks and successive partial sources. The proposed ownership change is a new schedule.",
+        "priority_evidence": "Pinned leanVM revision ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5831",
+        "title": "CPU segment merge storage",
+        "authors": [
+          "kirilaa"
+        ],
+        "relationship": "Prices peak added capacity when completed tables release their source storage. Here source pages themselves may form the final table, and individual tagged copies have a matching lower bound.",
+        "priority_evidence": "Earlier public Verified Ethereum pull request."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5774",
+        "title": "Row placement and recovery",
+        "authors": [
+          "evgk"
+        ],
+        "relationship": "Our scatter proof handles unordered arrivals and retries into reserved slots. The present store initially contains all rows on separate segment pages and the directory is variable.",
+        "priority_evidence": "Earlier public Verified Ethereum pull request."
+      }
+    ],
+    "discovery_basis": "We compared the pinned trace append and segment finish with the research index and public PRs on row reuse. Small directory enumeration suggested checking which row offsets must change. We verified the directory, lower bound and native simulation together."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-trace-page-repack.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-trace-page-repack.json --lean under Policy v7. Inspect Repack.result, stationary, cut, lower, budgets, corresponding and consumeAll."
+  },
+  "dependencies": [],
+  "limitations": "The theorem prices one current-cell copy at a time. It distinguishes row occurrences by tags even when payloads agree. Initial padding and scratch space are empty for the lower bound. The constructive schedule accepts arbitrary spare contents. Metadata, row generation, making or observing the storage representation, allocation overhead and execution time are outside the cost. Output page limits apply after releasing unused pages. This is a proposed directory and ownership model. The theorem assumes already corrected native rows and leaves the Rust counter fixups, parallel implementation, pointer operations and integer limits outside its scope."
+}

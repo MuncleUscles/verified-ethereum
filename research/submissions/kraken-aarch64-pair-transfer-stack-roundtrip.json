@@ -1,0 +1,88 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Characterized Kraken AArch64 pair transfers STP/LDP/LDPSW at the pin in 28 clauses: exact successor gates and state for mapped pair windows at both widths, STP then LDP at the same address restoring both registers with exact dmem, STP [SP,-16]! then LDP [SP],16 push/pop restoring registers and SP, mapped W32 pair values with sign-extension toInt identity, first/second-window nonmem_load/nonmem_store escape forms with the first store already committed, unaligned_sp fault for SP base with SP%16 != 0 before any access, disjoint pair windows at every address including wrap, byte/int views of the stored pair, second-window frame. Memory core: loadInt/storeInt window lemmas over the ExtHashMap union via upstream get?_At_idx, Int.toBytes/ofBytes roundtrip, and value recovery ofInt (v.toInt.take (8*bytes)) = v.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At Kraken 6930e39c, for every width w, labels, range p, state s, no-writeback addressing expression e with base not SP evaluating to (a, s), pair registers r1/r2 reading v1/v2, stack registers x1/x2 reading y1/y2, m' the two sequential stores of v1 at a and v2 at a+w.bytes, continuations next/jmp, in 28 clauses: (1) Mapped successor: STP passes require_write_access at a then a+w.bytes and ends with dmem = m', regs and status unchanged; LDP passes require_read_access at both windows and sets r1/r2 to the unique u1/u2 with loadInt equal to u.toInt.take (8*w.bytes) at each window, which exist iff the windows are mapped. (2) Roundtrips: STP then LDP at the same address restores r1 = v1, r2 = v2 with dmem = m' exactly; STP x1,x2,[SP,-16]! then LDP x1,x2,[SP],16 with SP%16 = 0 and mapped stack windows passes the four gates at sp-16/sp-8 and restores x1 = y1, x2 = y2 and SP = sp, changing only the two stack windows; mapped W32 windows give values whose sign extension to 64 bits preserves toInt. (3) Fault dichotomy: SP base with SP%16 != 0 faults unaligned_sp for STP/LDP before any access; an unmapped first window escapes to nonmem_store/nonmem_load after the first gate, and an unmapped second window escapes after the first access, with the first STP store already committed in the escaped dmem. (4) Windows and frame: the two pair windows are disjoint at every address including wrap; loadBytes/loadInt of m' at each window are exactly the stored byte/int views; the first store alone leaves the second window loadInt unchanged and its own window byte view exact. (5) Stored-pair views: m' byte/int views at both windows are exact and mapped, first-store byte/int views and second-window frame hold.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-pair-transfer-stack-roundtrip.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; the successor equations unfold Operation.interp STP/LDP once, discharge checkSPAlignment (non-SP base, or SP base split on SP%16), and rewrite MachineData.load/store by whether Mem.loadInt at each window is some or none. The memory core proves loadBytes/loadInt over storeInt windows from the ExtHashMap union get? equation and upstream get?_At_idx/mem_At_iff, disjointness of the two pair windows at every address including wrap by offset arithmetic modulo 2^64, the Int.toBytes/ofBytes roundtrip, and value recovery BitVec.ofInt w.bits (v.toInt.take (8*w.bytes)) = v. Roundtrips compose the successor equations, using eval congruence under equal register files for the abstract address and concrete pre/post-index SP evaluation for push/pop; register-file case lemmas cover the successor state."
+  },
+  "kind": "lemma",
+  "limitations": "The abstract addressing expression e is assumed no-writeback (e.eval s p = (a, s)) with base not SP, covering register-offset and non-indexed immediate forms; writeback addressing is characterized concretely only for the SP pre-index -16 push and post-index +16 pop forms, not for arbitrary writeback bases/offsets or register-offset writeback conflicts (statically rejected upstream). The sequential lower-window-first order is Kraken's model, not a claim about hardware transaction ordering on device memory. Mapped means Mem.loadInt at the window is some; permission outcomes themselves are the require_read_access/require_write_access gates, not decided here. No DecodeArm encoding acceptance and no claim that a specific deployed program uses this exact pair sequence.",
+  "novelty": "Topic three questions. (i) Strongest precedent: closed #4200 stated a sequential pair successor with SP gate and sign extension but stopped at proof/bundle verification and never reached merit review; credited #4636 is x86-64 scalar load/store, credited #4185 is AddrExpr post-index/SP-alignment only, credited #4490 is AArch64 permissions with no data access. None states pair roundtrip identity, push/pop composition, or the mapped/nonmem dichotomy at Operation.interp. (ii) Independent addition: first pair-transfer frontier at the pin with STP;LDP register identity and exact dmem, SP pre/post push-pop identity including SP restoration, mapped W32 pair sign-extension values, first/second-window nonmem escape forms with the first store committed, unaligned_sp fault, disjoint pair windows with second-window frame in 28 clauses at both widths. (iii) Downstream user: AArch64 prologue/epilogue stack reasoning for the proved signature-verifier programs (callee-saved pair save/restore, frame record), where the consumer contract is exactly that a stored pair reloads identically and SP is restored; the differ criterion is exact: mapped windows give the in-memory successor, unmapped windows give the named escape, misaligned SP gives unaligned_sp.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #4200",
+      "relationship": "Closed unmerged Kraken AArch64 LDP/STP/LDPSW pair-transfer exact frontier (sequential pair, SP-alignment gate, sign extension). It stopped at proof/bundle verification and never received a merit verdict; its sequential-successor shape does not state the STP;LDP roundtrip identity, SP push/pop composition with SP restoration, mapped/nonmem escape dichotomy, disjoint-window frame proved here."
+    },
+    {
+      "reference": "verified-ethereum #4636",
+      "relationship": "Credited Kraken x86-64 scalar load/store frontier. Different ISA and single access: no pair transfer, no SP pre/post writeback, no two-window disjointness or roundtrip."
+    },
+    {
+      "reference": "verified-ethereum #4185",
+      "relationship": "Credited Kraken AArch64 AddrExpr post-index/SP-alignment frontier. Address-expression evaluation only; no pair data transfer, memory roundtrip, or nonmem escape forms."
+    },
+    {
+      "reference": "verified-ethereum #4490",
+      "relationship": "Credited Kraken AArch64 permissions frontier: checked returns over the require-access gates. No data access, pair windows, or successor state characterization."
+    },
+    {
+      "reference": "verified-ethereum #5008",
+      "relationship": "Open Mem.loadBytes/storeBytes block-copy snapshot work. Byte-copy schedule at the Mem level; no Operation.interp pair semantics, registers, SP writeback, or Effects gates."
+    },
+    {
+      "reference": "verified-ethereum #4752",
+      "relationship": "Open storeBytes write-write aliasing work at the Mem level. No registers/SP/Effects, no LDP/STP successor or roundtrip."
+    },
+    {
+      "reference": "verified-ethereum #4508",
+      "relationship": "Credited AArch64 asm stack bounds/budgets work where pair instructions occur inside program text. Budget bounds over programs, not the pair-transfer successor/roundtrip semantics."
+    },
+    {
+      "reference": "Kraken Kraken/AArch64/Semantics.lean, Kraken/AArch64/Syntax.lean and Kraken/Mem.lean at 6930e39c",
+      "relationship": "The pinned definitions: Operation.LDP/STP/LDPSW, Operation.interp, AddrExpr.eval/checkSPAlignment, MachineData.load/store, Mem.loadInt/storeInt and the At-window lemmas."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the pinned Kraken AArch64 LDP/STP/LDPSW semantics (sequential lower-window-first model, SP-alignment gate, sign extension) and searched credited, open and closed work (GitHub search LDP STP pair, 2026-12-25) plus the local corpus statement search for .LDP/.STP/LDPSW (credited 1065/open 604, fetched 2026-12-24, partial): the only pair-transfer frontier is closed #4200, which stopped at verification without a merit verdict and states no roundtrip/frame/dichotomy clauses; credited hits are x86 scalar load/store #4636, AddrExpr #4185, permissions #4490 and asm stack budgets #4508; open Mem-level neighbours #5008/#4752 have no Operation.interp pair semantics. Candidate funnel also rejected REV family (closed #4048 merit-rejected), variable shifts (closed #4141), CSEL family (closed #3923/#4687), CLZ/CLS/RBIT (closed #4095), BFM (closed #3544, SBFM credited #3547, UBFM open #4896), MOVN/MOVZ/MOVK (closed #3591, open #4886), Spec.Field inverse laws (open #5035) and Aggregate publishedDaRoot (inside open #3289/#4919). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective; Kraken.AArch64.Semantics built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Operation.interp LDP/STP/LDPSW arms, AddrExpr.eval/checkSPAlignment and MachineData.load/store imported directly; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Operation.LDP/STP/LDPSW and AddrExpr are the instructions and addressing forms composed.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation, AddrExpr and RegOrZr/RegOrSp syntax definitions imported directly via Semantics; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned commit; Mem.loadInt/storeInt window behaviour is the memory core of the roundtrip.",
+        "reference": "https://github.com/leanprover/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/Mem.lean",
+        "relationship": "Mem.loadBytes/storeBytes/loadInt/storeInt and List.At window lemmas used directly; code and license remain upstream's.",
+        "title": "Kraken memory model (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "Kraken AArch64 pair transfer: STP/LDP/LDPSW roundtrip, stack push/pop, fault dichotomy",
+  "schema_version": 3,
+  "title": "Kraken AArch64 STP/LDP pair transfer: stack push/pop roundtrip exact (formal)"
+}

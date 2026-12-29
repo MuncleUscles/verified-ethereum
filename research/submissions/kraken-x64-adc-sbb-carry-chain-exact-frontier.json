@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 ADC/SBB carry-chain exact frontier, 0 hypotheses: CF/OF/AF/ZF firing iff, CF=0 degenerates to ADD/SUB (formal)",
+  "claim": "For the pinned Kraken x86-64 semantics (Kraken.X64.Semantics, Kraken@6930e39c), the register forms of ADC and SBB (Operation.adc / Operation.sbb) -- the only x86-64 arithmetic operations that consume the incoming carry flag -- are classified exactly with no hypotheses at every operand width 8/16/32/64. Each steps to the continuation with the destination register updated (ADC: dst + src + CF; SBB: dst - src - CF) and status StatusFlags.from_result of the result. (1) CF: ADC sets it iff src + dst + CF reaches 2^bits unsigned; SBB sets it iff dst is unsigned-below src + CF. (2) OF: set iff the signed value src + dst + CF (resp. dst - src - CF) leaves the signed range [-2^(bits-1), 2^(bits-1)). (3) AF: ADC sets it iff the low nibbles plus CF reach 16; SBB sets it iff dst's low nibble is below src's low nibble plus CF. (4) ZF: ADC sets it iff the full sum is 0 or exactly 2^bits; SBB sets it iff dst = src + CF or src + CF = dst + 2^bits (the borrow wrapping to zero, e.g. dst=0, src=all-ones, CF=1). (5) With CF clear, ADC and SBB are exactly ADD and SUB as effects, so the carry chain degenerates to the plain operations. Together these pin exactly when each carry-chain flag fires.",
+  "novelty": "Dedup refreshed 2026-12-21: GitHub search in MuncleUscles/verified-ethereum returns total 0 for 'Operation.sbb', total 1 for 'Kraken x86-64 ADC SBB' (only #3883, an unrelated .rodata discovery item), total 2 for 'Operation.adc' (#3728 ADCX/ADOX decoder prefixes, #3719 AArch64 ADC family decoder rejection), and total 1 for 'carry-chain x86' (#3326 ADCX/ADOX flag isolation); upstream leanEthereum/leanVM search 'ADC SBB Kraken' returns total 0; credited slugs contain no adc/sbb item. Nearest Kraken x86-64 flag frontiers classify INC (#3926, open), DEC/NEG (#3929, open) and MUL/IMUL (#3932, open) -- none consumes CF as an input. ADC/SBB are the carry-chain operations multi-precision arithmetic is built from, and their exact CF/OF/AF/ZF firing conditions (including the SBB wrap-to-zero ZF case and the CF=0 degeneration to ADD/SUB) are stated nowhere on the ledger. The root statement quantifies the pinned Operation.interp and StatusFlags.from_result themselves.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum closed PR #3326 Kraken x86-64 ADCX/ADOX exact flag-isolation frontier",
+      "relationship": "Classifies the ADX extension ops that read CF/OF respectively and write only that flag. ADC/SBB are the base-ISA carry-chain pair writing the full from_result status; different pinned operations and flag contract."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3926 Kraken x86-64 INC exact frontier",
+      "relationship": "Classifies INC, whose point is CF preservation. ADC/SBB instead consume CF as an arithmetic input; no INC statement gives their firing conditions."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #3929 Kraken x86-64 DEC/NEG exact flag frontier",
+      "relationship": "Classifies DEC/NEG flag firing. Different operations; neither reads the incoming carry."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum open PR #4163 Kraken AArch64 ADC/ADCS/SBC/SBCS carry-chain exact frontier",
+      "relationship": "The AArch64 carry chain (NZCV, inverted borrow for SBC). This bundle is the x86-64 ADC/SBB pair over Kraken.X64.Semantics with x86 CF/AF/OF/ZF semantics and the CF=0 ADD/SUB degeneration; different pinned semantics."
+    }
+  ],
+  "research_direction": "Exact frontier of the pinned Kraken x86-64 ADC/SBB carry-chain instruction semantics",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "kevaundray"
+        ],
+        "priority_evidence": "Kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Semantics.lean defines Operation.interp (the .adc/.sbb cases add/subtract the incoming status.cf and build status via StatusFlags.from_result) and StatusFlags.from_result; Kraken/X64/Syntax.lean defines Operation, Width and Reg. The exact frontier formalized here is a property of those pinned definitions.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/X64/Semantics.lean",
+        "relationship": "Pinned upstream definitions (Operation.interp, StatusFlags.from_result) whose exact frontier is proved.",
+        "title": "Kraken X64 Semantics"
+      }
+    ],
+    "discovery_basis": "Wave 2 audit 2026-12-21 of pinned Kraken.X64.Semantics Operation.interp: INC/DEC/NEG/MUL/IMUL/BT/BTS/ADCX/ADOX flag frontiers are claimed, but the base-ISA carry-consuming pair ADC/SBB is not; fresh three-way dedup (credited slugs, verified-ethereum open+closed PRs by operation name, upstream leanVM) found no ADC/SBB classification."
+  },
+  "limitations": "Exact frontier of the pinned register forms of ADC/SBB. It does not classify memory-destination load/store effects, PF parity beyond the from_result definition, or instruction encoding/decoding.",
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-adc-sbb-carry-chain-exact-frontier.json",
+    "reproduce": "Extract the artifact source with import Kraken.X64.Semantics (Kraken@6930e39c) and run pinned Lean 4.36.0: lean --trust=0 exits 0; #print axioms Contribution.result reports propext, Classical.choice, Quot.sound. Verified locally 2026-12-21 by compiling the pinned Kraken Attribute/Layout/ToBytes/Mem/X64.Syntax/X64.Semantics chain and the artifact source against it. Then run pnp check on the submission for the static bundle check."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x8cf472572d66dC33d2B729cF46589b3286bD3B24",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Statement selection, proof and local verification by the contributor's agent (Muse Spark, Meta AI) on Lean 4.36.0 over pinned Kraken.X64.Semantics."
+  }
+}

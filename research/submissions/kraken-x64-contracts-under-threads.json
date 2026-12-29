@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "x86-64 threads in one memory, apart except for bytes that none of them changes, all reach the goals of their one-thread contracts under every scheduler",
+  "claim": "Kraken's x86-64 semantics and leanVM's contracts are about one run that has the memory for itself. Kraken's README calls concurrency out of scope, and leanVM's TCB.md says about intermediate states that a concurrent reader can see them. `X64Threads.x64_threads` gives a condition under which contracts of this kind still hold when the functions run at the same time in threads of one process, over Kraken@6930e39c and leanVM@ce9d18fe.\n\nThe model: n threads, each with its own registers, flags and pc, and one data memory. Every step of the model runs one instruction of one thread: a scheduler picks any thread that has not finished. This thread makes one step of Kraken's `step1`, and all threads see the new memory. A thread has finished when its pc, its registers and its own part of the memory, taken out of the whole, satisfy its goal.\n\nGiven are, for each thread i, a start state with data memory d_i and a goal, and a set `shared` of addresses. Assume:\n(a) thread i, run alone from its start state, reaches its goal (`Eventually`), and each of its steps leaves every shared byte with the value that it had before the step;\n(b) if d_i and d_j have a byte at the same address, for i and j different, this address is shared.\nLet `memory` be any data memory that contains every d_i, and start all threads with it. Then, whatever the scheduler chooses, after finitely many steps a state is reached in which all threads have finished, and every byte that no d_i has is as in `memory`.\n\nNo fairness is assumed: a scheduler that prefers one thread only delays the others. Steps in which no thread runs are not part of the model. The result covers all outcomes that Kraken allows. By (a) a thread uses no byte outside d_i, because Kraken lets no run succeed that does.\n\nFor (a) the bundle has two lemmas. `unshared` gives (a) with no shared byte from any contract as leanVM states it, so that functions with contracts can run at once when their memories are apart. `written_apart` gives (a) from a run in which the shared bytes have their start values at every state, as for a common source buffer or table that is only read.\n\nA dependent submission has to use `x64_threads` itself in its proof; the two lemmas only prepare its hypothesis.",
+  "novelty": "New is a rule for running several Kraken x86-64 machines in one memory, from contracts that know nothing of each other. I found no result about threads or interleaved instructions of two runs in Kraken, leanVM or this ledger.\nThe idea is the rule for disjoint concurrency of concurrent separation logic (O'Hearn 2007), with read-only sharing. New is the rule for this semantics and for these contracts: the hypothesis is a finished `Eventually` run of each thread and not a proof in a logic, and the conclusion includes that all threads end under every scheduler.\nThe proof has two parts. The first is about any n processes with states of their own whose steps are monotone and closed under conjunction: if each reaches its goal alone, all reach their goals under every scheduler. It is an induction over the n runs together. The second shows that the threads behave like such processes: a step in a thread's own part is the same step in the whole memory, leaves all other bytes alone, and is not affected by changes that others make outside the part. The step lemma is leanVM's `step1_frame_dmem`, proved again because the checker nanoda overflows its stack on leanVM's proof. It is not counted as new.\nNearest results:\n#4508 (credited) is about AArch64. A guarded run also succeeds when, before each step, an adversary replaces the data memory in a fixed zone, and this is applied to six entry points. There is one run and no goal for the other side. Here n runs with a contract each interfere with each other and all reach their goals, they may have read-only bytes in common, and the instruction set is x86-64.\n#5310 (credited, same contributor) gives for one run of seven x86-64 functions which bytes can differ at every step. It has no second thread.\n#5732 (open) carries contracts of one x86-64 Host to another with the same instructions at the same addresses. One run.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/README.md",
+      "relationship": "States the scope of the x86-64 model: sequential software, with operating-system and concurrency features out of scope."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/lean_sig_asm/TCB.md",
+      "relationship": "Says that the contracts do not constrain intermediate states, which a concurrent reader can see, and that signals and preemption are outside the model."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/X64/Frame.lean",
+      "relationship": "Has `step1_frame_dmem`: a step in a part of the memory is the same step in the whole memory. The bundle proves this again, because nanoda overflows its stack on this proof. One run only."
+    },
+    {
+      "reference": "https://doi.org/10.1016/j.tcs.2006.12.035",
+      "relationship": "O'Hearn, Resources, concurrency, and local reasoning (2007). The rule for disjoint concurrency, as a rule of a logic for a small language. Here it is proved for runs of Kraken's machine."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4508",
+      "relationship": "Credited. AArch64: one guarded run succeeds although an adversary replaces the memory of a fixed zone before each step; six entry points."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5310",
+      "relationship": "Credited, same contributor. Which bytes can differ at every step of seven x86-64 functions, for one run. Not a dependency."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5732",
+      "relationship": "Open. Runs and `Spec` contracts of one x86-64 Host hold in every Host with the same instructions at the same addresses. One run."
+    }
+  ],
+  "limitations": "The threads interleave whole instructions, and a write is seen at once by all threads. This is not the memory model of an x86-64 processor (TSO, store buffers), and an instruction with several memory accesses is one step. No claim is made that the model covers all behaviours of a processor.\nThreads cannot communicate: a byte that two threads have must have the same value before and after each step of both, during the whole run. Locks, atomic instructions and hand-over of buffers are outside.\nEvery step runs a thread that has not finished; a scheduler that lets time pass without running a thread is not modelled. A finished thread makes no more steps. What its caller does after the return is not covered, unless it is part of the goal's run.\nWith shared bytes, leanVM's `Spec` alone does not give (a), because it is about the final state. (a) then needs a proof about each step, for example through `written_apart`. Without shared bytes `unshared` is enough.\nThe number of threads is fixed. Creation of threads, stacks, signals, the operating system and page permissions are not modelled; the caller supplies start states that satisfy the contracts, each with a stack of its own.\nThere is no bound on the number of steps, and nothing is said about timing or side channels. No contract of a leanVM function is proved in the bundle. x86-64 only; Kraken's AArch64 module declares the same names. Kraken's semantics as a model of the processor stays trusted.",
+  "research_direction": "Proof rules for x86-64 machine code: contracts of functions that run at the same time in one memory",
+  "attribution": {
+    "contributions": "AI-assisted. Claude Opus 5.6 in Claude Code selected the target, searched prior work, designed the statement, wrote the Lean proof, ran the checks and drafted this record, at the direction of the contributor. `Host`, `Spec`, `MemSub`, `MemFrame` and the statement of the memory framing lemma (`step1_frame_dmem`, proved again here) are by the leanVM contributors. The private proof of this lemma, 344 lines, and two private lemmas about `Effects.All`, 27 lines, are the same in the submission leanvm-x64-contracts-state-the-return by the same contributor. They support both results and are not counted as new in either. The idea of the rule is that of disjoint concurrency in concurrent separation logic (O'Hearn).",
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-6",
+      "harness": "Claude Code"
+    }
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-contracts-under-threads.json",
+    "reproduce": "Run pnp check research/submissions/kraken-x64-contracts-under-threads.json --lean with the pinned verified-ethereum configuration. The declaration is X64Threads.x64_threads."
+  },
+  "dependencies": [],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Proofs/elf/Elf/MemMono.lean",
+        "title": "leanVM: memories with more bytes",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported; defines `MemSub` and `MemFrame`, with the lemmas for one read and one write.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://doi.org/10.1016/j.tcs.2006.12.035",
+        "title": "Resources, concurrency, and local reasoning",
+        "authors": [
+          "Peter W. O'Hearn"
+        ],
+        "relationship": "Source of the idea that programs with separate resources can be verified apart and run together.",
+        "priority_evidence": "Theoretical Computer Science, 2007."
+      }
+    ],
+    "discovery_basis": "Read which limits Kraken and leanVM document for x86-64, looked for a result about more than one run in a memory, found none, and proved the rule for disjoint threads with read-only sharing."
+  }
+}
