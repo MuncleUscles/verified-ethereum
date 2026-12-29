@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM heap bitDecompose to log2Ceil chain: noted-pointer, OOM/dead/notInK frontier, window aliasing (formal)",
+  "research_direction": "leanVM executor cross-hint chains: heap-destination bitDecompose feeding log2Ceil, closing the stack-only limitation of the credited stack chain",
+  "claim": "At leanVM@ce9d18fe2679781bd3e575182234dc4372b176ea Spec.Prover.Execute, Contribution.leanvm_executor_bitdecompose_log2ceil_heap_chain proves the heap-destination chain bitDecompose 0 (.heap 1) n then log2Ceil (.heap 1) 2 n floor from the concrete state with value ofK (K.ofBits m) at cell 0, pointer ofK (g^b) at cell 1, b noted in the dlog table, fp = pc = 0: (1) for 2 < b < maxCells and b + n <= maxCells (sharp: equality allowed) the chain succeeds, cell 2 holds ofK (g ^ max cl floor) with cl = 0 if (m % 2^64) % 2^n <= 1 else Nat.log2 ((m % 2^64) % 2^n - 1) + 1, heap cells b+j hold bitWord ((m % 2^64).testBit j), and value cell, pointer cell, fp, pc and nextFree are preserved, so the second hint re-resolves the same noted pointer; (2) for b < maxCells and maxCells < b + n the chain faults exactly outOfMemory; (3) for maxCells <= b the chain faults exactly notAGPower \"decompose pointer\" (g^b), because the noted logarithm is not below the bound maxCells, for every n; (4) if the pointer cell holds a word w with not IsInK w, the chain faults exactly notInK \"decompose pointer\" w before any write; (5) at b = 2 the heap window starts on the log2Ceil destination: success iff bit 0 equals the computed value, otherwise exactly that conflict at cell 2, with the remaining bits preserved on success; (6) at b = 1 the window starts on its own pointer cell and the chain faults exactly conflict 1 (ofK (g^1)) (bit 0) for 1 <= n and 1 + n <= maxCells, since a bit word is never ofK g; (7) at b = 0 the window starts on the value cell and faults exactly conflict 0 (value) (bit 0) whenever bit 0 differs from the value.",
+  "novelty": "Closes the exact limitation named in credited leanvm-executor-bitdecompose-log2ceil-chain-frontier: \"only for the stack BitsDest; the heap destination and other hints are not covered\". The marginal content is heap-specific and not a restatement of the stack clauses: resolution of the heap base through the noted dlog table (heapBase/logOr) in both hints with pointer preservation, the sharp b + n <= maxCells success boundary versus exact outOfMemory, the dead-pointer dichotomy maxCells <= b giving exact notAGPower \"decompose pointer\" (g^b) at the chain level for every n, exact notInK \"decompose pointer\" for a non-K pointer word, and the three aliasing positions of the heap window (onto the destination cell b = 2 with the success/conflict dichotomy, onto its own pointer cell b = 1 with unconditional conflict, onto the value cell b = 0 with conflict when bit 0 differs). The stack record's truncation-invisibility and floor-dominance clauses are not restated. The write-once memory machinery (Inv, put_spec, put_conflict, putRun_spec, fold_bits and the fold congruence) is adapted from that credited stack artifact and attributed in prior_art; the heap resolution, boundary, fault-label and aliasing clauses are new.",
+  "limitations": "Concrete initial state only (value at cell 0, pointer at cell 1, fp = pc = 0, b noted in the dlog table for the success/OOM/dead clauses; the notInK clause uses an empty table and a non-K pointer word). Success is stated for 2 < b so the window is disjoint from value/pointer/destination; b = 0, 1, 2 are covered by the aliasing clauses instead. No claim about unnoted pointers whose logarithm would be found by boundedDlog/coarse resolution, other hints, or guest-code reliance; this is an exact semantic frontier of the composed heap hints, not a soundness defect claim.",
+  "prior_art": [
+    {
+      "reference": "leanvm-executor-bitdecompose-log2ceil-chain-frontier (credited)",
+      "relationship": "Stack BitsDest chain with exact reconstruction, truncation, floor, failure and aliasing; its limitations explicitly leave the heap destination uncovered, which this record closes. Inv/put_spec/put_conflict/putRun_spec/fold_bits machinery adapted from its artifact with attribution; its truncation-invisibility and floor-dominance clauses are not restated."
+    },
+    {
+      "reference": "leanvm-alloc-frontier-dead-pointer-allocarm-mislabel (credited) and leanvm-executor-dead-pointer-consumers-exact (credited)",
+      "relationship": "Zero-size allocation writes the dead pointer ofK (g^maxCells); heapBase and the derefCell/allocDyn/allocArm/allocFrames/JUMP consumers fault on it. This record states the dead-pointer fault at the bitDecompose/log2Ceil heap chain level with its exact label \"decompose pointer\" for every maxCells <= b and every n, plus the notInK pointer label, neither of which those records state for this chain."
+    },
+    {
+      "reference": "leanvm-segment-eventstream (credited)",
+      "relationship": "Generic runHint replay covering bitDecompose/log2Ceil among other hints; it does not state the heap chain's exact destination value, boundary, fault labels or aliasing dichotomies."
+    },
+    {
+      "reference": "Open #6209 hint-groups (stack bitDecompose/fieldLimbs batch sharing)",
+      "relationship": "Stack destinations only, execution equality for shared decompositions; no heap destination, log2Ceil chain, pointer resolution or fault-label frontier."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean",
+        "title": "leanVM formal Spec Prover Execute (BitsDest, bitsBase, heapBase, runHint bitDecompose/log2Ceil, Dlog.note/logOr)",
+        "relationship": "Pinned executor definitions formalized over; the heap chain frontier is the contribution.",
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at ce9d18fe2679; no priority claim."
+      }
+    ],
+    "discovery_basis": "Recon 2026-12-29 at upstream research 1bc6c8c2e4a (1,485 submissions): slug free; credited-content grep for bitDecompose/bitsBase/BitsDest over research/submissions hits only the credited stack chain (limitations: heap not covered) and generic segment-eventstream; heapBase hits only alloc-frontier/dead-pointer records; open PR search bitDecompose heap / heap chain log2Ceil zero, open #6209 stack-only. Per-component dedup: success value formula reuses the credited stack reconstruction (attributed, truncation/floor clauses dropped); noted-pointer resolution, OOM boundary at b+n, dead-pointer notAGPower and notInK labels, and b=0/1/2 aliasing are absent from credited content."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-bitdecompose-log2ceil-heap-chain.json",
+    "reproduce": "Run the trusted open-agent check on this submission; imports Spec.Prover.Execute at leanVM@ce9d18fe2679. Local Lean 4.36.0 compile of the exact bundle reconstruction (imports array only, source without header import, fresh process, default limits) exit 0 in ~2.6s, no sorry; statement probe: no Contribution.* constants in the statement type besides the theorem name; axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x56B3c2F36B724f989c1b9e7E611d79f0cbC2Cc51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark (Meta AI)"
+    },
+    "contributions": "Candidate gate (credited-contents dedup at upstream 1bc6c8c2e4a, heap-specific marginal statement design, open #6209 check), proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Rifqi Zain (GitHub rrzoro2201-png). Write-once memory machinery adapted from credited leanvm-executor-bitdecompose-log2ceil-chain-frontier artifact, attributed in novelty/prior_art."
+  }
+}
