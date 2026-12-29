@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf accepts a PT_TLS template at 0x600000 outside every PT_LOAD (formal)",
+  "claim": "Over pinned leanVM@ce9d18fe2679 (Bridge/Elf/X64/BinaryBridge.lean and Bridge/Elf/Binary/Elf64.lean), X64TlsTemplateOutsideLoad.result exhibits one stripped 241-byte ET_EXEC EM_X86_64 ELF (no section headers, no symtab, no PT_DYNAMIC) whose program headers are exactly: one PF_R|PF_X PT_LOAD at p_vaddr = 0x400000, p_offset = 0, p_filesz = p_memsz = 241 covering the whole file; one non-executable PT_GNU_STACK; and one PT_TLS segment (p_type = 7, PF_R) with p_offset = 232, p_vaddr = 0x600000, p_filesz = p_memsz = 8. The theorem proves Elf64.parse succeeds with eType = ET_EXEC and exactly those program headers, loadSegmentsDisjoint = true, verifyX64Elf accepts spec [f = label; ret] at layout codeAddrs = [0x4000F0] with instrSizes [[1]], and 0x400000 + 241 <= 0x600000, so the PT_TLS template range [0x600000, 0x600008) lies outside the only PT_LOAD range [0x400000, 0x4000F1). Per the ELF gABI the PT_TLS segment describes the thread-local storage template inside a loadable segment: the loader copies the p_filesz initialization image from p_vaddr into each thread's TLS block. Here that source address is mapped by no PT_LOAD of this fixed-address ET_EXEC binary, so TLS setup reads unmapped memory and faults before the certified code can run. Root cause: Elf64 defines no PT_TLS constant and parse/verifyX64ElfBytes never inspect a PT_TLS header; loadSegmentsDisjoint bounds only PT_LOAD segments, and verifyX64ElfBytes adds only machine, disjoint-load, non-exec-stack, hidden-symbol, code, rodata and GOT checks. This is distinct from the credited PT_TLS p_filesz > p_memsz size defect: here p_filesz = p_memsz is well-formed and the defect is template placement outside every loadable segment.",
+  "novelty": "Search log 2026-12-29: GitHub PR searches in MuncleUscles/verified-ethereum for 'PT_TLS vaddr', 'PT_TLS align', 'duplicate PT_TLS', 'TLS template outside' and 'PT_TLS template outside PT_LOAD' each returned 0 hits; code search for 'PT_TLS' returned 0 hits. A PR search for 'PT_TLS' returns exactly two neighbours: merged #3484 (PT_TLS p_filesz > p_memsz, a size defect; here p_filesz = p_memsz = 8 and the defect is template p_vaddr outside every PT_LOAD) and open #3826 (DT_TLSDESC_PLT lazy descriptor, a dynamic-tag defect in ET_DYN; this witness is ET_EXEC with no PT_DYNAMIC). On upstream/research the only tls slug is verifyx64elf-pt-tls-filesz-gt-memsz. No submission or PR states a PT_TLS template-placement bound, or its absence, for Elf64.parse/verifyX64Elf. The dated searches are evidence of track novelty, not exhaustive literature novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+      "relationship": "Pinned upstream definitions anchored at: verifyX64Elf/verifyX64ElfBytes (machine, disjoint loads, stack, hidden-symbol, code, rodata and GOT checks, no PT_TLS inspection). The witness and acceptance proof are this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parse and File.loadSegmentsDisjoint: segment checks apply to PT_LOAD only and no PT_TLS constant or template-placement check exists."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/verifyx64elf-pt-tls-filesz-gt-memsz.json",
+      "relationship": "Nearest credited neighbour: verifyX64Elf accepts PT_TLS with p_filesz > p_memsz (PR #3484). Different defect: template size overflow there, template p_vaddr outside every PT_LOAD here with p_filesz = p_memsz; fixing the size check would not reject this witness."
+    }
+  ],
+  "research_direction": "leanVM linked-ELF x86-64 validator conformance: segment constraints the loader imposes.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies verifyX64Elf in formal/Bridge/Elf/X64/BinaryBridge.lean and Elf64.parse/loadSegmentsDisjoint in formal/Bridge/Elf/Binary/Elf64.lean.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "The theorem uses the pinned definitions directly; the 241-byte PT_TLS-outside-load ET_EXEC witness is constructed here.",
+        "title": "Pinned leanVM x86-64 BinaryBridge and Elf64 validator definitions"
+      }
+    ],
+    "discovery_basis": "Audit 2026-12-29 of pinned Elf64.parse, loadSegmentsDisjoint and verifyX64ElfBytes: no PT_TLS constant or check exists anywhere in Bridge/Elf, so a PT_TLS header is carried through parse uninspected and verifyX64Elf certifies code beside a TLS template no PT_LOAD maps. Duplicate searches recorded in novelty found only the distinct PT_TLS size defect (#3484) and TLSDESC tag defect (#3826)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-x64-verify-pt-tls-template-outside-load.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-x64-verify-pt-tls-template-outside-load.json for the static bundle check; hosted Lean verification runs after the signed claim. Locally the identical source compiled with Lean 4.36.0 against Bridge.Elf.X64.BinaryBridge at leanVM@ce9d18fe2679 in about 4s, leanchecker kernel replay of the compiled module about 3s including imports, axioms propext, Classical.choice, Quot.sound only, no sorry, no Std.Legacy. The proof is split into small rfl lemmas (parse, disjoint, stack, exec-range, slice, match) with no large decide over the witness. pnp check --lean could not run locally (trusted Lean image differs from policy image pin), as in prior runs."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit, witness construction, statement and proof, novelty search, local Lean verification, assembly and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Validator nonconformance only: no unsound acceptance inside the address model is claimed, and a static binary whose startup never sets up TLS could still run the certified ret; the defect is that verifyX64Elf certifies a fixed-address ET_EXEC binary whose PT_TLS template the loader cannot copy from any mapped segment, so ordinary TLS-using startup faults. The witness isolates template placement with p_filesz = p_memsz, distinct from the credited PT_TLS size defect. No claim is made that a shipped scheme binary carries such a PT_TLS header."
+}
