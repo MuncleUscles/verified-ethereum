@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyX64Elf accepts PT_DYNAMIC claiming PF_W inside a PF_R|PF_X load segment: glibc adjusts DT_RELA in place and faults loading certified code (formal)",
+  "claim": "At pinned leanVM 1dc2549841, Elf64.parseDynamic checks the PT_DYNAMIC segment's size, offset agreement with the PT_LOAD mapping, EOF bound and 16-byte alignment, and verifyX64Elf checks the code slice, .rodata bytes and RELRO GOT slots, but nothing compares the PT_DYNAMIC header's own p_flags against the permissions of the PT_LOAD segment that actually maps those bytes. The theorem exhibits a concrete 4864-byte ET_DYN x86-64 ELF that verifyX64Elf accepts for a proved call *f@GOT(%rip); ret function at 0x400180 whose RELRO GOT slot at 0x401280 resolves to f itself, while the PT_DYNAMIC header at 0x4001c0 claims PF_R|PF_W (p_flags 6) inside the PF_R|PF_X load segment (p_flags 5) and the dynamic entries are DT_RELA=0x400240, DT_RELASZ=24, DT_BIND_NOW. glibc's loader derives l_ld_readonly from the PT_DYNAMIC p_flags alone, so with PF_W set there it treats the dynamic section as writable and elf_get_dynamic_info adjusts the DT_RELA pointer entry in place (d_ptr += l_addr) before any relocation runs. That write lands on the read-only-executable page, so loading faults and the certified function can never run. The fix is to reject a PT_DYNAMIC whose p_flags claim PF_W while its covering PT_LOAD lacks PF_W.",
+  "novelty": "Dedup searches (2026-12-29, including closed PRs) for PT_DYNAMIC read-only segment, PT_DYNAMIC writable load segment, l_ld_readonly, dynamic segment PF_W and PT_DYNAMIC p_flags PF_R returned no same defect; nearest neighbours are #3323 (open, RELATIVE relocation into an R+X GOT slot), #4813 (code exactly PT_DYNAMIC, DT_DEBUG inside the verified function), #4377 (open, PT_GNU_RELRO covering verified code) and #3405 (RELATIVE rela rewriting DT_PLTGOT). None compares PT_DYNAMIC p_flags with the covering PT_LOAD permissions or uses the loader's in-place dynamic-entry adjustment. The witness is a concrete ELF bytes value with a named consumer (verifyX64Elf acceptance plus resolveGotSlot certification), not a definition unfolding.",
+  "prior_art": [
+    {
+      "reference": "Bridge.Elf.X64.BinaryBridge verifyX64Elf/verifyX64ElfBytes and Bridge.Elf.Binary.Elf64 parse/parseDynamic/resolveGotSlot at leanVM 1dc2549841",
+      "relationship": "pinned upstream declarations anchored in the root statement; parseDynamic's PT_DYNAMIC checks never read the header p_flags against the covering PT_LOAD"
+    },
+    {
+      "reference": "PR #3323 leanVM Elf64 GOT defect: RELATIVE rela into R+X PT_LOAD slot (open)",
+      "relationship": "nearest neighbour distinguished: a relocation writing a read-only GOT slot, not the loader adjusting a dynamic entry because PT_DYNAMIC flags claim writability the load segment does not grant"
+    },
+    {
+      "reference": "PR #3405 Elf64 RELATIVE rela rewrites DT_PLTGOT inside PT_DYNAMIC (closed) and PR #4813 verifyX64Elf certifies code that is exactly PT_DYNAMIC (closed)",
+      "relationship": "distinct defects: a relocation rewriting a dynamic entry value and DT_DEBUG landing inside verified code; here no relocation writes the dynamic section, the loader itself writes it during entry adjustment"
+    }
+  ],
+  "research_direction": "verified-ethereum Bridge/ELF verifier bug-hunting: PT_DYNAMIC header flags versus covering PT_LOAD permissions in the linked-ELF verifier",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc2549841 is the policy library commit for the Bridge/Elf tracks in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/X64/BinaryBridge.lean",
+        "relationship": "Pinned upstream; verifyX64Elf is the anchored declaration and named consumer.",
+        "title": "leanVM pinned library commit 1dc2549841 (Bridge.Elf.X64.BinaryBridge)"
+      },
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc2549841 is the policy library commit for the Bridge/Elf tracks in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "relationship": "Pinned upstream; Elf64.parse/parseDynamic/resolveGotSlot are the anchored declarations whose PT_DYNAMIC checks omit the p_flags comparison.",
+        "title": "leanVM pinned library commit 1dc2549841 (Bridge.Elf.Binary.Elf64)"
+      }
+    ],
+    "discovery_basis": "Direction per task: Bridge/ELF verifier bug-hunt in a new mechanism layer, avoiding the rodata-label layer of #6291/#6300, empty code function #6270, branch-target/noncanonical forms, exact-frontier instruction idioms and the saturated ELF loader-ignore/dynamic-entry-rewrite families. Reading Elf64.parseDynamic showed PT_DYNAMIC size/offset/EOF/alignment checks with no p_flags read at all, while glibc sets l_ld_readonly from PT_DYNAMIC p_flags and adjusts pointer-valued dynamic entries in place when PF_W is claimed. A concrete 4864-byte ET_DYN witness was built with PT_DYNAMIC flags 6 inside the PF_R|PF_X load page, a verified call-through-GOT function and a RELRO GOT slot resolving to it. Local assembly compile (pinned Kraken X64 Syntax + Elf64 + DecodeX64 + ElfWitness defs + BinaryBridge verifier surface + source): Lean 4.36.0 --trust=0 exit 0, empty stdout/stderr; axioms propext/Classical.choice/Quot.sound only; root pp.all about 6027 bytes; fallen probes rfl/simp_all/omega/decide all fail on the root statement (0/4)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-x64-pt-dynamic-flags-load-permission-gap.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the PT_DYNAMIC flags / PT_LOAD permission mismatch (verifyX64Elf accepts a PT_DYNAMIC header claiming PF_W inside a PF_R|PF_X load segment, so glibc faults adjusting DT_RELA in place while loading certified code), proved it with a concrete 4864-byte ELF witness, verifyX64Elf acceptance for a call-through-GOT function, the exact program-header table, dynamic entries and GOT resolution, kernel-checked against pinned leanVM files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, axioms propext/Classical.choice/Quot.sound only, root pp.all about 6027."
+  },
+  "limitations": "Kernel-checked part is the concrete ELF bytes, verifyX64Elf acceptance, the parsed program-header table, dynamic entries and GOT-slot resolution. The glibc loader behaviour (l_ld_readonly derived from PT_DYNAMIC p_flags, in-place adjustment of pointer-valued entries such as DT_RELA when PF_W is claimed, fault on the read-only-executable page) is read from glibc's elf/dl-load.c and elf/get-dynamic-info.h and stated in the claim, not formalized. Musl copies dynamic-entry values instead of adjusting them in place, so the load fault is glibc-specific; the verifier gap is that it certifies the file without the p_flags comparison either way."
+}
