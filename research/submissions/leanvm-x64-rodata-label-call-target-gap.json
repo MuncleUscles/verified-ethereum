@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 code/data label conflation: call/jmp/jcc to a rodata table label match like a lea, certified transfer into bytes only checked as data",
+  "claim": "At pinned leanVM 1dc2549841, the x86-64 linked-ELF verifier resolves every label through one merged table and never distinguishes code labels from .rodata table labels for control transfers. Quantified over all virtual addresses v (v + 7 < 2^64), labels and GOT/external lookup tables: the decoder emits call rel32+1, jmp rel8+1, jcc rel32+1 and lea rax,[rip+1] forms landing just past the code slice, and x64InstrMatches accepts a proved call, jmp and jcc to a label resolving to that landing address exactly as it accepts the legitimate lea of the same label, while rejecting the same call when the label is absent and not external. verifyX64ElfBytes builds its lookup from X64ElfLayout.labelTable, which appends rodataSecs labels to code-function labels, and hands that single lookup to matchX64Program for every instruction; the rodata side is only checked byte-for-byte as data in a PF_R && !PF_W segment (isReadOnly does not exclude PF_X) and is never decoded as code. So a spec whose proved program calls a rodata table label -- the table placed immediately after the function -- passes certification with the call landing on the first table byte: on hardware it executes the table bytes (or faults on a non-executable segment), while in the Kraken Host the same label sits on a .byteArray data directive in the flattened program. The acceptance is exactly label-table membership, with no label-kind check anywhere on the branch/call path; the fix is to resolve control-transfer targets against code labels only and/or require rodata segments non-executable.",
+  "novelty": "New static-verifier gap: dedup 2026-12-29 in verified-ethereum: slug exact 0, 'rodata label call target gap' 0, 'code data label conflation DecodeX64' 0, 'labelTable merges code rodata' 0, 'data label branch target matchX64Program' 0. Neighbours distinct: #6270 (in queue) is a zero-instruction codeFn whose entry label points at unchecked bytes -- here the function is non-empty and fully decoded, and the unchecked target is reached by an explicit call/jmp/jcc to a data label; #3645 (credited) is a GOT slot omitted from spec.gotSyms whose content is never resolved -- here the target address is resolved and matched, but against the wrong label kind; #6089 (credited) is misaligned placement of a non-empty AArch64 function; the ELF loader-ignore family (e_entry, DT_INIT, PT_INTERP) concerns header/dynamic entries the parser skips. The defect here is internal: labelTable merges two label kinds into one lookup and targetMatches/jcc matching consumes it without a kind gate, while isReadOnly permits PF_X on the data segment.",
+  "prior_art": [
+    {
+      "reference": "Bridge.Elf.Binary.DecodeX64 decodeX64Instr/x64InstrMatches/targetMatches and Bridge.Elf.X64.BinaryBridge X64ElfLayout.labelTable/verifyX64ElfBytes at leanVM 1dc2549841",
+      "relationship": "pinned upstream declarations anchored in the root statement; the theorem is their label-kind-blind control-transfer acceptance, and labelTable's merge of code and rodata labels is the internal evidence"
+    },
+    {
+      "reference": "PR #6270 leanVM DecodeX64 empty code-function gap (in queue)",
+      "relationship": "nearest neighbour distinguished: a zero-instruction function whose entry points at unchecked bytes, not a fully decoded function whose explicit call/jmp/jcc targets a data label"
+    },
+    {
+      "reference": "PR #3645 verifyX64Elf GOT slot omitted from spec.gotSyms (credited) and PR #6089 verifyArmElf misaligned code address (credited)",
+      "relationship": "distinct defects: an unresolved GOT slot content and a misaligned placement; here the target address is resolved and matched, but against a label of the wrong kind"
+    }
+  ],
+  "research_direction": "verified-ethereum Bridge/ELF verifier bug-hunting: code/data label-kind conflation in the linked-ELF matcher",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned leanVM commit 1dc2549841 is the policy library commit for the Bridge/Elf tracks in verified-ethereum.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "Pinned upstream; DecodeX64 decodeX64Instr/x64InstrMatches are the anchored declarations.",
+        "title": "leanVM pinned library commit 1dc2549841 (Bridge.Elf.Binary.DecodeX64)"
+      }
+    ],
+    "discovery_basis": "Direction per task: Bridge/ELF verifier bug-hunt over exact-frontier idioms, in the mechanism layer of credited #6089/#3645. Reading X64ElfLayout.labelTable showed code and rodata labels merged into one lookup, and DecodeX64 targetMatches/jcc matching showed no label-kind distinction, so call/jmp/jcc to a rodata label match like the legitimate lea. Saturated families avoided: empty code function (#6270 in queue), GOT slot omitted from gotSyms (#3645), misaligned placement (#6089), ELF header/dynamic loader-ignore entries, program-transform exact-frontier forms. Local assembly compile: pinned Kraken X64 Syntax + Elf64 + DecodeX64 plus source, Lean 4.36.0 --trust=0 exit 0, empty stdout/stderr; axioms propext/Classical.choice/Quot.sound only; root pp.all about 13900 bytes; fallen probes rfl/simp_all/omega/decide all fail on the root statement (0/4)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-x64-rodata-label-call-target-gap.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the code/data label conflation gap (verifyX64Elf's merged labelTable lets call/jmp/jcc to a rodata table label match in x64InstrMatches exactly like the legitimate lea, so a certified control transfer lands on bytes only checked as data in a possibly executable segment), proved it quantified over all addresses, labels and lookup tables with decoder forms and an absent-label rejection control, kernel-checked against pinned leanVM files Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, axioms propext/Classical.choice/Quot.sound only, root pp.all about 13900."
+  },
+  "limitations": "Kernel-checked part is decodeX64Instr on the four landing forms and x64InstrMatches for call/jmp/jcc/lea to the label plus the absent-label rejection, quantified over all addresses, labels and lookup tables. The verifyX64ElfBytes labelTable merge, isReadOnly permission shape and rodata byte check are read from the pinned bridge source (labelTable appends rodata labels to code labels; the same lookup feeds matchX64Program; isReadOnly is PF_R && !PF_W with no PF_X exclusion) and stated in the claim, not formalized, since the bridge module is outside the imported DecodeX64 surface. Whether a call to a data label arises from rustc ingestion is out of scope: the gap is that the verifier certifies it instead of rejecting the label-kind mismatch fail-closed."
+}
