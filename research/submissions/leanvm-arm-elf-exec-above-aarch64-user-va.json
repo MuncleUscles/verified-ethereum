@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifyArmElf and checkLinkedElfArm certify ET_EXEC code at 2^52+176, above every AArch64 Linux user address (TASK_SIZE <= 2^52) (formal)",
+  "claim": "Repository MuncleUscles/verified-ethereum, pinned leanVM@ce9d18fe2679 (formal/Bridge/Elf/Arm/BinaryBridge.lean, formal/Bridge/Elf/Binary/Elf64.lean). Theorem ArmHighVaExec.result; the output is a Lean proof checked by the official verifier, with no definition of its own in the statement. It exhibits a 180-byte stripped ET_EXEC EM_AARCH64 file (no section headers, no PT_DYNAMIC) whose only PT_LOAD is PF_R|PF_X at p_vaddr = 2^52, p_offset = 0, p_filesz = p_memsz = 180, with a non-executable PT_GNU_STACK, e_entry = 2^52 + 176 and the word ret x30 (c0 03 5f d6) at file offset 176. It proves: Elf64.parse accepts it with exactly these program headers, no section header, dynamic symbol or relocation; loadSegmentsDisjoint AARCH64_PAGE_SIZE, hasNonExecStack, isExecNonWritable 4503599627370672 4 and noRelasInRange 4503599627370672 4 hold; ArmElfLayout.structuralOk holds and verifyArmElf returns ok for the one-instruction program [ret x30] at codeAddrs = [4503599627370672]; checkLinkedElfArm discovers and certifies the same layout; and 2^52 <= 4503599627370672 < 2^56.\nWhy the binary can never run there: an arm64 Linux task has TASK_SIZE = 2^vabits_actual (arch/arm64/include/asm/processor.h, TASK_SIZE_64), with VA_BITS one of 36, 39, 42, 47, 48 or 52 (arch/arm64/Kconfig), so every user address is below 2^52. load_elf_binary (fs/binfmt_elf.c) fails with -EINVAL on a PT_LOAD with BAD_ADDR(p_vaddr), that is p_vaddr >= TASK_SIZE, and on an entry with BAD_ADDR(e_entry). An ET_EXEC has no load bias, so no loader can move the page down. The certified layout therefore places proved code at an address that no AArch64 Linux configuration maps.\nRoot cause: the only address bound in loadSegmentsDisjoint is pageAlignUp (p_vaddr + p_memsz) < 2^64; verifyArmElfBytes adds machine, stack, hidden-symbol, PF_X && !PF_W, relocation, slice and decode checks, and structuralOk lengths, non-overlap, no-wrap and label uniqueness. None bounds an address by the AArch64 user VA size. The address is below 2^56, inside the x86-64 five-level canonical user range, so an x86-64 canonical bound in the shared loadSegmentsDisjoint would not reject it: the AArch64 bridge needs its own bound, as it already needs its own page size (AARCH64_PAGE_SIZE, the largest of the configurations).",
+  "novelty": "Searched 29 Dec 2026: the evidence index of this track (5,060 entries to PR 6326, every status), the full text of the 1,487 merged records, and the track's pull requests, for TASK_SIZE, VA_BITS, 2^52, 52-bit, 48-bit, TTBR0, BAD_ADDR, canonical, VA range, address space and verifyArmElf address. No record or PR bounds AArch64 ELF load or code addresses. Nearest: credited #5929 (x86-64, verifyX64Elf at the non-canonical 2^57+176): a different architecture, verifier and bound; its address bound, below 2^47 or 2^56, would accept this witness. Rejected #6261 states that Kraken's AArch64 branches never fault outside a VA range, by unfolding Operation.interp, with no ELF, checker or witness. Credited #6089 and the record leanvm-verify-arm-elf-accepts-unaligned-code concern code alignment (PC % 4), credited #4426 TBI aliasing of a relocation offset onto a GOT slot, credited #4201 and #6227 nonzero load bias of ET_DYN; none bounds an ET_EXEC address. Not new: the witness style follows #5929 and #6089.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned verifyArmElf, verifyArmElfBytes, ArmElfLayout.structuralOk and checkLinkedElfArm: the checks enumerated in the claim, none bounding an address by the AArch64 user VA size. The witness and the proof are this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/Elf64.lean",
+      "relationship": "Pinned Elf64.parse and File.loadSegmentsDisjoint: the only address bound is pageAlignUp (p_vaddr + p_memsz) < 2^64; AARCH64_PAGE_SIZE takes the largest page size of the AArch64 configurations."
+    },
+    {
+      "reference": "https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_elf.c#L1205-L1211",
+      "relationship": "load_elf_binary: BAD_ADDR(k) (k >= TASK_SIZE) on a PT_LOAD p_vaddr gives -EINVAL; L1247 and L1260 do the same for the entry point. The witness has p_vaddr = 2^52 and e_entry = 2^52 + 176."
+    },
+    {
+      "reference": "https://github.com/torvalds/linux/blob/v6.12/arch/arm64/include/asm/processor.h#L54",
+      "relationship": "TASK_SIZE_64 = 1 << vabits_actual; with arch/arm64/Kconfig ARM64_VA_BITS in {36, 39, 42, 47, 48, 52}, every arm64 user address is below 2^52."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5929",
+      "relationship": "Credited, another wallet: verifyX64Elf accepts ET_EXEC code at the non-canonical x86-64 address 2^57+176. Same kind of missing bound on the other architecture's verifier; its x86-64 bound (2^47, or 2^56 with five-level paging) admits 2^52+176, so it does not cover this one."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6089",
+      "relationship": "Credited, another wallet: verifyArmElf certifies a ret at a 2-mod-4 address. The template of the witness (one ret function); a different constraint, PC alignment, not the address range."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6261",
+      "relationship": "Rejected, another wallet: Kraken AArch64 branches to a target outside every VA range raise no fault, a restatement of Operation.interp. No ELF, no checker, no concrete file; here the checker and a concrete file."
+    }
+  ],
+  "research_direction": "leanVM AArch64 linked-ELF validator conformance: load-address bounds the Linux kernel imposes",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "title": "Pinned leanVM AArch64 BinaryBridge and Elf64 validator definitions",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The theorem uses the pinned definitions directly; the 180-byte ET_EXEC witness is constructed here.",
+        "priority_evidence": "Pinned commit ce9d18fe2679781bd3e575182234dc4372b176ea predates this submission and supplies verifyArmElf, checkLinkedElfArm, parse and loadSegmentsDisjoint."
+      },
+      {
+        "reference": "https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_elf.c#L1205-L1211",
+        "title": "Linux v6.12 load_elf_binary, PT_LOAD address check",
+        "authors": [
+          "Linux kernel contributors"
+        ],
+        "relationship": "The loader rule the validator omits: a PT_LOAD at or above TASK_SIZE is refused.",
+        "priority_evidence": "Linux v6.12 tag, read 29 Dec 2026, with arch/arm64/include/asm/processor.h (TASK_SIZE_64) and arch/arm64/Kconfig (ARM64_VA_BITS)."
+      }
+    ],
+    "discovery_basis": "Audit on 29 Dec 2026 of the pinned AArch64 validator for loader rules: every address check is congruence, disjointness, permission, relocation coverage or the 2^64 wrap bound. Compared with Linux v6.12 load_elf_binary and the arm64 TASK_SIZE. Built the witness with Python struct and checked it with readelf. Searches recorded in the novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-arm-elf-exec-above-aarch64-user-va.json",
+    "reproduce": "pnp check research/submissions/leanvm-arm-elf-exec-above-aarch64-user-va.json --lean on the pinned Policy v7 verifier. Selected theorem ArmHighVaExec.result; one import, Bridge.Elf.Arm.BinaryBridge; no dependency. A run of scripts/verify_full_lean.py (pnp da044c0f, policy 89c69349, image open-math-verified-ethereum-v7@sha256:b90564f6, leanVM@ce9d18fe) on 29 Dec 2026 passes; axioms propext, Classical.choice, Quot.sound; no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x61A20910667331e7507e2c3B7442816D82446601",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Written and checked by an AI coding agent (Claude Code, model claude-opus-5-5) working for the owner of the GitHub account brilliantnodes, the contributor of record. Ours: the audit, the 180-byte witness, the statement and its kernel-checked proof. Not ours: the pinned leanVM definitions the statement uses."
+  },
+  "limitations": "(1) Validator nonconformance only: no wrong result inside Kraken's 64-bit address model is claimed; the kernel refuses the binary, so the certified ret never runs. (2) The kernel behaviour is cited (Linux v6.12), not formalized. (3) The witness is ET_EXEC; for ET_DYN a load bias could place a high link-time address elsewhere. (4) One-instruction specification, no rodata, no GOT; no claim that a shipped scheme binary is linked so high. (5) The bound that would fix it is a kernel configuration: the largest, 2^52, rejects this witness; the smallest, 2^36 or 2^39, matches the bridge's choice of the largest page size."
+}
