@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM RustcIngest isPanic suffix captures a non-core call: bl _7mycrate9panicking9panic_fmt ingests as a trap, not an unknown external function (formal)",
+  "claim": "At leanVM@ce9d18fe2679, Ingest.panicSuffixes in Bridge/RustcIngest/Core.lean lists the module and function tails 9panicking9panic_fmt, 5slice5index16slice_index_fail and 6option13unwrap_failed, and Ingest.isPanic tests only whether a symbol ends with one of those tails. The pinned committed AArch64 assembly calls the core panic entry _RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt: the crate component 4core sits after the crate hash and before the tested tail, so a suffix that included 4core would still be hash independent. Dropping it makes the test match a returning function from another crate, for example a v0 mangled symbol ending _7mycrate9panicking9panic_fmt for mycrate::panicking::panic_fmt. The witness text is xmss_verify with .Lfunc_begin0, bl _7mycrate9panicking9panic_fmt, ret and .Lfunc_end0, with no definition of the called symbol in the text. Checked locally: clang --target=aarch64-linux-gnu assembles that entry together with a returning definition of the same symbol (mov w0, #7; ret), so the symbol form is a valid external function symbol. The theorem formalizes the top level execution: for any arch and environment satisfying the stated hypotheses, Ingest.ingestScheme arch env {} xmss text equals pure of a scheme whose only core function is xmss_verify, whose traps are exactly [_7mycrate9panicking9panic_fmt], and whose rodata and alignments are empty. It also proves Ingest.functions collects exactly the xmss_verify function, isPanic of the witness symbol is true, the witness symbol does not end with 4core9panicking9panic_fmt, and shortName of the witness symbol is some PanicFmt. The hypotheses are the deployed AArch64 adapter values on these lines: comment //, identity instrLine on the four function lines (the AArch64 adapter does not override instrLine), the deployed zeroAligns table shape with count 0 for xmss_verify, and the empty name map passed by elaborateModule, plus the Kraken parse results, directive sources and referenced labels for the label, call and ret lines. Reachability therefore never demands a body for the called symbol and never throws unknown label: the isPanic branch in ingestScheme records it in called, and the trap selection emits it as the scheme trap, replacing a call to a returning external function with the panic trap in the ingested program. A fix would include the crate component in each panic suffix, for example 4core9panicking9panic_fmt, 4core5slice5index16slice_index_fail and 4core6option13unwrap_failed, which remain hash independent because the hash precedes 4core in the v0 mangling.",
+  "novelty": "Checked 2026-12-29 against fresh research 3aa0092a with 1453 submissions: no non-core panic suffix slug is present, and a grep for isPanic over the submission corpus returns only the credited panic classification gap, the credited trap suffix deduplication, and a novelty mention in a DecodeArm record. Open and closed PR search for isPanic, unwrap_failed and panic suffix returns those same neighbours and no non-core capture root. The nearest neighbours are distinct: the credited panic classification gap compares isPanic against shortName on the slice index suffix length and states no ingestScheme execution; the credited trap suffix deduplication proves two distinct called symbols sharing a suffix are never both selected as traps and does not ask whether a non-core symbol should be classified as a panic entry at all; the credited parseData and dataItems families concern data directive spellings and body collection. Here the root is the suffix list dropping the hash independent crate component, proved at the top level Ingest.ingestScheme success with the non-core symbol in traps and no body demanded.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L362-L390",
+      "relationship": "Pinned panicSuffixes, isPanic and shortName: the suffixes omit the crate component and isPanic tests only the symbol tail."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+      "relationship": "Pinned Ingest.ingestScheme: reachability checks isPanic before demanding a function body, records called panic entries, and selects traps by suffix."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/rustc/asm/signatures-aarch64.s#L3832",
+      "relationship": "Pinned corpus core panic symbol _RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt, showing 4core after the hash and before the tested tail."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Command.lean#L71-L79",
+      "relationship": "Pinned elaborateModule: ingestion runs with the empty name map and zeroAligns set to some parsed aligns table, the deployed shape used in the hypotheses."
+    }
+  ],
+  "research_direction": "leanVM RustcIngest bug-hunting: panic entry classification soundness",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L362-L390",
+        "title": "Ingest.panicSuffixes, Ingest.isPanic and Ingest.shortName",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned suffix list without the crate component.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/RustcIngest/Core.lean#L539-L596",
+        "title": "Ingest.ingestScheme",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned reachability and trap selection that record an isPanic symbol without demanding its body.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned panicSuffixes list at leanVM@ce9d18fe2679 against the committed AArch64 assembly panic symbol and noted the tested tail drops the 4core crate component even though that component follows the crate hash in the v0 mangling, so including it would stay hash independent. Checked locally that clang --target=aarch64-linux-gnu assembles the witness entry calling _7mycrate9panicking9panic_fmt together with a returning definition of that symbol. Built the smallest witness with only the entry function and the external call, and formalized the full Ingest.ingestScheme execution to the exact pure scheme with the non-core symbol as the only trap, including functions, dataItems, cleanLines, parseLines and ingestFunction, by manual loop steps and a manual mirror of the ingestScheme body. Checked novelty on 2026-12-29 against fresh research as recorded in the novelty field. Compiled locally with Lean 4.36.0 against Bridge.RustcIngest.Core rebuilt from the pinned source, kernel checked with leanchecker, axioms propext, Classical.choice and Quot.sound only, no sorry, no cbv and no native_decide, warnings clean. A declaration audit of the compiled candidate shows 87 Contribution declarations and zero private Ingest match equation lemmas among their references."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rustcingest-ispanic-noncore-suffix-trap.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-rustcingest-ispanic-noncore-suffix-trap.json --lean against leanVM@ce9d18fe2679 (import Bridge.RustcIngest.Core). The exact top level Ingest.ingestScheme success with the non-core symbol as the only trap, the collected function, the isPanic fact and the non-core suffix fact are visible in the theorem statement."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse read the pinned panicSuffixes list against the committed assembly panic symbol, verified with clang that the witness symbol assembles as a returning external function, checked novelty against fresh research and PR search on 2026-12-29, constructed the concrete witness with deployed AArch64 adapter values on its lines, and formalized the full top level Ingest.ingestScheme execution to the exact pure scheme by manual loop steps. Compiled and kernel checked the proof with no cbv and no native_decide locally against the pinned source with Lean 4.36.0, axioms clean and warnings clean, before submission."
+  },
+  "limitations": "The arch is parameterized by explicit hypotheses rather than instantiated to the concrete AArch64 meta definition, whose Kraken parser is opaque IO: the hypothesis values are the deployed AArch64 adapter values on the witness lines (comment //, identity instrLine), the deployed zeroAligns table shape with count 0, the empty name map, and the Kraken parse results, directive sources and referenced labels for the three cleaned lines. The witness symbol _7mycrate9panicking9panic_fmt is the tail of a v0 mangled symbol for mycrate::panicking::panic_fmt; isPanic reads only the tested suffix, so a full mangled symbol with that tail takes the same branch, but the theorem is stated for the concrete witness symbol. The pinned committed rustc assembly contains only the core panic symbol, so current ingestion does not reach a non-core symbol with this tail; the defect proved is that if a core function calls a returning external function whose symbol ends with a panic tail from another crate, ingestion succeeds and replaces the call target with the panic trap instead of demanding the body or throwing unknown label. No claim is made that the pinned corpus currently contains such a call."
+}
