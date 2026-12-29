@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Entry word view returns the program words iff their bytes lie end to end",
+  "claim": "For every memory d : Mem 64, base address a and word list ws at leanVM 10faa2fc, NativeRustcVm.wordView d at the word addresses NativeVm.Transcript.wd a i returns ws.get i for every i if and only if NativeRustcVm.WordsAt d a.toBitVec ws: the little-endian bytes of the words lie end to end at a. The left side is the shape of NativeVm.Entry.EntryPre.programWords, the caller contract of leanvm_verify, which reads the prepared program through the word view; the right side is the byte-level contract the rustc verifier's functions assume (NativeRustcVm.WordsAt over NativeRustcVm.BytesAt). The bridge needs no no-wrap hypothesis: both sides read addresses modulo 2^64, word i at byte offset 8i. Contribution.nativevm_wordview_wordsat_bridge is the root theorem.",
+  "novelty": "First bridge between the two memory languages of the new Bridge.NativeVm entry contract (added between ce9d18fe and 10faa2fc): no prior verified-ethereum submission mentions wordView, WordsAt or leNat. The proof crosses four modules -- Bridge.NativeVm.Transcript.Layout (wd), Bridge.NativeRustcVm.Mem.Basic (wordView/leNat/WordsAt/BytesAt), Kraken.Mem (loadBytes) and Spec.Keccak (KeccakHash.wordBytes) -- and shows the entry contract's word-at-a-time reading of the prepared program and the function contracts' byte-level WordsAt assumption are the same condition, at every base and length, including wraparound addresses.",
+  "prior_art": [
+    {
+      "reference": "Open NativeVm entry narrowing piece (PR #6416)",
+      "relationship": "EntryPre with CountsOk/AreasOk iff EntryPre with CheckedEntryPre; it keeps programWords in wordView form and does not relate it to WordsAt."
+    },
+    {
+      "reference": "Open prepared-program block encoding piece (PR #6415)",
+      "relationship": "The block encoding inside NativeVm.Model.prepare; no memory contract or wordView."
+    },
+    {
+      "reference": "Credited leanVM bus/stack-depth piece (research slug leanvm-bus-stack-depth-leaf-count)",
+      "relationship": "Verifier-internal accounting invariant; no entry memory contract."
+    }
+  ],
+  "research_direction": "Bridge NativeVm Entry wordView WordsAt BytesAt prepared program contract",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/NativeVm/Entry.lean (EntryPre.programWords via wordView/wd), formal/Bridge/NativeVm/Transcript/Layout.lean (wd/Fits/Disj), formal/Bridge/NativeRustcVm/Mem/Basic.lean (BytesAt/WordAt/WordsAt/leNat/wordView) and formal/Spec/Keccak.lean (KeccakHash.wordBytes) at leanVM 10faa2fcad8f, and Kraken/Mem.lean (Mem/loadBytes) at Kraken 6930e39c, via authenticated GitHub API; the NativeVm entry surface is new in the ce9d18fe..10faa2fc pin diff. Dedup 2026-12-30 via authenticated GitHub search in MuncleUscles/verified-ethereum: wordView 0 PRs, WordsAt 0, leNat 0, NativeRustcVm.BytesAt 0; title-keyword searches on the entry word view found no same-topic piece; recent open PRs #6414/#6415/#6416/#6424 on the NativeVm surface checked, none on this bridge. Anchors NativeRustcVm.wordView/WordsAt and NativeVm.Transcript.wd are Bridge-module declarations satisfying intake.targetRoots; import Bridge.NativeVm.Entry is in the libraries whitelist."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/nativevm-wordview-wordsat-bridge.json",
+    "reproduce": "Copy the pinned upstream declarations (Kraken Mem/loadBytes with Mem as a get? structure, since the proof only unfolds loadBytes; KeccakHash.wordBytes; NativeRustcVm BytesAt/wordBytes/WordAt/WordsAt/leNat/wordView; NativeVm.Transcript.wd) into a stub, append the artifact source, and run lean --trust=0 with Lean 4.36.0: exit 0, axioms [propext, Quot.sound]. Artifact import is the real Bridge.NativeVm.Entry module."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc8653EA9Bd274EF2DBd4210E641d7fB1206AFB85",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the word-view/WordsAt bridge at leanVM 10faa2fc: byte-level little-endian inversion (leNat of wordBytes and wordBytes of leNat), the loadBytes characterization, and the flatMap segment decomposition at byte offset 8i, with wraparound addresses included; no self-defined declaration occurs in the root statement."
+  },
+  "limitations": "The statement equates the two readings of a word list in memory only: it does not show the prepared program at those addresses is prepare of some bytecode, that the context words are well formed, or that leanvm_verify accepts. Addresses are read modulo 2^64 on both sides, so wraparound lists are included rather than excluded."
+}
