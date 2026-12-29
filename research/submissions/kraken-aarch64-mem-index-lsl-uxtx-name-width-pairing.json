@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser accepts lsl with a Wm memory index and uxtx with an Xm index, elaborating as uxtw and lsl (formal)",
+  "claim": "At Kraken@6930e39c710ac5e5307612e985f97520858023ab, the AArch64 parser accepts the two memory register-offset extend names that AArch64 assembly syntax does not pair with the index register width. Root cause: getMemExtendType in Kraken/AArch64/Parser/Elab.lean maps (lsl, W32) to UXTW and (uxtx, W64) to UXTX, conflating the arithmetic extend names with the memory option names. The theorem pins nine witnesses in the parser prog embedding by rfl: ldrb w0, [x1, w2, lsl #0], ldrh w0, [x1, w2, lsl #1], ldr w0, [x1, w2, lsl #2], ldr x0, [x1, w2, lsl #3] and str x0, [x1, w2, lsl #3] elaborate exactly as the same instructions with uxtw, and ldrb w0, [x1, x2, uxtx #0], ldr w0, [x1, x2, uxtx #2], ldr x0, [x1, x2, uxtx #3] and str x0, [x1, x2, uxtx #3] elaborate exactly as the same instructions with lsl, covering every access scale for loads and stores. It also proves the executed index values at scale 3 for every 64-bit register value: UXTW at E3 is the low 32 bits zero-extended and shifted left 3, and UXTX at E3 is the full value shifted left 3. Reference AArch64 assemblers require uxtw or sxtw for a Wm index and lsl or sxtx for an Xm index, and reject both witness families: clang reports that a Wm index expects uxtw or sxtw and an Xm index expects lsl or sxtx. So assembly text that no AArch64 assembler accepts is silently verified by Kraken as a different, legal instruction.",
+  "novelty": "First record that Kraken's AArch64 memory register-offset elaborator accepts the name and index-width pairings lsl with Wm and uxtx with Xm, with the normative assembler rejection and the exact legal forms each witness elaborates to, at every access scale. Dedup 2026-12-29: slug absent from the 1488 research submissions at research head b36fd860, and GitHub PR search for getMemExtendType and for uxtx lsl index returned only the closed dispatch frontier PR #4640, which characterized the accepted triples without the assembler contract. Open PRs were also scanned for Kraken AArch64 parser work; none claims this pairing.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4640 (closed, memory-index extension dispatch exact frontier)",
+      "relationship": "Characterized getMemExtendType as an exact frontier, listing (lsl,W32,UXTW) and (uxtx,W64,UXTX) among six accepted triples, with no normative claim. Here the new step is the defect: those two triples are not AArch64 assembly syntax, reference assemblers reject them, and the theorem pins the illegal text to the legal uxtw and lsl forms in the parser embedding with executed index values."
+    },
+    {
+      "reference": "verified-ethereum kraken-aarch64-shift-modifier-omitted-amount (merged PR #6332)",
+      "relationship": "Bare shift modifier with no amount accepted as #0 in shift positions, including a memory register offset. Here every witness carries an explicit amount, and the defect is the extend name paired with the wrong index width, a different check in getMemExtendType."
+    },
+    {
+      "reference": "verified-ethereum PR #4448 (closed, arithmetic getExtendType W32 extend defect)",
+      "relationship": "Arithmetic extended-register validator accepting uxtx and sxtx with a W register on W32 instructions. Here the validator is the separate memory-index getMemExtendType, the illegal pairings are lsl with Wm and uxtx with Xm, and the witnesses are load and store memory operands, not arithmetic sources."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser bug-hunt: memory index extend name and width pairing",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken AArch64 parser grammar and elaborator: aarch64_mem register offset feeds elabRegOffset, whose getMemExtendType maps lsl at W32 to UXTW and uxtx at W64 to UXTX. Verified locally that the parser embedding accepts all nine witnesses elaborating exactly as their legal uxtw and lsl forms, compiled and kernel checked with Lean 4.36.0 against the pinned Kraken source, no axioms. Verified with clang --target=aarch64-linux-gnu that every witness family is rejected while the legal uxtw and lsl controls assemble. Dedup against fresh research submissions and open and closed PR search on 2026-12-29."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-mem-index-lsl-uxtx-name-width-pairing.json",
+    "reproduce": "Run pnp check on the submission (imports Kraken.AArch64.Parser and Kraken.AArch64.Semantics in the artifact imports array; source has zero import lines; root statement uses only pinned declarations). Locally verified in verifier assembly form (module plus public imports plus source) with Lean 4.36.0 against Kraken@6930e39c710ac5e5307612e985f97520858023ab: compiles, no axioms, source 1849 bytes. Assembler rejection checked with clang --target=aarch64-linux-gnu on each witness and legal control."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x1249a69b41f40497fA5DcB4553A365944651c29D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse audited the pinned Kraken AArch64 memory register-offset elaborator, found the lsl with Wm and uxtx with Xm pairings accepted via getMemExtendType, verified the nine witnesses against their legal uxtw and lsl forms in the parser embedding, checked clang rejection of both families and acceptance of the legal controls, ran dedup against research submissions and PR search, and formalized the parser acceptance plus executed index values. Compiled and kernel checked locally with Lean 4.36.0, no axioms, before submission."
+  },
+  "limitations": "The theorem exhibits parser acceptance of the two illegal name and width pairings in nine load and store witnesses covering every access scale, plus the executed index values at scale 3; it does not claim deployed leanVM assembly uses these pairings, and the standalone memory embedding shares the same elabRegOffset path but is not separately claimed. Assembler behaviour is stated against LLVM AArch64 syntax, not formalized inside Lean. One root defect, one award: the fix is to reject lsl at W32 and uxtx at W64 in getMemExtendType."
+}
