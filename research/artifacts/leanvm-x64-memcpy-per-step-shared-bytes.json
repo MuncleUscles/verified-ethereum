@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "imports": [
+    "Elf.X64.Sym",
+    "Bridge.Elf.X64.Spec.Mem",
+    "Bridge.Elf.X64.Basic",
+    "Bridge.NativeRustcX64.Code.Common.Memcpy",
+    "Bridge.NativeRustcX64.Code.Common.Memcpy.Names",
+    "Elf.MemMono"
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n-- rustc x86-64 memcpy per-step shared-byte preservation (threads form).\n-- Composition of two credited results whose limitations name exactly this\n-- gap: pr-6230-46c27f7704c1-3296986bb559 (memcpy keeping-shared-bytes run\n-- in every Host; limitations: does not by itself prove the x64_threads\n-- per-step property, that needs the written_apart lemma of the merged\n-- threads record applied to this run, not restated there) and\n-- pr-5816-93c07a8a9f5a-8f1b96671d4c (x86-64 threads keep contracts under\n-- every scheduler; its written_apart lemma converts a keeping-shared-bytes\n-- run into the per-step property, but no contract of a leanVM function is\n-- proved in that bundle). Composing them: memcpy itself, in every Host\n-- placing its code, has an Eventually run to its postcondition in which\n-- every single step preserves every source-buffer byte -- exactly\n-- hypothesis (a) of x64_threads for a memcpy thread sharing its source.\n-- Consumer: X64Threads.x64_threads with a memcpy thread.\n-- Dependencies declared and invoked by exact bundle name (80/20 split).\n\nnamespace Contribution\n\nopen NativeRustc NativeRustcX64 NativeRustcX64.Sym\n  NativeRustcX64.Common.Memcpy Labels\n\n/-- Per-step shared-byte preservation for rustc's x86-64 `memcpy` in every\nHost at pinned leanVM@ce9d18fe / Kraken@6930e39c, composing credited\npr-6230-46c27f7704c1-3296986bb559 and pr-5816-93c07a8a9f5a-8f1b96671d4c:\nfor every Host placing the memcpy code and every start state satisfying\n`MemcpyPre`, there is an `Eventually` run from the memcpy entry to the\nmemcpy postcondition (return pc, RSP 8 above start, `MemcpyPost`) in\nwhich every step leaves every source-buffer byte unchanged. This is the\nper-step form `x64_threads` hypothesis (a) requires, which neither\nfoundation states for memcpy. -/\ntheorem result {H' : Host} {k : Nat}\n    (hp : @Placed H' NativeRustcX64.Common.Memcpy.code k) :\n    ∀ m, MemcpyPre m →\n      Eventually (fun s next => step1 H'.exe s fun t =>\n          (∀ a, InRange (m.regs.get64 .rsi) (m.regs.get64 .rdx).toNat a →\n            t.data.dmem.get? a = s.data.dmem.get? a) ∧ next t)\n        (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧\n          MemcpyPost m s.data)\n        ⟨m, label NativeRustcX64.Common.Memcpy.entryLabel⟩ := by\n  intro m hpre\n  exact @B_065172610ab910e30e1784734bf6c5797768c681a61b4a1e25bf2a7e9a9e7368.X64Threads.written_apart\n    H' _ _ _ m.dmem\n    (@B_7192f5222de47e26c242b08dbb9a5442b0ce3460ab5612f0ae1434d0cf469c60.NativeRustcX64.Mem.Memcpy.memcpy_written_apart_every_host\n      H' k hp m hpre)\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": [
+    {
+      "id": "pr-6230-46c27f7704c1-3296986bb559",
+      "bundle_hash": "7192f5222de47e26c242b08dbb9a5442b0ce3460ab5612f0ae1434d0cf469c60"
+    },
+    {
+      "id": "pr-5816-93c07a8a9f5a-8f1b96671d4c",
+      "bundle_hash": "065172610ab910e30e1784734bf6c5797768c681a61b4a1e25bf2a7e9a9e7368"
+    }
+  ]
+}
