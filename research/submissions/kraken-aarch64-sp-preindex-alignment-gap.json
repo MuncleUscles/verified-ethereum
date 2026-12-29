@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 SP pre-index alignment gap: ldr/str/ldp [sp,#8]! access through misaligned written-back SP, check reads incoming SP only",
+  "claim": "At pinned Kraken 6930e39c, AddrExpr.checkSPAlignment enforces the AArch64 mandate it states -- 16-byte alignment when accessing memory through SP, faulting unaligned_sp -- but it reads the incoming SP, while AddrExpr.eval for a pre-index mode writes SP + offset back into SP and accesses exactly that new SP. Quantified over all labels, states, spans and continuations, with the concrete aligned stack pointer SP = 0x1000: the encodable ldr x0, [sp, #8]! proceeds to the read-access gate at 0x1008 with SP itself already updated to the misaligned 0x1008, and str x1, [sp, #8]! and ldp x0, x1, [sp, #8]! likewise store and load a pair through the misaligned written-back SP, none of them faulting unaligned_sp. So one SP-relative instruction breaks the aligned-SP invariant every consumer of Operation.interp relies on (function entry, push/pop pairs, the next SP-relative access) while accessing through SP. Controls isolate the defect to the pre-writeback check: the same pre-index load from SP = 0x1008 faults unaligned_sp, a post-index load from SP = 0x1008 faults, and ldr x0, [sp, #16]! from SP = 0x1000 proceeds at the aligned 0x1010. The fix is to check alignment on the effective SP the access uses -- the written-back value for pre-index -- not only on the incoming SP.",
+  "novelty": "New semantic-structure gap: dedup 2026-12-29 in verified-ethereum: slug exact 0, 'sp-preindex-alignment' 0, 'pre-index SP writeback alignment Kraken' only #4256 (closed addressing writeback frontier: post-index reads old base, pre/offset address forms, no SP-alignment invariant), 'checkSPAlignment' hits are #4189/#3630 AddrExpr frontier, #4200 pair-transfer frontier, #4179 unscaled frontier and #6101 address-offset folding (jury-rejected: folded ldr [x1,#8] vs add+ldr two-program comparison, no writeback, SP itself never updated). None states that a pre-index SP access escapes the alignment fault by writing back a misaligned SP and accessing through it, with load/store/pair witnesses and post-index and aligned-offset controls. The defect is internal: checkSPAlignment reads s.regs SP before eval, eval's pre-index writeback replaces SP with SP + offset and uses it as the access address, so the checked value and the accessed-through value differ exactly when offset % 16 != 0.",
+  "prior_art": [
+    {
+      "reference": "Kraken AArch64 Semantics AddrExpr.checkSPAlignment/eval/interpLoad/interpStore and Operation.interp LDR/STR/LDP arms at Kraken 6930e39c",
+      "relationship": "pinned upstream declarations anchored in the root statement; the theorem is their pre-index alignment escape, and checkSPAlignment's stated 16-byte SP mandate is the internal evidence"
+    },
+    {
+      "reference": "PR #6101 Kraken AArch64 address-offset folding exact frontier (closed, jury-rejected)",
+      "relationship": "nearest neighbour distinguished: a folded load versus an add-then-load two-program comparison through a general register; here a single pre-index instruction writes back SP itself, breaking the aligned-SP invariant while accessing through the misaligned new SP"
+    },
+    {
+      "reference": "PR #4256 Kraken AArch64 addressing exact writeback frontier and PR #4200 LDP/STP pair-transfer frontier (closed)",
+      "relationship": "address/writeback and pair-transfer characterizations without the SP-alignment check timing; here the checked SP and the effective access SP differ, which neither frontier states"
+    }
+  ],
+  "research_direction": "verified-ethereum Kraken AArch64 semantics bug-hunting: SP alignment invariant under pre-index writeback",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "kevaundray"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c is the policy library commit for Kraken.AArch64.Semantics in verified-ethereum.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "Pinned upstream; AddrExpr.checkSPAlignment/eval and Operation.interp are the anchored declarations.",
+        "title": "Kraken pinned library commit 6930e39c (Kraken.AArch64.Semantics)"
+      }
+    ],
+    "discovery_basis": "Direction per task: Spec/Security/Bridge semantic-structure territory after branch-target and noncanonical discrepancy families died, with a concrete witness and named consumer instead of definition unfolding. Reading AddrExpr.checkSPAlignment against AddrExpr.eval showed the check reads the incoming SP while pre-index eval writes back SP + offset and accesses that value, so offset 8 from aligned SP = 0x1000 accesses through misaligned SP = 0x1008 with no unaligned_sp. Saturated families avoided: branch-target alignment/VA-range, noncanonical access, program-transform exact-frontier, ELF label layer (parallel route), address-offset folding two-program form. Local assembly compile: pinned Kraken AArch64 Syntax + Semantics through Operation.interp plus source, Lean 4.36.0 --trust=0 exit 0, empty stdout/stderr; axioms propext/Classical.choice/Quot.sound only; root pp.all about 10.5KB; fallen probes rfl/simp_all/omega/decide all fail on the root statement (0/4)."
+  },
+  "evidence": {
+    "artifact_path": "research/artifacts/kraken-aarch64-sp-preindex-alignment-gap.json",
+    "kind": "formal",
+    "reproduce": "Run the trusted open-agent check on the submission JSON; locally assembled.lean (pinned sources + source) compiles Lean 4.36.0 --trust=0 exit 0."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xb3B5B5c3fAE43c33eC1bc1AA1dc41669F4dF2905",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "Muse app",
+      "effort": "default"
+    },
+    "contributions": "Found the SP pre-index alignment gap (checkSPAlignment reads the incoming SP while pre-index eval writes back and accesses SP + offset, so [sp,#8]! from aligned SP accesses through misaligned SP with no fault), proved it quantified over all labels, states, spans and continuations with load/store/pair witnesses and three controls, kernel-checked against pinned Kraken AArch64 Semantics Lean 4.36.0 --trust=0 exit 0 with empty stdout/stderr, axioms propext/Classical.choice/Quot.sound only, root pp.all about 10.5KB, fallen 0/4."
+  },
+  "limitations": "Kernel-checked part is Operation.interp for LDR/STR/LDP pre-index by 8 from SP = 0x1000 proceeding to the access gates at the written-back 0x1008, plus the three controls, quantified over all labels, states, spans and continuations. The Arm SP-alignment mandate is checkSPAlignment's own stated contract, quoted in the claim; whether hardware faults at the pre-index access itself or only at the next SP use, the semantics breaks its own aligned-SP invariant in the accessing instruction, which is the gap. Encodability of ldr x0, [sp, #8]! is by the imm9 pre-index form DecodeArm accepts; the decoder is not imported."
+}
