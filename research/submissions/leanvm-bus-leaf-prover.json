@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "research_direction": "IV-D: verify leanVM bus leaf builder and decomposition prover (leaf.rs) against pinned Spec.Prover.{Bus, Gkr} and Spec.Verifier.{Bus, Layout}.",
+  "title": "leanVM bus leaf builder and decomposition prover (leaf.rs): delta/onto, stackOffsets tiling, fours/sixteens, and accumulateSide",
+  "claim": "Directly over pinned Wave-2 LeanVM.Prover.{stackA, tableTabA, powsA, busRowOf, treeLayers} and LeanVM.Protocol.Verifier.{blockForm, accumulateSide, stackOffsets, Form.addScaled, Form.sum, Form.evaluate, Form.col, Placement.eqAbove, sumE, prodE, gen, globalColumnBases, tables} with zero custom definitions in the theorem statement, BusLeafProver.result verifies the algorithmic core of crates/prover/lean_vm_core/src/leaf.rs: (1) LeafBlock term flattening (push_terms / add_term / LeafBlock::leaf) matches Spec.Prover.Bus.tableTabA via the verifier's blockForm on every row x < 2^logRows, pruning zero-coefficient monomials preserves Form.evaluate identically, LeafBlock::delta with onto accumulation reproduces tableTabA for any same-shape block pair on real rows x < rows while preserving 1 on padding rows x >= rows, and powsA satisfies (powsA a n)[z] = a^z with exact stride stepping (powsA a n)[z+k] = (powsA a n)[z] * a^k (matching fill_lanes step = g^N and mul_by_g); (2) Contiguous block stacking proves stackOffsets' tie-breaking mergeSort order equals Spec.Prover.Bus.blockOrder identically (via mergeSort stability and pairwise uniqueness), every block b is power-of-two aligned (2^kappa | offset_b, hence 16-aligned for CHUNKED=4 blocks), pairwise disjoint, and placed contiguously inside [0, L) with L <= 2^depth, stackA[offset_b + z] = (tab b)[z] on every block entry and 1 on the suffix [L, 2^D), and the CHUNKED=4 tail boundary tail = sum_{k>=4} 2^k satisfies 16 | tail with all chunked blocks strictly below tail and all small blocks (k < 4) at or above tail; (3) Precomputed GKR levels 2 and 4 (fours / sixteens via padded_products) over any leaf array of length values.size <= 2^D (D >= 4) padded with implicit 1s match (treeLayers D full)[2] (4-tuple products up to ceil(values.size/4), 1 thereafter) and (treeLayers D full)[4] (16-tuple products up to ceil(values.size/16), 1 thereafter), and chunk live rounding live = min len (((rows - z0 + 15) / 16) * 16) makes every 4-tuple at k >= live/4 and every 16-tuple at j >= live/16 equal 1 identically; (4) BusForm scaling (Form.addScaled) and summation (Form.sum) are exact linear homomorphisms under Form.evaluate, and decompose_prove / accumulate_form produces the exact same owner-side form evaluation as Spec.Verifier.Bus.accumulateSide at every owner, side, and row vector v; (5) Sharpness: onto-adding identical blocks on a padding row gives 1 + 1 = 0 != 1 (proving the unconditional padding = 1 fill guard is necessary), an explicit 1-real-row depth-4 block has 16-tuple product != 1 (proving live must round up to a multiple of 16), and for any shared coordinate c0 with count columns c vs g*c, the char-2 delta form cancels both beta and c0 identically to w[1]*(1 + gen)*v(i).",
+  "novelty": "While upstream leanVM/formal defines the dense executable bus phase Spec.Prover.Bus.{stackA, tableTabA, powsA, blockOrder} and verifier decomposition Spec.Verifier.Bus.{blockForm, accumulateSide} and prior credited verified-ethereum PRs cover abstract stackA/powsA array census (ve-bus-leaves-stack-pows-exact, prover-bus-leaf-stack-census, leanvm-stacka-grand-product-exact), standalone accumulateSide MLE identity (leanvm-bus-leaf-decomposition), prove_bytecode_share (leanvm-bytecode-share-transport), and the radix-4 quartic GKR prover gkr.rs (#6237), no merged submission verifies the Rust bus leaf builder and decomposition prover in crates/prover/lean_vm_core/src/leaf.rs. Specifically, BusLeafProver.result is the first machine-checked proof establishing (a) LeafBlock term flattening, zero-term pruning, and exact LeafBlock::delta/onto char-2 cancellation against tableTabA and blockForm; (b) exact equality of stackOffsets' tie-breaking mergeSort and blockOrder together with power-of-two/16-alignment, pairwise disjointness, exact stackA-at-stackOffsets lookup, and the CHUNKED=4 16-aligned tail partition discharging build_leaves's safety invariants; (c) exact refinement of build_leaves's precomputed fours/sixteens and padded_products against treeLayers levels 2 and 4 with implicit-1 suffixes and chunk live-multiple-of-16 padding truncation; (d) exact evaluation equivalence of decompose_prove / accumulate_form with Spec.Verifier.Bus.accumulateSide; and (e) sharp converse witnesses for the onto padding guard, live round-up necessity, and shared-coordinate delta cancellation.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6237",
+      "relationship": "Credited companion verification of crates/prover/lean_vm_core/src/gkr.rs (the radix-4 quartic GKR prover that consumes gkr::Leaves). BusLeafProver.result verifies the producer side in crates/prover/lean_vm_core/src/leaf.rs that builds gkr::Leaves {values, fours, sixteens, ones} and decomposes bus blocks into BusForm."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-bytecode-share-transport.json",
+      "relationship": "Credited verification of prove_bytecode_share in leaf.rs against bytecodeShareA. BusLeafProver.result verifies the rest of leaf.rs: LeafBlock flattening and delta/onto cancellation, build_leaves block stacking/alignment/CHUNKED=4 partition, precomputed fours/sixteens and padded_products against treeLayers, chunk live truncation, and decompose_prove / BusForm against accumulateSide."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/prover-bus-leaf-stack-census.json",
+      "relationship": "Credited census of stackA length, one-padding, and blockOrder permutation. Here we prove the exact equality of stackOffsets' order and blockOrder, power-of-two/16 alignment, pairwise disjointness, exact stackA lookup at stackOffsets, and the CHUNKED=4 tail partition needed by build_leaves."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-bus-leaf-decomposition.json",
+      "relationship": "Credited MLE identity for Spec.Verifier.Bus.accumulateSide. Here we prove that leaf.rs's decompose_prove / accumulate_form / BusForm scaling and summation reproduce accumulateSide's per-owner, per-side forms identically at every row vector."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/leaf.rs#L130-L670",
+        "title": "leanVM bus leaf builder and decomposition prover (add_term, push_terms, LeafBlock::{delta, leaf, fill, fill_lanes}, padded_products, build_leaves, BusForm::{scaled, sum}, accumulate_form, decompose_prove)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Rust bus prover algorithms verified against pinned Wave-2 Spec.Prover.Bus, Spec.Prover.Gkr, Spec.Verifier.Bus, and Spec.Verifier.Layout.",
+        "priority_evidence": "Pinned source ce9d18fe2679781bd3e575182234dc4372b176ea."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Bus.lean#L1-L151",
+        "title": "Pinned Wave-2 Spec.Prover.Bus.{blockOrder, stackA, powsA, busRowOf, tableTabA}",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Executable Lean reference specification verified directly in BusLeafProver.result with zero custom wrapper definitions.",
+        "priority_evidence": "Pinned Wave-2 baseline in verified-ethereum-config."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Verifier/Bus.lean#L120-L155",
+        "title": "Pinned Wave-2 Spec.Verifier.Bus.{blockForm, accumulateSide}",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Pinned verifier bus decomposition specification bridged directly to leaf.rs and tableTabA.",
+        "priority_evidence": "Pinned Wave-2 baseline in verified-ethereum-config."
+      }
+    ],
+    "discovery_basis": "Audited crates/prover/lean_vm_core/src/leaf.rs against formal/Spec/Prover/{Bus, Gkr}.lean and formal/Spec/Verifier/{Bus, Layout}.lean plus merged/open verified-ethereum PRs; confirmed no merged submission verifies LeafBlock delta/onto cancellation, stackOffsets-to-stackA alignment and CHUNKED=4 tail partitioning, precomputed fours/sixteens and padded_products against treeLayers, chunk live truncation, decompose_prove against accumulateSide, and sharpness."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-bus-leaf-prover.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-bus-leaf-prover.json --lean. Inspect tableTabA_getD_eq_blockForm, tableTabA_delta_onto, powsA_step, stackOffsets_order_eq_blockOrder, stackOffsets_stackA_tiling, level2_fours_exact, level4_sixteens_exact, chunk_live_padding_ones, accumulateSide_forms_eval, live_rounding_sharpness, delta_shared_coord_cancellation, and BusLeafProver.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x24703E5E21a479DEbc4897e0B86DAcc1dA34182f",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Gemini",
+      "harness": "Antigravity",
+      "effort": "high"
+    },
+    "contributions": "Proved complete algorithmic refinement and sharpness of leanVM's bus leaf builder and decomposition prover (crates/prover/lean_vm_core/src/leaf.rs) against pinned Wave-2 Spec.Prover.{Bus, Gkr} and Spec.Verifier.{Bus, Layout}: LeafBlock flattening/zero-pruning/delta-onto cancellation, powsA stride stepping, stackOffsets-to-stackA tiling/alignment/disjointness/CHUNKED=4 tail partitioning, precomputed fours/sixteens and padded_products matching treeLayers levels 2 and 4 with chunk live truncation, decompose_prove/BusForm equivalence with accumulateSide, and sharp witnesses."
+  },
+  "limitations": "This theorem verifies the exact algebraic, term-cancellation, alignment, disjointness, chunk-partitioning, 4/16-tuple tree-precomputation, padding-truncation, and form-decomposition semantics of crates/prover/lean_vm_core/src/leaf.rs against pinned Wave-2 Spec.Prover.{Bus, Gkr} and Spec.Verifier.{Bus, Layout} over E = GF(2^192). It does not verify the x86-64 AVX2/AVX-512 VPCLMULQDQ SIMD intrinsics (LeafBlock::fill_lanes), non-temporal streaming stores (primitives::stream::Stream), parallel task dispatch (parallel::for_each), Rust unsafe MaybeUninit annotations, or prove_bytecode_share (covered separately in leanvm-bytecode-share-transport)."
+}
