@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "imports": [
+    "Security.LeanVmCompleteness",
+    "VCVio.Quantum.Oracle.Model",
+    "VCVio.Quantum.Comp.TotalQueryBound",
+    "VCVio.Quantum.Comp.Hybrid",
+    "VCVio.Quantum.Comp.QueryMass",
+    "QuantumFoundations.MatrixMap.Comparison"
+  ],
+  "theorem": "Contribution.result",
+  "dependencies": [
+    {
+      "id": "pr-5958-6161f96c1fe0-ea438b945899",
+      "bundle_hash": "6cb466bf5deef24a22aab5bd78bce2d038d3aa9992958c16cd8a321a2410e347"
+    },
+    {
+      "id": "pr-6262-78a1bd04a17c-f3745ca1034a",
+      "bundle_hash": "25c61baf6cd942488881f13c52eeb0a3cfe470c9f6f1e5b120fa450177a4c4e2"
+    }
+  ],
+  "source": "-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0\n-- leanVM QROM nonce-exhaustion bound without the witness conjunct.\n-- Composition of two credited results whose limitations name exactly this\n-- gap: pr-5958-6161f96c1fe0-ea438b945899 (nonce exhaustion in\n-- Prover.prove after quantum queries, bounded by expected prover calls;\n-- limitations: does not prove witness existence from c.Valid,\n-- Prover.witness?.isSome = true is conjoined explicitly in the failure\n-- event) and pr-6262-78a1bd04a17c-f3745ca1034a (c.Valid alone makes\n-- Prover.witness? return a value; limitations: does not by itself\n-- restate the #5958 probability bound without the conjunct). Composing\n-- them: the same expected-calls bound holds for the failure event\n-- c.Valid and no proof returned, with no witness hypothesis conjoined.\n-- Consumer: LeanVM.completenessExperiment / Prover.prove completeness,\n-- where the valid-choice failure mass is now bounded directly.\n-- Dependencies declared and invoked by exact bundle name (80/20 split).\n\nnamespace Contribution\n\nopen LeanVM LeanVM.Semantics LeanVM.Parameters Quantum\nopen LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier\n  LeanVM.Prover\nopen scoped ENNReal\nuniverse u v\n\n/-- QROM nonce-exhaustion bound with the witness conjunct removed at\npinned leanVM@ce9d18fe, composing credited\npr-5958-6161f96c1fe0-ea438b945899 and\npr-6262-78a1bd04a17c-f3745ca1034a: a quantum program with at most `Q`\nforward calls chooses a leanVM execution; the mass of valid choices\nwith no proof returned (no witness-existence hypothesis conjoined) is\nat most `(8 Q^2 tr(rho) + 2 cost)` times the chance that every nonce\nmisses in a fresh window, cost counting prover calls on all leaves. -/\ntheorem result :\n    ∀ (states : Fintype KeccakState) {Y : Type} [Fintype Y] [DecidableEq Y]\n      [AddCommGroup Y]\n      (e : Y ≃ KeccakState) {L : LocalSig.{u,v}} (I : L.Interp) {A B : QReg},\n    letI := states\n    ∀ (x : QuantumComp₂ L (qromSpec KeccakState Y) A B CompletenessChoice)\n      (Q : ℕ), QuantumComp.IsTotalQueryBound x Q → ∀ (ρ : SubState A),\n    let M := qromEvalDistMap₂ I x ρ fun H c =>\n      let C := Prover.prove (Rpm.Free.ask (A := fun _ : KeccakState =>\n        KeccakState))\n        c.program c.input c.execution c.ρ\n      let z := C.interp (m := StateM Nat) (fun a j => (e (H a), j + 1)) 0\n      (c.Valid ∧ z.1.isNone = true, z.2)\n    let cost := ∑' j : ℕ, (j : ℝ≥0∞) * M {p | p.2 = j}\n    let n : ℕ → ℝ≥0∞ := Nat.cast\n    M {p | p.1} ≤\n      (n 8 * (n Q) ^ 2 * ENNReal.ofReal ρ.matrix.trace.re + n 2 * cost) *\n      (1 - (n 2)⁻¹ ^ Whir.queryGrindingBits) ^ Prover.grindTries := by\n  intro states Y _ _ _ e L I A B x Q hx ρ\n  have hw : ∀ c : CompletenessChoice, c.Valid →\n      (Prover.witness? c.program c.input c.execution).isSome = true :=\n    fun c hc =>\n      _root_.B_25c61baf6cd942488881f13c52eeb0a3cfe470c9f6f1e5b120fa450177a4c4e2.Contribution.result c hc\n  have heq : ∀ (c : CompletenessChoice) (b : Bool),\n      (c.Valid ∧ b = true) =\n        (c.Valid ∧\n          (Prover.witness? c.program c.input c.execution).isSome = true ∧\n          b = true) :=\n    fun c b => propext\n      ⟨fun h => ⟨h.1, hw c h.1, h.2⟩, fun h => ⟨h.1, h.2.2⟩⟩\n  simp only [heq]\n  exact _root_.B_6cb466bf5deef24a22aab5bd78bce2d038d3aa9992958c16cd8a321a2410e347.result states e I x Q hx ρ\n\nend Contribution\n"
+}
