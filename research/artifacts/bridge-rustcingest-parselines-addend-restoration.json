@@ -1,9 +1,0 @@
-{
-  "version": 2,
-  "imports": [
-    "Bridge.RustcIngest.Core"
-  ],
-  "source": "namespace Contribution\n\ntheorem result {I C : Type} [Lean.ToExpr I] [Lean.ToExpr C] [BEq I] [BEq C]\n    (arch : Ingest.Arch I C) (name l pre : String) (c : Int) (i i' : I)\n    (hsplit : Ingest.splitAddend l = some (pre, c))\n    (hparse : arch.parse pre = pure [.instr i])\n    (hadd : arch.addend i c = .ok i') :\n    Ingest.parseLines arch name #[l] = pure #[.instr i'] := by\n  show ((#[l].mapM fun l => do\n    let (src, c) := match Ingest.splitAddend l with\n      | some (pre, c) => (pre, some c)\n      | none => (l, none)\n    let prog ← try arch.parse src\n      catch e => throw <| IO.userError s!\"{name}: {l}: {e}\"\n    match prog, c with\n    | [d], none => pure d\n    | [.instr i], some c => match arch.addend i c with\n      | .ok i' => pure (.instr i')\n      | .error e => throw <| IO.userError s!\"{name}: {l}: {e}\"\n    | _, _ => throw <| IO.userError s!\"{name}: {l}: {prog.length} directives\") =\n      pure #[.instr i'])\n  simp [Array.mapM, Array.mapM.map, hsplit, hparse]\n  have htry : ∀ h : IO.Error → IO (List (Kraken.Directive I C)),\n      tryCatch (pure [.instr i]) h = pure [.instr i] := fun h => rfl\n  rw [htry]\n  show (((match [.instr i], some c with\n    | [d], none => pure d\n    | [.instr j], some k => match arch.addend j k with\n      | .ok j' => pure (Kraken.Directive.instr j' : Kraken.Directive I C)\n      | .error e => throw <| IO.userError s!\"{name}: {l}: {e}\"\n    | prog, _ => throw <| IO.userError s!\"{name}: {l}: {prog.length} directives\") >>=\n      fun d => pure #[d]) = pure #[Kraken.Directive.instr i'])\n  dsimp only\n  rw [hadd]\n  rfl\n\nend Contribution\n",
-  "theorem": "Contribution.result",
-  "dependencies": []
-}
