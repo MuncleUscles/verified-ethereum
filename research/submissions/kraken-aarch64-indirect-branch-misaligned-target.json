@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 BR/BLR/RET transfer to a misaligned target unchecked: no PC-alignment fault in Operation.interp (formal)",
+  "claim": "At Kraken@6930e39c (the pin leanVM@ce9d18fe2679 builds against), the AArch64 Operation.interp arms for the register-indirect branches perform no target-alignment test: .BR and .RET read the target register and pass Int64.ofInt of its signed value straight to the jmp continuation, and .BLR does the same after writing the return address to X30. On AArch64 hardware every A64 instruction is 4 bytes and instruction fetch requires PC % 4 = 0, so a branch to a non-4-aligned target raises a PC alignment fault before any instruction there executes; the modelled machine instead makes the transfer as an ordinary success, and Effects has no PC-alignment constructor for a consumer to handle (in Directives.interp the jmp continuation is the return continuation, so a misaligned target with no directives there halts as a return rather than faulting). This is not a semantics that ignores alignment faults in general: Effects.unaligned_sp exists and AddrExpr.checkSPAlignment faults a memory access through a non-16-byte-aligned SP, so the missing PC check is a specific gap. The theorem proves the concrete defect at the top-level entry point Operation.interp, quantified over all labels, instruction spans, machine states, next/jmp continuations and target values t with X0 = t and t % 4 != 0: BR x0 and RET x0 both evaluate to jmp (Int64.ofInt t.signed) s, and BLR x0 evaluates to that same transfer with X30 set to the return address. A concrete witness with done continuations pins it: BR x0 with x0 = 0x1002 at span 0x1000..0x1004 evaluates to .done at PC 0x1002, a state hardware cannot fetch from. BR/BLR/RET x0 are ordinary encodable instructions and a register can hold any 64-bit value (a computed function pointer, a corrupted or forged return address in X30), so the witness is reachable under valid parameters, not an out-of-domain example. The proof unfolds the three arms directly and is short for that reason; shortness does not make it routine helper work, because the statement is a genuine upstream defect -- the modelled machine makes a transfer the processor faults on -- so it falls under the genuine-defect exemption from the automation gate rather than the routine-frontier shape. It extends the documented TCB gap: leanVM's pinned formal/LIMITATIONS.md records exactly one such Kraken transfer gap, the x86-64 ret to a non-canonical return address (kraken#301), and lists no AArch64 PC-alignment gap, so a consumer trusting LIMITATIONS.md as the complete list of transfers Kraken makes that hardware faults on is misled for AArch64.",
+  "novelty": "Checked fresh 2026-12-29 against 1482 credited submission slugs in the research tree and open PRs up to #6356: open-PR searches for 'BR BLR RET', 'indirect branch', 'misaligned target', 'branch target', 'PC alignment', 'alignment fault' and 'AArch64 RET' are all empty; 'misaligned' returns only open #6327 (Kraken AArch64 SP pre-index alignment gap: checkSPAlignment reads the incoming SP while a pre-index ldr/str/ldp accesses through the misaligned written-back SP -- a memory/SP invariant with an existing unaligned_sp fault, different instructions, different fault and a different fix from the missing PC-alignment check on BR/BLR/RET) and #6291 (DecodeX64 code/data label conflation, body-text match only); 'unaligned' returns #6327 and #6134 (leanVM stacked-bytecode bank count). Credited neighbours are different layers or roots: leanvm-arm-elf-misaligned-code-address and leanvm-verify-arm-elf-accepts-unaligned-code are static ELF-loader placement checks (verifyArmElf certifying a function placed at a 2-mod-4 virtual address); fixing the loader does not fix the semantics, because an indirect-branch target is a runtime register value no placement check sees. leanvm-arm-callers-segment-start-alignment-blind-spot is an armCallersOf edge-scan skip, kraken-x64-canonical-ret-closure is the x86-64 canonical-address ret closure of the documented LIMITATIONS.md gap (different architecture, different validity condition, already documented upstream), and kraken-address-truncation-alignment-frontier is an x64 toAddressSize/isAligned characterisation. No credited slug or open PR claims the Kraken AArch64 indirect-branch misaligned-target root.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L901-L910",
+      "relationship": "Pinned .BLR/.BR/.RET arms of Operation.interp: target register read and passed to jmp with no alignment test (BLR after writing X30). The theorem evaluates exactly these arms."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L481-L486",
+      "relationship": "Pinned Operation.interp signature, the top-level entry point the theorem is stated at, with next/jmp continuations quantified."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L172-L184",
+      "relationship": "Pinned Effects inductive: unaligned_sp exists for SP alignment, but there is no PC-alignment effect a consumer could handle for a misaligned branch target."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L319-L324",
+      "relationship": "Pinned AddrExpr.checkSPAlignment: the semantics does model the AArch64 16-byte SP alignment mandate and faults unaligned_sp, so the missing PC-alignment check is a specific gap, not a uniform abstraction."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md",
+      "relationship": "Pinned leanVM limitations: the only documented Kraken transfer hardware faults on is the x86-64 ret to a non-canonical return address (kraken#301); no AArch64 PC-alignment gap is listed."
+    }
+  ],
+  "research_direction": "Kraken AArch64 semantics versus hardware: transfers the modelled machine makes that the processor faults on (LIMITATIONS/TCB closure)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean#L901-L910",
+        "title": "Kraken AArch64 Operation.interp .BLR/.BR/.RET arms",
+        "authors": [
+          "Kraken contributors"
+        ],
+        "relationship": "Pinned semantics arms whose missing PC-alignment test the theorem witnesses; imported by the artifact as Kraken.AArch64.Semantics.",
+        "priority_evidence": "Pinned Kraken commit 6930e39c710a predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/LIMITATIONS.md",
+        "title": "leanVM formal LIMITATIONS.md",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned limitations list documenting only the x86-64 non-canonical ret transfer gap; this submission extends it to AArch64 PC alignment.",
+        "priority_evidence": "Pinned commit ce9d18fe2679 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read the pinned Kraken AArch64 Operation.interp branch arms at 6930e39c710a (local checkout at that exact commit; the leanVM Bridge lake-manifest inputRev for Kraken is the same commit) and noted .BR/.BLR/.RET pass the register target to jmp with no alignment test, while checkSPAlignment faults unaligned_sp for SP-relative memory access and Effects has no PC-alignment constructor. Checked leanVM@ce9d18fe2679 formal/LIMITATIONS.md: only the x86-64 non-canonical ret gap (kraken#301) is documented. Checked novelty fresh 2026-12-29 against 1482 credited slugs and open PRs to #6356 (searches in the novelty field), including open #6327 SP pre-index alignment and the credited ELF-loader misaligned-code slugs. Compiled locally with Lean 4.36.0 against the pinned Kraken.AArch64.Semantics, exit 0, no warnings, no sorry, no decide/native_decide; statement uses upstream declarations only, no candidate-defined declaration."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-indirect-branch-misaligned-target.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-aarch64-indirect-branch-misaligned-target.json --lean against Kraken@6930e39c710a (import Kraken.AArch64.Semantics). The quantified BR/RET/BLR misaligned-target transfers and the concrete BR x0 = 0x1002 done-at-0x1002 witness are visible in the theorem statement; #print axioms Contribution.result closes the artifact source."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5131f949a05994425de4e6b706006de4049944d6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Muse Spark in Muse located the missing PC-alignment test in the pinned Kraken AArch64 .BR/.BLR/.RET semantics arms, contrasted it with checkSPAlignment/unaligned_sp and with leanVM's pinned LIMITATIONS.md (x86-64 ret only), constructed the quantified misaligned-target transfer theorem with a concrete 0x1002 witness, checked novelty fresh against 1482 credited slugs and open PRs to #6356 on 2026-12-29, and compiled the kernel-checked proof locally against the pinned Kraken.AArch64.Semantics with Lean 4.36.0 before submission."
+  },
+  "limitations": "The theorem is stated at Operation.interp with the target in X0; the same arms serve every register operand, so X0 is representative, not a restriction of the defect. It does not claim the direct branches (B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ take label/immediate targets whose encoding is inherently 4-aligned) or the ELF-loader placement checks credited separately. Whether a downstream consumer of the jmp continuation faults on a misaligned PC is outside Kraken's semantics; the defect claimed is that Kraken itself delivers the misaligned target as an ordinary successful transfer with no alignment effect, unlike its SP-alignment modelling. No claim is made that pinned proved programs currently branch to a misaligned target; this is a semantics/TCB soundness gap for any proved program whose computed target or return address is misaligned, mirroring the documented x86-64 non-canonical ret gap."
+}
