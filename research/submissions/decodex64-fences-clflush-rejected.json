@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeX64 rejects MFENCE/LFENCE/SFENCE and CLFLUSH (0F AE, plain and REX.W) while BT/BTS and mov decode: fence slices fail matchX64Program",
+  "claim": "DecodeX64FencesClflushRejected.result is an exact frontier for the memory-ordering and cache-maintenance group 0F AE at the pinned leanVM@10faa2fcad8f Bridge.Elf.Binary.DecodeX64 surface (decodeX64Instr and the top-level matchX64Program), with no candidate definition in the statement. MFENCE (0F AE F0), LFENCE (0F AE E8) and SFENCE (0F AE F8) are the x86-64 ordering fences (Intel SDM Vol.2): MFENCE orders all loads and stores and is what compilers emit for a sequentially consistent fence, LFENCE orders loads and is the speculation barrier, SFENCE orders stores; CLFLUSH (0F AE /7) flushes a cache line. The 0F-escape dispatch in decodeX64Instr has arms for CMOVcc, Jcc, SETcc, BT/BTS, SHLD/SHRD, IMUL, MOVZX/MOVSX and BSWAP but none for AE. Kernel-checked at every pc: mfence (0F AE F0) and lfence (0F AE E8) are rejected while mov eax,ebx (89 D8) decodes with length 2; sfence (0F AE F8) and clflush [rax] (0F AE 38) are rejected while bt eax,ebx (0F A3 D8) decodes with length 3; the REX.W forms of all three fences (48 0F AE F0/E8/F8), whose REX hardware ignores, are likewise rejected while bts eax,ebx (0F AB D8) decodes with length 3. Top-level consequence at every vaddr, label table, GOT table and external-label allowance: matchX64Program rejects the linked slice [0F AE F0; C3] (mfence; ret) against the proved Kraken program [mov eax,ebx; ret], while the bare slice [89 D8; C3] certifies against that same program with .ok [2,1]. A proved Kraken program therefore cannot be certified against linked bytes containing a memory fence or cache-line flush, although the neighbouring 0F-escape bit-test forms BT/BTS decode.",
+  "novelty": "Checked 2026-12-31: GitHub PR search in MuncleUscles/verified-ethereum for 'mfence', 'lfence', 'sfence', 'memory fence', 'clflush', 'clflushopt', '0F AE', 'seq_cst fence' and 'speculation barrier' each return 0; 'fence' returns 9 unrelated records (draft-PR fence, AArch64 parser, caller-frame spec, the non-scalar census). No fence/clflush record among local ve candidates. Nearest neighbours reject the whole non-scalar/system class, the CMPXCHG/XADD atomic RMW pair, PREFETCH cache hints and BT/BTS immediate encodings; none isolates the 0F AE fence and CLFLUSH encodings at the decodeX64Instr/matchX64Program surface against the decoding BT/BTS siblings. The credited segment-override record (#6485) is a different prefix mechanism (ignored CS/DS/ES/SS overrides on supported opcodes); here the AE opcode itself has no dispatch arm.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5561",
+      "relationship": "Closed: DecodeX64 rejects every non-scalar/system class (VEX/EVEX/SSE/x87/syscall/LOCK/segment/addr32). Fences appear at most in passing in that census; this record isolates the 0F AE MFENCE/LFENCE/SFENCE and CLFLUSH encodings, plain and REX.W, against the decoding BT/BTS siblings, with the matchX64Program consequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6485",
+      "relationship": "Credited: ignored CS/DS/ES/SS segment overrides rejected like FS/GS. Different mechanism (ignored legacy prefix on a supported opcode); here the 0F AE opcode has no dispatch arm at all."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6551",
+      "relationship": "Open (own refill): CMPXCHG/XADD atomic RMW family (0F B0/B1, 0F C0/C1) rejected. Different 0F-escape family (atomic read-modify-write); this record is the ordering-fence and cache-flush group 0F AE."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4284",
+      "relationship": "Closed: PREFETCH cache-hint encodings rejected. Prefetch is a hint with no ordering semantics; MFENCE/LFENCE/SFENCE are the architectural ordering fences compilers emit for seq_cst fences and speculation barriers, and CLFLUSH actually evicts the line."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
+      "relationship": "Closed: BT/BTS immediate encodings (0F BA /4,/5) rejected although Kraken and the matcher support them. BT/BTS register forms are the decoding siblings here; the fences have no Kraken operation."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 decoder exact-frontier at the 10faa2fc pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly. The 0F-escape dispatch has no AE arm, so fences and CLFLUSH fall through to the unsupported-0x0F-opcode error.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@10faa2fcad8f (Bridge library)."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, Vol.2 (MFENCE, LFENCE, SFENCE, CLFLUSH)",
+        "authors": [
+          "Intel Corporation"
+        ],
+        "relationship": "Normative: MFENCE is 0F AE F0, LFENCE is 0F AE E8, SFENCE is 0F AE F8, CLFLUSH is 0F AE /7; the fences serialize memory ordering (MFENCE all accesses, LFENCE loads, SFENCE stores) and CLFLUSH flushes the addressed cache line.",
+        "priority_evidence": "Intel SDM Vol.2 instruction reference entries MFENCE, LFENCE, SFENCE and CLFLUSH."
+      }
+    ],
+    "discovery_basis": "Reading the 0F-escape dispatch in decodeX64Instr at the 10faa2fc pin: arms cover CMOVcc/Jcc/SETcc/BT/BTS/SHLD/SHRD/IMUL/MOVZX/MOVSX/BSWAP, but the 0F AE group (MFENCE/LFENCE/SFENCE/CLFLUSH) falls through to the unsupported-0x0F-opcode error, REX.W forms included. GitHub search showed no fence/clflush record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-fences-clflush-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-fences-clflush-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned DecodeX64 module under Lean 4.36.0 --trust=0 (exit 0 on both the check file and the wrapped import Init + imports + namespace form, standard axioms, pp.all statement 11906 bytes, source 1826 bytes with no import lines, no _private/splitter/xorLane/sorry/native_decide/bv_decide in source). The 10faa2fc upstream DecodeX64.lean was diffed against the local module source for the sibling fillBM record: only the 0x66 cmp forms and PUSH imm were added, neither touches the 0F AE paths classified here, and the fetched 10fa source itself has no AE arm in the 0F-escape dispatch."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Representative encodings quantified over pc/vaddr/tables/allowance: the three fences plain and REX.W, clflush [rax], and the matchX64Program slice consequence for mfence. It does not cover CLFLUSHOPT/CLWB (66 0F AE /7, 66 0F AE /6), FXSAVE/XSAVE state forms in the same 0F AE group, or other ModRM forms of CLFLUSH; Kraken has no fence/clflush operation, so the consequence is stated against the nearest proved mov/ret program."
+}
