@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "DecodeArm widening multiply exact: UMADDL and UMULH decode to their fields, UMSUBL (bit15=1) rejected (formal)",
+  "claim": "Over pinned leanVM@10faa2fcad8f, the AArch64 ELF decoder's two widening-multiply branches added at this pin decode exactly, with a sharp rejection boundary: for every pc and word, (1) the UMADDL encoding fields (sf=1, bits30-29=00, bits28-25=1101, bits24-21=1101, bit15=0) give decodeArmWord pc word = ok UMADDL with W64 destination, W32 sources and W64 accumulator read from the Rd/Rn/Rm/Ra fields; (2) the UMULH fields (bits24-21=1110, bits15-10=011111, otherwise identical) give ok UMULH with W64 registers; and (3) the same UMADDL fields with bit15=1, the UMSUBL encoding, are still rejected with an error, so bit15 is the exact dividing line between the accepted widening multiply-add and the unsupported subtract form. decodeArmWord is the decoder matchArmProgram runs on every instruction word when verifying a native AArch64 ELF against its program (Bridge.Elf.Binary.DecodeArm, consumed by the Bridge.Elf.Arm.BinaryBridge verifyArmElf path), so these are the exact values that path compares against the expected UMADDL/UMULH directives, and no UMSUBL word can slip through as a multiply-add.",
+  "novelty": "Duplicate check 2026-12-30 after the leanVM pin rotation to 10faa2fc (policy 6498189a), which added the UMADDL/UMULH branches to DecodeArm.lean (16-line delta). Live bricks (ethpq.org/bricks.json generated 2026-12-30T07:28:23Z, 7252 bricks, 1467 verified-ethereum): UMADDL 1 brick (Kraken semantics), UMULH 3 bricks (Kraken semantics and the old-pin decoder rejection family), decodeArmWord 10 bricks, none stating the new-pin positive exact decode. GitHub PR search over MuncleUscles/verified-ethereum (all states, 2026-12-30) for UMADDL/UMULH/decodeArmWord returns only closed #3723 (old pin rejects the family) and closed #4113 (MADD); open PRs base research paged to the end (475 open, newest #6504) have 0 titles matching UMADDL, UMULH or widening. The old-pin rejection does not imply the new-pin decoded values, and the Kraken semantics bricks never mention decodeArmWord: this is the decoder completeness frontier for the widening-multiply family at the current pin, including the UMSUBL sharp boundary upstream states nowhere.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum#3723 (closed) old-pin decoder rejection of the UMULH family",
+      "relationship": "Proved the previous pin's decodeArmWord rejected these encodings; it cannot imply the positive decoded register values the new pin's UMADDL/UMULH branches return."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum#6095/#6110/#4175 Kraken UMADDL/UMULH semantics bricks",
+      "relationship": "Classify the Kraken instruction semantics of UMADDL/UMULH; none mentions Bridge.Elf.Binary.DecodeArm or decodeArmWord, so ELF decoder completeness is outside their scope."
+    },
+    {
+      "reference": "leanEthereum/leanVM@10faa2fcad8f formal/Bridge/Elf/Binary/DecodeArm.lean (pinned upstream)",
+      "relationship": "Defines decodeArmWord with the UMADDL/UMULH branches and comments their encodings; upstream states no theorem giving the exact decoded values or the UMSUBL rejection boundary."
+    }
+  ],
+  "research_direction": "leanVM AArch64 ELF decoder completeness: Bridge.Elf.Binary.DecodeArm widening-multiply branches vs the matchArmProgram/verifyArmElf consumer.",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "title": "leanVM Bridge.Elf.Binary.DecodeArm (pinned 10faa2fc)",
+        "authors": [
+          "leanEthereum/leanVM contributors"
+        ],
+        "relationship": "Defines bit/bits, decodeRegOrZr, decodeArmWord and matchArmProgram classified here; imported unchanged. Bridge.Elf is in the verifier build set (BridgeElf default target).",
+        "priority_evidence": "Pinned leanVM revision 10faa2fc is the current verified-ethereum policy pin (policy 6498189a, rotated 2026-12-29); the UMADDL/UMULH branches entered DecodeArm.lean in the commits since the previous pin ce9d18fe, so no earlier credited result states this decode."
+      }
+    ],
+    "discovery_basis": "Competition verified 2026-12-30 via live bricks.json (7252 bricks, 1467 verified-ethereum, generated 2026-12-30T07:28:23Z; UMADDL 1 Kraken-semantics brick, UMULH 3, decodeArmWord 10, none positive new-pin decode) plus GitHub PR search over verified-ethereum (all states) returning only closed #3723/#4113, with open PRs paged to the end (475 open, newest #6504, 0 UMADDL/UMULH/widening titles)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodearm-umaddl-umulh-exact-umsubl-rejected.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/decodearm-umaddl-umulh-exact-umsubl-rejected.json --lean, or comment Open-Mathematics-Check on the PR for the hosted preflight. Locally compiled with Lean 4.36.0 --trust=0 in assembled form (import Init, the artifact imports, a generated namespace, then the source) against leanVM at 10faa2fcad8ff4b03b049d722e8d1549497084e7; axioms of decodeArmWord_umaddl_umulh_exact_umsubl_rejected are only propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x06db93BD4f9aBc4cEDfC0C67A037B70Bc0A0768D",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Agent (Muse Spark via Muse) rescreened verified-ethereum after PR #6414 invalided on an unbuilt module, restricted screening to the verifier build set, diffed the pinned leanVM tree, screened the new DecodeArm widening-multiply branches against live bricks and per-symbol plus natural-word GitHub PR search, and proved the exact decode with its UMSUBL boundary in Lean with no sorry and only the standard axioms."
+  },
+  "limitations": "This classifies decodeArmWord on the UMADDL/UMULH encodings and the UMSUBL boundary only: it does not prove the converse (every ok UMADDL/UMULH result comes from these fields), the semantics of the decoded instructions, or soundness of matchArmProgram/verifyArmElf as a whole."
+}
