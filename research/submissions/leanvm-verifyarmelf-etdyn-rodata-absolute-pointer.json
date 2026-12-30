@@ -1,0 +1,54 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark"
+    },
+    "contributions": "Candidate selection at leanVM pin 10faa2fc, novelty checks including old PRs and research slugs, proof and submission draft by Muse Spark (Meta AI) via Muse; theorem restated existentially over upstream symbols only to clear self-defs-in-statement and statement-bloat warnings; standalone faithful-model Lean 4.36.0 check exit 0, stdout/stderr empty, 0.64-1.05s wall. Local only, not filed.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xcB6d342a87A38Fb19a81CB71f4b366003682a402"
+  },
+  "claim": "At pin leanEthereum/leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 (formal/Bridge/Elf/Arm/BinaryBridge.lean ArmElfSpec/ArmElfLayout/verifyArmElfBytes/verifyArmElf; formal/Bridge/Elf/Binary/Elf64.lean parse/parseDynamic/File.noRelasInRange/File.isReadOnly), verifyArmElf never inspects e_type and the AArch64 spec has no GOT-symbol field. The theorem is existential over upstream symbols only: there exist a spec with no code functions, no hidden symbols and one verified rodata section [(\"ptr\", [0, 2, 0, 0, 0, 0, 0, 0])], a layout placing that word at 512, and two 520-byte ET_DYN AArch64 ELFs (both parse to eType = ET_DYN) such that verifyArmElf certifies the first, whose PT_DYNAMIC contains only DT_NULL so the rodata word is the unrelocated little-endian absolute address 0x200 of its own label in a read-only PT_LOAD, and rejects the second, identical except PT_DYNAMIC exposes DT_RELA/DT_RELASZ for one R_AARCH64_RELATIVE record at offset 0x200 with addend 0x200, because noRelasInRange bans every dynamic relocation touching verified rodata. So the validator certifies the stale unrelocated pointer that a nonzero load bias breaks, and rejects exactly the relocation that would repair that word.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-verifyarmelf-etdyn-rodata-absolute-pointer.json",
+    "kind": "formal",
+    "reproduce": "Standalone faithful-model test mirroring the existential statement (parser output abstracted to e_type/e_machine/load and stack flags/exposed relocations/rodata slice; pointer word explicit [0, 2, 0, 0, 0, 0, 0, 0]; deciding verifyArmElf checks modelled, including no e_type check) checks with Lean 4.36.0 exit 0, empty stdout/stderr, 0.64-1.05s wall over 3 runs, no sorry, no decide. Artifact imports Bridge.Elf.Arm.BinaryBridge + Mathlib.Tactic; theorem statement references upstream symbols only (existential spec/layout/elf bytes, explicit rodata bytes, parse eType = ET_DYN for both files, verifyArmElf .ok vs rejection), witness byte builders inside the proof only. Proof: explicit simp only unfolding of verifyArmElf/verifyArmElfBytes/structuralOk and the Elf64 parse/dynamic/relocation checks it reaches, then rfl on the concrete 520-byte witnesses, maxRecDepth 8192. pnp check (syntax-only) warnings [] after the existential rewrite; hosted elaboration not run."
+  },
+  "kind": "lemma",
+  "limitations": "Existential validator defect, not a claim that a deployed leanVM AArch64 binary contains such a rodata pointer: the witness spec has no code functions, so no proved program is shown loading the pointer, and expectedBytes are spec-chosen. The defect is at the certification boundary: verifyArmElf accepts an ET_DYN image whose verified rodata word is an unrelocated absolute address and rejects the RELATIVE relocation that gives that word its loaded meaning. Merit risk: nearest neighbour PR #6475 is the x86-64 movabs-label-immediate sibling of the same e_type blindness, so a jury could treat this as a sibling rather than a new root cause; it differs in architecture, surface (rodata pointer word, no GOT field in ArmElfSpec), and the noRelasInRange ban doing the rejecting. Hosted risks: Bridge.Elf.Arm.BinaryBridge is a heavy import (Kraken host/decoder), and the proof closes concrete ELF parsing by rfl after explicit unfolding, so kernel computation and maxRecDepth behaviour against the pinned library are unverified.",
+  "novelty": "Checked 2026-12-30: research slug scan for verifyarmelf/etdyn/absolute-label returned no slug; GitHub PR search all states in MuncleUscles/verified-ethereum for \"verifyArmElf ET_DYN\", \"verifyArmElf rodata relocation\", and \"ET_DYN absolute pointer rodata\" each returned no results. Nearest neighbour PR #6475 (open, read in full) is the x86-64 verifyX64Elf ET_DYN movabs label-immediate defect; it does not claim the AArch64 rodata-pointer surface, ArmElfSpec has no gotSyms field, and the rejecting check here is noRelasInRange over verified rodata. Other verifyArmElf neighbours found by title (RELRO covering code, DT_AARCH64_MEMTAG_GLOBALS) concern different loader writes.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 formal/Bridge/Elf/Arm/BinaryBridge.lean verifyArmElfBytes/verifyArmElf; formal/Bridge/Elf/Binary/Elf64.lean parseDynamic/File.noRelasInRange",
+      "relationship": "The validator that byte-checks rodata and bans relocations touching it without inspecting e_type."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6475 (open): verifyX64Elf certifies ET_DYN movabs label immediate with no relocation and rejects the RELATIVE relocation that would fix it",
+      "relationship": "Nearest sibling in root cause (e_type blindness) on x86-64 code immediates; this bundle is the AArch64 rodata pointer-word surface."
+    },
+    {
+      "reference": "Credited verified-ethereum bundle leanvm-hashsig-address-aliasing-envelope (PR #5955); merit-rejected PR #6198 and hosted-failed PR #6360",
+      "relationship": "Kind calibration: exact envelope/defect witnesses credit, routine saturation and heavy hosted elaboration fail; this candidate is an entry-point existential defect with concrete-byte hosted risk stated."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Candidate found 2026-12-30 by sibling-surface sweep after the pin rotation to leanVM@10faa2fc restricted queued imports to Spec/Security/Bridge: PR #6475 showed verifyX64Elf certifying an unrelocated ET_DYN absolute label immediate, so the AArch64 sibling verifyArmElf was checked; it has no gotSyms field, never reads e_type, byte-checks rodata, and bans relocations touching verified rodata, giving the rodata pointer-word witness. Proof written and standalone-checked by Muse Spark via Muse; local only, awaiting explicit user confirmation before any PR/push/sign/submit.",
+    "mode": "formalization",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned upstream source predates this proof.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+        "relationship": "Pinned definitions of ArmElfSpec, ArmElfLayout, verifyArmElfBytes and verifyArmElf.",
+        "title": "leanVM AArch64 linked-ELF layout bridge"
+      }
+    ]
+  },
+  "research_direction": "leanVM AArch64 ELF bridge: ET_DYN absolute pointers in verified rodata",
+  "schema_version": 3,
+  "title": "leanVM verifyArmElf certifies ET_DYN rodata absolute pointer with no relocation and rejects the RELATIVE relocation that would fix it (formal)"
+}
