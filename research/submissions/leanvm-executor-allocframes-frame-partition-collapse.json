@@ -1,0 +1,62 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM allocFrames frame partition: unique frame-or-tail decomposition, size=0 and n=0 collapse (formal)",
+  "research_direction": "leanVM executor allocation geometry: the reserved interval of Hint.allocFrames as a partition into n frames plus tail, and its degenerate collapses",
+  "claim": "At leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 Spec.Prover.Execute (Execute.lean unchanged from ce9d18fe2679), Contribution.leanvm_executor_allocframes_frame_partition_collapse proves, from the concrete state with pointer cell 0 free, stop cell 1 holding ofK (g^n), n noted in the dlog table, fp = pc = 0, nextFree = base, for Hint.allocFrames 0 size 1 1 tail: (1) for 0 < size, n < maxCells and base + size*n + tail <= maxCells the hint succeeds, nextFree advances to exactly base + size*n + tail, cell 0 holds ofK (g^base), cell 1 still holds ofK (g^n), fp and pc are preserved, used = max 2 (base + size*n + tail) when the reservation is positive, and base is noted in the dlog table; moreover the reserved interval partitions uniquely: every cell c with base <= c < base + size*n + tail lies in exactly one frame [base + size*k, base + size*(k+1)) for a unique k < n, or in the tail interval [base + size*n, base + size*n + tail) and in no frame; distinct frames are pairwise disjoint; and conversely every frame cell base + size*k + r (k < n, r < size) and every tail cell base + size*n + r (r < tail) lies below the new nextFree. (2) Size=0 collapse: for n < maxCells and base + tail <= maxCells, allocFrames with size 0 succeeds with nextFree = base + tail and cell 0 holding ofK (g^base), independently of n (every n' < maxCells gives the same nextFree and pointer), and all n frame intervals are empty at base. (3) n=0 collapse: for base + tail <= maxCells, allocFrames from the n = 0 state succeeds with nextFree = base + tail independently of size. (4) The size=0 collapse does not bypass loop-bound resolution: from the state with stop cell holding ofK (g^maxCells) noted at maxCells, allocFrames 0 0 1 1 tail faults exactly notAGPower \"loop bound\" (g^maxCells) for every base and tail. (5) Sharp boundary: for n < maxCells and maxCells < base + size*n + tail the hint faults exactly outOfMemory.",
+  "novelty": "The marginal content is the partition-and-collapse geometry of the allocFrames reservation, which no credited record states: the unique frame-or-tail decomposition of the reserved interval [base, base + size*n + tail) (existence and uniqueness of the frame index k < n by the division algorithm, pairwise disjointness of frames, and the converse coverage of frame and tail cells below the new nextFree), the size=0 collapse (all n frames empty at base, reservation tail-only and independent of the loop count n), the n=0 collapse (reservation independent of frame size), and the fact that the size=0 collapse does not bypass loop-bound resolution (a dead span g^maxCells still faults exactly notAGPower \"loop bound\" even when no frame cells would be reserved). Fault precedence of the allocFrames funnel and the allocate size*n + tail delegation were already formulated in closed PR #3995 and are not claimed here; the exact outOfMemory boundary and the dead-span fault are supporting sharpness clauses, attributed in prior_art. Credited allocation records state the zero-size alloc frontier at maxCells, the allocArm selector mislabel, and dead-pointer consumer faults; none states the frame partition, the uniqueness/disjointness/coverage trichotomy, or either collapse independence.",
+  "limitations": "Concrete initial state only (pointer cell 0 free, stop cell 1 holding ofK (g^n), n noted in the dlog table, startInverse = 1, fp = pc = 0, nextFree = base). No claim for a general stop word or startInverse whose span resolves through coarse/boundedDlog search, for a pointer cell that conflicts, or for compiler-emitted guest programs; this is an exact semantic frontier of the allocFrames hint, not a soundness defect claim. The partition is interval arithmetic over the reserved range; it does not state that guest code writes each frame as the hint documentation describes.",
+  "prior_art": [
+    {
+      "reference": "PR #3995 AllocHintsExact (closed, unmerged)",
+      "relationship": "Formulated the allocation hints' fault precedence and the allocFrames funnel into allocate (size * n + tail), then was closed by its author on 2026-12-20 as a high merit-risk family. This submission does not claim fault precedence or the funnel delegation; its marginal content is the frame-interval partition and the size=0/n=0 collapses, which #3995 does not state."
+    },
+    {
+      "reference": "leanvm-alloc-frontier-dead-pointer-allocarm-mislabel (credited)",
+      "relationship": "Zero-size alloc at nextFree = maxCells writing a dead pointer, and the allocArm selector mislabel. It does not state allocFrames success geometry, frame partition, or collapse independence."
+    },
+    {
+      "reference": "leanvm-executor-dead-pointer-consumers-exact (credited)",
+      "relationship": "Dead pointer g^maxCells consumer faults, including allocFrames faulting notAGPower \"loop bound\" (g^maxCells) when the stop cell is the dead pointer cell. Clause (4) here is the size=0 specialization from a noted-span state and is supporting sharpness, not the marginal claim; the partition and collapse clauses are absent from that record."
+    },
+    {
+      "reference": "leanvm-executor-loop-head-fault-certificates and leanvm-executor-conflict-unwritten-fault-certificates (credited)",
+      "relationship": "Generic runHint case analyses whose artifacts mention allocFrames among other hints; neither states the reserved-interval partition, uniqueness, disjointness, coverage, or collapse."
+    },
+    {
+      "reference": "leanvm-segment-eventstream (credited)",
+      "relationship": "Generic segment replay covering hint execution; no allocFrames partition or collapse statement."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/tree/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Spec/Prover/Execute.lean",
+        "title": "leanVM formal Spec Prover Execute (Hint.allocFrames, runHint, allocate, Dlog.note/logOr)",
+        "relationship": "Pinned executor definitions formalized over; the partition/collapse frontier is the contribution. Execute.lean is byte-identical between ce9d18fe2679 and the current pin 10faa2fcad8f (verified by diff).",
+        "authors": [
+          "leanEthereum"
+        ],
+        "priority_evidence": "Pinned upstream source at 10faa2fcad8f; no priority claim."
+      }
+    ],
+    "discovery_basis": "Recon 2026-12-30 at upstream research a79409c82e (1,505 submissions, 1,466 artifacts): slug free; credited-content grep for allocFrames over research/submissions hits only leanvm-alloc-frontier-dead-pointer-allocarm-mislabel and leanvm-executor-dead-pointer-consumers-exact; 'frame partition' zero hits; open PR search allocFrames / frame partition / loop bound zero hits. Closed PR #3995 formulated funnel fault precedence and was withdrawn by its author for merit risk, so the statement was built to rest on the partition and collapse geometry instead. Per-component dedup: success/nextFree/pointer shape overlaps #3995's funnel (not claimed as marginal); unique frame-or-tail decomposition, pairwise frame disjointness, coverage converse, size=0 independence of n, n=0 independence of size, and size=0 dead-span fault persistence are absent from credited content."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-executor-allocframes-frame-partition-collapse.json",
+    "reproduce": "Run the trusted open-agent check on this submission; imports Spec.Prover.Execute and Common.FieldLaws at leanVM@10faa2fcad8f. Local Lean 4.36.0 compile of the exact bundle reconstruction (imports array only, source without header import, fresh process, default limits) exit 0 in ~6.6s with no warnings and no sorry; statement probe: zero Contribution.* constants in the statement type; axioms [propext, Classical.choice, Quot.sound]."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x56B3c2F36B724f989c1b9e7E611d79f0cbC2Cc51",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark (Meta AI)"
+    },
+    "contributions": "Candidate gate (credited-contents dedup at upstream a79409c82e, #3995 prior-art check, partition/collapse marginal statement design), proof drafting and submission assembly by Muse Spark (Meta AI) in Muse for Rifqi Zain (GitHub rrzoro2201-png). Field laws of K from Common.FieldLaws (pow_ne_zero for the span nonvanishing); no credited proof code copied."
+  }
+}
