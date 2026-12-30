@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanPCS h40With tag padding aliases: trailing zeros invisible, overlong tags spill into payload",
+  "claim": "Over the pinned leanVM Spec.Schemes.LeanPcsVerifier (leanVM@10faa2fc), the tagged 40-byte hash LeanPcs.h40With does not bind its tag as specified ('a tag of at most 32 bytes', zero-padded to 32 before the payload). Exactly: (1) for every tag of length < 32, every payload x, every monad M and permutation oracle pi, h40With pi (tag ++ [0]) x = h40With pi tag x, so appending a zero byte to any in-bound tag is invisible; (2) consequently two distinct tags both within the documented 32-byte bound (witness [1] and [1,0]) give identical h40With output for every pi and every payload, i.e. the tag domain separation the padding is meant to provide fails inside its own precondition, with no hash collision needed since the SHAKE preimages are byte-identical; (3) for every tag of length >= 32, h40With pi tag x = h40With pi (tag.take 32) (tag.drop 32 ++ x), so an overlong tag is not truncated or rejected but spills into the payload region and aliases a 32-byte tag with shifted payload; (4) the consumer LeanPcs.statementWith over Id returns none iff the claim count is 0 or exceeds LeanPcs.maxClaimsPerStatement, so statements are built from exactly 1..16 claim hashes and one statement hash, all through this aliasing tagged hash. The two deployed tags leanPCS-claim and leanPCS-statement contain no trailing zero and differ before padding, so this is a defect of the h40With contract and any future tag choice, not a claim that the two current tags collide.",
+  "novelty": "h40With has zero prior PRs in this track (GitHub search 2026-12-30) and zero hits in the local research corpus; the new leanPCS statement hash family was screened for claim codec, root wire, SHAKE padding, climb and statement admission, but not for the tag-padding fiber of h40With itself. The trailing-zero invariance for all in-bound tags, the distinct-tag existential witness inside the documented bound, and the overlong-tag spill aliasing are exact equalities for every oracle pi and payload, proved from preimage identity rather than a collision assumption.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6406 (closed): leanPCS statement exact frontier, admission iff 1 to 16 claims, tagged-hash preimage",
+      "relationship": "Covers statementWith admission counts, which part (4) restates as the consumer boundary; it does not state the h40With tag-padding aliasing of parts (1)-(3), and h40With itself has zero PR search hits."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6408 (closed): Rust leanPCS claim codec, seed and statement equal LeanPcsVerifier",
+      "relationship": "Cross-language equality of the statement construction; no tag fiber or aliasing characterization."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6413 (closed): leanPCS SHAKE256-320 padding exact frontier",
+      "relationship": "SHAKE block padding of shakePadBlock, a different padding layer from h40With's 32-byte tag padding."
+    }
+  ],
+  "research_direction": "leanPCS statement tagged hash: h40With domain separation and tag-padding fiber",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanVM specification, Spec/Schemes/LeanPcsVerifier.lean at 10faa2fcad8ff4b03b049d722e8d1549497084e7",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines LeanPcs.h40With, LeanPcs.statementWith and LeanPcs.maxClaimsPerStatement classified here.",
+        "priority_evidence": "Pinned Spec import named in the track policy libraries (Spec prefix, leanVM@10faa2fc)."
+      }
+    ],
+    "discovery_basis": "Diff-driven screening 2026-12-30 after the leanVM pin rotation to 10faa2fc: LeanPcsVerifier.lean is the new Spec file; GitHub PR searches returned h40With 0, leanpcs-h40-tag-padding 0, statementWith 2 (Rust equality #6408 and root wire #6407), maxClaimsPerStatement 1 (#6426 statements-held), while neighbouring new-pin families (sepConstraint #6410/#6440, keccakClaims #6471, leanPcsStatementBytes #6465, Claim.decode #6519) are already occupied. Local research grep: h40With/statementWith/maxClaimsPerStatement 0 files."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanpcs-h40-tag-padding-aliasing-exact.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanpcs-h40-tag-padding-aliasing-exact.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB3e80F177f631a8776a5027E6Cf833612f9e445E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact h40With tag-padding aliasing frontier and statementWith admission boundary at the pinned leanVM commit, plus anti-duplicate search. Formalized for linlin116226-blip."
+  },
+  "limitations": "The aliasing is at the h40With contract level: the two deployed tags leanPCS-claim and leanPCS-statement have no trailing zero and are not shown to collide, and no statement-level forgery is claimed. Part (4) is over Id; for a degenerate monad the none characterization need not hold. Risk disclosed: a jury may judge the defect helper-level since current callers use fixed safe tags, or routine padding algebra; it is submitted as the best uncovered exact family on the new pin, with zero prior h40With work."
+}
