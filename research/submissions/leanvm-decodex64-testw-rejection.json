@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects 16-bit TEST (66 85 /r, 66 F7 /0, 66 A9) at 10faa2fc while 85 /r and 66 39 /r certify (formal)",
+  "research_direction": "DecodeX64 completeness: 0x66 testw rejection versus accepted test32 and cmp16 forms",
+  "claim": "At pinned leanVM 10faa2fc, this is a decoder completeness defect that fails closed. Kraken's x86-64 Operation.test is width-polymorphic, and DecodeX64 already accepts the 32-bit test 85 D8 (test eax, ebx) and the 16-bit compare 66 39 D8 (cmp ax, bx). At every pc, decodeX64Instr rejects test ax, bx encoded as 66 85 D8, test ax, 1 encoded as 66 F7 C0 01 00, test word [rax], 1 encoded as 66 F7 00 01 00, and test ax, 1 encoded as 66 A9 01 00, while 85 D8 decodes to the W32 test of eax against ebx with length 2 and 66 39 D8 decodes to the W16 compare of ax against bx with length 3. At every vaddr, the one-instruction Kraken W16 test program fails matchX64Program against the 66 85 D8 bytes, while the W32 test program matches 85 D8 with size list [2] and the W16 compare program matches 66 39 D8 with size list [3]. The claim does not say that rustc emits these encodings.",
+  "novelty": "The 0x66 16-bit compare cases 0x39, 0x3B and 0x83 /7 are new at leanVM 10faa2fc, alongside the older 16-bit mov store cases 0x89 and 0xC7. This record exhibits the 16-bit TEST family (66 85 /r, 66 F7 /0 imm16 in register and memory forms, 66 A9 imm16), which that partial 0x66 extension still rejects, against the accepted 85 /r test32 and 66 39 /r cmp16 siblings. Closed #4122 claimed register mov16/add16 rejection at an older pin and closed #4073 a broad 0x66 rejection, both before the 16-bit compare cases existed; neither names 66 85, 66 F7 /0 or 66 A9. Open #6497 is the remaining 66 81 /7 cmp imm16, a different opcode and operation. Credited #4476 is PUSH immediate and POP r/m64. None of those is this TEST family.",
+  "limitations": "Completeness defect only: the decoder and matcher fail closed, so no unverified instruction is accepted. The theorem covers the exhibited 66 85, 66 F7 /0 and 66 A9 encodings and the 85 / 66 39 siblings at every pc and vaddr. It does not characterize other 0x66 opcodes, and it does not claim that the pinned rustc assembly emits 16-bit TEST.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4122, closed: DecodeX64 operand-size rejection of 66-prefixed mov16/add16 register encodings",
+      "relationship": "Older-pin claim about 66 89 D8, 66 8B C3, 66 C7 C0 and 66 01 D8, closed unmerged, before 10faa2fc added 16-bit compare. It does not name the 16-bit TEST encodings 66 85 /r, 66 F7 /0 or 66 A9 exhibited here."
+    },
+    {
+      "reference": "verified-ethereum open PR #6497: DecodeX64 rejects 16-bit cmp with imm16 (66 81 /7) at 10faa2fc",
+      "relationship": "Same pin and same partial 0x66 extension, but a different operation and opcode: compare-immediate 66 81 /7, not TEST 66 85 /r, 66 F7 /0 or 66 A9."
+    },
+    {
+      "reference": "verified-ethereum PR #4476, merged and credited: DecodeX64 rejects PUSH imm8/imm32 and POP r/m64",
+      "relationship": "Credited DecodeX64 completeness defect for stack forms 0x68, 0x6A and 0x8F /0, not 0x66 TEST."
+    },
+    {
+      "reference": "leanVM 10faa2fc formal/Bridge/Elf/Binary/DecodeX64.lean, decodeX64Instr and matchX64Program",
+      "relationship": "Pinned decoder whose 0x66 path accepts 0x89, 0xC7, 0x39, 0x3B and 0x83, and rejects other 0x66 opcodes including 0x85, 0xF7 and 0xA9."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "title": "leanVM DecodeX64 at 10faa2fc",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "x86-64 decoder imported directly; code and license remain upstream's.",
+        "priority_evidence": "Pinned leanVM commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 is the leanVM pin in the current Policy v7 objective."
+      }
+    ],
+    "discovery_basis": "Read DecodeX64 at 10faa2fc: its 0x66 path whitelists 0x89, 0xC7, 0x39, 0x3B and 0x83 only, so 66 85 /r, 66 F7 /0 and 66 A9 fall into the disallowed-prefix error, while 85 /r and 66 39 /r decode. Searched verified-ethereum PRs for testw, 66 85, 66 F7, TEST r/m16, test ax, 66 8B, addw, cmpw, #4122 and #6497. No external proof was used."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-testw-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-testw-rejection.json --lean with the pinned Policy v7 verifier image and protocol 21e342f5. The theorem is X64Test16.test16_rejected, proved by rfl on decodeX64Instr and matchX64Program. Locally checked with Lean 4.36.0 --trust=0 -DwarningAsError=true against DecodeX64/Kraken/Elf64 modules compiled from the pinned commits; axioms are propext, Classical.choice, Quot.sound only."
+  },
+  "attribution": {
+    "wallet": "0x0F311243171C88A10e1996C2a7c80F9C0C6E1d48",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Original formalization: isolated the 16-bit TEST rejection family (66 85 /r, 66 F7 /0, 66 A9) at leanVM 10faa2fc against the accepted 85 /r and 66 39 /r siblings, and proved the decode and matchX64Program clauses by rfl."
+  }
+}
