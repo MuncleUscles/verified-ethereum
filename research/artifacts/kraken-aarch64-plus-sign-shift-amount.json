@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Kraken.AArch64.Parser",
+    "Kraken.AArch64.Semantics"
+  ],
+  "source": "namespace Contribution\n\n/-- Kraken AArch64 accepts a plus-signed shift/extend amount (`lsl #+3`,\n    `uxtw #+2`) in every modifier position and elaborates it exactly as the\n    unsigned form, although AArch64 assemblers require a bare integer shift\n    amount (a plus sign is only legal in the immediate itself, e.g. `#+1`). -/\ntheorem result :\n    (⸨prog| add x0, x1, x2, lsl #+3 ⸩ : List Directive)\n      = ⸨prog| add x0, x1, x2, lsl #3 ⸩\n    ∧ (⸨prog| orr x0, x1, x2, ror #+1 ⸩ : List Directive)\n      = ⸨prog| orr x0, x1, x2, ror #1 ⸩\n    ∧ (⸨prog| neg x0, x1, lsl #+1 ⸩ : List Directive)\n      = ⸨prog| neg x0, x1, lsl #1 ⸩\n    ∧ (⸨prog| add x0, x1, w2, uxtw #+2 ⸩ : List Directive)\n      = ⸨prog| add x0, x1, w2, uxtw #2 ⸩\n    ∧ (⸨prog| add x0, x1, #1, lsl #+12 ⸩ : List Directive)\n      = ⸨prog| add x0, x1, #1, lsl #12 ⸩\n    ∧ (⸨prog| movz x0, #1, lsl #+16 ⸩ : List Directive)\n      = ⸨prog| movz x0, #1, lsl #16 ⸩\n    ∧ (⸨prog| ldr x0, [x1, x2, lsl #+3] ⸩ : List Directive)\n      = ⸨prog| ldr x0, [x1, x2, lsl #3] ⸩\n    ∧ (⸨prog| add x0, x1, #+1 ⸩ : List Directive)\n      = ⸨prog| add x0, x1, #1 ⸩\n    ∧ ∀ [Labels] (dst src1 src2 : RegOrZr .W64) (p : Std.Rco Int64)\n        (s : MachineData) (next : MachineData → Effects)\n        (jmp : Int64 → MachineData → Effects),\n        Operation.interp (.ADD_s dst src1 ⟨src2, 3, .LSL⟩) p s next jmp\n          = s.setRegOrZr dst\n              (s.regs.getRegOrZr src1 + (s.regs.getRegOrZr src2 <<< 3)) next := by\n  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩\n  intro _ dst src1 src2 p s next jmp\n  simp [Operation.interp, ShiftRegExpr.interp]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

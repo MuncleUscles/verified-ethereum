@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser accepts plus-signed shift amount: lsl #+3 elaborates as #3 in every modifier position (formal)",
+  "claim": "At Kraken@6930e39c, the AArch64 parser accepts a plus-signed shift/extend amount in every modifier position and elaborates it exactly as the unsigned form: add x0, x1, x2, lsl #+3; orr x0, x1, x2, ror #+1; neg x0, x1, lsl #+1; add x0, x1, w2, uxtw #+2; add x0, x1, #1, lsl #+12; movz x0, #1, lsl #+16; and ldr x0, [x1, x2, lsl #+3]. Root cause: aarch64_int has a '+' num production and modifier amounts reuse aarch64_imm, so the plus sign that is legal in an immediate itself (add x0, x1, #+1 assembles) leaks into shift/extend amounts, where AArch64 assemblers require a bare integer. clang --target=aarch64-linux-gnu rejects each witness with 'expected integer shift amount' (immediate shift: only 'lsl #+N' valid after immediate) while accepting every unsigned control and the legal plus-immediate control. Contribution.result pins all seven witnesses to the parser's own prog embedding by rfl (each equals its unsigned form), includes the legal plus-immediate control, and proves the general ADD_s semantics equation: the accepted form executes as src1 + (src2 <<< 3) in every machine state. Text no AArch64 assembler accepts thus executes in a proved Kraken program.",
+  "novelty": "First record that Kraken's AArch64 parser accepts a plus-signed shift/extend amount across shifted-register, logic, unary, extended-register, immediate-shift, move-wide and register-offset positions, elaborating each as the unsigned amount, with the legal plus-immediate control in the same theorem. Dedup 2026-12-30: gh search prs in MuncleUscles/verified-ethereum for 'plus sign shift amount aarch64', 'kraken shift plus', 'plus-sign shift' and 'shift amount plus' all return 0 hits; research-branch submission slugs contain no plus-sign-shift slug. Nearest neighbours (omitted shift amount PR #6332, bare Wm index, adrp relocation) are distinguished in prior_art: different grammar production (aarch64_int '+' num) and different defect (signed amount, not omitted amount). Top-level parser-entry defect with concrete witnesses under the policy Kraken bug-hunt priority.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #6332 (kraken-aarch64-shift-modifier-omitted-amount, merged)",
+      "relationship": "Same modifier positions, different root cause and defect: amount optionality in aarch64_modifier defaulting a missing amount to 0. Here the amount is present but plus-signed, admitted by the '+' num production of aarch64_int reused via aarch64_imm; no omission is involved."
+    },
+    {
+      "reference": "verified-ethereum PR #5633 (bare Wm index, closed) and PR #6455 (lsl Wm index)",
+      "relationship": "Memory index register form acceptance. Here seven modifier positions across ALU/logic/unary/extend/immediate/move-wide/memory accept a signed amount; the index register form is not involved."
+    },
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/AArch64/Parser/Syntax.lean (aarch64_int, aarch64_imm, aarch64_modifier), Kraken/AArch64/Semantics.lean (Operation.interp ADD_s, ShiftRegExpr.interp)",
+      "relationship": "The pinned definitions the theorem is stated over, imported unchanged as Kraken.AArch64.Parser and Kraken.AArch64.Semantics (policy prefix Kraken). The result exhibits the defect; it does not modify or re-transcribe them."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser bug-hunt: plus-signed shift/extend amount accepted and elaborated as unsigned",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read the pinned Kraken AArch64 parser grammar: aarch64_int includes a '+' num production and aarch64_modifier amounts reuse aarch64_imm, so a plus sign leaks into shift/extend amounts. Verified locally that the parser embedding accepts all seven plus-signed witnesses elaborating exactly as their unsigned forms plus the legal plus-immediate control, that clang --target=aarch64-linux-gnu rejects the witnesses with 'expected integer shift amount' while accepting unsigned and plus-immediate controls, and dedup 2026-12-30 as in novelty. Anchor modules Kraken.AArch64.Parser and Kraken.AArch64.Semantics verified present at the policy Kraken pin 6930e39c710ac5e5307612e985f97520858023ab under policy prefix Kraken."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-plus-sign-shift-amount.json",
+    "reproduce": "Run pnp check on the submission (imports Kraken.AArch64.Parser and Kraken.AArch64.Semantics in the artifact imports array; source has zero import lines; root statement uses only pinned declarations). Locally verified in verifier assembly form (module + public imports + source) against Kraken at the policy pin 6930e39c, Lean 4.36.0 exit 0, no sorry. Assembler contrast: clang --target=aarch64-linux-gnu rejects 'add x0, x1, x2, lsl #+3' with 'expected integer shift amount', while 'add x0, x1, x2, lsl #3' and 'add x0, x1, #+1' assemble."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x85DC96AB363fB7B5f620Ab37E4b2d462C5b58d61",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Audited the pinned Kraken AArch64 integer/modifier grammar, found plus-signed shift/extend amounts accepted as unsigned in seven positions via the aarch64_int '+' production, verified witnesses against unsigned and legal plus-immediate controls, checked clang rejection, ran dedup, and formalized the parser equalities plus the general ADD_s semantics equation over the pinned declarations. AI-assisted (Muse Spark via Muse harness, directed by wallet owner).",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    }
+  },
+  "limitations": "The theorem exhibits parser acceptance of a plus-signed amount in the seven listed modifier positions plus the legal plus-immediate control and the ADD_s execution equation; it does not claim deployed leanVM assembly uses signed shift amounts, and other signed-amount positions sharing the grammar are not claimed here (one root defect, one award)."
+}
