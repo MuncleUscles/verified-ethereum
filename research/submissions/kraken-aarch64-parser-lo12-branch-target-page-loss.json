@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 parser accepts `b :lo12:target` (LLVM rejects): branch jumps to target mod 4096, page bits lost (formal)",
+  "claim": "At pinned Kraken@6930e39c710ac5e5307612e985f97520858023ab, the AArch64 parser accepts `b :lo12:target`, a form no AArch64 branch encoding carries: `:lo12:` is the imm12 relocation modifier for add/load-store addressing, while direct branches encode a signed word offset (R_AARCH64_JUMP26 for b/bl), and llvm-mc-23 -triple aarch64 rejects the witness while assembling the control `b target`. Kraken accepts it because the branch arm elaborates its target with the generic elabConst (with checkBOffset for numeric offsets) and elabConst's relocation arm builds ConstExpr.lo12 (ConstExpr.label ...) without applying the check validator. Contribution.result pins the parser fact in the root statement by rfl to the parser's own instr embedding: the accepted text elaborates to Operation.B (.lo12 (.label \"target\")). It then proves the executed law for every label environment, machine state, instruction span and continuations: Instr.interp jumps to the low twelve bits of Labels.label \"target\" (the 64-bit value masked with 0xFFF), because evalBranchTarget sends non-literal targets through ConstExpr.interp and the .lo12 arm masks. With target at 0x12345 that law gives a jump to 0x345, losing the page bits. A Kraken program can thus be parsed, executed and proved about while branching to a different page than the same text means to any assembler; the fix is positional validation rejecting relocation modifiers in branch target position.",
+  "novelty": "Duplicate search 2026-12-25 before writing the proof: the 1,069 merged research artifact slugs on the research branch contain no lo12-branch or evalBranchTarget slug (nearest are kraken-aarch64-constexpr-page-decomposition-exact-frontier and leanvm-decodearm-lo12-matcher-asymmetry); the 542 open verified-ethereum PR titles contain no lo12/pg_hi21/evalBranchTarget title; the 4,631 closed PR titles contain lo12 only for leanVM DecodeArm matcher asymmetry (#3421/#4087), leanVM RustcIngest splitAddend (#3982/#4250) and the Kraken ConstExpr page-decomposition frontier (#4147/#3763), none about Kraken parser acceptance of a relocation in branch position or the masked jump it executes. The new step is the top-level parser-entry defect itself, with the parser equation as a clause of the root statement, the universal execution law (whose 0x12345 instance is the concrete page-loss witness); it is not the pg_hi21+lo12 reconstruction algebra, not a decoder matcher asymmetry, and not an instruction-semantics frontier.",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c Kraken/AArch64/Parser/{Syntax,Elab}.lean (aarch64_const relocation production; elabConst relocation arm ignores check; branch arm elabConst target checkBOffset), Kraken/AArch64/Syntax.lean (ConstExpr.lo12/label, Operation.B, Instr), Kraken/AArch64/Semantics.lean (ConstExpr.interp .lo12 mask, evalBranchTarget, Operation.interp .B, Instr.interp)",
+      "relationship": "The pinned code under discussion: a generic constant elaborator whose relocation arm bypasses positional/range validation, feeding a branch semantics that masks the target to twelve bits. No upstream theorem states the branch-position behaviour."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4147 (merged), kraken-aarch64-constexpr-page-decomposition-exact-frontier; closed #3763 AArch64 ConstExpr evaluation exact frontier",
+      "relationship": "Closest Kraken lo12 neighbours: pg_hi21+lo12 reconstruction/uniqueness algebra over ConstExpr.interp. Neither states that the parser accepts :lo12: in branch target position or that a branch then jumps to the masked address."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #3421/#4087 leanVM DecodeArm :lo12: matcher asymmetry; PR #3982/#4250 leanVM RustcIngest splitAddend :lo12: table addend",
+      "relationship": "leanVM decoder/ingest handling of :lo12: syntax in add/load-store positions. Different codebase, different direction (rejection/non-splitting of encodable forms versus Kraken acceptance of an unencodable branch form)."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum merged kraken-x64-parser-disp32-overflow-unencodable-displacement and kraken-x64-parser-imm32-overflow-addq-testq",
+      "relationship": "Same parser-accepts-unencodable family on x86-64, different root cause and architecture: displacement/immediate field ranges versus an AArch64 relocation modifier admitted in a position with no such encoding, with page bits lost at execution."
+    }
+  ],
+  "research_direction": "Kraken AArch64 parser/elaborator positional validation: relocation modifiers admitted in branch target position and the masked jump they execute.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Duplicate search 2026-12-25: 1,069 merged research artifact slugs (no lo12-branch/evalBranchTarget slug); 542 open PR titles (no lo12/pg_hi21/evalBranchTarget title); 4,631 closed PR titles fetched by pagination (lo12 hits only DecodeArm #3421/#4087, RustcIngest splitAddend #3982/#4250, Kraken page decomposition #4147/#3763). GitHub search endpoint was rate-limited during the audit, so closed-PR coverage is by complete title list rather than key-function search. External encodability checked locally with llvm-mc-23 -triple aarch64: `b :lo12:target` rejected (exit 1), control `b target` assembles (exit 0)."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-parser-lo12-branch-target-page-loss.json",
+    "reproduce": "Lean 4.36.0: pinned Kraken module closure (Attribute, ToBytes, Layout, Mem, SyntaxAffixed, ForLean, Parser, AArch64 Syntax/Semantics/Parser) compiled from Kraken@6930e39c sources, then the artifact source with module imports of Kraken.AArch64.Parser and Kraken.AArch64.Semantics compiled under timeout 180 lean --trust=0, exit 0; #print axioms Contribution.result gives [propext, Classical.choice, Quot.sound]. pnp check run on the submission record before opening the PR."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7cf503dC16AC7C46EE21159d10D2afda71C88dc9",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Selected the target after duplicate search over merged artifact slugs and open+closed PR titles, identified the branch-target relocation acceptance in the pinned Kraken AArch64 parser/elaborator, proved the parser equation, the universal masked-jump execution law with its 0x12345-to-0x345 page-loss instance, and verified the proof locally against the pinned Kraken module closure with Lean 4.36.0."
+  },
+  "limitations": "The theorem witnesses the `b` form; the same elabConst path also reaches bl/b.cond/cbz/tbz targets, but those forms are not separately pinned in the root statement. That `b :lo12:target` is unencodable is an AArch64 encoding fact supported by llvm-mc-23 rejecting the text while assembling `b target`, not by a Kraken-internal contract, because the parser nowhere states which relocation positions it intends to reject; a judge could read the generic constant grammar as deliberate permissiveness, against which the executed masked jump (0x12345 to 0x345) is the concrete harm: the semantics does not merely accept the text, it branches to the wrong page."
+}
