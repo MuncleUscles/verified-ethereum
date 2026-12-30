@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "A word array in memory splits at any word boundary",
+  "claim": "For every memory d : Mem 64, address a : BitVec 64 and word lists ws vs at leanVM 10faa2fc, NativeRustcVm.WordsAt d a (ws ++ vs) holds iff NativeRustcVm.WordsAt d a ws and NativeRustcVm.WordsAt d (a + BitVec.ofNat 64 (8 * ws.length)) vs both hold. WordsAt is how the rustc verifier's function contracts (Bridge/NativeRustcVm/Mem/Basic.lean) state arrays of u64/usize words: their little-endian bytes (NativeRustcVm.wordBytes, eight per word) end to end under NativeRustcVm.BytesAt, and upstream code search finds 308 WordsAt hits across the verifier's array contracts. Those contracts peel arrays into a head part and a tail part -- fixed header words before a body, one sub-array after another -- so the split must be exact at the byte level, with the tail starting exactly 8 * ws.length bytes past a in the modular address space and no no-wrap side condition. Contribution.nativevm_wordsat_append_split is the root theorem.",
+  "novelty": "First append characterization of the new Bridge.NativeRustcVm word-array vocabulary (WordsAt/wordBytes, added between ce9d18fe and 10faa2fc): no prior verified-ethereum submission, brick or PR mentions WordsAt. The proof crosses WordsAt, BytesAt and wordBytes -- the flatMap byte length 8 * ws.length is what places the tail -- and gives the exact two-way split the verifier's array contracts rely on when they peel a header from a body or read one sub-array after another, including when the array wraps the top of the address space.",
+  "prior_art": [
+    {
+      "reference": "In-judging word-view bridge (PR #6432)",
+      "relationship": "wordView at wd addresses iff WordsAt, the entry contract's word reading; it does not split a word array at a word boundary or place a tail array."
+    },
+    {
+      "reference": "In-judging region ownership piece (PR #6491)",
+      "relationship": "Unique owner of a byte in disjoint NativeRustcVm regions; no WordsAt, wordBytes or array splitting."
+    },
+    {
+      "reference": "Closed x64 contract-predicates piece (PR #3641)",
+      "relationship": "Mapped/BytesAt append splits for the older NativeRustcX64 byte vocabulary at an older pin; no WordsAt/wordBytes word-array layer and no 8-bytes-per-word tail placement."
+    },
+    {
+      "reference": "Open prepared-program block encoding piece (PR #6415)",
+      "relationship": "blockMembers/blockWords encoding of prepared bytecode blocks; it does not state WordsAt memory contents or their split."
+    }
+  ],
+  "research_direction": "Bridge NativeRustcVm WordsAt BytesAt wordBytes append split array contract",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/NativeRustcVm/Mem/Basic.lean (BytesAt/wordBytes/WordAt/WordsAt) and formal/Bridge/NativeVm/Entry.lean at leanVM 10faa2fcad8ff4b03b049d722e8d1549497084e7 and Kraken/Mem.lean (Mem) at Kraken 6930e39c via authenticated GitHub API; WordsAt is new in the ce9d18fe..10faa2fc pin diff and upstream code search shows 308 WordsAt hits in the verifier's array contracts. Dedup 2026-12-30 via authenticated GitHub search in MuncleUscles/verified-ethereum: WordsAt 0 PRs, NativeRustcVm.WordsAt 0, wordsat 0, word array split 0; title-keyword searches (words end to end, word view, program words) found only the in-judging word-view bridge #6432 and the block-encoding piece #6415, both disclosed in prior_art; research-branch submissions (1507) contain no wordsat/wordview/nativevm slug; bricks index (7243 bricks, generated 2026-12-30T05:44:16Z) has WordsAt/NativeRustcVm/WordAt 0 hits. Anchors NativeRustcVm.WordsAt are Bridge-module declarations satisfying intake.targetRoots; import Bridge.NativeRustcVm.Mem.Basic is in the libraries whitelist."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/nativevm-wordsat-append-split.json",
+    "reproduce": "Copy the pinned upstream declarations (Kraken Mem as a get? structure, since the proof never unfolds it; KeccakHash.wordBytes; NativeRustcVm BytesAt/wordBytes/WordsAt) into a stub, append the artifact source, and run lean --trust=0 with Lean 4.36.0: exit 0, axioms [propext, Quot.sound]. Artifact import is the real Bridge.NativeRustcVm.Mem.Basic module."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc8653EA9Bd274EF2DBd4210E641d7fB1206AFB85",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact WordsAt append split at leanVM 10faa2fc: the byte-level BytesAt split, the flatMap wordBytes length 8 * ws.length placing the tail, and modular address arithmetic with no no-wrap hypothesis; no self-defined declaration occurs in the root statement."
+  },
+  "limitations": "The statement is the split equivalence only: it does not show the two parts are disjoint, that either part is mapped beyond the bytes WordsAt itself pins, or that leanvm_verify accepts. Because addresses are modular, a wrapping array's tail can alias its head's bytes; the equivalence is still exact as a statement about the bytes at each address."
+}
