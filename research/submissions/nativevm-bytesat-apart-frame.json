@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Bytes apart from a write region survive the write",
+  "claim": "For every memories d d' : Mem 64, addresses a r : BitVec 64, byte list bs and count n at leanVM 10faa2fc, if NativeRustcVm.NoWrap a bs.length, NativeRustcVm.NoWrap r n and NativeRustcVm.Apart a bs.length r n all hold and the write is framed by NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange r n), then NativeRustcVm.BytesAt d a bs holds iff NativeRustcVm.BytesAt d' a bs holds. SameOutside over an InRange write region is how the rustc verifier's function contracts (Bridge/NativeRustcVm/Mem/Basic.lean) frame a callee's memory effects -- upstream code search finds 482 NativeRustcVm.SameOutside hits across the two architectures' contract proofs -- and a caller holding bytes apart from the write region needs exactly this preservation, in both directions, to read its bytes back after the call. Both no-wrap hypotheses are load-bearing: a wrapping held area can alias the write region from above, and a wrapping write region reaches every low address, so Apart alone does not frame. Contribution.nativevm_bytesat_apart_frame is the root theorem.",
+  "novelty": "First frame-preservation characterization of the new Bridge.NativeRustcVm contract vocabulary (SameOutside/InRange/Apart/NoWrap/BytesAt, added between ce9d18fe and 10faa2fc): no prior verified-ethereum submission or PR mentions NativeRustcVm, and the SameOutside work on this track is the older NativeRustcX64/NativeRustcArm Elf vocabulary. The proof crosses five definitions -- each held byte address a + i is shown outside InRange r n by the two Apart cases, where NoWrap on the write region bounds the wrapped offset in the first case and NoWrap on the held area keeps a + i linear -- giving the exact two-way preservation the verifier's framed contracts rely on.",
+  "prior_art": [
+    {
+      "reference": "In-judging region ownership piece (PR #6491)",
+      "relationship": "Unique owner of a byte in disjoint NativeRustcVm regions (Region.Ok/Disjoint/InAny); it does not frame a write with SameOutside or preserve BytesAt across a memory change."
+    },
+    {
+      "reference": "In-judging word-array split piece (PR #6513)",
+      "relationship": "WordsAt append split at a word boundary; no SameOutside, Apart or frame preservation."
+    },
+    {
+      "reference": "Closed x64 contract-predicates piece (PR #3641)",
+      "relationship": "Mapped/BytesAt append splits and InRange facts for the older NativeRustcX64 byte vocabulary at an older pin; no NativeRustcVm SameOutside frame and no Apart preservation."
+    },
+    {
+      "reference": "Closed x64 copy/fill frames piece (PR #4918)",
+      "relationship": "Memcpy/memset frame transport in the Elf x64 Spec vocabulary; it does not state preservation for the NativeRustcVm contract predicates or the two no-wrap side conditions."
+    },
+    {
+      "reference": "Closed x64 memcpy contract piece (PR #5606)",
+      "relationship": "Destination copy with source and return-address bytes preserved for one Kraken x86-64 routine; a single-routine contract, not the general NativeRustcVm frame lemma."
+    }
+  ],
+  "research_direction": "Bridge NativeRustcVm SameOutside InRange Apart NoWrap BytesAt frame preservation",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Read formal/Bridge/NativeRustcVm/Mem/Basic.lean (Mapped/BytesAt/InRange/SameOutside/NoWrap/Apart/Region) at leanVM 10faa2fcad8ff4b03b049d722e8d1549497084e7 and Kraken/Mem.lean (Mem) at Kraken 6930e39c via authenticated GitHub API; upstream code search shows 482 NativeRustcVm.SameOutside hits in the verifier's contract proofs. Dedup 2026-12-30 via authenticated GitHub search in MuncleUscles/verified-ethereum: NativeRustcVm 0 PRs, SameOutside 8 PRs all in the older Elf x64/arm vocabulary, SameOutside+Apart 3 closed (disclosed in prior_art), apart frame 1 closed unrelated; research-branch submissions (1520) contain no sameoutside/nativevm/bytesat/inrange/nowrap slug; the local bricks index (1136 bricks, generated 2026-12-11) has SameOutside/NativeRustcVm/BytesAt/NoWrap 0 hits and the live bricks fetch failed this round, so a live bricks rescan is required before signing. Anchors NativeRustcVm.SameOutside/InRange/Apart/NoWrap/BytesAt are Bridge-module declarations satisfying intake.targetRoots; import Bridge.NativeRustcVm.Mem.Basic is in the libraries whitelist."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/nativevm-bytesat-apart-frame.json",
+    "reproduce": "Copy the pinned upstream declarations (Kraken Mem as a get? structure, since the proof never unfolds it; NativeRustcVm BytesAt/InRange/SameOutside/NoWrap/Apart) into a stub, append the artifact source, and run lean --trust=0 with Lean 4.36.0: exit 0, axioms [propext, Quot.sound]. Artifact import is the real Bridge.NativeRustcVm.Mem.Basic module."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc8653EA9Bd274EF2DBd4210E641d7fB1206AFB85",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the exact BytesAt frame preservation at leanVM 10faa2fc: every held byte address lies outside the write region by the two Apart cases with both no-wrap bounds load-bearing, so SameOutside over InRange pins the held bytes in both directions; no self-defined declaration occurs in the root statement."
+  },
+  "limitations": "The statement is preservation of the held bytes only: it does not show the write region's bytes change or stay, that either area is mapped beyond the bytes BytesAt itself pins, or that leanvm_verify accepts. The two no-wrap hypotheses cannot be dropped, as the claim notes; with a wrapping area the equivalence can fail by aliasing."
+}
