@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects the complete LOOP/JRCXZ family (E0-E3, REX and 67 forms) while Jcc/JMP rel8 decode exactly (formal)",
+  "claim": "Decoder completeness defect at the pinned leanVM x86-64 decoder, failing closed. Bridge.Elf.Binary.DecodeX64.decodeX64Instr rejects every encoding of the LOOP/JRCXZ family: for any byte array, offset and pc, a first byte 0xE0 (LOOPNE), 0xE1 (LOOPE), 0xE2 (LOOP) or 0xE3 (JRCXZ) decodes to an error; a REX prefix (0x40-0x4F) before any of those four opcodes does not rescue it; and the address-size prefix 0x67 that forms JECXZ is rejected outright. The neighbouring rel8 control transfers decode exactly: 0x74 rel8 is JE with target pc+2+sext8(rel) and length 2, and 0xEB rel8 is JMP rel8 with the same target form and length 2, for every rel byte, offset and pc. So a linked x86-64 function whose loop is closed by a LOOP or JRCXZ instruction cannot be matched 1-to-1 against a proved Kraken program by matchX64Program; the loop must be rewritten with DEC/CMP plus Jcc, which the decoder accepts.",
+  "novelty": "First LOOP/JRCXZ rejection frontier for the pinned DecodeX64. Fresh dedup 2027-01-01: research tree 3172 entries / 1581 submissions has no jrcxz/jecxz/loopne/loope slug; the bricks index (7635 bricks, 1539 verified-ethereum) has zero JRCXZ/JECXZ/LOOPNE/LOOPE hits; GitHub open+closed search in MuncleUscles/verified-ethereum for LOOP JRCXZ DecodeX64, LOOPNE LOOPE, 0xE2 LOOP and JECXZ all return 0; upstream leanEthereum/leanVM search for LOOP/JRCXZ decoder returns 0. Unlike credited single-family rejections (BT/BTS imm8, STOS, MOVSXD, segment override), this family is the complete x86 loop-closing control-transfer set in all three of its encoding forms (plain, REX-prefixed, 67-prefixed), paired with exact acceptance of the rel8 Jcc/JMP neighbours that a rewrite must use.",
+  "prior_art": [
+    {
+      "reference": "leanVM Bridge Elf DecodeX64 (pinned leanEthereum/leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7, formal/Bridge/Elf/Binary/DecodeX64.lean)",
+      "relationship": "Defines decodeX64Instr, tryDecodeNop, parseRex, readS8, sext8 and decodeCond. Its opcode dispatch has Jcc rel8 (0x70-0x7F) and JMP rel8 (0xEB) arms but no 0xE0-0xE3 arm, rejects 0x67 in the legacy-prefix list, and parseRex consumes a REX byte before dispatch so REX-prefixed LOOP reaches the same unsupported-opcode error."
+    },
+    {
+      "reference": "DecodeX64 segment-override rejection (PR #6485, credited)",
+      "relationship": "Exact frontier for segment-override prefixes. Different prefix class and consequence: segment overrides on data accesses, not the address-size 0x67 form of JECXZ or the LOOP opcodes themselves."
+    },
+    {
+      "reference": "DecodeX64 PUSH imm / POP r/m64 rejection (PR #4476, credited)",
+      "relationship": "Stack-operand completeness gap at an earlier pin. Different instruction family; no loop-closing control transfer is covered."
+    },
+    {
+      "reference": "DecodeX64 BT/BTS imm8, STOS and MOVSXD rejection frontiers (credited slugs leanvm-decodex64-bt-bts-imm-rejection-defect, leanvm-decodex64-stos-rejection-defect, leanvm-x64-decoder-rejects-movsxd)",
+      "relationship": "Single-family decoder rejections for bit-test, string-store and sign-extending move forms. None covers E0-E3, REX-prefixed LOOP, or the 67-prefixed JECXZ encoding, and none pairs the rejection with exact Jcc/JMP rel8 acceptance."
+    }
+  ],
+  "research_direction": "Bug-hunting in the pinned leanVM x86-64 decoder: complete instruction-family rejection frontiers with exact neighbouring acceptance.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Pinned leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 Bridge.Elf.Binary.DecodeX64 read directly; opcode dispatch checked for E0-E3 arms and the 0x67 legacy-prefix rejection. Dedup fresh 2027-01-01: research tree recursive fetch 3172 entries not truncated, 1581 research/submissions slugs, no jrcxz/jecxz/loopne/loope slug; bricks index generatedAt 2026-12-31T15:49:58Z, 7635 bricks, zero JRCXZ/JECXZ/LOOPNE/LOOPE hits among 1539 verified-ethereum bricks; authenticated GitHub API search in MuncleUscles/verified-ethereum is:pr LOOP JRCXZ DecodeX64 total 0, LOOPNE LOOPE total 0, 0xE2 LOOP total 0, JECXZ total 0; upstream leanEthereum/leanVM LOOP/JRCXZ decoder search total 0. Single import Bridge.Elf.Binary.DecodeX64 is in the verified verifier Bridge target root at the current pin. Local assembled Lean 4.36.0 check with --trust=0 passed; axioms exactly propext, Classical.choice, Quot.sound; each of the 5 conjunction components resisted rfl/decide/omega/simp."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-loop-jrcxz-rejection-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/leanvm-decodex64-loop-jrcxz-rejection-exact-frontier.json against the pinned verified-ethereum policy; locally assemble import Init, import Bridge.Elf.Binary.DecodeX64, then the artifact source, compile with Lean 4.36.0 --trust=0, and #print axioms Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfA5845B7027c1121bF26A36b130aFCF78A7eE540",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the complete LOOP/JRCXZ rejection family in the pinned DecodeX64 dispatch and formalized its plain, REX-prefixed and 67-prefixed rejection plus exact Jcc/JMP rel8 acceptance in Lean 4.36; statement and proof are original to this submission."
+  },
+  "limitations": "The theorem proves decodeX64Instr rejection of E0-E3 in plain and REX-prefixed form, rejection of the 0x67 prefix, and exact JE/JMP rel8 decoding. It does not prove anything about Kraken semantics for LOOP (Kraken has no LOOP operation), does not claim rustc emits LOOP in the currently proved functions, and the rejection is fail-closed: it is a completeness gap for matching linked code, not a soundness hole."
+}
