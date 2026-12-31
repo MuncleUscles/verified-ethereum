@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeArm"
+  ],
+  "source": "/-!\n# leanVM DecodeArm canonicalizes UXTX/SXTX Rm width to W32 at sf=0\n\nAnchor: pinned leanVM (`Bridge.Elf.Binary.DecodeArm`, reaching\n`NativeRustc.Binary.Arm.decodeArmWord` and `armInstrMatches`). In the\nadd/subtract extended-register branch the decoder assigns the Rm width\n`rmW := match extTy with | .UXTX | .SXTX => w | _ => .W32`, so at\n`sf = 0` (`w = .W32`) a UXTX/SXTX source register is decoded at width\n`.W32`. The ARM encoding names that operand `Xm` (64-bit) for option\n`011` (UXTX) and `111` (SXTX) regardless of `sf`, and the same file's\nregister-offset load/store branch assigns `.W64` to UXTX/SXTX index\nregisters. Consequently the spec-width expected instruction\n`add w0, w1, x2, uxtx` (word `0x0B226020`) and its SXTX sibling\n`add w0, w1, x2, sxtx` (word `0x0B22E020`) both decode successfully\nyet are rejected by `armInstrMatches`, which has no extended-register\nleniency branch: a proved program stating either instruction at its\narchitectural width cannot be matched against its linked bytes.\n-/\n\nnamespace Contribution\n\nopen NativeRustc.Binary.Arm\n\ntheorem result :\n    ((decodeArmWord 0 0x0B226020).map\n        (armInstrMatches\n          ⟨.W32, .ADD_e (.low (.reg .X0) .W32) (.low (.reg .X1) .W32)\n            (.ext ⟨⟨.W64, .low (.reg .X2) .W64⟩, ⟨.UXTX, .E0⟩⟩)⟩\n          · 0 (fun _ => none)),\n     (decodeArmWord 0 0x0B22E020).map\n        (armInstrMatches\n          ⟨.W32, .ADD_e (.low (.reg .X0) .W32) (.low (.reg .X1) .W32)\n            (.ext ⟨⟨.W64, .low (.reg .X2) .W64⟩, ⟨.SXTX, .E0⟩⟩)⟩\n          · 0 (fun _ => none))) =\n      (.ok false, .ok false) := by\n  rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}

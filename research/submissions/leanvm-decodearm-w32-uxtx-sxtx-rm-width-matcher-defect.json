@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm decodes W32 ADD UXTX/SXTX Rm at W32, matcher rejects spec-width X Rm (0x0B226020/0x0B22E020) at 10faa2fc (formal)",
+  "claim": "At the pinned leanVM (10faa2fc), `decodeArmWord` decodes the 32-bit extended-register adds `add w0, w1, x2, uxtx` (word 0x0B226020, option 011) and `add w0, w1, x2, sxtx` (word 0x0B22E020, option 111) successfully, but assigns the Rm operand width .W32: the extended-register branch sets rmW to the instruction width w for UXTX/SXTX, which is .W32 when sf=0. The ARM encoding names that operand Xm (64-bit) for UXTX/SXTX regardless of sf, and the same file's register-offset load/store branch assigns .W64 to UXTX/SXTX index registers, so the decoder's two branches disagree on the canonical width of the same extend options. `armInstrMatches` has no extended-register leniency branch, so the spec-width expected instruction is rejected against its own linked bytes: both words decode to .ok yet match to false. A proved Kraken program stating either instruction at its architectural Rm width therefore cannot be certified against the linked bytes by matchArmProgram.",
+  "novelty": "First decoder-side statement of the W32 UXTX/SXTX Rm width defect in DecodeArm, anchored at the top-level matcher: both option-011 and option-111 words decode successfully yet armInstrMatches returns false for the architectural-width expected instruction, and the register-offset branch of the same decoder assigns the opposite (.W64) width to the same extend options. Prior W32-extend work is parser-side (getExtendType acceptance) or value semantics of extended registers; prior DecodeArm width work is the UXTB/UXTH destination-width canonicalization. None states the decoder/matcher inconsistency for UXTX/SXTX source width at sf=0.",
+  "limitations": "Statement is about the pinned DecodeArm definitions for the two exhibited words at pc 0. It does not claim a semantic difference: Kraken's ExtRegExpr.interp reads the full 64-bit register and ignores the width field, so the defect is canonical-form/matcher inconsistency, not misexecution. It does not claim rustc emits W32 UXTX/SXTX adds, and does not cover SUB/ADDS/SUBS forms beyond the shared rmW line they use.",
+  "research_direction": "Exact decoder/matcher consistency frontier for leanVM's AArch64 binary bridge: which Kraken-modeled instructions DecodeArm can certify against linked bytes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3596",
+      "relationship": "Closed unmerged: Kraken parser getExtendType accepts uxtx/sxtx with a W register at W32. This submission is the decoder side: decodeArmWord canonicalizes Rm to W32 and armInstrMatches rejects the spec-width expected instruction."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3788",
+      "relationship": "Credited: extended-register value semantics frontier for all extend types. This submission is about decoded operand width and matcher acceptance, not extension values."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6076",
+      "relationship": "Closed unmerged: extendedWidth/getExtendType composite acceptance frontier, parser side. This submission does not state parser acceptance; it states decodeArmWord plus armInstrMatches on concrete words."
+    }
+  ],
+  "dependencies": [],
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Read Bridge/Elf/Binary/DecodeArm.lean in the pinned leanVM: the add/subtract extended-register branch sets rmW := match extTy with | .UXTX | .SXTX => w | _ => .W32, while the register-offset load/store branch sets the index width to .W64 for .UXTX/.SXTX; armInstrMatches special-cases only ADRP/ADR/B/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ/ADD_e-immediate/LDR/LDRB and otherwise requires exact equality, so the W32-decoded Rm never matches a W64 expected Rm.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanVM (pinned)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines NativeRustc.Binary.Arm.decodeArmWord and armInstrMatches used in the root statement, reached via Bridge/Elf/Binary/DecodeArm.lean.",
+        "priority_evidence": "Pinned leanVM in the verified-ethereum bundle policy."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-w32-uxtx-sxtx-rm-width-matcher-defect.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodearm-w32-uxtx-sxtx-rm-width-matcher-defect.json --lean. Selected theorem Contribution.result, imports [Bridge.Elf.Binary.DecodeArm]."
+  },
+  "attribution": {
+    "wallet": "0x5604f765fDc3d72A8AC31AFd53d4cAB741C82C22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "hanxue220 contributes the exact W32 UXTX/SXTX Rm-width decoder/matcher defect of DecodeArm (model Muse Spark 1.3, harness Muse). Upstream leanVM declarations attributed to leanVM contributors.",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  }
+}
