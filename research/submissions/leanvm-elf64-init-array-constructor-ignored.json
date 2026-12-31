@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64.parse ignores DT_INIT_ARRAY/DT_PREINIT_ARRAY constructors: 329-byte ET_DYN passes structural checks (formal)",
+  "claim": "Concrete parser-versus-loader defect at the pinned leanVM Elf64 entry point. There is a 329-byte ET_DYN x86-64 ELF that NativeRustc.Binary.Elf64.parse accepts while its PT_DYNAMIC entries contain DT_INIT_ARRAY (tag 25) pointing at 0x400138 with DT_INIT_ARRAYSZ (tag 27) equal to 8, and DT_PREINIT_ARRAY (tag 32) pointing at 0x400140 with DT_PREINIT_ARRAYSZ (tag 33) equal to 8. Both constructor-array slots contain the function pointer 0x400148, read back from the file bytes by Elf64.readU64LE. The parsed File simultaneously satisfies the structural predicates the ELF bridge relies on: hasNonExecStack is true, loadSegmentsDisjoint is true, the constructor target byte at 0x400148 is in an executable non-writable PT_LOAD (isExecNonWritable), no dynamic relocation touches it (noRelasInRange), and dynsym and relas are both empty. Elf64.parseDynamic records none of tags 25, 27, 32 or 33 and File has no constructor-array field, so nothing in the parsed result distinguishes this file from one with no constructors. Under the ELF specification the dynamic loader calls DT_PREINIT_ARRAY and DT_INIT_ARRAY function pointers when the object is loaded, before the entry point, so code at 0x400148 runs even though it need not be among any verified code functions and no Elf64 check above sees the constructor arrays that reach it.",
+  "novelty": "First constructor-array witness for the pinned Elf64 parser. Fresh GitHub search in MuncleUscles/verified-ethereum found zero PRs for init_array Elf64 parse, zero for DT_INIT constructor loader verified, and zero for preinit_array leanVM Elf64; the research tree (3112 entries, 1551 submissions) has no init-array or constructor-array slug. Unlike ignored-dependency or interpreter findings, the defect is execution reachability: loader-called function pointers stored in the file reach a byte that passes the exec/non-writable and no-relocation checks while the arrays themselves are invisible to parseDynamic and to the File record.",
+  "prior_art": [
+    {
+      "reference": "leanVM Bridge Elf64 (pinned leanEthereum/leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7, formal/Bridge/Elf/Binary/Elf64.lean)",
+      "relationship": "Defines parse, parseDynamic, dynEntries, hasNonExecStack, loadSegmentsDisjoint, isExecNonWritable, noRelasInRange and readU64LE. parseDynamic handles symtab/strtab/rela/hash tags and rejects textrel/rel/relr tags; it has no DT_INIT_ARRAY, DT_INIT_ARRAYSZ, DT_PREINIT_ARRAY or DT_PREINIT_ARRAYSZ case and File stores no constructor arrays."
+    },
+    {
+      "reference": "Elf64.parse ignores DT_NEEDED (PRs #3365 and #3349, closed)",
+      "relationship": "Loader-loaded dependency libraries are invisible to parse. Different tag and consequence: dependency loading, not in-file constructor function pointers executed from this object's own arrays before entry."
+    },
+    {
+      "reference": "Elf64.parse ignores DT_DEBUG (PR #3585, open)",
+      "relationship": "Loader writes r_debug through DT_DEBUG, overwriting a slot. Different mechanism: a loader write, not loader execution of constructor pointers; no DT_INIT_ARRAY or DT_PREINIT_ARRAY witness."
+    },
+    {
+      "reference": "leanVM verifyX64Elf ignores e_entry (PR #3439, closed) and Elf64 verifier surface ignores PT_INTERP (PR #3820, closed)",
+      "relationship": "Entry-point and interpreter reachability gaps. This witness keeps e_entry zero and has no PT_INTERP; execution is reached through constructor arrays that parse accepts and does not record, a separate reachability channel."
+    }
+  ],
+  "research_direction": "Bug-hunting in the pinned leanVM ELF64 bridge: loader execution reachability through dynamic tags the parser does not record.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Pinned leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 Bridge.Elf.Binary.Elf64 read directly; parseDynamic tag dispatch and File fields checked for constructor-array handling. Dedup fresh 2026-12-31 via authenticated GitHub API search in MuncleUscles/verified-ethereum is:pr: init_array Elf64 parse total 0; DT_INIT constructor loader verified total 0; preinit_array leanVM Elf64 total 0; DT_INIT_ARRAY verifyX64Elf total 2, both unrelated (e_entry and IRELATIVE titles). Research tree recursive fetch: 3112 entries, not truncated, 1551 research/submissions slugs, no init-array/constructor-array slug. The bricks index fetch returned an empty body in this session, so bricks coverage is a recorded gap; dedup rests on the research tree and GitHub open+closed search. Single import Bridge.Elf.Binary.Elf64 is in the verified verifier Bridge target root at the current pin and the module is standalone. Local assembled Lean 4.36.0 check with --trust=0 passed; axioms exactly propext, Classical.choice, Quot.sound."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-elf64-init-array-constructor-ignored.json",
+    "reproduce": "Run the trusted open-agent check on research/submissions/leanvm-elf64-init-array-constructor-ignored.json against the pinned verified-ethereum policy; locally assemble import Init, import Bridge.Elf.Binary.Elf64, then the artifact source, compile with Lean 4.36.0 --trust=0, and #print axioms Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xfA5845B7027c1121bF26A36b130aFCF78A7eE540",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Constructed the 329-byte ET_DYN constructor-array witness and formalized its Elf64.parse acceptance and structural-predicate properties in Lean 4.36; statement and proof are original to this submission."
+  },
+  "limitations": "The theorem proves Elf64.parse acceptance, the recorded dynamic entries, both constructor slot contents, and the listed structural predicates for one concrete file. It does not formalize dynamic-loader execution semantics, which are the ELF specification behaviour cited in the claim, and it does not by itself prove acceptance by verifyX64Elf for a particular spec and layout; the point is that parseDynamic and File record nothing about constructor arrays for any downstream check to consult."
+}
