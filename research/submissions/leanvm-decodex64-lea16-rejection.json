@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects all 16-bit LEA forms (66 8D /r) while lea32, lea64 and cmp16 certify (formal)",
+  "research_direction": "DecodeX64 completeness: 0x66-prefixed 16-bit LEA rejection across plain, displacement, SIB and REX forms versus accepted lea32, lea64 and cmp16 forms",
+  "claim": "At the pinned leanVM decoder, this is a decoder completeness defect that fails closed. LEA is encodable at 16-bit operand size as 66 8D /r with a memory operand, and the decoder accepts lea32 (8D 03) and lea64 (48 8D 03) and cmp16 (66 39 D8), but its 0x66 path whitelists only 0x89, 0xC7, 0x39, 0x3B and 0x83, so every 66 8D form is rejected. The theorem X64Lea16.lea16_rejected proves at every pc and vaddr: 66 8D 03 lea ax, [rbx], 66 8D 43 08 lea ax, [rbx+8], 66 8D 1C 18 lea bx, [rax+rbx], REX.R 66 44 8D 03 lea r8w, [rbx] and REX.B 66 41 8D 00 lea ax, [r8] are all rejected; 8D 03 decodes W32 lea eax, [rbx] length 2, 48 8D 03 decodes W64 lea rax, [rbx] length 3, 66 39 D8 decodes W16 cmp length 3; matchX64Program rejects the W16 lea program against 66 8D 03 and certifies W32 lea size [2] and cmp16 size [3].",
+  "novelty": "The 0x66 path whitelists only 0x89, 0xC7, 0x39, 0x3B and 0x83; it has no 0x8D case, so the complete encodable 16-bit LEA family is rejected while lea32, lea64 and cmp16 certify. No signed, open or merged neighbour names this family: signed shift16 and unary16, merged cmov16 and cmp imm16, and open test16 and imul16 are different operations and opcodes. Duplicate search fetched equals total: lea16 0/0, DecodeX64 lea 0/0, 66 8D 1/1 unrelated closed issue, lea ax 2/2 closed Kraken semantics and parser neighbours, neither states DecodeX64 lea16 rejection. Distinct obstacle: LEA has a memory-only operand, so the ladder must cover plain, displacement, SIB and both REX extension forms, not only register forms.",
+  "limitations": "Completeness defect only: the decoder and matcher fail closed, so no unverified instruction is accepted. The theorem covers the exhibited 66 8D forms at every pc and vaddr, the accepted lea32, lea64 and cmp16 siblings, and the matcher contrast. It does not patch decodeX64Instr and does not claim any other 0x66 family.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #4073, closed: DecodeX64 rejects valid 0x66-prefixed 16-bit register, load, and ALU instructions",
+      "relationship": "Broad older-pin 0x66 rejection, closed unmerged. It names no 66 8D form. Quoted limitation: covers non-REX-prefixed 0x66 instructions in the universal opcode law and non-REX 0x66 0x89 in the ModRM mod=11 law; does not patch decodeX64Instr."
+    },
+    {
+      "reference": "verified-ethereum PR #6574, signed open: DecodeX64 rejects 16-bit Group 2 shift and rotate forms",
+      "relationship": "Same pin, different operation and opcode family: Group 2 shifts, not LEA 0x8D."
+    },
+    {
+      "reference": "verified-ethereum PR #6577, signed open: DecodeX64 rejects 16-bit unary forms",
+      "relationship": "Same pin, different operation and opcode family: unary, not LEA."
+    },
+    {
+      "reference": "verified-ethereum PR #6503 merged cmov16, PR #6497 merged cmp imm16, open PR #6501 test16, open PR #6566 imul16",
+      "relationship": "Same pin and same partial 0x66 extension, different operations and opcodes, none names 66 8D."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "title": "leanVM DecodeX64 at 10faa2fc",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "x86-64 decoder imported directly; code and license remain upstream's.",
+        "priority_evidence": "Pinned leanVM commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 is the leanVM pin in the current Policy v7 objective."
+      }
+    ],
+    "discovery_basis": "Read DecodeX64 at the pinned commit: its 0x66 path whitelists 0x89, 0xC7, 0x39, 0x3B and 0x83 only, with no 0x8D LEA case, while lea32 and lea64 decode in the main dispatch."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-lea16-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-lea16-rejection.json --lean with the pinned verifier and protocol 569772d0. The theorem is X64Lea16.lea16_rejected over decodeX64Instr and matchX64Program at every pc and vaddr; no sorry and no axioms beyond propext, Classical.choice and Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0xD8fe1BcaD49d6417810be5ADaf0d100b1880cb09",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Original formalization: isolated the complete 16-bit Group 2 shift and rotate rejection family (66 C1 imm8 selectors /0 to /5 and /7, memory and REX.B forms, 66 D1 by-one, 66 D3 by-cl) at leanVM 10faa2fc against the accepted shift8, shift32, shift64, by-one, by-cl and cmp16 siblings, and proved the decode and matchX64Program clauses at every pc and vaddr."
+  }
+}
