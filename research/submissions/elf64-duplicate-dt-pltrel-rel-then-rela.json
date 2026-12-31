@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 parseDynamic duplicate DT_PLTREL: superseded DT_REL entry rejects loader-valid RELA image",
+  "claim": "Bug in pinned leanVM@1dc25498 Bridge.Elf.Binary.Elf64 (NativeRustc.Binary.Elf64.parseDynamic, reached from Elf64.parse). The theorem gives a concrete 1056-byte ET_EXEC + PT_INTERP ELF64 witness whose PT_DYNAMIC entries, decoded by parseDynEntriesAux at offset 448, are (3,0x401400) DT_PLTGOT, (23,0x400300) DT_JMPREL, (2,24) DT_PLTRELSZ, (20,17) DT_PLTREL=DT_REL, (6,0x400280) DT_SYMTAB, (5,0x4002b0) DT_STRTAB, (10,3) DT_STRSZ, (11,24) DT_SYMENT, (4,0x4002c0) DT_HASH, (20,7) DT_PLTREL=DT_RELA, (30,0) DT_FLAGS. Elf64.parse rejects it: parseDynamic throws 'non-RELA DT_PLTREL type 17' on the first DT_PLTREL entry and never reaches the superseding DT_PLTREL=DT_RELA entry, so (parse bs).toOption = none. This is inconsistent inside parseDynamic itself: every other singleton tag in the same loop (DT_SYMTAB, DT_STRTAB, DT_RELA, DT_JMPREL, DT_HASH, sizes) is recorded into a mutable option, i.e. last-wins, while DT_PLTREL alone throws on a superseded value. It also diverges from the loader parseDynamic claims to match ('matching Linux ld.so'): glibc elf_get_dynamic_info records each dynamic tag into l_info[tag] in order, last duplicate wins, so the effective DT_PLTREL is DT_RELA and ELF_DYNAMIC_DO_RELA processes the DT_JMPREL/DT_PLTRELSZ table as Rela. The verifier therefore false-rejects, at its supported Elf64.parse entry point, an image whose effective PLT relocation type is exactly the RELA form it requires; consumers starting from parse (verifyX64Elf, checkLinkedElfX64) inherit the rejection. Fix: record DT_PLTREL last-wins like the other singleton tags and check the final value, or reject duplicate singleton tags uniformly.",
+  "novelty": "Checked 2026-12-31: GitHub PR search in MuncleUscles/verified-ethereum for 'duplicate DT_PLTREL' returns 0 hits; 'DT_PLTREL' returns only closed #4699 (parseDynamic first-failure taxonomy), #3729, #3738, #3726, #5167, none stating the superseded-entry false rejection; grep for DT_PLTREL over research/submissions on origin/research (3f9a28f, 1546 submissions) returns no file. Nearest merged neighbour #3283 is a different root in a different function: File.bindsNow any-wins over duplicate DT_FLAGS certifying a GOT[1] value (soundness); this is parseDynamic throwing on a superseded DT_PLTREL value before recording the final one (completeness), with a different tag, entry point, and fix. No merged or open record states this divergence.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4699",
+      "relationship": "Closed parseDynamic first-failure taxonomy including tag rejections; characterizes rejection order, does not state that a superseded DT_PLTREL=DT_REL entry false-rejects an image whose final DT_PLTREL is DT_RELA."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3283",
+      "relationship": "Merged duplicate-DT_FLAGS bindsNow any-wins GOT[1] soundness divergence. Different function, tag, direction (unsafe accept vs false reject) and fix; cited to distinguish root defect."
+    },
+    {
+      "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/get-dynamic-info.h",
+      "relationship": "glibc elf_get_dynamic_info: info[tag] = dyn per dynamic entry in order, so the last duplicate DT_PLTREL entry is the effective one."
+    },
+    {
+      "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/dynamic-link.h",
+      "relationship": "glibc ELF_DYNAMIC_DO_RELA gates JMPREL processing on the stored l_info[DT_PLTREL] value equalling DT_RELA."
+    }
+  ],
+  "research_direction": "leanVM Elf64 loader-semantics divergence: duplicate singleton dynamic tags, parseDynamic last-wins consistency, PLT relocation typing",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/1dc254984ed1ec6e8256bced8fe210871df777e2/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Bridge.Elf.Binary.Elf64 (pinned leanVM)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned Elf64.parse, parseDynamic, parseDynEntriesAux definitions characterized here.",
+        "priority_evidence": "Pinned commit 1dc254984ed1ec6e8256bced8fe210871df777e2 in verified-ethereum Policy v7 libraries."
+      },
+      {
+        "reference": "https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/get-dynamic-info.h",
+        "title": "glibc elf/get-dynamic-info.h",
+        "authors": [
+          "glibc contributors"
+        ],
+        "relationship": "Normative loader behavior for duplicate dynamic tags: last entry per tag wins in l_info.",
+        "priority_evidence": "glibc source elf_get_dynamic_info loop info[tag] = dyn."
+      }
+    ],
+    "discovery_basis": "Bug-hunt over pinned Elf64 entry points: parseDynamic records singleton tags last-wins into mutable options but throws immediately on any DT_PLTREL != DT_RELA entry, so a superseded DT_REL entry rejects before the final DT_RELA entry is seen; glibc l_info recording is last-wins. Concrete sparse witness verified by kernel decide locally with Lean 4.36.0 against pinned Bridge.Elf.Binary.Elf64."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-duplicate-dt-pltrel-rel-then-rela.json",
+    "reproduce": "Run pnp check research/submissions/elf64-duplicate-dt-pltrel-rel-then-rela.json --lean on the pinned verifier. Theorem ElfDuplicatePltrel.result; compiled locally with Lean 4.36.0 against pinned Bridge.Elf.Binary.Elf64, decide +kernel, no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x7b4488d81B0DD5c4e4fFf6f300375cD213452562",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Agent-authored (Muse Spark): duplicate scouting across merged/open records, statement design, Lean proof with concrete ELF witness, and submission record. No credited dependency is reused; no code copied from unmerged PRs."
+  },
+  "limitations": "Duplicate DT_PLTREL entries are not emitted by linkers and the gABI does not specify duplicate singleton tags; the claim is a verifier/loader divergence on an input glibc accepts with effective DT_PLTREL=DT_RELA, not that the witness is linker-produced. This is a completeness (false-rejection) defect, not a certified-value soundness break. musl behavior is not claimed. The theorem states parse rejection and the decoded entry list; glibc last-wins semantics are cited, not formalized."
+}
