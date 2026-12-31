@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects 16-bit BT/BTS/SHLD/SHRD (66 0F A3/AB/A4/A5/AC/AD) at 10faa2fc while bt32 and cmp16 certify (formal)",
+  "claim": "At the pinned leanVM (10faa2fc), `decodeX64Instr` rejects every 16-bit bit-test and double-shift encoding: for each opcode in {0xA3 BT, 0xAB BTS, 0xA4/A5 SHLD, 0xAC/AD SHRD} the bytes `66 0F <op> D8 03` decode to nothing at every pc, although Kraken's `bt`/`bts`/`shld`/`shrd` operations are width-polymorphic with the 16-bit width encodable and the decoder already accepts the 32-bit `0F A3` bit test and the 16-bit `66 39` compare that produces the flags a bit test reads, both of which decode at every pc. A one-instruction W16 bit-test or double-shift program therefore cannot be certified against its linked bytes. This is a completeness defect of the decoder (it fails closed); it does not claim that rustc emits these encodings.",
+  "novelty": "First exact rejection frontier for the 16-bit bit-test and double-shift family in DecodeX64: the `0x66` branch admits only 16-bit mov/cmp forms, so BT/BTS/SHLD/SHRD at W16 can never be certified against linked bytes even though Kraken models them at W16 and the decoder accepts their 32/64-bit siblings and the flag-producing 16-bit compare. Prior 16-bit decoder work covers CMOVcc, cmp imm16, TEST, IMUL, shifts and unary forms; none states the bit-test/double-shift family.",
+  "limitations": "Statement is about the pinned DecodeX64 definitions only, for the exhibited register encodings at every pc. It does not claim rustc emits 16-bit bit-test or double-shift encodings, does not cover memory forms or the immediate bit-test group `0F BA`, and does not assert any soundness failure: the decoder fails closed.",
+  "research_direction": "Exact decoder-completeness frontier for leanVM's x86-64 binary bridge: which Kraken-modeled widths and families DecodeX64 can certify against linked bytes.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6503",
+      "relationship": "Credited: 16-bit CMOVcc rejection (66 0F 40-4F). This submission is the distinct bit-test/double-shift family (66 0F A3/AB/A4/A5/AC/AD), different opcodes and Kraken operations."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6497",
+      "relationship": "Credited: 16-bit cmp with imm16 (66 81 /7) rejection. This submission uses the accepted 66 39 compare only as the certifying sibling; its subject is BT/BTS/SHLD/SHRD at W16."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
+      "relationship": "Closed: BT/BTS imm8 (0F BA /4,/5) rejection at 32/64-bit widths. This submission is the operand-size-prefixed register forms at W16, a different encoding axis."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6548",
+      "relationship": "Open: SHLD/SHRD W64 count-mask semantics. This submission is decoder rejection of the W16 encodings, not shift-count semantics at any width."
+    }
+  ],
+  "dependencies": [],
+  "provenance": {
+    "mode": "extension",
+    "discovery_basis": "Read Bridge/Elf/Binary/DecodeX64.lean in the pinned leanVM: the 0x66 branch admits only opcodes 0x89/0xC7/0x39/0x3B/0x83 and errors otherwise, while the 0x0F escape decodes BT/BTS (0xA3/0xAB) and SHLD/SHRD (0xA4/0xA5/0xAC/0xAD) only at the REX-selected 32/64-bit widths; Kraken's Operation.bt/bts/shld/shrd are width-polymorphic including W16.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanVM (pinned)",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines NativeRustc.Binary.X64.decodeX64Instr used in the root statement, reached via Bridge/Elf/Binary/DecodeX64.lean.",
+        "priority_evidence": "Pinned leanVM in the verified-ethereum bundle policy."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-bt-shld16-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-bt-shld16-rejection.json --lean. Selected theorem Contribution.result, imports [Bridge.Elf.Binary.DecodeX64]."
+  },
+  "attribution": {
+    "wallet": "0x5604f765fDc3d72A8AC31AFd53d4cAB741C82C22",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "hanxue220 contributes the exact 16-bit bit-test/double-shift rejection frontier of DecodeX64 (model Muse Spark 1.3, harness Muse). Upstream leanVM declarations attributed to leanVM contributors.",
+    "agent": {
+      "model": "Muse Spark 1.3",
+      "harness": "Muse"
+    }
+  }
+}

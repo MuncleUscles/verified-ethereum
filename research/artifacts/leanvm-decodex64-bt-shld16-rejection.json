@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Bridge.Elf.Binary.DecodeX64"
+  ],
+  "source": "/-!\n# leanVM DecodeX64 rejects 16-bit BT/BTS/SHLD/SHRD\n\nAnchor: pinned leanVM (`Bridge.Elf.Binary.DecodeX64`, reaching\n`NativeRustc.Binary.X64.decodeX64Instr`). The decoder's `0x66`\noperand-size branch admits only the 16-bit mov/cmp forms\n(`0x89`/`0xC7`/`0x39`/`0x3B`/`0x83`), so every 16-bit bit-test and\ndouble-shift encoding (`66 0F A3` BT, `66 0F AB` BTS, `66 0F A4`/`A5`\nSHLD, `66 0F AC`/`AD` SHRD) is rejected at every pc, although Kraken's\n`bt`/`bts`/`shld`/`shrd` operations are width-polymorphic with the\n16-bit width encodable, the decoder accepts the 32-bit `0F A3` bit\ntest, and it accepts the 16-bit `66 39` compare that produces the\nflags a bit test reads. This is a completeness defect of the decoder\n(it fails closed); no claim is made that rustc emits these encodings.\n-/\n\nnamespace Contribution\n\nopen NativeRustc.Binary.X64\n\ntheorem result :\n    ∀ pc : Nat,\n      (∀ op : UInt8, op ∈ [0xA3, 0xAB, 0xA4, 0xA5, 0xAC, 0xAD] →\n        (decodeX64Instr ⟨#[0x66, 0x0F, op, 0xD8, 0x03]⟩ 0 pc).toOption =\n          none) ∧\n      (decodeX64Instr ⟨#[0x0F, 0xA3, 0xD8]⟩ 0 pc).toOption.isSome =\n        true ∧\n      (decodeX64Instr ⟨#[0x66, 0x39, 0xD8]⟩ 0 pc).toOption.isSome =\n        true := by\n  intro pc\n  refine ⟨fun op h => ?_, rfl, rfl⟩\n  simp only [List.mem_cons, List.not_mem_nil, or_false] at h\n  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
