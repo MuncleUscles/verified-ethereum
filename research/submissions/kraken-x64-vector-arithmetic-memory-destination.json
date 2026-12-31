@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 vector arithmetic accepts a memory destination (paddd/addps/pshufd/vpaddd/vpternlogd)",
+  "claim": "At Kraken@6930e39c, the destination of paddd, addps, pshufd, vpaddd and vpternlogd must be a vector register in every encoding of those instructions (legacy SSE, VEX and EVEX alike); only vector moves may store to memory. GNU as --64 rejects paddd %xmm1, (%rax), addps %xmm1, (%rax), pshufd $27, %xmm1, (%rax), vpaddd %ymm1, %ymm2, (%rax) and vpternlogd $255, %zmm1, %zmm2, (%rax) with operand size mismatch, while accepting the controls paddd (%rax), %xmm1 (memory source) and movups %xmm1, (%rax) (a move). The kernel-checked theorem shows Kraken elaborates all five rejected spellings, with both controls also proved, and that the semantics executes the invented form: legacy paddd to memory is a read-modify-write through setAvxLegacy, and three-operand vpaddd to memory stores the packed sum through setAvx. Root cause: every AvxOperation constructor takes its destination at AvxDst w, which is just AvxRegOrMem w, and the elaborator runs the same elabAvxRegOrMem on the destination as on the source with no register-only check for arithmetic destinations. Fix: elaborate the destination of register-only vector operations as a register, reserving AvxRegOrMem destinations for the moves.",
+  "novelty": "GitHub PR searches on 2026-12-31 in MuncleUscles/verified-ethereum returned 0 hits for: paddd memory destination; addps memory destination; AVX memory destination parser; vpaddd memory; memory destination Kraken; destination memory Kraken x64; pshufd memory; unencodable AVX parser; palignr memory; paddd Kraken; addps Kraken parser; pshufd Kraken; vpternlogd Kraken; vector arithmetic memory destination. Nearest neighbours disclosed in prior_art: #4489 merged (SHA256RNDS2 frontier, whose body notes a memory destination for sha256rnds2 specifically), #5536 merged (scalar imul memory destination, different type and elaborator), #5014 closed (legacy SSE at YMM/ZMM width, a width root not destination kind).",
+  "prior_art": [
+    {
+      "reference": "kevaundray/kraken@6930e39c710ac5e5307612e985f97520858023ab Kraken/X64/Syntax.lean (AvxDst), Kraken/X64/Parser/Elab.lean (elabAvxRegOrMem) and Kraken/X64/Semantics.lean (AvxOperation.interp)",
+      "relationship": "Pinned elaborator and semantics under test: AvxDst is AvxRegOrMem with no register-only destination check, and interp loads/stores a memory destination."
+    },
+    {
+      "reference": "Intel SDM PADDD/ADDPS/PSHUFD/VPADDD/VPTERNLOGD encodings: destination operand is a vector register in legacy, VEX and EVEX forms",
+      "relationship": "Normative contract: a memory destination for these operations has no encoding and no assembler spelling, unlike the vector moves."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #4489 (merged)",
+      "relationship": "Nearest credited neighbour: SHA256RNDS2 frontier whose body notes a memory destination for sha256rnds2; this theorem is the general vector-arithmetic destination defect across legacy SSE, VEX and EVEX arithmetic operations, proved with assembler controls and execution semantics, not the SHA alignment frontier."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5536 (merged)",
+      "relationship": "Scalar imul memory destination analogue in a different operand type and elaborator; does not cover AvxDst vector arithmetic."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5014 (closed)",
+      "relationship": "Legacy SSE accepted at YMM/ZMM width: a width root, not the destination-kind defect proved here."
+    }
+  ],
+  "research_direction": "Bug-hunting in the Kraken x86-64 assembly parser elaborator at the pinned Policy v7 stack.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/kevaundray/kraken",
+        "title": "Kraken x86-64 parser elaborator and semantics",
+        "authors": [
+          "kevaundray"
+        ],
+        "relationship": "Pinned Policy v7 Kraken library; Syntax, Parser.Elab and Semantics read and compiled at this commit.",
+        "priority_evidence": "Policy v7 pins Kraken at 6930e39c710ac5e5307612e985f97520858023ab for verified-ethereum."
+      }
+    ],
+    "discovery_basis": "Read the pinned Kraken x86-64 elaborator directly, noted AvxDst is AvxRegOrMem with no register-only destination check, and tested the five witnesses plus two controls locally on Lean 4.36.0 against a locally built Kraken closure at the pinned commit (exit 0, axioms propext/Classical.choice/Quot.sound, no sorry). GNU as --64 rejects all five memory-destination spellings and accepts both controls. Searched verified-ethereum PRs on 2026-12-31 (0 hits, queries in novelty) before writing the bundle."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-vector-arithmetic-memory-destination.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/kraken-x64-vector-arithmetic-memory-destination.json --lean against Kraken@6930e39c (Kraken.X64.Parser, Kraken.X64.Semantics). Locally the source compiles on Lean 4.36.0 with axioms [propext, Classical.choice, Quot.sound], no sorry."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x29624CE0A7377Cca2b607217359cc6427dBDB795",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Found the missing register-only destination check for Kraken vector arithmetic, isolated five unencodable witnesses across legacy SSE, VEX and EVEX with assembler controls, and proved parse acceptance plus memory read-modify-write/store semantics by kernel reduction. AI-assisted formalization, disclosed here."
+  },
+  "limitations": "The theorem covers paddd, addps, pshufd, vpaddd and vpternlogd as representatives of the AvxDst destination defect across legacy, VEX and EVEX encodings; it does not census every AvxOperation constructor, does not patch the elaborator, and makes no claim about vector moves, which may legitimately store to memory."
+}
