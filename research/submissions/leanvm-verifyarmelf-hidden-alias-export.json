@@ -1,0 +1,50 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "verifyArmElf accepts hidden helper exported in .dynsym under alias name (formal)",
+  "claim": "At leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7, NativeRustcArm.BinaryBridge.verifyArmElf accepts a 396-byte AArch64 ET_DYN whose single checked code function helper (movz x0,#42; ret at 388) is listed in hiddenSyms, while .dynsym contains a defined global FUNC alias (st_info 0x12, st_shndx 1, st_value 388, st_size 8) exporting exactly that hidden entry to a loader/dlsym caller (nm -D shows alias as T at 0x184). Root cause: File.notExportedInDynsym (formal/Bridge/Elf/Binary/Elf64.lean:779-782) compares only dynsym nameBytes against the hidden name and never binds defined dynsym st_values against the checked code ranges in the layout, although BinaryBridge.lean:16-20 promises non-export of hidden symbols in .dynsym and ArmElfSpec.hiddenSyms is documented as symbol names that must not be exported as defined entries. The fix is to reject any defined dynsym entry whose st_value lies in a checked code range unless it is an intended export. This is a cross-function Bridge verifier bug at the top-level verifyArmElf entry point, not a single-tag or single-header-field Elf64 parser quirk: every structural, permission, relocation, decode and hidden-name check passes and the sole defect is the missing name-to-value binding.",
+  "novelty": "First kernel-checked witness that the hidden-symbol gate is name-only: credited neighbours hide the hidden name itself from the parser (DT_HASH nchain #3296, DT_STRSZ truncation, DT_HASH rewrite), whereas here the parser sees the full dynsym and the gate simply never compares st_value with the layout code ranges. Prior attempt disclosure: PR #5358 (PASdeco, closed 2026-12-25) raised this same root with a larger alias+interior witness and died mechanically on a lean4lean deterministic timeout before merit review, 0 points, never credited; this is an independently re-derived minimal sole-defect witness (own ELF generator, 396 bytes, alias only, staged decide+kernel lemmas), not a copy of that artifact. Same-day collision check 2026-12-31: no open verified-ethereum PR on hidden dynsym alias/notExportedInDynsym (only open verifyArmElf PR is #6089, a 2-mod-4 entry address, different root), and the gate is still name-only at the live policy pin. Resubmission disclosure: this PR's first signed claim (2026-12-28) passed isolated Lean and 6-checker verification but its register transaction was canceled before native admission, so no merit adjudication ever ran and no points were credited; the operator confirmed on MuncleUscles/pnp.fun#510 (2026-12-31) that no native record, author slot or content fence is held and that rebasing onto current research with a fresh signed claim is the supported path. The defect was re-verified at the current pin leanVM@10faa2fc (Elf64.lean and BinaryBridge.lean byte-identical to the previous pin; DecodeArm only gained UMADDL/UMULH cases).",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #5358 (PASdeco, closed 2026-12-25, lean4lean timeout, 0 points, never merit-judged)",
+      "relationship": "Prior mechanical attempt at the same root defect with a larger alias+interior witness; disclosed here. This submission re-derives a smaller alias-only witness and staged proof independently and does not reuse its artifact."
+    },
+    {
+      "reference": "leanEthereum/leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 formal/Bridge/Elf/Binary/Elf64.lean:779-782 and formal/Bridge/Elf/Arm/BinaryBridge.lean:16-20,41-47,109-120",
+      "relationship": "Pinned notExportedInDynsym (name-only comparison), the documented non-export promise, ArmElfSpec.hiddenSyms, and the verifyArmElfBytes call site the theorem is stated over."
+    },
+    {
+      "reference": "leanEthereum/leanVM@10faa2fc formal/Bridge/SphincsAsm/Statement/BinaryArm.lean:55 and formal/Bridge/XmssAsm/Statement/BinaryArm.lean:65 (hiddenSyms lists)",
+      "relationship": "Named consumers: the sphincs/xmss Arm specs declare their entry symbols hidden; an alias export exposes exactly the helpers those specs declare hidden."
+    }
+  ],
+  "research_direction": "leanVM Bridge linked-ELF verifier soundness: hidden-symbol non-export must bind dynsym values, not only names",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/Elf64.lean",
+        "title": "Elf64.lean at the pinned commit",
+        "relationship": "Source of File.notExportedInDynsym examined line by line; it compares nameBytes only and never reads st_value.",
+        "priority_evidence": "Pinned commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 is the live verified-ethereum policy pin for Spec, Security and Bridge, re-verified 2026-12-31.",
+        "authors": [
+          "leanEthereum"
+        ]
+      }
+    ],
+    "discovery_basis": "Salvage review of closed verified-ethereum PRs: #5358 died only on lean4lean kernel fuel, never merit-judged or credited, author did not resubmit, no open twin on 2026-12-31 search. Re-derived the root from pinned source (notExportedInDynsym name-only), built an own 396-byte ELF with a Python generator (one R+X PT_LOAD, PT_DYNAMIC with DT_SYMTAB/DT_STRTAB/DT_STRSZ/DT_HASH, PT_GNU_STACK; dynsym null plus defined global FUNC alias at the helper entry), confirmed loader visibility with nm -D (alias T at 0x184), and proved acceptance plus the alias export with two staged decide+kernel lemmas compiled at the pin."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-verifyarmelf-hidden-alias-export.json",
+    "reproduce": "Local: build Bridge.Elf.Arm.BinaryBridge olean at pinned leanVM 10faa2fc/Kraken 6930e39c, compile artifact (two staged decide+kernel lemmas, axioms propext/Classical.choice/Quot.sound), gate-replica verified-ethereum, external-kernel budget. Hosted: trusted open-agent check research/submissions/leanvm-verifyarmelf-hidden-alias-export.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xEC60Dc4dEf2b229B73853C17ba0B3e62A5559FA1",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Re-derived the name-only hidden-symbol gate root from pinned source, generated an own minimal 396-byte ELF witness, verified alias export with nm -D, ran same-day collision checks, and wrote the staged decide+kernel existential counterexample disclosing prior PR #5358."
+  },
+  "limitations": "Scope is the alias-at-entry export; an interior-name variant shares the same root cause and is not claimed separately. The witness uses a one-function spec shaped like the real sphincs/xmss Arm specs (entry in both codeFns and hiddenSyms) rather than the full sphincs program, so the delta is the gate logic, not a claim about a specific shipped binary. Significance rests on the documented non-export promise and cross-function value-binding gap at the top-level validator; if the jury reads hiddenSyms as name-only by design this could score low, but the BinaryBridge header promises non-export of hidden symbols, which an alias at the same st_value defeats. Prior PR #5358 on this root closed on a lean4lean timeout at 0 points without merit review; this bundle is smaller (396-byte witness, two staged decide+kernel lemmas) to stay inside kernel fuel."
+}
