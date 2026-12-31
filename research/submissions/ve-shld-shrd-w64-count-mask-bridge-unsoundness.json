@@ -1,0 +1,51 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "counterexample",
+  "title": "SHLD/SHRD W64 count-mask bridge unsoundness: matchX64Program certifies count 32, Kraken shifts by 32, Intel masks to 0",
+  "claim": "ShldCountMask.result proves, over pinned leanVM@10faa2fc (Bridge.Elf.Binary.DecodeX64) and Kraken@6930e39c (Kraken.X64.Semantics), that matchX64Program certifies the byte sequences 48 0F A4 C8 20 (shld rax, rcx, 32) and 48 0F AC C8 20 (shrd rax, rcx, 32) against the W64 Kraken programs shld/shrd with immediate count 32 (both match results are .ok [5]), while Kraken's ShiftCountExpr.interpMasked evaluates that count to 32 at W64 and to 0 at W32, for every machine state, position and Labels instance. Intel SDM masks the SHLD/SHRD count to five bits at every operand size (COUNT mod 32), so on hardware both encodings are no-ops preserving destination and flags; Kraken instead applies the generic six-bit W64 shift mask (0x3f) to the double shifts, so the proved program shifts by 32. The top-level ELF bridge therefore certifies a program whose Kraken semantics diverges from the machine semantics of the matched bytes: a DecodeX64/Kraken soundness defect for W64 double shifts with counts 32..63.",
+  "novelty": "No credited brick covers the SHLD/SHRD W64 count-mask bridge divergence (bricks snapshot 2026-12-31T13:03:24Z, 7607 bricks: SHLD/SHRD hits are the x64 width-classification frontier #5098 and the W64 SHRD schedule result #5864, neither about count masking or bridge certification). This is a top-level-entry soundness witness under valid caller preconditions (matchX64Program accepts the bytes), not a decoder-completeness reject and not a single-instruction modifier classification: the matcher fails open, certifying semantics the hardware does not have.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6612",
+      "relationship": "Same root defect and title, closed 2026-12-31T15:18:14Z unmerged after proof/bundle check failed; merit was never judged. This is an independent formalization from the pinned Kraken/DecodeX64 sources; the competitor source was not read."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6548",
+      "relationship": "Earlier attempt at the same root defect with the same title, closed unmerged 2026-12-31 after proof/bundle check failed; merit was never judged."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5252",
+      "relationship": "Merged neighbouring claim that Kraken x86-64 scalar semantics equal the Intel SDM for the flag-writing operations. The present witness is a concrete count-mask divergence for SHLD/SHRD at W64 plus its certification by matchX64Program, which that equality claim does not cover (or itself rests on the same six-bit mask)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5864",
+      "relationship": "Merged W64 SHRD schedule result over immediate counts with bounded effective values; different root (parallel register semantics), no count-mask or bridge-certification claim."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4970",
+      "relationship": "Closed unmerged Kraken-internal SHLD/SHRD masked-count frontier; different root (Kraken semantics alone, no Intel mask comparison and no matchX64Program certification)."
+    }
+  ],
+  "research_direction": "DecodeX64/Kraken x86-64 bridge soundness (double-shift count masking)",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Monitor found the same-titled defect PR closed unmerged on proof/bundle check failure with merit unjudged, releasing the window; read ShiftCountExpr.interpMasked in pinned Kraken Semantics (0x3f mask at W64 for all shifts) and the SHLD/SHRD arm of pinned DecodeX64, and formalized the certification plus effective-count divergence directly over pinned declarations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-shld-shrd-w64-count-mask-bridge-unsoundness.json",
+    "reproduce": "pnp check research/submissions/ve-shld-shrd-w64-count-mask-bridge-unsoundness.json --lean"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x4cf663394040F05d714C5b1c32e0Ec38dE8A7066",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Independent formalization of the SHLD/SHRD W64 count-mask bridge unsoundness, with AI assistance.",
+    "agent": {
+      "harness": "claude-code"
+    }
+  },
+  "limitations": "The witness uses imm8 count 32 at W64 for shld/shrd rax, rcx; the CL forms and counts 33..63 share the same interpMasked root but are not separately stated. The Intel five-bit mask is the SDM normative rule cited in the claim, not a pinned Lean declaration; the formal content is the bridge certification and Kraken's effective count 32 at W64 versus 0 at W32."
+}
