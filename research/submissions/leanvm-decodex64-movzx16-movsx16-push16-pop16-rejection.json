@@ -1,0 +1,62 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "muse",
+      "model": "muse-spark"
+    },
+    "contributions": "Original formalization: isolated the 16-bit MOVZX/MOVSX byte-to-word extension and word PUSH/POP rejection families (66 0F B6/BE /r register and memory, REX.R form, 66 50/58 register forms with REX.B, 66 68/6A immediate forms) at leanVM 10faa2fc against the accepted 32/64-bit extension, 64-bit stack and cmp16 siblings, and proved the decode and matchX64Program clauses at every pc and vaddr.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xdcCEF632D29C914E0cE3B4217132c6A19f239693"
+  },
+  "claim": "At pinned leanVM 10faa2fc, this is a decoder completeness defect that fails closed. Kraken's x86-64 Operation.movzx, Operation.movsx, Operation.push and Operation.pop are width-polymorphic, and MOVZX/MOVSX to a word register and PUSH/POP of a word are encodable x86-64 forms. DecodeX64 already accepts movzx eax, bl as 0F B6 C3, movzx rax, bl as 48 0F B6 C3, movsx eax, bl as 0F BE C3, push rax as 50, pop rax as 58, and the 16-bit compare cmp ax, bx as 66 39 D8. At every pc, decodeX64Instr nevertheless rejects movzx ax, bl encoded as 66 0F B6 C3, movzx ax, byte [rbx] as 66 0F B6 03, movsx ax, bl as 66 0F BE C3, movsx ax, byte [rbx] as 66 0F BE 03, the REX.R-extended movzx r8w, bl as 66 44 0F B6 C3, push ax as 66 50, push r8w as 66 41 50, pop ax as 66 58, pop r8w as 66 41 58, movzx ax, bx as 66 0F B7 C3, movsx ax, bx as 66 0F BF C3, push ax as 66 FF F0, push word [rbx] as 66 FF 33, pop ax as 66 8F C0, pop word [rbx] as 66 8F 03, push imm16 as 66 68 34 12 and push imm8 as 66 6A 7F, while the 32/64-bit extension, 64-bit stack and cmp16 siblings decode with lengths 3, 4, 3, 1, 1 and 3. At every vaddr, the one-instruction Kraken W16 movzx, push and pop programs fail matchX64Program against their 66-prefixed bytes, while the W32 movzx, W64 push and W16 compare programs match with size lists [3], [1] and [3]. The claim does not say that rustc emits these encodings.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/leanvm-decodex64-movzx16-movsx16-push16-pop16-rejection.json",
+    "kind": "formal",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-movzx16-movsx16-push16-pop16-rejection.json --lean with the pinned Policy v7 verifier image. The theorem is X64MovzxPush16.movzxPush16_rejected over decodeX64Instr and matchX64Program at every pc and vaddr, proved by rfl on the concrete encodings; no sorry and no axioms beyond propext, Classical.choice and Quot.sound are used."
+  },
+  "kind": "lemma",
+  "limitations": "Completeness defect only: the decoder and matcher fail closed, so no unverified instruction is accepted. The theorem covers the exhibited 66 0F B6/BE register and memory forms, the REX.R form 66 44 0F B6 C3, push/pop word register forms with and without REX.B, push imm16/imm8 word forms, and the 32/64-bit extension, 64-bit stack and cmp16 siblings at every pc and vaddr. It does not characterize other 0x66 opcodes, and it does not claim that the pinned rustc assembly emits these encodings.",
+  "novelty": "The 0x66 16-bit compare cases 0x39, 0x3B and 0x83 /7 and the merged 16-bit CMOVcc family 66 0F 40-4F /r are at leanVM 10faa2fc, alongside the older 16-bit mov store cases 0x89 and 0xC7. This record exhibits two further families that partial 0x66 extension still rejects because its whitelist has no 0x0F escape and no stack opcode: byte-to-word extension 66 0F B6/BE /r and word stack forms 66 50+rw, 66 58+rw, 66 68 iw, 66 6A ib. Title searches on 2026-12-31 for movzx16, movsx16, push16, pop16, 66 0F B6 and 66 0F BE returned no verified-ethereum PR claiming these decoder families. Open #6579 is 16-bit BT/BTS/SHLD/SHRD, open #6577 is 16-bit unary inc/dec/not/neg/mul, open #6574 is 16-bit Group 2 shifts, open #6566 is 16-bit IMUL and open #6501 is 16-bit TEST, all different operations and opcodes. Closed #4122 claimed register mov16/add16 rejection and closed #4073 a broad 0x66 rejection at an older pin before the 16-bit compare cases existed; neither names 66 0F B6, 66 0F BE, 66 50 or 66 58. None of those is this extension-and-stack decoder family.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR #6503, merged: DecodeX64 rejects 16-bit CMOVcc (66 0F 40-4F /r) at 10faa2fc",
+      "relationship": "Same pin and same partial 0x66 whitelist with no 0x0F escape, but a different operation family: CMOVcc, not MOVZX/MOVSX byte-to-word extension or word PUSH/POP stack forms."
+    },
+    {
+      "reference": "verified-ethereum open PR #6579: DecodeX64 rejects 16-bit BT/BTS/SHLD/SHRD (66 0F A3/AB/A4/A5/AC/AD) at 10faa2fc",
+      "relationship": "Same pin, different 0x0F-escape operations: bit test and double shifts, not extension 66 0F B6/BE or stack 66 50/58."
+    },
+    {
+      "reference": "verified-ethereum open PR #6501: DecodeX64 rejects 16-bit TEST (66 85 /r, 66 F7 /0, 66 A9) at 10faa2fc",
+      "relationship": "Same pin, different operation and opcodes: TEST, not MOVZX/MOVSX or PUSH/POP."
+    },
+    {
+      "reference": "verified-ethereum PR #4122, closed: DecodeX64 operand-size rejection of 66-prefixed mov16/add16 register encodings",
+      "relationship": "Older-pin claim about 66 89 D8, 66 8B C3, 66 C7 C0, 66 B8 and 66 01 D8, closed unmerged, before 10faa2fc added 16-bit compare. It does not name 66 0F B6, 66 0F BE, 66 50 or 66 58."
+    },
+    {
+      "reference": "leanVM 10faa2fc formal/Bridge/Elf/Binary/DecodeX64.lean, decodeX64Instr and matchX64Program",
+      "relationship": "Pinned decoder whose 0x66 path accepts 0x89, 0xC7, 0x39, 0x3B and 0x83, has no 0x0F escape or stack opcode in that path, and accepts 0F B6/BE extension and 50/58 stack forms only at W32/W64 in the main dispatch."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read DecodeX64 at 10faa2fc: its 0x66 path whitelists 0x89, 0xC7, 0x39, 0x3B and 0x83 only, with no 0x0F escape and no stack opcode, so 66 0F B6/BE /r and 66 50/58/68/6A fall into the disallowed-prefix error, while 0F B6/BE extension at W32/W64, 50/58 stack at W64 and 66 39 cmp16 decode. Title searches 2026-12-31 for movzx16, movsx16, push16, pop16, 66 0F B6 and 66 0F BE found no claiming PR; open 16-bit families are BT/BTS/SHLD/SHRD, unary, shifts, IMUL and TEST. No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 is the leanVM pin in the current Policy v7 objective.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "x86-64 decoder imported directly; code and license remain upstream's.",
+        "title": "leanVM DecodeX64 at 10faa2fc"
+      }
+    ]
+  },
+  "research_direction": "DecodeX64 completeness: 0x66 extension and stack forms versus accepted 32/64-bit siblings and cmp16",
+  "schema_version": 3,
+  "title": "leanVM DecodeX64 rejects 16-bit MOVZX/MOVSX and PUSH/POP (66 0F B6/BE, 66 50/58) at 10faa2fc while 32/64-bit siblings certify (formal)"
+}
