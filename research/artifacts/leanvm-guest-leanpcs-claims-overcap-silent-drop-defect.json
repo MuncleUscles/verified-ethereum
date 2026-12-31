@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "imports": [
+    "Spec.Guest.Prover"
+  ],
+  "source": "namespace Contribution\n\nopen LeanVM.Guest LeanVM.Guest.Prover LeanVM.Node\n\ntheorem stmtNoneGt (claims : List LeanVM.Node.OpenedLeanPcsClaim)\n    (h : 16 < claims.length) :\n    LeanPcs.statement (claims.map (·.claim)) = none := by\n  unfold LeanPcs.statement LeanPcs.statementWith LeanPcs.maxClaimsPerStatement\n  rw [ite_eq_right]\n  · rfl\n  · simp only [List.length_map]; omega\n\ntheorem streamsInv (bytecode : List LeanVM.Parameters.K)\n    (iv : LeanVM.Protocol.Digest256) (s : NodeStatement) (w : NodeWitness)\n    (h : 16 < w.leanPcsClaims.length) :\n    guestStreams bytecode iv s w =\n      guestStreams bytecode iv s { w with leanPcsClaims := [] } := by\n  have h1 : (LeanPcs.statement (w.leanPcsClaims.map (·.claim))).toList = [] := by\n    rw [stmtNoneGt _ h]; rfl\n  have h2 : (LeanPcs.statement\n      (([] : List LeanVM.Node.OpenedLeanPcsClaim).map (·.claim))).toList = [] := by\n    unfold LeanPcs.statement LeanPcs.statementWith LeanPcs.maxClaimsPerStatement\n    rfl\n  unfold guestStreams honestPushes\n  simp only [h1, h2]\n  rfl\n\ntheorem result (guest : LeanVM.Semantics.LeanIsaProgram) (s : NodeStatement)\n    (w : NodeWitness) (h : 16 < w.leanPcsClaims.length) :\n    guestExecution guest s w =\n      guestExecution guest s { w with leanPcsClaims := [] } := by\n  unfold guestExecution guestAdvice\n  simp only [streamsInv _ _ _ _ h]\n\nend Contribution\n",
+  "theorem": "Contribution.result",
+  "dependencies": []
+}
