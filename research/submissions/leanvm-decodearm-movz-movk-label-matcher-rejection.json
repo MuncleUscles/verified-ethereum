@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeArm matcher rejects symbolic MOVZ/MOVK label immediates (abs_g0_nc) at LSL0 (formal)",
+  "claim": "Over pinned leanVM@10faa2fcad8f (Bridge/Elf/Binary/DecodeArm.lean), ArmMovzLabel.result proves a DecodeArm matcher completeness defect at the supported matchArmProgram entry point, which verifyArmElfBytes calls for every code function. armInstrMatches resolves symbolic immediates for ADRP/ADR/B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ/ADD_e/LDR/LDRB via checkExpr/evalArmConst, but has no MOVZ or MOVK case, so a proved program with a label move-wide immediate falls through to the catch-all false. That form is the standard AArch64 abs_g0_nc relocation at LSL0 (movz/movk x0, :abs_g0_nc:L): the assembler/linker emits imm16 = L mod 65536, the decoder emits .int64 imm16, and Kraken semantics for MOVZ/MOVK masks the immediate with 0xFFFF before shifting, so the symbolic label form and the decoded numeric form denote exactly the same value. Witnesses at vaddr 0x10000 with lookup L = 0x1234: (1) bytes 80 46 82 D2 (word 0xD2824680, movz x0, #0x1234) are rejected by matchArmProgram against [.instr MOVZ X0 (.label \"L\") LSL0], while the same bytes are accepted against [.instr MOVZ X0 (.int64 0x1234) LSL0]; (2) bytes 80 46 82 F2 (word 0xF2824680, movk x0, #0x1234) are rejected against the symbolic MOVK program. The theorem also proves the general statement: for every label address a, armInstrMatches rejects symbolic MOVZ and MOVK LSL0 against the decoded imm16 a % 65536 with lookup L = a. Hence no correctly linked abs_g0_nc MOVZ/MOVK instruction can ever be certified against its proved symbolic program, although the numeric form certifies. Root cause: the missing MOVZ/MOVK arms in armInstrMatches; a checkExpr-style arm comparing the decoded imm16 against evalArmConst masked to 16 bits would accept exactly the correctly linked words. Distinct from the credited :lo12: matcher asymmetry: that concerns :lo12: immediates on SUB_e/STR/LDRH-family forms; this is the move-wide abs_g0_nc relocation family, a different relocation type and instruction class, and unlike :lo12: on those forms abs_g0_nc on MOVZ/MOVK is the assembler's canonical encoding for a symbol's low halfword.",
+  "novelty": "Search log 2026-12-31: GitHub PR searches in MuncleUscles/verified-ethereum for 'DecodeArm MOVZ matcher', 'MOVK symbolic label matcher', 'abs_g0 DecodeArm' and 'armInstrMatches MOVZ' each returned 0 hits. Slug search over the 1507 local research/submissions records for movz/movk/abs_g/move-wide returns only kraken-x64-movsx-movzx-extension-frontier (x86 MOVSX/MOVZX, unrelated). The nearest neighbours are leanvm-decodearm-lo12-matcher-asymmetry (symbolic :lo12: rejected on SUB_e/ADDS_e/SUBS_e/STR/STRB/STRH/LDRH) and leanvm-decodearm-lo12-external-impossible-offset (external :lo12: fail-open acceptance); neither mentions MOVZ/MOVK, move-wide immediates or abs_g0_nc, and fixing either would not add the missing MOVZ/MOVK matcher arms. No submission or PR states that armInstrMatches rejects symbolic move-wide label immediates. The dated searches are evidence of track novelty, not exhaustive literature novelty.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeArm.lean",
+      "relationship": "Pinned upstream definitions anchored at: armInstrMatches (symbolic cases for ADRP/ADR/B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ/ADD_e/LDR/LDRB, no MOVZ/MOVK arm, catch-all false), decodeArmWord (move-wide decoded as .int64 imm16), matchArmProgram. The witnesses and the for-all-address rejection are this work."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Arm/BinaryBridge.lean",
+      "relationship": "Pinned verifyArmElfBytes: the top-level AArch64 ELF validator calls matchArmProgram for every code function slice, so a proved program using symbolic MOVZ/MOVK can never certify against its linked ELF bytes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/leanvm-decodearm-lo12-matcher-asymmetry.json",
+      "relationship": "Nearest credited neighbour: symbolic :lo12: immediates rejected on SUB_e/STR/LDRH-family forms. Different relocation family (abs_g0_nc move-wide vs :lo12: load/store/arithmetic) and different instruction class (MOVZ/MOVK vs SUB_e/STR/LDRH); the missing matcher arms are disjoint."
+    }
+  ],
+  "research_direction": "leanVM AArch64 linked-ELF decoder/matcher completeness: symbolic move-wide (abs_g0_nc) immediates at the matchArmProgram entry point.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "priority_evidence": "Pinned commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 predates this submission and supplies armInstrMatches and matchArmProgram in formal/Bridge/Elf/Binary/DecodeArm.lean, and verifyArmElfBytes in formal/Bridge/Elf/Arm/BinaryBridge.lean.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "The theorem uses the pinned definitions directly; the two 4-byte witnesses, the numeric-form contrast and the for-all-address rejection are constructed and proved here.",
+        "title": "Pinned leanVM DecodeArm matcher definitions"
+      }
+    ],
+    "discovery_basis": "Audit 2026-12-31 of pinned DecodeArm at leanVM@10faa2fc: armInstrMatches enumerates symbolic-immediate cases but omits MOVZ/MOVK, while Kraken parser/semantics accept a label move-wide immediate masked to 16 bits, exactly the abs_g0_nc encoding. Duplicate searches recorded in novelty found only the :lo12: asymmetry family."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodearm-movz-movk-label-matcher-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodearm-movz-movk-label-matcher-rejection.json for the static bundle check; hosted Lean verification runs after the signed claim. Locally the identical source compiled with Lean 4.36.0 --trust=0 against Bridge.Elf.Binary.DecodeArm at leanVM@10faa2fcad8f, axioms propext, Classical.choice, Quot.sound only, no sorry, no Std.Legacy, no large decide: three decide clauses over 4-byte words and one-instruction programs, and the two for-all-address clauses close by rfl (catch-all matcher arm). pnp check --lean could not run locally in prior runs (trusted Lean image differs from policy image pin)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x002aC6A5c955bfB9Ce5Ea8bcC9E54A4b30681048",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Defect audit, witness construction, statement and proof, novelty search, local Lean verification, assembly and submission by Muse Spark (Meta AI) as the contributor's agent."
+  },
+  "limitations": "Completeness only, LSL0 abs_g0_nc only: no claim about MOVN (signed relocation, semantics differ), about shifted abs_g1_nc/abs_g2_nc/abs_g3_nc forms (ConstExpr has no halfword-extraction operator, so those symbolic forms are not expressible in a proved program today), or that a shipped sphincs/xmss/vm program currently uses symbolic MOVZ/MOVK (the shipped programs use ADRP+ADD/LDR addressing). The defect is that a Kraken program form the parser and semantics support, and the assembler's canonical low-halfword symbol encoding, can never be certified by matchArmProgram/verifyArmElfBytes against correctly linked bytes, for any label address. No soundness claim: the matcher never accepts a wrong move-wide word through this gap."
+}
