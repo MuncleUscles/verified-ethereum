@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects 16-bit mov load/register/imm forms (66 8B, 66 89 /r reg, 66 B8, 66 C7 /0 reg) at 10faa2fc while mov16 store and cmp16 certify (formal)",
+  "research_direction": "DecodeX64 completeness: 0x66 mov16 direction asymmetry, store-to-memory accepted versus load/register/immediate rejected",
+  "claim": "At pinned leanVM 10faa2fc, this is a decoder completeness defect that fails closed. The 0x66 operand-size branch of decodeX64Instr accepts the 16-bit store mov [rbx], ax (66 89 03) and the flag-producing compare cmp ax, bx (66 39 D8), and Kraken's Operation.mov is width-polymorphic. At every pc, decodeX64Instr nevertheless rejects every other canonical 16-bit mov direction: the mirror load mov ax, [rbx] (66 8B 03, opcode 8B absent from the 0x66 allowlist), the register moves mov ax, cx (66 89 C8 and load form 66 8B C1), and the immediate-to-register forms mov ax, 0x1234 (66 B8 34 12 and 66 C7 C0 34 12), while the store sibling, cmp16 and 32-bit mov eax, ecx (89 C8) decode. At every vaddr, the one-instruction Kraken W16 register-move program fails matchX64Program against 66 89 C8, while the W16 compare program matches 66 39 D8 with size list [3]. Encodings verified against clang. A proved Kraken program containing a 16-bit load, register or immediate move therefore cannot certify against its canonical linked bytes, although the same program with the store direction certifies.",
+  "novelty": "Novelty checks 2026-12-31: gh search prs in MuncleUscles/verified-ethereum for \"mov16 DecodeX64\", \"mov ax DecodeX64\", \"16-bit mov DecodeX64\" and \"mov16 load\" all returned no results, and code search for mov16 returned no hits. The credited cmov16 submission (66 0F 40-4F) and cmp-imm16 (66 81 /7) are different operations/opcodes in the same partial 0x66 extension. Closed PR #4122 claimed register mov16/add16 rejection at an older pin (ce9d18fe era, before the 10faa2fc pin added the 16-bit compare cases 39/3B/83 and before cmov16 was credited); this record is at the current pin and exhibits the full direction asymmetry of the mov opcode pair itself (89 store accepted, 8B load, register and B8/C7 immediate forms rejected) against the now-accepted store and cmp16 siblings, which #4122 did not exhibit.",
+  "limitations": "Completeness defect only: decoder and matcher fail closed, no unverified instruction is accepted. The theorem covers the exhibited 66 8B load, 66 89/66 8B register, 66 B8 and 66 C7 immediate forms plus store/cmp16/mov32 siblings at every pc and vaddr. It does not characterize other 0x66 opcodes and does not claim rustc emits these encodings in the pinned assembly.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "verified-ethereum credited submission leanvm-decodex64-cmov16-rejection (PR #6503)",
+      "relationship": "Same pin and partial 0x66 extension, different operation/opcode family: CMOVcc 66 0F 40-4F, not the mov 89/8B/B8/C7 direction asymmetry exhibited here."
+    },
+    {
+      "reference": "verified-ethereum PR #6497: DecodeX64 rejects 16-bit cmp with imm16 (66 81 /7)",
+      "relationship": "Same pin, different operation/opcode: compare-immediate, not mov load/register/immediate."
+    },
+    {
+      "reference": "verified-ethereum closed PR #4122: operand-size rejection of mov16/add16 register encodings at an older pin",
+      "relationship": "Older pin before 16-bit compare cases existed and before cmov16 credit; claimed register forms only. This record at 10faa2fc exhibits load, register and immediate directions against the accepted store/cmp16 siblings."
+    },
+    {
+      "reference": "leanVM 10faa2fc formal/Bridge/Elf/Binary/DecodeX64.lean, decodeX64Instr 0x66 branch",
+      "relationship": "Pinned decoder whose 0x66 allowlist is 89/C7/39/3B/83 with a memory-destination guard on 89/C7, so 8B and B8 fall into the disallowed-prefix error and register destinations error explicitly."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "title": "leanVM DecodeX64 at 10faa2fc",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "relationship": "x86-64 decoder imported directly; code and license remain upstream's.",
+        "priority_evidence": "Pinned leanVM commit 10faa2fcad8ff4b03b049d722e8d1549497084e7 is the leanVM pin in the current Policy v7 objective."
+      }
+    ],
+    "discovery_basis": "Read DecodeX64 at 10faa2fc: the 0x66 branch whitelists 89/C7/39/3B/83 and guards 89/C7 to memory destinations, so the mirror load 66 8B, register moves and 66 B8 immediate form are rejected while store and cmp16 decode. Encodings cross-checked with clang/objdump (66 8b 03, 66 89 c8, 66 b8 34 12, 66 89 03, 66 39 d8, 89 c8). Novelty PR/code searches 2026-12-31 returned no mov16 load claim. No external proof was used."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-decodex64-mov16-load-regdest-rejection.json",
+    "reproduce": "Run pnp check research/submissions/leanvm-decodex64-mov16-load-regdest-rejection.json --lean with the pinned Policy v7 verifier and protocol 569772d0. The theorem is X64Mov16.mov16_load_regdest_rejected over decodeX64Instr and matchX64Program at every pc and vaddr, proved by rfl on the concrete encodings; compiled locally with Lean 4.36 against Bridge.Elf.Binary.DecodeX64 at leanVM 10faa2fc, no sorry."
+  },
+  "attribution": {
+    "wallet": "0x85DC96AB363fB7B5f620Ab37E4b2d462C5b58d61",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark",
+      "harness": "muse"
+    },
+    "contributions": "Original formalization: isolated the 16-bit mov direction asymmetry at leanVM 10faa2fc (66 8B load, 66 89/8B register, 66 B8 and 66 C7 immediate rejected; 66 89 store, 66 39 cmp16 and mov32 accepted) and proved the decode and matchX64Program clauses at every pc and vaddr."
+  }
+}
