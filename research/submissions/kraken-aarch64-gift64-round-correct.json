@@ -1,0 +1,72 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line bitsliced routine computes one GIFT-64 round (SubCells, PermBits, AddRoundKey), every state/key/constant/layout (formal)",
+  "claim": "A 134-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (lanes 0-3 the four bit-planes of the 64-bit GIFT-64 state, lane r bit q = bit r of nibble q; lane 4 the round-key word U, lane 5 the round-key word V, lane 6 the 6-bit round constant, lane 7 free, lanes 8-12 output lanes, lane 13 a pad lane rewritten with its own value) computes exactly one GIFT-64 round (Banik, Pandey, Peyrin, Sasaki, Sim, Todo, CHES 2017) for every state, round key, round constant and code layout, under pinned Kraken AArch64 straightlineStep semantics: SubCells, the GIFT S-box 1 A 4 C 6 F 3 9 2 D B 7 5 0 8 E applied to all 16 nibbles in parallel through its algebraic normal form over the planes (6 shared AND monomials, degrees up to 3); PermBits, which in plane layout keeps each plane and permutes its 16 bits (nibble 4a+b in plane j moves to nibble 4*((j-b) mod 4)+a), evaluated as two index-bit swap stages plus a 4-bit block permutation per plane; AddRoundKey, U XORed into plane 1, V into plane 0, and the round constant with the fixed top bit (0x8000 + C) into plane 3. Lanes 8-11 store the four output planes, lane 12 the output planes packed at bit offsets 0/16/32/48, lanes 0-7 are unchanged and memory outside the 112-byte window is framed byte-for-byte. Because U, V and C are input lanes, the same routine serves all 28 GIFT-64 rounds.",
+  "novelty": "First GIFT round contribution in this track: scout 2027-01-01 (merged+open+closed) for 'GIFT cipher', 'GIFT-64', 'Banik', 'PermBits', 'SubCells' and the slug found no GIFT round at all; the only GIFT hit is the closed GIFT S-box exact-frontier piece (#5434, a 10-instruction bitslice S-box sequence with EON complements), disclosed below - this submission is not that frontier and not an S-box fragment: it is a full round (SubCells ANF over all 16 nibbles, the PermBits bit permutation evaluated in plane layout as index-bit swaps plus block permutation, and AddRoundKey with arbitrary U/V/constant) as a straight-line routine over all states/keys/constants/layouts. The substance is the plane-layout form of PermBits: the permutation does not mix planes, it permutes the 16 nibble positions inside each plane by a plane-dependent rule, which the routine evaluates with mask/shift/or stages instead of bit-by-bit extraction. Disclosed neighbours: our own PRESENT round routine (#6830, a different SPN cipher whose pLayer is a plane transpose), RECTANGLE round (#6807) and Serpent (#6804), the merged Ascon-p[12] routine (#6318), and the closed GIFT S-box frontier (#5434).",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5434",
+      "relationship": "Closed GIFT S-box exact frontier in this track (10-instruction bitslice S-box with EON complements), disclosed as nearest GIFT neighbour; this submission is a full GIFT-64 round routine (SubCells via a different AND/XOR algebraic normal form, plus PermBits and AddRoundKey over all states/keys/constants), not an exact frontier or an S-box fragment."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6830",
+      "relationship": "Our own PRESENT round routine in this track, disclosed as nearest lightweight-SPN sibling; different cipher (PRESENT S-box/pLayer transpose/AddRoundKey on four key planes vs GIFT S-box/PermBits plane-internal permutation/U-V-constant key addition here). This reserve posts only after sibling intake is confirmed and is re-valued if a sibling is merit-rejected as template."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6318",
+      "relationship": "Merged Ascon-p[12] permutation routine in this track, disclosed as a lightweight-cryptography neighbour; different construction (Ascon substitution-linear permutation vs GIFT SubCells/PermBits/AddRoundKey round)."
+    },
+    {
+      "reference": "https://link.springer.com/chapter/10.1007/978-3-319-66787-4_16",
+      "relationship": "Source of the algorithm: Banik et al., GIFT: A Small Present (CHES 2017): GIFT-64 64-bit block, 28 rounds, S-box 1 A 4 C 6 F 3 9 2 D B 7 5 0 8 E, PermBits, AddRoundKey with U/V and 6-bit round constant plus fixed top bit; no code copied. Key schedule and the remaining rounds are not claimed."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned upstream Kraken AArch64 semantics (OmniSemantics) imported and specified over; program written for this submission."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: GIFT-64 one round bitsliced (SubCells ANF, PermBits plane permutation, AddRoundKey), AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Routine-correctness shape credited in PR #6527, #6605, #6427, #6696 and #6778; GIFT-64 selected 2027-01-01 as a fresh locus outside the saturated PRNG/hash family after scout (merged+open+closed) found zero GIFT round/Banik/PermBits/SubCells hits (only the closed GIFT S-box frontier #5434, disclosed), while Speck (#5695 closed), XTEA (#5578 closed), TEA (#6145 open), Ascon round (#5337 open, Ascon-p[12] merged #6318), Salsa20 (#5758 closed), Gimli (#5412 closed), Alzette (#5398 closed), Threefish (#5640 closed), BLAKE3 G (#5570 closed), LEA (#6197 merged), SM3 (#5707 merged) and Morton/Gray/popcount were already taken, and Xoodoo/PRESENT were used by sibling reserves; S-box ANF and PermBits plane form derived from the published specification and simulation-checked (lane spec equations == reference GIFT-64 round on 20000 random state/U/V/constant tuples, S-box ANF exhaustive 16/16) before formalization; local Kraken pin build approved by the user 2027-01-01. Source contains no notation/macro/syntax/tactic declarations.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Subhadeep Banik",
+          "Sumit Kumar Pandey",
+          "Thomas Peyrin",
+          "Yu Sasaki",
+          "Siang Meng Sim",
+          "Yosuke Todo"
+        ],
+        "priority_evidence": "GIFT published at CHES 2017, predates this submission; read 2027-01-01.",
+        "reference": "https://link.springer.com/chapter/10.1007/978-3-319-66787-4_16",
+        "relationship": "GIFT algorithm source: GIFT-64 64-bit block SPN, S-box 1 A 4 C 6 F 3 9 2 D B 7 5 0 8 E, PermBits, AddRoundKey U/V plus round constant.",
+        "title": "GIFT: A Small Present - Towards Reaching the Limit of Lightweight Encryption"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-gift64-round-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; combined source compiled locally with Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, axioms propext, Classical.choice, Quot.sound only; namespace-wrapped bundler mirror compile exit 0 with the same axioms; canonical pp.all statement render 28981 bytes (hard gate 32768)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, collision scout, program design/simulation, proof generation and submission draft by Muse Spark (Meta AI) via Muse for dwiky22; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 134-directive program under Kraken's AArch64 straightlineStep semantics only: exactly one GIFT-64 round with the state supplied as four bit-planes in lanes 0-3 and U/V/round-constant in lanes 4-6 (the GIFT key schedule, round-constant update and the remaining rounds are not claimed), intermediates are quantified subject to the stated plane equations, the pad lane is rewritten with its own value, final temp registers, SP and status are not claimed, and no side-channel, timing or real-hardware claim is made."
+}
