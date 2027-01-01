@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust Keccak validity phase (keccak_claims, verify_keccak and its twelve layers) equals the imported keccakPhase at 10faa2fc",
+  "claim": "At the leanVM commit the track pins (10faa2fc), `Vex.result` proves that step 6 of the Rust verifier's walk, the KECCAK table's validity check (crates/verifier/src/lib.rs L342-356: `keccak_claims` L260-267, then `verify_keccak`, keccak.rs L492-545, with its twelve `verify_layer` rounds L355-432 and the opening check on q_keccak), is the imported, unchanged specification `keccakPhase` (formal/Spec/Verifier/Lib.lean L88-94, with `keccakClaims` L79-84 and `verifyKeccak`, `keccakLayers`, `verifyKeccakLayer` in Spec/Verifier/Keccak.lean L103-225). For every layout L, every list of table evaluations and every continuation k, the Rust step followed by k and `keccakPhase L` followed by k are the same `VerifierProgram` when the KECCAK table's point has table_log_heights[OP_KECCAK] coordinates and that height is at least 4; otherwise the Rust samples its batching challenge and fails (its AnnouncedTableSizes check), where the specification checks nothing. So, checks on, the two read and sample the same transcript values in the same order, reject on the same values and return the same opening point and 64 slices for ring switching.\nThe Rust is transcribed by hand as `let`s in the statement, with everything the step calls: keccak_shape (layout.rs L761-766), along, linear_transpose, instance_weights, layer_point, slot_row, weights_of, output_weights, input_weights and input_slice_weights (keccak.rs L304-484), the sumcheck (transcript.rs L284-326), eq_kernel, multilinear_eval with its size check, eq_eval, dot and poly_eval (multilinear.rs L7-111) and powers (field.rs L298-302). The transcript's calls are the specification's primitives (next_scalars is readScalars, samples is sampleChallenges, a failed require is fail), as in our credited #6468. There are no hypotheses.\nThis is a part of formal/LIMITATIONS.md line 16 (\"The Rust verifier and prover are tested against the Lean, not proved equal to it\") at this commit: the Keccak reduction verifier over the 192-bit field.",
+  "novelty": "New:\n1. No credited record proves this at a commit with the current specification. The closed, withdrawn #3975 (ce9d18fe, where keccak.rs and Spec Keccak are identical to 10faa2fc) claimed verify_layer and verify_keccak equal to Spec.Verifier.Keccak, but imported the sumcheck, multilinear and powers instead of transcribing them, assumed the guard, and left out keccak_claims.\n2. Equalities between differently computed forms: the check at the local point as lane-by-lane dots over a split equality table (6 and 5 coordinates) against the 11-coordinate table; the next layer's weights by lane against per-bit weights; the input-word slice weights as a 4096-entry weight table contracted with the slot table, against the specification's direct accumulation; linear_transpose's column accumulation; the RMFE projection by filtered indices.\n3. A difference, proved: the Rust rejects a KECCAK point whose length is not the table's log height, or a height below 4; the specification reads it unchecked.\nReused: the sumcheck and multilinear helper models and proofs of our credited #6468 (copied). verify_layer proved again (our #423 at b813e679, changed since only by the layer point and the removed grinding). keccak_claims, the first claim from output windows and the single gamma-batched opening are new code since our #430.",
+  "limitations": "A hand transcription (lines above), not an extraction. The sponge is not modelled: transcript calls are read as the specification's primitives. The constant tables RMFE_EMBED, RMFE_PROJECT, KECCAK_RC, KECCAK_PI, KECCAK_RHO and the compile-time window tables OUTPUT_WINDOWS and INPUT_WINDOWS are read as the specification's rmfeEmbed, rmfeProject, keccakRC, keccakPi, keccakRho, outputWordWindows and inputWordWindows; the field, E times K and E::square are upstream's. Indexing is written as getD, take and drop: where the Rust panics (evaluations with at most five entries, a KECCAK values list shorter than 106, as #926 found at b813e679) the model reads zeros; the assert_eq! length checks of dot, eq_eval and linear_transpose are not modelled. Replay mode (checked() false) is not covered, nor is build_layout: the shape is keccak_shape of table_log_heights.",
+  "research_direction": "formal/LIMITATIONS.md line 16 (the Rust verifier is tested, not proved equal to the Lean) for the leanVM Keccak validity phase.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/crates/verifier/src/keccak.rs",
+      "relationship": "The Rust transcribed: along L304-307, linear_transpose L310-328, instance_weights L331-340, POINT_OFFSET, Y_INV and layer_point L343-352, verify_layer L355-432, slot_row L437-449, weights_of and the word weights L453-484, verify_keccak L492-545; with lib.rs L260-267 and L342-356, layout.rs L90 and L761-766, multilinear.rs L7-111, transcript.rs L284-326, field.rs L298-302."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Spec/Verifier/Keccak.lean",
+      "relationship": "The specification, imported unchanged: keccakLinearTranspose L68-78, keccakInstanceWeights L82-86, keccakLayerPoint L97, verifyKeccakLayer L103-139, keccakLayers L142-146, keccakSlotRow, keccakOutputWeights, keccakInputSliceWeights L154-183, keccakFirstClaim and verifyKeccak L188-225; Lib.lean keccakClaims L79-84 and keccakPhase L88-94."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6468",
+      "relationship": "Our credited #6468 (10faa2fc): the Rust verify_bus_balance equals verifyBusBalance, in the same form; it names keccak_claims as not covered. Its sumcheck and multilinear helper models and their proofs are copied here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/430",
+      "relationship": "Our credited #430 (with #423 for verify_layer), leanVM b813e679: the Rust verify_keccak and verify_layer simulate the Statement verifyKeccak under run. The Rust and the field changed since; nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "Our credited #519 (b813e679): the whole Rust verify_execution accepts exactly when verifyWith does, on #430 among others. This is the same step at 10faa2fc, as a part toward that result at this commit."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/926",
+      "relationship": "Credited #926 (another account, b813e679): keccakPhase reads short evaluations and values as zeros where the Rust panics. The model here writes the Rust indexing as getD, take and drop and does not show those panics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/148",
+      "relationship": "Credited #148 (another account, d3228718): the Rust linear_transpose is the adjoint of the Keccak bit view's linear map. Here linear_transpose is proved equal to the specification's keccakLinearTranspose instead."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3975",
+      "relationship": "Closed and withdrawn by its author (another account, ce9d18fe, where keccak.rs and Spec Keccak equal 10faa2fc's): claimed verify_layer and verify_keccak equal to Spec.Verifier.Keccak, importing the sumcheck, multilinear and powers, assuming the guard, without keccak_claims. Nothing of it is used."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/crates/verifier/src/keccak.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit 10faa2fc, the commit the track pins."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Spec/Verifier/Keccak.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit 10faa2fc, the commit the track pins."
+      }
+    ],
+    "discovery_basis": "The step our credited #6468 left out (the Keccak claims); keccak.rs changed since b813e679; the track's PRs up to #6701 on 2027-01-01: none relates this Rust at 10faa2fc, nor does the closed, withdrawn #3975."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Specification and Rust: leanEthereum contributors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-keccak-validity-phase-equals-keccakphase.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-keccak-validity-phase-equals-keccakphase.json --lean"
+  }
+}
