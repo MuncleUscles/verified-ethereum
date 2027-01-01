@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Trace every byte through the overlapping zlib x64 history split in Kraken",
+  "claim": "At the contiguous history split in zlib v1.2.11, start the shown fragment with p bytes already produced, t positive window bytes, distance p+t and length t+r. Given the indicated entry registers, clear DF, t+r below 2^32, combined span below 2^64, backed ranges and the window source disjoint from the first t stores, execution reaches the loop test with RSI restored from entry R8, RCX zero and RDI advanced by t+r. Each match byte i is entry window byte j if j<t and entry output byte j-t otherwise, where j=i mod (t+p).",
+  "novelty": "The second REP can consume both first-run writes and its own writes. The proof first obtains the moving frontier for one REP and then proves the second frontier reads from a rotated history: old output prefix, just emitted window, then previous match bytes. This resolves the original source of every repeated byte without a trace fold or a memory snapshot between the runs.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5825",
+      "relationship": "Checked dependency for one REP MOVSB. Its output is a substitution fold over one trace. The split history, register reset, overlap recurrence and two-block result are proved here."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6395",
+      "relationship": "Forward qword copying does not model byte distance smaller than eight or the window handoff."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6512",
+      "relationship": "Rejected as a fragment of an already credited decoder-coverage family. This candidate does not claim a decoder defect."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6529",
+      "relationship": "Repeated stores cannot feed a changing source from the newly expanded output."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6540",
+      "relationship": "Pending wide MOVS result computes the origin fold for one instruction. It leaves the window handoff, output recurrence and resumed input cursor unproved."
+    }
+  ],
+  "research_direction": "Kraken functional correctness for an overlapping DEFLATE history expansion",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://www.rfc-editor.org/rfc/rfc1951#section-3.2.3",
+        "title": "DEFLATE Compressed Data Format Specification version 1.3",
+        "authors": [
+          "L. Peter Deutsch"
+        ],
+        "relationship": "Defines repeated backward references which may consume output from the same match. The consumer states this rule recursively.",
+        "priority_evidence": "RFC 1951 was published in May 1996, before this formalization."
+      },
+      {
+        "reference": "https://github.com/madler/zlib/blob/cacf7f1d4e3d44d871b605da3b647f07d718623f/contrib/masmx64/inffasx64.asm#L322-L343",
+        "title": "zlib x64 fast inflate assembly",
+        "authors": [
+          "zlib contributors"
+        ],
+        "relationship": "The contiguous history branch copies first from the window and then from the output. The formal program uses these instructions with local labels.",
+        "priority_evidence": "The source at zlib v1.2.11 commit cacf7f1d4e3d44d871b605da3b647f07d718623f predates this work."
+      }
+    ],
+    "discovery_basis": "Searched the saved Verified Ethereum evidence, open and recent closed PR titles and declaration index for inflate, deflate, zlib, LZ77 and movsb. Read the credited MOVSB origin theorem and related MOVS/STOS and decoder records. No exhaustive literature or proof-corpus equivalence search."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/x64-zlib-window-match.json",
+    "reproduce": "Run pnp check research/submissions/x64-zlib-window-match.json --lean in the pinned environment with the credited dependency."
+  },
+  "dependencies": [
+    {
+      "id": "pr-5825-575462eb1a38-c53f8f3bcb2c",
+      "use": "Apply the sufficient direction of CopyOrigins.route at each REP via emit.",
+      "importance": "Supplies the actual single-instruction backing and update semantics. The proof reduces its fold to the rotating history for two different memory states."
+    }
+  ],
+  "attribution": {
+    "wallet": "0x51106dc53F1BDcCAc07aFcC62dc6092dcc096Be0",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Proved the origin recurrence, the new rotated history, the two actual control transfers, the closed form at every length and register resumption. Codex checked the proof bundle and edited the submission text for helvb."
+  },
+  "limitations": "The fragment starts at inffasx64.asm line 331 after selection of the split path, uses local labels and stops on entry to L_while_test. The zlib path has r positive. The instruction lemma also permits r zero. The theorem assumes decoded operands, backing and entry state. It does not verify Huffman decoding, the ABI shim, binary decoding, ring wrapping or the rest of inflate."
+}
