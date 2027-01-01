@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanPCS Digest320 codec exact frontier: 40-byte normal form, fiber, and fixed points iff length 40",
+  "claim": "Over the pinned leanVM Spec.Schemes.LeanPcsVerifier (leanVM@10faa2fc), the SHAKE256-320 Merkle digest type LeanPcs.Digest320 (five little-endian UInt64 lanes) has byte codec LeanPcs.digestOfBytes / LeanPcs.digestBytes, documented as the digest of 40 bytes and the 40 bytes of a digest, but digestOfBytes accepts an arbitrary byte list with no length check. Exactly: (1) for every byte list bs, digestBytes (digestOfBytes bs) is the 40-byte normal form (List.range 40).map (fun j => bs.getD j 0): bs truncated after byte 39 and zero-padded below 40 bytes, so every byte past position 39 is silently dropped and every missing byte silently reads as zero; (2) for every digest d, digestOfBytes (digestBytes d) = d, so digestBytes is injective and digestOfBytes is surjective onto Digest320, and the 40-byte encodings are exactly the fixed points; (3) the fiber is exact: digestOfBytes a = digestOfBytes b iff a and b agree on their first 40 zero-padded bytes (forall j < 40, a.getD j 0 = b.getD j 0), so e.g. the empty list, [0], and 40 zero bytes all decode to the same zero root, and any two roots differing only after byte 39 collide with no hash assumption; (4) digestBytes (digestOfBytes bs) = bs iff bs.length = 40, the sharp length frontier. This is the codec contract that Claim.decode (root via takeBytes 40 then digestOfBytes, re-encoded by Claim.encode through digestBytes) and takeDigestBack (last 40 bytes) rely on for root recovery; both current callers pass exactly 40 bytes, so no deployed-verifier forgery is claimed, but any reuse of digestOfBytes on unchecked bytes inherits the truncation/padding fiber classified here instead of a rejection.",
+  "novelty": "GitHub PR search in MuncleUscles/verified-ethereum (2027-01-01): slug leanpcs-digest320-codec-exact-frontier 0, 'Digest320 codec' 0, digest320 only the open hashLeaf/hashPair preimage-aliasing #6492 and closed guest digest-cells #6464; digestOfBytes hits are the 32-byte Aggregate/decodeDigest codecs, not LeanPcs.Digest320. No prior PR states the 40-byte normal form, the exact fiber over arbitrary-length inputs, or the length-40 fixed-point frontier of this codec.",
+  "prior_art": [
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6492 (open): leanPCS Merkle leaf/node preimage aliasing exact",
+      "relationship": "Classifies when hashLeafWith and hashPairWith SHAKE256-320 preimages coincide (unique 10-word leaf); it is about hash inputs, not the digestOfBytes/digestBytes codec, its normal form, or its fiber. Different statement, no overlap in conclusions."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6725 (closed, own): leanpcs-ood-point-byte-aliasing-exact",
+      "relationship": "One-byte size/coordinate aliasing of oodPointWith, which consumes digestBytes root as hash input; it does not analyze digestOfBytes or the codec round-trips classified here."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #870 (closed): leanvm-back-reader-exactness, takeRowBack/takeDigestBack decode exactly, fail iff truncated",
+      "relationship": "Characterizes the back-reader success/failure frontier; takeDigestBack feeds digestOfBytes exactly 40 bytes. It does not state what digestOfBytes does on arbitrary-length input, the normal form, or the fiber."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum PR #6464 (closed): guest leanPCS digest cells exact frontier",
+      "relationship": "Guest cell layouts determining the SHAKE256-320 digest; not the Spec-level LeanPcs byte codec or its length frontier."
+    }
+  ],
+  "research_direction": "leanPCS SHAKE256-320 digest codec: LeanPcs.digestOfBytes/digestBytes normal form, fiber and length frontier",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM",
+        "title": "leanVM specification, Spec/Schemes/LeanPcsVerifier.lean at 10faa2fcad8ff4b03b049d722e8d1549497084e7",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Defines LeanPcs.Digest320, LeanPcs.digestOfBytes and LeanPcs.digestBytes classified here; Claim.decode and takeDigestBack are its 40-byte callers.",
+        "priority_evidence": "Pinned Spec import named in the track policy libraries (Spec prefix, leanVM@10faa2fc)."
+      }
+    ],
+    "discovery_basis": "Screening 2027-01-01 after verified #6725 closed: neighbouring leanPCS families occupied (hashLeaf/hashPair aliasing open #6492, oodPointWith #6725 closed), while GitHub PR search returned slug 0 and 'Digest320 codec' 0; digestOfBytes/digestBytes for Digest320 was the least-covered exact family in the pinned LeanPcsVerifier file. Saturation does not justify an empty slot, so this best uncovered family is claimed with risk disclosed."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanpcs-digest320-codec-exact-frontier.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanpcs-digest320-codec-exact-frontier.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xB3e80F177f631a8776a5027E6Cf833612f9e445E",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Original Lean proof of the exact LeanPcs Digest320 codec frontier at the pinned leanVM commit, plus anti-duplicate search. Formalized for linlin116226-blip."
+  },
+  "limitations": "Contract-level codec result: both pinned callers (Claim.decode via takeBytes 40, takeDigestBack via takeBytesBack 40) pass exactly 40 bytes, so the truncation/padding fiber is not reachable inside the current verifier and no forgery, root confusion in verifyReadWith, or hash collision is claimed. Risk disclosed: a jury may judge this a routine framing/codec injectivity result or lossy-by-design helper, since the docstring already says 40 bytes; it is submitted as the best uncovered exact family on the pin, with the normal form, fiber and sharp length-40 frontier proved for arbitrary inputs rather than only the 40-byte case."
+}
