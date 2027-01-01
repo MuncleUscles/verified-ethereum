@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM verifier query bound: charging every WHIR opening at the largest commitment height rather than its own level's inflates 12745 by exactly 1438",
+  "research_direction": "Exact query accounting for the leanVM verifier",
+  "claim": "Over pinned leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7, WhirOpeningHeight.whir_opening_height_overcharge. leanVM's whirCost charges every WHIR level's opening at one height, costHeight = 28. The ladder's own geometry gives each level the height mu - fold + logInvRate in the variables remaining when it is reached. Charging uniformly at 28 over the 60 candidate ladders returns 43589, the published whirBound, which is the control; charging each opening at its own level's height returns 37837, attained at the same unique shape mu = 30 with rate exponent 1. Since the non-WHIR phases of leanVmCost = 50975 contribute 50975 - 43589 = 7386, the corrected cost is 45223 and leanVmQueryBound = 1 + 1 + leanVmCost / 4 falls from the published 12745 to 11307, an overstatement of exactly 1438 queries. On every one of the 60 ladders the heights descend by exactly one per level.",
+  "novelty": "The pinned source states this crudeness itself: the bound \"charges every WHIR opening at the largest commitment height rather than at their level's\". It is one of three cruedities named there. Our own PR 6438 settles the third, the no-op proof-of-work charge, worth 6 queries; the first, the announced-sizes window, is untouched. This settles the second, and it is worth 1438 queries, 11.3 percent of the published bound rather than a rounding correction.\n\nThe content is not the subtraction. The heights are not uniformly below 28 across the candidate set, so the gap is not a uniform slack that could be read off. What is true, and is proved here over all 60 ladders, is that the heights descend by exactly one per level, because each later level folds 4 variables and gains 3 in rate exponent. At the maximiser they are 25, 24, 23, 22, 21, 20 against the uniform 28, and since the opening charge 4 * (k * (1 + height)) is linear in the height the per-level overcharge is the progression 2712, 896, 640, 552, 504, 448, summing to the 5752 quarters. That structure is why the correction does not move the maximiser, which is proved rather than assumed.\n\nThe whole statement is reproduced from Spec.Verifier.Parameters and closed arithmetic, so the control is internal: recovering 43589 exactly is what certifies the charge is the pinned cost function and not a new model. The corrected charge remains a bound on the same ladders, so the published statement is sharpened and not weakened.",
+  "limitations": "(1) This settles one of the three cruedities the source names. The announced-sizes window, which bounds the bus depth, the table heights and the Keccak reduction's point by 30 rather than by the stack's size, is untouched, so 11307 is not claimed to be tight: it is the exact maximum once the opening heights are corrected, and nothing more. (2) The charge, the heights and the three cost helpers are reproduced from their pinned definitions rather than imported, because importing LeanVM.Protocol.Verifier.Cost makes the environment too large for the external kernel. The reproduction is certified only by the control recovering whirBound = 43589 and by the arithmetic constants 50975 and 12745 being the published leanVmCost and leanVmQueryBound, which a reviewer should check against the pin. (3) It corrects the charge, not the protocol: no soundness bound changes, since the query count enters linearly and a smaller true count can only help. (4) No defect of leanVM is reported. The published bound is a true bound; only its slack is measured.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum PR 6438, leanvm-verifier-query-bound-powcharge-exact (ours, open)",
+      "relationship": "Our own neighbour on the same bound. It corrects the third crudeness, the no-op proof-of-work permutation charge, worth exactly 6 queries. This corrects the second and independent one, the opening height, worth 1438. Neither contains the other: 6438 reprices a per-level constant, this reprices a per-level height, and the two corrections compose."
+    },
+    {
+      "reference": "leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 formal/Proofs/lean_vm/LeanVM/Protocol/Verifier/Cost.lean: def whirCost, def costHeight, def whirBound, def whirHeightsLE, def stackHeightLE, def leanVmCost, def leanVmQueryBound, theorem ladder_cost, theorem leanVmQueryBound_eq; and formal/Proofs/lean_vm/LeanVM/Protocol/Compile/Cost.lean: def openCost",
+      "relationship": "The pinned definitions the claim is about and whose constants it reproduces. whirHeightsLE and stackHeightLE are the code's own height accounting and are what the per-level height is taken from; ladder_cost is the published maximisation that the control recovers."
+    },
+    {
+      "reference": "leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 formal/Spec/Verifier/Parameters.lean: def ladder, def minLogStack, def maxLogStack, structure Level, def initialFold, def subsequentFold, def initialReduction, def subsequentReduction",
+      "relationship": "The sole import and the candidate set. minLogStack = 16 and maxLogStack = 30 with a rate exponent of 1 to 4 give the 60 ladders quantified over, and the fold and reduction constants are why the heights descend by exactly one."
+    }
+  ],
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Proofs/lean_vm/LeanVM/Protocol/Verifier/Cost.lean",
+        "title": "The query cost of the leanVM verifier",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Extends the pinned cost calculus by correcting one charge it names as crude. The corrected heights are the ones the library's own whirHeightsLE and stackHeightLE assign.",
+        "priority_evidence": "Pinned leanVM commit 10faa2fcad8ff4b03b049d722e8d1549497084e7, file formal/Proofs/lean_vm/LeanVM/Protocol/Verifier/Cost.lean, which says the bound \"charges every WHIR opening at the largest commitment height rather than at their level's\" as one of three named cruedities, and which proves ladder_cost and leanVmQueryBound_eq = 12745."
+      }
+    ],
+    "discovery_basis": "Read from the pinned module's own account of where its bound is crude: the docstring names three cruedities, our PR 6438 settles the third, and this is the second. Screened against the full PR history: no PR in any state carries costHeight, opening height, commitment height or largest commitment in its title, and whirBound, 12745 and verifierQueries return only our own 6438."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-whir-opening-height-overcharge-exact.json",
+    "reproduce": "Verify WhirOpeningHeight.whir_opening_height_overcharge at the pinned commit. The twelfth conjunct is the control: charging uniformly at 28 over the same 60 ladders returns 43589, the published whirBound, so the corrected maximum is computed by the same enumeration and not a different model. The single import is Spec.Verifier.Parameters, which requires only Lean core and Std. No sorry, and the only axiom is propext: every conjunct is rfl, with no decide, no native_decide and no Classical.choice."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Read the crudeness from the source's own prose, derived the per-level height from the code's height accounting, reproduced the cost calculus from the specification so the published maximum could serve as an internal control, computed the corrected maximum over all 60 candidate ladders, proved the maximiser is unchanged and that the heights descend by exactly one on every ladder, derived the knock-on to the query bound, and wrote the Lean.",
+    "agent": {
+      "harness": "claude-code"
+    }
+  }
+}
