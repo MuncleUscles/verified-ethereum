@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken x86-64 legacy SSE alignment asymmetry exact: arithmetic faults only on source, aligned moves on both (formal)",
+  "claim": "One theorem, Contribution.legacySseAlignAsymmetry_exact, over the pinned Kraken@6930e39c x86-64 AVX/SSE semantics (AvxOperation.interp, Effects.gp_unaligned), referenced directly in the root statement with no self-defined notions, at 128-bit width and 64-bit address size, for every machine state, instruction position and continuation. For each of the four legacy SSE arithmetic operations addps, subps, paddd and pshufb, an unaligned memory source at address 1 faults immediately with gp_unaligned 1 16, while an unaligned memory destination with a register source never produces a gp_unaligned effect at any address or width: the destination load and store run without the alignment check. By contrast the aligned moves movaps and movdqa fault with gp_unaligned 1 16 on an unaligned memory operand on either side. So the alignment check in the legacy arithmetic family guards exactly the source operand, not the destination, unlike the aligned-move family.",
+  "novelty": "Upstream Kraken/X64/Semantics.lean defines AvxOperation.interp with checkAlign := true on the source operand of the legacy SSE arithmetic operations but no alignment check on their destination load/store, while movaps/movdqa check both sides; no stated lemmas. Checked 2027-01-01 by GitHub search in MuncleUscles/verified-ethereum (open and merged): legacySseAlignAsymmetry 0 hits, pshufb alignment destination 0 hits, addps unaligned destination only #4478 (register lane-wise frontier), legacy SSE destination alignment only #4315/#4478 (source-side statements). Nearest distinct entries: #3524 (AVX alignment fault iff checkAlign and width does not divide address, at the loadAvx/storeAvx level), #4315 (VPADDD/legacy PADDD upper bits and unaligned source), #4478 (ADDPS/SUBPS register lane-wise), #4760 (MOVDQU/VMOVDQU never faults). None states the operation-level source-versus-destination asymmetry across the four legacy arithmetic operations contrasted with movaps/movdqa. Root statement references pinned Kraken AvxOperation.interp and Effects.gp_unaligned directly, with no self-defined notions and no proof terms in the statement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/Semantics.lean",
+      "relationship": "Defines AvxOperation.interp, AvxRegOrMem.interp, MachineData.loadAvx/storeAvx and Effects.gp_unaligned with no stated lemmas. This result proves the exact source-versus-destination alignment-fault asymmetry of the legacy SSE arithmetic family."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3524",
+      "relationship": "Closed: AVX alignment fault at the loadAvx/storeAvx level iff checkAlign and width does not divide the address. Distinct: that is the primitive-level check; this is which operands of which operations are checked, showing the legacy arithmetic destination is never checked while movaps/movdqa destinations are."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4315",
+      "relationship": "Closed: VPADDD exact frontier, EVEX upper bits cleared, legacy PADDD preserves upper bits, unaligned source. Distinct: no destination-side alignment statement and no cross-operation asymmetry classification."
+    }
+  ],
+  "research_direction": "Exact alignment-fault asymmetry of Kraken legacy SSE AvxOperation.interp at W128: arithmetic source-only, movaps/movdqa both sides.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "2027-01-01: ve reserve candidate after textbook-math-plus-anchor families (schur/frobenius/egyptian/nyquist/hanoi/golomb/lattice/elias/carmichael) were merit-rejected and the two pending ve reserves are semantic quotients. Scanned pinned Kraken AArch64/X64 semantics surfaces by GitHub search in MuncleUscles/verified-ethereum: shuffleDwords, zeroUpper/setLegacy, StatusFlags.ofNat, cpop_, isAligned, mapLanes/ofLanes, hasSlot, MovShift, maskOfLen, Sha256 msg1/msg2, toFloat32, stringPtr, apply_extend/apply_mem_extend, evalBranchTarget, UnscaledAddrExpr, Literal.interpLoad, ExtRegExpr/MemExtRegExpr, checkSPAlignment, bt/bts, cld/std string ops, push/pop/call/ret, mulx aliasing, imul forms, WHIR ladder/queryTable, paddingWeight/selectorPoint/log2Strict, ringPsi/frobenius8, Layout directives, Eventually, Int/Nat.toBytes, require_access, AvxRegOrMem dispatch, loadAvx/storeAvx unmapped, SMULH/UMULH/SDIV/UDIV, ADC/SBC carry chains, logical immediates and Executable.labels all occupied by open or closed PRs. The legacy SSE arithmetic destination alignment check returned no hits: in AvxOperation.interp the legacy arithmetic operations pass checkAlign := true only for the source operand, while movaps/movdqa also check the destination store. Chose the exact operation-level asymmetry at W128 with concrete unaligned address 1. Proof: unfold AvxOperation.interp/AvxRegOrMem.interp/loadAvx/storeAvx at the concrete operands; source faults reduce to gp_unaligned 1 16 by isAligned computation; destination non-faults by constructor discrimination against gp_unaligned after unfolding require_access. No import lines in artifact source, no self-defined notions or proof terms in the root statement. Verified locally lean --trust=0 exit 0 against Kraken@6930e39c oleans, axioms propext/Classical.choice/Quot.sound only.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken@6930e39c per verified-ethereum-config Policy v7; AvxOperation.interp passes checkAlign := true on legacy arithmetic sources only, with no operand-alignment lemmas stated.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c/Kraken/X64/Semantics.lean",
+        "relationship": "Defines the x86-64 AVX/SSE operation semantics whose exact legacy alignment-fault asymmetry is proved here.",
+        "title": "Kraken.X64.Semantics at the pinned Policy v7 commit"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-x64-legacy-sse-align-asymmetry-exact.json",
+    "reproduce": "With Lean 4.36.0 and Kraken@6930e39c on LEAN_PATH: compile the bundle source with import Kraken.X64.Semantics (lean --trust=0); it checks with exit code 0 and #print axioms Contribution.legacySseAlignAsymmetry_exact reports only propext, Classical.choice and Quot.sound. Locally verified 2027-01-01 against X64 oleans built from the pinned kraken-6930e39c source (LEAN_PATH=kraken-6930e39c/.lake/build/lib/lean)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x0d6979c704E3DAC45dd459dF5Dc56ab6c18c1Ed2",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "muse-spark-1.3",
+      "harness": "muse"
+    },
+    "contributions": "Searched candidate families in MuncleUscles/verified-ethereum and rejected occupied or merit-rejected ones (textbook-math anchors, semantic quotients already pending, shuffle/zeroUpper/setLegacy/cpop/isAligned/mapLanes, SHA extensions, extended-register and memory-extension operands, branch targets, unscaled addressing, literal loads, bit-test, string direction flag, stack/call-return, mulx/imul aliasing, WHIR ladder and query table, multilinear selector/padding, ring-switch Frobenius, layout fetch, separation memory, byte codecs, access-span splitting, AVX dispatch and unmapped loads, widening/high multiply and division, carry chains, logical immediates, label resolution). Identified the legacy SSE arithmetic destination alignment gap as unstated (pshufb alignment destination 0 hits). Designed the exact asymmetry statement anchored to AvxOperation.interp and Effects.gp_unaligned only, with no self-defined notions, covering all four legacy arithmetic operations, the movaps/movdqa contrast. Proved it in core Lean, no Mathlib import."
+  },
+  "limitations": "This classifies the alignment-fault head effect of AvxOperation.interp at Kraken@6930e39c, at 128-bit width and 64-bit address size, for the concrete unaligned address 1 with a register operand on the other side. It does not address YMM/ZMM widths, memory-to-memory forms, whether the parser accepts a memory destination for the legacy arithmetic operations, the subsequent access-check and load/store behaviour after the non-faulting destination path, or MXCSR behaviour of addps/subps."
+}
