@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Rust announced sizes with build_layout equal the imported readAnnouncedSizes, and the public-input binding equals publicInputPhase, at 10faa2fc",
+  "claim": "At the leanVM commit the track pins (10faa2fc), `Vx3.result` proves three parts about the Rust verifier's walk and the imported, unchanged specification formal/Spec/Verifier/Lib.lean.\n1. For every bytecode (as its words) and every continuation k, step 1 (crates/verifier/src/lib.rs L273-290) with `build_layout` (layout.rs L913-959) followed by k, and `readAnnouncedSizes` (Lib.lean L27-36, with `buildLayout`, Layout.lean L797-812) followed by k applied to the layout's image, are the same `VerifierProgram`: the Rust fails exactly where the specification fails (a nonzero high limb, a rate outside 1..4, a bytecode length that is not a power of two, sizes outside the window, a stack outside 16..30), and its layout has the specification's log sizes, bus blocks, table log-heights, stack log, committed lanes, the Keccak shape (table 5's log height, depth 12) and every column's placement.\n2. Step 5 (lib.rs L326-337) is `publicInputPhase` (Lib.lean L63-72) for every layout whose placements[MEMORY_0] is a placement of at least one variable: exactly the layouts on which the Rust neither panics at `.expect` nor at public_point[0].\n3. Every layout `buildLayout` accepts meets part 2's condition (with logMemory >= 1 variables), places q_keccak (column 5), and has 210 column log sizes, each at most 36, with the sum of 2^kappa below 2^44.\nWhat this covers of the Rust's failure modes: step 1's indexing (announced[0..8], table_log_heights[OP_KECCAK], kappas[column]) is in range on every input, because the statement fixes eight announced scalars and six row counts; offsets[&QKECCAK] is present by part 3; and the u64 shifts and sums of build_layout (1 << kappa, the stack total, offsets, slot << kappa, 1 << (stack_log - 6)) stay below 2^45 by part 3, so the model's natural-number arithmetic is the Rust's. Part 2 is stated on exactly the non-panicking inputs, and part 3 shows every built layout is one.\nTranscribed by hand as `let`s: table_log_heights, table_bus_blocks, keccak_shape, column_kappas, qkeccak_slot with spare_local, stacked_blocks, stack and committed_lanes (layout.rs L619-842), log2_strict, log2_ceil, stack_offsets (multilinear.rs L61-144), Digest::halves (hash.rs L115-118) and multilinear_eval with its size check. Transcript calls are the specification's primitives, as in our credited #6468. Neither step has a checked() branch.\nThis is a part of formal/LIMITATIONS.md line 16 at this commit.",
+  "novelty": "What this is: the equality at the current commit that the program's final composition (the whole Rust verify_execution against verifyWith at 10faa2fc) needs for steps 1 and 5, with the changes since the older proofs handled.\n1. build_layout: a re-proof at 10faa2fc of the build_layout our credited #492 proved at b813e679 (and #220, another account, at d3228718). Since then only column_kappas gained a fourth log_memory entry, stacked_blocks' uncommitted range now also covers the input words, and constants moved.\n2. The announced-size reading and the public-input binding: our credited #519 (b813e679) covered steps 1 and 5, as did our #271 and #255 at d3228718; the only changes since are the c2 check and the third (zero) limb.\nNo difference between the Rust and the specification was found in these steps.\nReused: the stack_offsets model and its proof from our credited #6468 (copied); tables() read as the specification's tables, five of which our credited #6578 proved.",
+  "limitations": "A hand transcription (lines above), not an extraction. tables() is read as the specification's `tables` (the KECCAK table's flushes are not covered) and col(local, 0) as Form.col. The bytecode is taken as its words: Bytecode::new and its shape check (the subject of #6180) are not covered; the public input is taken as its four words (Digest::words not modelled). The bound below 2^45 for each u64 quantity is arithmetic from part 3 (at most 210 terms of at most 2^36), not a separate Lean statement. The table phase (step 4), between these two steps, is not covered.",
+  "research_direction": "formal/LIMITATIONS.md line 16 (the Rust verifier is tested, not proved equal to the Lean) for the leanVM layout and public input.",
+  "dependencies": [],
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/crates/verifier/src/layout.rs",
+      "relationship": "The Rust transcribed: spare_local L619-621, qkeccak_slot L660-666, TABLE_LOG_FLOORS L759, keccak_shape L761-766, table_log_heights L769-775, table_bus_blocks L777-793, column_kappas L796-810, stacked_blocks L815-821, stack L825-836, committed_lanes L840-842, build_layout L913-959; with lib.rs L273-290 and L326-337, multilinear.rs L61-144, hash.rs L115-118."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Spec/Verifier/Layout.lean",
+      "relationship": "The specification, imported unchanged: stackOffsets L104-110, keccakSlotOf L407-410, busBlocks, keccakSlot, keccakVirtualColumns, columnKappas, committedLanes, placementsOf and buildLayout L738-812; Lib.lean readAnnouncedSizes L27-36 and publicInputPhase L63-72."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/492",
+      "relationship": "Our credited #492 (leanVM b813e679): the Rust build_layout equals the Statement buildLayout. Since then only column_kappas gained a fourth log_memory entry and stacked_blocks' uncommitted range also covers the input words; nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/220",
+      "relationship": "Credited #220 (another account, d3228718): the Rust build_layout refines buildLayout on six row counts. Nothing of it is used."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6468",
+      "relationship": "Our credited #6468 (10faa2fc): the Rust verify_bus_balance equals verifyBusBalance, taking the Rust layout as the image of the specification's. That step is proved here; its stack_offsets model and proof are copied."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6578",
+      "relationship": "Our credited #6578 (10faa2fc): the Rust Form and Flushes builders and the first five tables() entries equal the specification's. This record reads tables() as the specification's tables."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6713",
+      "relationship": "Our #6713 (10faa2fc; closed, not credited): Rust walk step 6 equals keccakPhase, with the Keccak shape taken from table_log_heights as keccak_shape does. Here build_layout is proved to store exactly that shape."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/519",
+      "relationship": "Our credited #519 (b813e679): the whole Rust verify_execution accepts exactly when verifyWith does; it covered steps 1 and 5, as did our #271 and #255 at d3228718. The only changes since in these steps are the c2 check and the third (zero) limb."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/crates/verifier/src/layout.rs",
+        "title": "leanVM verifier (Rust)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Transcribed by hand; MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit 10faa2fc, the commit the track pins."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Spec/Verifier/Layout.lean",
+        "title": "leanVM verifier specification (Lean)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Imported as a library module; nothing is copied. MIT OR Apache-2.0.",
+        "priority_evidence": "Pinned commit 10faa2fc, the commit the track pins."
+      }
+    ],
+    "discovery_basis": "The modelling step stated in our credited #6468 (build_layout not covered); the track's PRs up to #6716 on 2027-01-01: none relates the Rust build_layout, step 1 or step 5 at 10faa2fc; older commits are covered by our #492, #519, #271, #255 and #220."
+  },
+  "attribution": {
+    "wallet": "0xa61c1b753b6Fd9542790f8991fF8f8a93d56173b",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "pyggie, with Claude Opus agents. Specification and Rust: leanEthereum contributors."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-rust-announced-layout-public-input-equal-spec.json",
+    "reproduce": "pnp check research/submissions/leanvm-rust-announced-layout-public-input-equal-spec.json --lean"
+  }
+}
