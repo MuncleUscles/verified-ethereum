@@ -1,0 +1,63 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line routine computes one JSF64 step (256-bit state, rotations 7/13/37), every state/layout (formal)",
+  "claim": "A 24-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (lanes 0-3 the 256-bit JSF64 state (a,b,c,d) of Bob Jenkins' Small Fast 64-bit PRNG, lanes 4-7 free input lanes, lanes 8-12 the output lanes, lane 13 a pad lane rewritten with its own value) computes exactly one JSF64 step for every state and code layout, under pinned Kraken AArch64 straightlineStep semantics: e = a - rotl(b,7), a' = b ^ rotl(c,13), b' = c + rotl(d,37), c' = d + e, d' = e + a' (the step output); the new state (a',b',c',d') and e are stored in lanes 8-12, lanes 0-7 are unchanged and memory outside the 112-byte window is framed byte-for-byte.",
+  "novelty": "First JSF64 contribution in this track: scout 2027-01-01 for 'JSF64', 'Jenkins Small Fast', 'jsf64' and the slug (merged+open+closed) found no JSF64 contribution at all. Disclosed neighbours: our own open xoshiro256** step routine and the closed exact-frontier PRNG pieces (sfc64 #5752, SplitMix64 finalizer #5625/#5391, PCG32 output #5294) - this is neither an exact frontier nor a finalizer/output fragment: it is the full Jenkins Small Fast state transition, whose substance is the subtract-rotate feedback e = a - rotl(b,7) feeding both c' = d + e and the output d' = e + a', with the three distinct fixed rotations 7/13/37 on three different state words and a' reused inside the same step. Distinct from the credited hash routines (xxHash64 #6527, CityHash64 #6605, MetroHash64 #6664, MurmurHash64A #6696, SipHash-2-4 #6427) and from the merged Ascon permutation #6318 / ChaCha quarter-round #5251.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6696",
+      "relationship": "Nearest credited routine: Kraken AArch64 MurmurHash64A exactly-32-byte routine correctness; generic 64-bit AArch64 step-lemma prefix pattern and statement shape (quantified abbreviations, program literal, Eventually straightlineStep, framing) followed with disclosure; substance disjoint (hash rounds vs JSF64 PRNG step)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5752",
+      "relationship": "Closed sfc64 state-transition exact frontier in this track, disclosed as a nearest PRNG neighbour; different generator (sfc64 counter-based ARX vs Jenkins Small Fast subtract-rotate feedback), and this submission is a full routine-correctness result over all states/layouts, not an exact frontier."
+    },
+    {
+      "reference": "https://burtleburtle.net/bob/rand/smallprng.html",
+      "relationship": "Source of the algorithm: Bob Jenkins, A small noncryptographic PRNG (JSF64): 256-bit state (a,b,c,d), step e=a-rot(b,7), a=b^rot(c,13), b=c+rot(d,37), c=d+e, d=e+a, return d; no code copied. Seeding (a=0xf1ea5eed, 20 warmup steps) is not claimed."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned upstream Kraken AArch64 semantics (OmniSemantics) imported and specified over; program written for this submission."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: JSF64 step (256-bit state, rotations 7/13/37), AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Routine-correctness shape credited in PR #6527, #6605, #6427 and #6696; JSF64 selected as a fresh locus after scout 2027-01-01 20:15 WIB (merged+open+closed: zero JSF64/Jenkins Small Fast hits; sfc64 #5752, SplitMix64 #5625/#5391 and PCG32 #5294 closed exact-frontier neighbours disclosed; xoshiro256** is our own open sibling, so this reserve posts only after that intake is confirmed and is re-valued if it is merit-rejected as template); program designed as a 24-directive straight-line routine and simulation-checked (lane spec equations == published JSF64 step on 20000 random 256-bit states; zero state gives zero state/output) before formalization; local Kraken pin build approved by the user 2027-01-01.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Bob Jenkins"
+        ],
+        "priority_evidence": "JSF64 published on the author's small-PRNG page (2007) predates this submission; read 2027-01-01.",
+        "reference": "https://burtleburtle.net/bob/rand/smallprng.html",
+        "relationship": "JSF64 algorithm source: 256-bit state (a,b,c,d) and the step equations with rotations 7/13/37.",
+        "title": "A small noncryptographic PRNG"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-jsf64-step-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; combined source compiled locally with Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, axioms propext, Classical.choice, Quot.sound only; namespace-wrapped bundler mirror compile exit 0 with the same axioms; canonical pp.all statement render 11776 bytes (hard gate 32768)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, collision scout, program design/simulation, proof generation and submission draft by Muse Spark (Meta AI) via Muse for dwiky22; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 24-directive program under Kraken's AArch64 straightlineStep semantics only: exactly one JSF64 step (seeding with a=0xf1ea5eed, the 20 warmup steps and multi-output generation are not claimed), the state is supplied in lanes 0-3, intermediates are quantified subject to the stated step equations, e is stored in lane 12, the pad lane is rewritten with its own value, final temp registers, SP and status are not claimed, and no statistical-quality, side-channel, timing or real-hardware claim is made."
+}
