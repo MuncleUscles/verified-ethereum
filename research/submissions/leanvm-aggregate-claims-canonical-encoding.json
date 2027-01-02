@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "The aggregate claim-set decoder accepts exactly the canonical encodings",
+  "research_direction": "The leanVM aggregation API's byte format: which byte strings the claim-set decoder accepts, and whether a claim set has more than one accepted encoding.",
+  "claim": "Over pinned leanVM@ce9d18fe2679, `ofBytes_eq_some_iff` gives the exact acceptance set of the aggregate claim-set decoder: `AggregateClaims.ofBytes bs = some c` holds if and only if `bs = c.toBytes`, for any claim set whose two lists fit the eight-byte count fields. Right to left is the round trip - no encoding is rejected, and the counts, every leanXMSS and leanSPHINCS (public key, message) pair and the DA commitment or its absence come back unchanged. Left to right is canonicality, which is the half the pinned docstring asserts and nothing proved: the decoder accepts **no** byte string other than the canonical encoding, so there is no second encoding of the same claims, no trailing slack and no non-canonical count. Two corollaries fall out in two lines each: `ofBytes_injective`, that two accepted byte strings decoding to the same claim set are equal, and `toBytes_injective`, that no two claim sets share an encoding. Together they make claim sets and their accepted byte strings a bijection.",
+  "novelty": "`AggregateClaims.ofBytes` carries the docstring \"the claims of their bytes, `none` unless the bytes are exactly one encoding\", and the pinned tree proves neither direction: `AggregateClaims` and `AggregateProof` are mentioned only by a CLI diff tool with no theorems, and `claimsOfBytes` and `takeBytes` have no lemma about their inverses. The canonicality direction needed two pieces that the tree does not supply. The first is the little-endian inverse `wordBytes ((ofLittleEndian bs).toUInt64) = bs` for an eight-byte list, proved through a shift-to-byte bridge `((N.toUInt64 >>> (8 * k).toUInt64).toUInt8).toNat = N / 2 ^ (8 * k) % 256`. The second is the chunking inverse: flattening the (key, message) pairs read off a list of exactly 80n bytes returns that list, proved by induction with the 80-byte prefix identified as the first pair. Neither appears upstream, and the round trip alone - which is all a codec lemma usually gives - does not imply canonicality.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Aggregate.lean",
+      "relationship": "Defines `AggregateClaims.toBytes`, `claimsOfBytes` and `AggregateClaims.ofBytes`, whose docstring asserts the canonicality this theorem proves. The module states and proves nothing about them."
+    },
+    {
+      "reference": "leanEthereum/leanVM@ce9d18fe2679: formal/Spec/Verifier/Transcript.lean",
+      "relationship": "Defines `takeBytes`, the byte reader both decoders use; no lemma characterizes a successful read."
+    },
+    {
+      "reference": "MuncleUscles/verified-ethereum research branch",
+      "relationship": "No accepted artifact or submission mentions the leanVM aggregation API; submissions matching \"aggregate\" are about consensus aggregates in EthLib."
+    }
+  ],
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Screened the pinned Spec modules for definitions whose docstrings assert a property that no theorem states, including the out-of-image `Proofs/lean_vm`. `AggregateClaims.ofBytes` asserts \"none unless the bytes are exactly one encoding\" and had nothing. The round trip came first; the canonicality half needed the little-endian and chunking inverses, which are where the work is."
+  },
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-aggregate-claims-canonical-encoding.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (isolated Lean 4.36.0, Policy v7). Theorem ofBytes_eq_some_iff over leanVM@ce9d18fe2679; axioms propext, Classical.choice, Quot.sound."
+  },
+  "attribution": {
+    "wallet": "0x9E1c7928e6f1714F29297f1daBEB1D48C46ed510",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted: the screen, both directions, the Lean proof and the pre-filing gates."
+  },
+  "limitations": "The claim set only. `AggregateProof.ofBytes`, which reads the deferred bytecode claim and the proof bytes around the claim set, is not covered, and neither is the aggregation verifier that consumes the claims. The two length hypotheses are the ones the eight-byte count fields impose and cannot be dropped; a claim list of 2^64 or more entries has no encoding. Nothing here is a statement about the hash functions: it is a fact about the byte format, not about binding the claims to a proof."
+}
