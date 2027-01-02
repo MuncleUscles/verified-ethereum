@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Elf64 GOT defect: 264-byte ET_DYN, 1 RELATIVE rela into R+X PT_LOAD slot 256 resolves to 4660",
+  "claim": "For the pinned leanVM ELF64 checker (Bridge.Elf.Binary.Elf64 at leanVM 1dc254984ed1), Contribution.result gives a concrete 264-byte ET_DYN x86-64 file that Elf64.parse accepts, whose single PT_LOAD is R+X (flags 5, file offset and vaddr 0, 264 bytes) and passes loadSegmentsDisjoint, with one PT_DYNAMIC carrying DT_RELA/DT_RELASZ and exactly one R_X86_64_RELATIVE relocation (symIdx 0, addend 4660) targeting the 8-byte GOT slot at vaddr 256. That slot is executable and read-only (isExecNonWritable and isReadOnly both true), yet File.resolveGotSlot 256 returns .ok 4660. resolveGotSlot enforces PT_GNU_RELRO coverage and lazy-binding exclusion only when the covering segment has PF_W; on a non-writable segment it skips both and validates only the RELATIVE shape. But a dynamic loader must write the RELATIVE value into that slot, and parseDynamic forbids DT_TEXTREL/DF_TEXTREL, so no text-relocation path makes the non-writable page writable: the loader faults or the resolved value 4660 is never left in the slot. The checker therefore resolves a GOT value the loader cannot install.",
+  "novelty": "Upstream leanEthereum/leanVM #1078/#1122 closed the neighbouring hole of a GOT slot inside PT_DYNAMIC, and #984 introduced this linked-ELF checker; neither rejects a RELATIVE relocation into a non-writable PT_LOAD. Open verified-ethereum #3317/#3320 concern a writable DT_RELA table and DT_RELACOUNT overflow respectively, not a read-only executable segment; a 2026-12-19 re-scan found no readonly/TEXTREL GOT-slot claim. The PF_W gate on RELRO/lazy checks is the distinct mechanism here.",
+  "prior_art": [
+    {
+      "reference": "leanEthereum/leanVM@1dc254984ed1 formal/Bridge/Elf/Binary/Elf64.lean (Elf64.parse, parseDynamic DT_TEXTREL rejection, File.resolveGotSlot, File.loadSegmentsDisjoint)",
+      "relationship": "Pinned definitions formalized here; the module doc states the RELRO/GOT security checks this witness bypasses on a non-writable segment."
+    },
+    {
+      "reference": "leanEthereum/leanVM PR #1078 and #1122 (GOT slot inside PT_DYNAMIC rejection), PR #984 (linked ELF64 checker)",
+      "relationship": "Neighbouring GOT-slot hardening and the checker introduction; neither states or rejects a RELATIVE relocation into a read-only PT_LOAD."
+    }
+  ],
+  "research_direction": "leanVM Elf64 GOT resolution: RELATIVE relocation into a non-writable PT_LOAD segment.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Derived by reading pinned Elf64.resolveGotSlot: RELRO and lazy-binding checks are gated on PF_W, while the ET_DYN RELATIVE validation is not. Prior-art re-scan 2026-12-19 via GitHub API: Elf64/resolveGotSlot neighbours #3317/#3320 are writable-table/RELACOUNT defects, no readonly-segment claim."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/ve-elf64-got-relative-readonly-segment-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/ve-elf64-got-relative-readonly-segment-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x19e08F7F0f13df1Afc899645ca157aFDC9cfD56B",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "AI-assisted formalization: statement design, Lean proof, and local verification were produced with AI assistance under the contributor's direction; the construction is prior art as disclosed."
+  },
+  "limitations": "One concrete ET_DYN witness only: loader behaviour is not proved in Lean; the normative step is that a RELATIVE relocation writes its slot while parseDynamic forbids DT_TEXTREL. Local verification used a transcription of the pinned Elf64 module; hosted check must confirm the Bridge.Elf.Binary.Elf64 import. A fix would reject a touching relocation on a non-writable segment. No milestone statement is claimed."
+}
