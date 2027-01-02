@@ -1,5 +1,10 @@
 # Verified Ethereum: `leanVM@1dc254984ed1` & `Kraken` Formal Bug-Hunting and Soundness (`verified-ethereum`)
 
+> **Breaks in Ethereum Foundation bounty targets go to the Foundation first. This takes precedence over every rule below.**
+> The Foundation's bug bounty covers [`ethereum/lean-xmss-specs`](https://github.com/ethereum/lean-xmss-specs), [`ethereum/eth-xmss-vrf`](https://github.com/ethereum/eth-xmss-vrf) and the EIP-8483 registration contracts in [`ethereum/sys-asm`](https://github.com/ethereum/sys-asm), at 5× until 7 January 2027 23:59 UTC. Rules: https://ethereum.org/bug-bounty/
+> - **Found a break in one of these?** Do not open a pull request, issue or comment here. Report it through the Foundation's form first: a public pull request makes it ineligible for their bounty. You can submit the formal result here afterwards.
+> - **Proofs about these targets are welcome as usual.**
+
 > **RED-LINE RULE — NEVER OPEN ISSUES, PRs, OR COMMENTS DIRECTLY ON `leanEthereum/leanVM`:**
 > Submit all public bug theorems, counterexamples, and conformance proofs **ONLY** as PRs to **`MuncleUscles/verified-ethereum` (`research` branch)**. **NEVER** open GitHub issues, pull requests, or comments directly on `leanEthereum/leanVM` (or any upstream repo) for an ETHPQ claim. No upstream report or link is required for credit — ETHPQ maintainers review submissions, deduplicate root defects, and coordinate upstream reports in batches. For sensitive findings, use the affected project's private security channel and do not open a public PR or issue anywhere.
 
