@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64 routine computes one PCG64 (XSL RR 128/64) step in memory lanes, every state, increment and layout (formal)",
+  "claim": "Contribution.result proves, over the pinned Kraken AArch64 semantics (Kraken@6930e39c, protocol pin 7342b87f), that a fixed 17-instruction straight-line routine (5 LDP, EOR, ORR LSR#58, RORV, MADD, UMULH, 2 MADD, ADDS, ADC, 2 STP, RET) computes exactly one PCG64 step (PCG XSL RR 128/64, O'Neill 2014) in a 10-lane 80-byte little-endian memory window based at X16. For every 128-bit state (lanes 0-1), every 128-bit stream increment (lanes 2-3), every initial output/new-state/pad lane contents, every return address in X30 and every code layout, with the multiplier lanes 8-9 pinned to 0x4385df649fccf645 and 0x2360ed051fc65da4 (lo/hi of 0x2360ed051fc65da44385df649fccf645), execution returns to X30 with lane 4 holding rotr64(hi XOR lo, hi >>> 58) computed from the old state, lanes 5-6 holding the new 128-bit state state*multiplier+increment modulo 2^128 (limb products via UMULH/MADD and an ADDS/ADC carry chain, carry cn in {0,1} with plo+iclo = nlo + cn*2^64), lanes 0-3 and 7-9 unchanged, every byte outside the 80-byte window framed, and X16 preserved. The statement is anchored to the pinned straightlineStep/Eventually semantics and quantifies the program through builder equations so no self-defined names occur in the statement.",
+  "novelty": "First PCG64 full-step routine correctness in this track. Three-gate dedup 2027-01-02: (1) research-branch submission ledger, 1656 slugs, 0 hits for pcg/pcg64/xsl/lcg/mmix/pcg32 (218 kraken slugs; nearest PRNG priors are xoshiro256starstar-step and galois-lfsr-step, different algorithms); (2) bricks live index (1615 entries) 0 hits for pcg/pcg64/'linear congruential' ('XSL' 1 false positive, an ELF64 variable name in PR #3251); (3) GitHub PR title search in verified-ethereum: PCG/PCG64/XSL/'linear congruential' all 0, LCG 1 hit = closed unmerged #5631 (MMIX LCG two-step, 64-bit, no output function), body search PCG 1 hit = closed unmerged #5294 (PCG32 XSH-RR output-only exact frontier, 32-bit rotate of a 64-bit state, no state advance, no memory lanes). This candidate is the full 128/64 step: output function plus 128-bit LCG state advance plus memory-lane framing, a different structure family from both.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #5294 Kraken AArch64 PCG32 XSH-RR output exact frontier",
+      "relationship": "Register-level 32-bit output rotate only (XSH RR on a 64-bit state), no state advance, no memory lanes, closed unmerged. Here the full PCG64 XSL RR 128/64 step: 128-bit state advance by the pinned multiplier plus increment, 64-bit output from the old state, stored back to memory lanes with framing, for every layout."
+    },
+    {
+      "reference": "verified-ethereum closed PR #5631 Kraken AArch64 MMIX LCG two-step",
+      "relationship": "64-bit MMIX linear congruential recurrence, no output permutation, closed unmerged. Here a 128-bit LCG with the PCG64 multiplier and the XSL RR output function, single full step with output and new state both committed to lanes."
+    },
+    {
+      "reference": "verified-ethereum merged PRNG routine records (xoshiro256** step, Galois LFSR step)",
+      "relationship": "Different generators (xorshift/LFSR families) with different state widths and no 128-bit multiply-add carry chain. PCG64's UMULH/MADD limb product plus ADDS/ADC carry into the high limb is the load-bearing core here."
+    },
+    {
+      "reference": "verified-ethereum closed PR #5287 Kraken AArch64 BLAKE2b G exact frontier (register-level ARX sequence)",
+      "relationship": "Register-only frontier shape, merit-rejected. This candidate follows the credited full-routine shape: memory lanes in, output and new state lanes out, framing outside the window, return to X30, quantified over every layout."
+    }
+  ],
+  "research_direction": "Kraken AArch64 straight-line routine correctness: PCG64 (XSL RR 128/64) full step in memory lanes",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "Verified track slot open (9/10 credited overall, verified open=0, cap 4). Surveyed credited/closed Kraken AArch64 routine families 2027-01-02 and excluded register-level ARX frontiers (merit-rejected shape, e.g. #5287) and already-covered hash/PRNG routines; PCG64 full step was absent from slug ledger, bricks index and PR titles. Routine designed as 17 instructions over a 10-lane window with multiplier pinned in lanes 8-9; proof by CPS step lemmas over pinned Directives.interp with lane store/load framing."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-pcg64-step-correct.json",
+    "reproduce": "Run pnp check research/submissions/kraken-aarch64-pcg64-step-correct.json --lean. Selected theorem Contribution.result."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xde283297b5bD45c3b49E8b9Cbdd2C23BC3cE54b7",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Designed the 17-instruction AArch64 PCG64 step routine over a 10-lane memory window and proved output, 128-bit state advance, lane preservation and framing for every state, increment and layout over pinned Kraken semantics."
+  },
+  "limitations": "One PCG64 step per invocation; the increment is read from lanes 2-3 and the multiplier is pinned in lanes 8-9 rather than materialized by immediates. Correctness is relative to the pinned Kraken AArch64 semantics and the stated lane layout; statistical quality of PCG64 itself is not addressed."
+}
