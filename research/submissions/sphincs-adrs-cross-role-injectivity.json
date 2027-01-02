@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanSPHINCS ADRS encoding is injective and separates all eight address roles, for EthLib encodeAdrs and leanVM's Rust builder",
+  "claim": "A checked domain-separation result for the 32-byte leanSPHINCS address (ADRS) encoding, composed on the credited bundle sphincs-adrs-rust-refinement (pr-101), whose transcribed definitions SphincsAdrs.encodeAdrs (EthLib specification side) and SphincsAdrs.build (leanVM Rust builder side) are reused. The theorem SphincsAdrs.encodeAdrs_cross_role_injective proves four things. (1) Every encoding is exactly 32 bytes and each field is recovered from its byte slice: layer at 0..4, tree at 4..16, type at 16..20, key pair at 20..24, word2 at 24..28 and word3 at 28..32, each slice equal to the field's bounded big-endian toByte encoding. (2) encodeAdrs is injective as a function of the six-field tuple (layer, tree, type, keyPair, word2, word3): equal addresses have equal fields. (3) The images of the eight role type codes 0-7 (wotsHash, wotsPk, tree, forsTree, forsRoots, wotsPrf, forsPrf, wotsEnc) are pairwise disjoint: an address of one role never equals an address of another role, whatever the remaining fields. (4) The same injectivity holds for leanVM's Rust builder build on UInt32/UInt64 fields, transferred through clause (1) of the dependency's refinement theorem SphincsAdrs.sphincs_adrs_refines, so the separation is a property of the implementation's address builder and not only of the specification encoding.",
+  "novelty": "The credited ADRS bundle pr-101 proves byte equality between the Rust builder and encodeAdrs, but contains no injectivity, field-recovery or role-disjointness statement; sphincs-hash-framing-rust-refinement separates hash preimage families, not ADRS roles. This is the first downstream composition on pr-101 and closes the remaining Target 3 leg (ADRS domain separation) after the 515-permutation and signature-wire results. Upstream EthLib's own Proofs/Sphincs/Address.lean is reported by pr-101 to prove injectivity for the specification side in EthLib's own types; that result is not in the track's credited DAG, does not cover the transcribed Rust builder, and is not stated as eight-role disjointness with field-slice recovery. The new content here is the bounded toByte injectivity argument over the bundle's transcription, the slice recovery, the eight-role disjointness, and the transfer to the Rust builder through the credited refinement.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/101",
+      "relationship": "Credited dependency sphincs-adrs-rust-refinement: supplies the transcribed encodeAdrs/build definitions and clause (1) of sphincs_adrs_refines (builder equals specification), used for conjunct (4). It proves no injectivity or role separation."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+      "relationship": "Pinned EthLib specification definitions transcribed by the dependency (encodeAdrs, AdrsType codes 0-7). Upstream EthLib proofs of specification-side injectivity, noted in pr-101, are prior art for conjunct (2) in EthLib's own types only."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/hash.rs",
+      "relationship": "Pinned Rust address builder (Adrs::new, word, with_type) transcribed as SphincsAdrs.build by the dependency; conjunct (4) is about this builder."
+    }
+  ],
+  "research_direction": "leanSPHINCS ADRS domain separation: field recovery, tuple injectivity and eight-role disjointness for the specification encoding and the Rust builder",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/101",
+        "title": "sphincs-adrs-rust-refinement (credited bundle pr-101)",
+        "authors": [
+          "pr-101 contributor"
+        ],
+        "relationship": "Transcribed definitions and refinement theorem reused as the declared dependency; code and credit remain the dependency author's.",
+        "priority_evidence": "Credited and merged on the research branch before this submission; read on 2026-12-13."
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/212d502f4cdecf59985e427a7c31e5a623be5416/EthLib/Cryptography/Sphincs/Address.lean",
+        "title": "EthLib leanSPHINCS addresses, pinned",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ],
+        "relationship": "Specification definitions and the eight AdrsType role codes, via the dependency's transcription.",
+        "priority_evidence": "Pinned commit 212d502f4cdecf59985e427a7c31e5a623be5416 predates this submission."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/d3228718029c792de015f75f469624ba2ac8f080/crates/lean_sphincs/src/hash.rs",
+        "title": "leanVM lean_sphincs address builder (Rust), pinned",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Rust builder whose injectivity is conjunct (4), via the dependency's transcription and refinement.",
+        "priority_evidence": "Pinned commit d3228718029c792de015f75f469624ba2ac8f080 predates this submission."
+      }
+    ],
+    "discovery_basis": "Read on 2026-12-13: the research branch artifact list (sphincs-adrs-rust-refinement is the only ADRS artifact and its source contains no injectivity theorem), open PR searches for 'encodeAdrs injective' and 'adrs domain separation' (both empty; 'ADRS injectivity' returns only the unrelated ByteOrder PR #645), and the dependency's submission, which records upstream specification-side injectivity as prior art. The statement, the bounded toByte injectivity proof, slice recovery, role disjointness and builder transfer are new."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/sphincs-adrs-cross-role-injectivity.json",
+    "reproduce": "Use the track-pinned tools: pnp check research/submissions/sphincs-adrs-cross-role-injectivity.json, then the hosted pnp preflight PR_NUMBER --wait for the six-checker run of SphincsAdrs.encodeAdrs_cross_role_injective with dependency pr-101. Locally verified with Lean 4.36.0 (-DwarningAsError=true --trust=0) over the dependency source. Axioms: propext, Classical.choice, Quot.sound."
+  },
+  "dependencies": [
+    {
+      "id": "pr-101-ba083488641c-1852697efee2",
+      "use": "Reuses the bundle's transcribed SphincsAdrs.encodeAdrs, toByte/toBEgo and build definitions, and applies clause (1) of SphincsAdrs.sphincs_adrs_refines to transfer injectivity from encodeAdrs to the Rust builder.",
+      "importance": "Without the credited refinement, conjunct (4) would be about a specification encoding only; the dependency is what makes the eight-role separation a property of leanVM's actual address builder, and its transcription is the statement's vocabulary."
+    }
+  ],
+  "attribution": {
+    "wallet": "0xa3e3e14e70E968eB80bBa0257BA614F36c87072F",
+    "contributions": "Chose the target from a gap analysis of the research branch, verified no open PR or merged artifact covers ADRS injectivity, designed the four-conjunct statement and wrote the Lean proof. An AI agent session (Muse) performed the survey and Lean development under the contributor's direction.",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    }
+  },
+  "limitations": "The statement is over the dependency's hand transcription (byte lists, Nat-valued Rust words), so it inherits that bundle's fidelity-by-inspection limitation; it is not a proof about compiled Rust or about EthLib's own Vector-typed encoding, for which upstream already has specification-side injectivity. Role disjointness is stated for type codes below 8 and builder injectivity for UInt32/UInt64-valued fields, matching the honest ranges of the encoding; truncated Nat inputs to build outside those ranges are not separated. No hash-level domain separation is claimed: this separates address bytes, and composing it with the hash-framing bundle is future work."
+}
