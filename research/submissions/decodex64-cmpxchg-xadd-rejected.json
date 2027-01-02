@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 rejects the atomic RMW family CMPXCHG/XADD (0F B0/B1, 0F C0/C1, plain and LOCK) while BT/BTS and mov decode: CAS slices fail matchX64Program",
+  "claim": "DecodeX64CmpxchgXaddRejected.result is an exact frontier for the atomic read-modify-write family at the pinned leanVM@10faa2fcad8f Bridge.Elf.Binary.DecodeX64 surface (decodeX64Instr and the top-level matchX64Program), with no candidate definition in the statement. CMPXCHG (0F B0/B1) and XADD (0F C0/C1) are the x86-64 compare-and-swap and fetch-and-add primitives (Intel SDM Vol.2): CMPXCHG compares the accumulator with the destination and conditionally stores the source, XADD exchanges and adds, and with the LOCK prefix on a memory destination they are the instructions compilers emit for atomic CAS and fetch-add. The 0F-escape dispatch in decodeX64Instr has arms for CMOVcc, Jcc, SETcc, BT/BTS, SHLD/SHRD, IMUL, MOVZX/MOVSX and BSWAP but none for B0/B1 or C0/C1, and the legacy-prefix gate rejects LOCK (F0) before dispatch. Kernel-checked at every pc: cmpxchg eax,ebx (0F B1 D8) and cmpxchg rax,rbx (48 0F B1 D8) are rejected while mov eax,ebx (89 D8) decodes with length 2; the memory forms cmpxchg [rax],ebx (0F B1 18) and lock cmpxchg [rax],rbx (F0 48 0F B1 18), the CAS encoding, are rejected while bt eax,ebx (0F A3 D8) decodes with length 3; xadd al,bl (0F C0 D8), xadd eax,ebx (0F C1 D8) and xadd [rax],rbx (48 0F C1 18) are rejected while bts eax,ebx (0F AB D8) decodes with length 3. Top-level consequence at every vaddr, label table, GOT table and external-label allowance: matchX64Program rejects the linked slice [0F B1 18; C3] (cmpxchg [rax],ebx; ret) against the proved Kraken program [mov eax,ebx; ret], while the bare slice [89 D8; C3] certifies against that same program with .ok [2,1]. A proved Kraken program therefore cannot be certified against linked bytes containing a compare-and-swap or fetch-add, plain or LOCK-prefixed, although the neighbouring 0F-escape bit-test read-modify-write forms BT/BTS decode.",
+  "novelty": "Checked 2026-12-31: GitHub PR search in MuncleUscles/verified-ethereum for 'cmpxchg' returns 0, 'xadd' returns 0 and 'atomic rmw' returns 0; no cmpxchg/xadd record among local ve candidates. Nearest neighbours reject the whole non-scalar/system class including LOCK in passing, the XCHG family, and BT/BTS immediate encodings; none isolates the plain and LOCK CMPXCHG/XADD atomic read-modify-write encodings at the decodeX64Instr/matchX64Program surface against the decoding BT/BTS siblings. The credited segment-override record (#6485) is a different prefix mechanism (ignored CS/DS/ES/SS overrides on supported opcodes); here the opcodes themselves have no dispatch arm.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5561",
+      "relationship": "Closed: DecodeX64 rejects every non-scalar/system class (VEX/EVEX/SSE/x87/syscall/LOCK/segment/addr32). LOCK appears only as part of that census; this record isolates the CMPXCHG/XADD opcodes themselves, plain forms included, against the decoding BT/BTS siblings, with the matchX64Program consequence."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6485",
+      "relationship": "Credited: ignored CS/DS/ES/SS segment overrides rejected like FS/GS. Different mechanism (ignored legacy prefix on a supported opcode); here CMPXCHG/XADD have no 0F-escape dispatch arm at all."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4009",
+      "relationship": "Closed: DecodeX64 rejects the whole XCHG family (91+r, 87 /r, 86 /r). XCHG is the plain exchange; this record is the conditional-exchange CMPXCHG and exchange-and-add XADD atomic RMW pair in the 0F escape."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3752",
+      "relationship": "Closed: BT/BTS immediate encodings (0F BA /4,/5) rejected although Kraken and the matcher support them. BT/BTS register forms are the decoding siblings here; CMPXCHG/XADD are different opcodes with no Kraken operation."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4415",
+      "relationship": "Closed: bit-scan/count family BSF/BSR/POPCNT/TZCNT/LZCNT rejected while BT decodes. Different 0F-escape family; no compare-and-swap or fetch-add encoding."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 decoder exact-frontier at the 10faa2fc pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly. The 0F-escape dispatch has no B0/B1/C0/C1 arm and the legacy-prefix gate rejects F0.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@10faa2fcad8f (Bridge library)."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, Vol.2 (CMPXCHG, XADD, LOCK prefix)",
+        "authors": [
+          "Intel Corporation"
+        ],
+        "relationship": "Normative: CMPXCHG is 0F B0/B1 /r, XADD is 0F C0/C1 /r; with LOCK on a memory destination they perform atomic compare-and-swap and fetch-and-add.",
+        "priority_evidence": "Intel SDM Vol.2 instruction reference entries CMPXCHG and XADD."
+      }
+    ],
+    "discovery_basis": "Reading the 0F-escape dispatch in decodeX64Instr at the 10faa2fc pin: arms cover CMOVcc/Jcc/SETcc/BT/BTS/SHLD/SHRD/IMUL/MOVZX/MOVSX/BSWAP, but the atomic RMW opcodes B0/B1 (CMPXCHG) and C0/C1 (XADD) fall through to the unsupported-0x0F-opcode error, and LOCK forms die earlier at the legacy-prefix gate. GitHub search showed no cmpxchg/xadd record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-cmpxchg-xadd-rejected.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-cmpxchg-xadd-rejected.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned DecodeX64 module under Lean 4.36.0 --trust=0 (exit 0, standard axioms, pp.all statement 11989 bytes, source 1812 bytes with no import lines, no _private/splitter/xorLane/sorry/native_decide/bv_decide in source). The 10faa2fc upstream DecodeX64.lean was diffed against the local module source: only the 0x66 cmp forms and PUSH imm were added, neither touches the CMPXCHG/XADD/LOCK paths classified here."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Representative encodings quantified over pc/vaddr/tables/allowance: cmpxchg register 32/64-bit, cmpxchg memory plain and LOCK 64-bit, xadd register 8/32-bit and memory 64-bit, and the matchX64Program slice consequence for cmpxchg [rax],ebx. It does not quantify over all ModRM forms, 16-bit forms (66 0F B1), CMPXCHG8B/16B (0F C7 /1) or other LOCK-prefixed instructions; Kraken has no cmpxchg/xadd operation, so the consequence is stated against the nearest proved mov/ret program."
+}
