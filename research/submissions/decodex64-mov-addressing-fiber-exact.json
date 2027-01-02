@@ -1,0 +1,67 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM DecodeX64 addressing fiber: mov eax,[rax] disp0/disp8/disp32, SIB scale-ignored, REX.X-ignored spellings collapse to one Instr, matcher certifies",
+  "claim": "DecodeX64MovAddressingFiberExact.result is the exact addressing-encoding fiber of the pinned leanVM@10faa2fcad8f Bridge.Elf.Binary.DecodeX64 surface (decodeX64Instr and the top-level matchX64Program), with no candidate definition in the statement. Intel SDM Vol.2 ModRM/SIB rules give one proved load several defined spellings, and the decoder collapses each spelling class to a single Kraken Instr while reporting the exact byte length. Kernel-checked at every pc: mov eax,[rax] as 8B 00 (mod00, length 2), 8B 40 00 (mod01 disp8=0, length 3) and 8B 80 00000000 (mod10 disp32=0, length 6) all decode to the identical Instr; mov eax,[rsp] as 8B 04 24 and 8B 04 E4 (SIB index field 100 = no index, scale field ignored) decode to the identical Instr of length 3; mov eax,ebx as 89 D8, 8B C3 (direction-bit pair) and 42 89 D8 (REX.X set but unused without a SIB index) decode to the identical Instr of lengths 2, 2 and 3. Top-level consequence at every vaddr, label table, GOT table and external-label allowance: matchX64Program certifies both the shortest slice [8B 00; C3] with .ok [2,1] and the longest slice [8B 80 00000000; C3] with .ok [6,1] against the same proved Kraken program [mov eax,[rax]; ret]. The bridge therefore accepts non-canonical displacement-width, SIB-scale and ignored-REX-bit spellings of a proved instruction and accounts their exact sizes, so assembler/linker encoding choice among defined spellings does not break certification, and byte-level exactness claims must be stated through this Instr-plus-size fiber rather than a unique encoding.",
+  "novelty": "Checked 2027-01-01: GitHub PR search in MuncleUscles/verified-ethereum for 'disp8 disp32 fiber', 'SIB scale ignored', 'addressing fiber', 'mod00 mod01 disp' and 'label position matchX64Program' each return 0; 'spelling fiber' returns the SETcc reg-extension defect #3614 and unrelated guest/AArch64 records; 'encoding alias decodeX64' returns the SAL synonym #4254, TEST /1 alias #4366 and rejection records. A genuine over-acceptance search first found the SETcc /0, opMatches, SHLD count-mask, RCL/RCR matcher, jcc hex-collision, label-addend and nopalign-fill mechanisms already taken (#3614, #5564, #6661, #4598, #3391, #6300, #4693), so this record is the exact-spec fiber law on the same pinned surface: defined ModRM displacement widths, the SIB no-index scale field and an unused REX.X bit collapse to one Instr, with the matchX64Program size consequence. No prior record isolates this addressing fiber.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3614",
+      "relationship": "Closed: DecodeX64 SETcc defect, 0F 94 C8 decodes and certifies as sete al, exact 8-spelling fiber. That fiber is an undefined ModRM.reg extension accepted in error; this record is the defined-spelling fiber (displacement widths, SIB no-index scale, unused REX.X) of a supported mov, with exact sizes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3527",
+      "relationship": "Closed: Elf x64 decoder acceptance frontier for NOP padding forms. Padding spellings only; this record classifies addressing spellings of a proved load and their matchX64Program certification."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4254",
+      "relationship": "Closed: DecodeX64 rejects Group 2 /6 SAL, the defined SHL synonym encoding. A rejected synonym; here defined mov spellings are accepted and collapse to one Instr."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4366",
+      "relationship": "Closed: DecodeX64 rejects Group 3 TEST /1 alias while /0 decodes. A rejected alias in the reg-extension field; this record is accepted ModRM/SIB/REX spelling variation in addressing fields."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6485",
+      "relationship": "Credited: ignored CS/DS/ES/SS segment overrides rejected like FS/GS. Ignored legacy prefixes are rejected there; here an unused REX.X bit and SIB scale field are accepted and collapse, the opposite acceptance direction on different fields."
+    }
+  ],
+  "research_direction": "leanVM DecodeX64 decoder exact-frontier at the 10faa2fc pin",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/10faa2fcad8ff4b03b049d722e8d1549497084e7/formal/Bridge/Elf/Binary/DecodeX64.lean",
+        "title": "Pinned leanVM Bridge/Elf/Binary/DecodeX64.lean (decodeX64Instr, matchX64Program)",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "Pinned declarations classified by this record; theorem statement uses them directly. decodeModRM maps mod00/mod01-disp8/mod10-disp32 forms and SIB no-index encodings onto the same RegOrMem, and parseRex records REX.X whether or not a SIB index consumes it.",
+        "priority_evidence": "Pinned in ve Wave2 policy leanVM@10faa2fcad8f (Bridge library)."
+      },
+      {
+        "reference": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+        "title": "Intel 64 and IA-32 Architectures Software Developer's Manual, Vol.2 (ModRM/SIB addressing, MOV)",
+        "authors": [
+          "Intel Corporation"
+        ],
+        "relationship": "Normative: ModRM mod field selects no displacement, disp8 or disp32; SIB index field 100 encodes no index and the scale field is then ignored; REX.X extends only a SIB index field, so it is unused in a register-direct ModRM form; 89 /r and 8B /r are the two MOV direction forms.",
+        "priority_evidence": "Intel SDM Vol.2 instruction reference entry MOV and the ModRM/SIB addressing tables."
+      }
+    ],
+    "discovery_basis": "Reading decodeModRM, parseRex and the MOV arms of decodeX64Instr at the 10faa2fc pin after the over-acceptance candidates (SETcc reg extension, opMatches, SHLD count mask, label addend, nopalign fill) proved already recorded: displacement width, SIB scale with no index, and unused REX.X all collapse to one Instr, and matchX64Program certifies the shortest and longest spellings with exact sizes. GitHub search showed no addressing-fiber record."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/decodex64-mov-addressing-fiber-exact.json",
+    "reproduce": "Use the track-pinned tools: open-agent.mjs check research/submissions/decodex64-mov-addressing-fiber-exact.json --lean. Axioms expected: propext, Classical.choice, Quot.sound. Locally compiled against the pinned DecodeX64 module under Lean 4.36.0 --trust=0 (exit 0 on both the check file and the wrapped import Init + imports + namespace form, standard axioms, pp.all statement 11053 bytes, source 1670 bytes with no import lines, no _private/splitter/xorLane/sorry/native_decide/bv_decide in source). The fetched 10faa2fc DecodeX64.lean decodeModRM/parseRex/MOV paths were read directly for the spellings classified here."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xA7C8C87ce00157B89F81A7F1a40aa44023991d89",
+    "contributions": "williamscarried0-netizen with Muse Spark: statement, novelty check and Lean 4.36.0 proof.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Representative spellings quantified over pc/vaddr/tables/allowance: three displacement widths for mov eax,[rax], two SIB scale values with no index for mov eax,[rsp], the MOV direction pair plus unused REX.X for mov eax,ebx, and the matchX64Program consequence for the shortest/longest load spellings. It does not enumerate every base/index/scale/disp combination or prove a complete fiber characterization over all byte strings."
+}
