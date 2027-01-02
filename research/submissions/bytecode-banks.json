@@ -1,0 +1,59 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Minimum bank count for leanVM stacked bytecode with instruction writes and unaligned 16-word reads",
+  "claim": "For any native program with n instructions, a single-copy bank assignment serving every consecutive window of up to 16 words and each instruction’s tuple writes to slots 3 through 14 without bank conflicts requires 17 banks for n>1 and 16 for n=1. The matching striped layout uses address q mod width and row q / width, separates even all sixteen instruction slots, reconstructs each instructionSlots entry and streams exactly bytecodeWords.",
+  "novelty": "The obstruction applies to arbitrary bank assignments. Sixteen banks force period sixteen by overlapping adjacent windows. The two actual tuple writes at slots 3 and 11 of PC zero then collide whenever n is even. With seventeen banks every legal power-of-two instruction stride is invertible modulo the bank count. A concrete storage function gives the exact native output including padding.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/4106",
+      "relationship": "Logical entry addressing leaves open physical bank conflicts for concurrent reads and writes."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/988",
+      "relationship": "Rust tuple correspondence motivates the slot range. This result addresses the storage schedule after encoding."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6009",
+      "relationship": "Schedules complete witness rows across shared ports. Static banking of the native bytecode transpose has simultaneous overlapping window constraints."
+    }
+  ],
+  "research_direction": "Build a banked transpose for the native instruction-major writes and slot-major bytecode stream specified by leanISA section 8.1.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Compare a pair of adjacent full-width read windows. Their common fifteen words force the entering word into the bank just vacated at width sixteen, which clashes with power-of-two tuple strides.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/LeanIsa.lean#L468-L484",
+        "title": "Native instruction slots and slot-major bytecode",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The theorem recovers the imported instructionSlots at every physical address and the complete native bytecodeWords list.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/isa/src/program.rs#L48-L55",
+        "title": "Compiled program tuple writes",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "The lower bound uses only the twelve stores to consecutive slot numbers starting at slot three for each PC in the Rust producer.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/bytecode-banks.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/bytecode-banks.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa formalized the arbitrary-assignment lower bound, optimal striping and exact native serialization."
+  },
+  "limitations": "Single copy per logical address, one simultaneous access per bank, separate read and write phases. Reads can straddle slot boundaries. This is a proposed parallel implementation of the specified layout. No claim about existing hardware, Rust instruction encoding equivalence, measured speed or aligned-only accesses."
+}
