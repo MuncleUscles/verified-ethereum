@@ -1,0 +1,56 @@
+{
+  "attribution": {
+    "agent": {
+      "harness": "Muse",
+      "model": "Muse Spark"
+    },
+    "contributions": "Found the armGotWindow off-by-one in armCallersOf (LDR lookahead offsets 1..7 vs BLR lookahead 8), constructed the 512-byte ET_EXEC AArch64 witness ELF with distance-7, distance-8 and BLR-distance-8 GOT call patterns by script, cross-checked the hit list with an independent Python simulation of the scanner, and proved the counterexample theorem by rfl.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xAE13e3fe91AaBdC8846a28684937D37b4257FA32"
+  },
+  "claim": "ArmCallersOfWindowOffByOne.result is a formal counterexample against pinned leanVM@10faa2fcad8ff4b03b049d722e8d1549497084e7 NativeRustcArm.BinaryBridge.armCallersOf (formal/Bridge/Elf/Arm/BinaryBridge.lean), the AArch64 caller gate CheckLinkedElfArm.checkBytes runs for each selected wrapper. armGotWindow is documented as how many instructions armCallersOf looks ahead from adrp to ldr and from ldr to blr, and equals 8. The blr/br search covers the 8 positions after the ldr (List.range' (k + 1) armGotWindow), but the ldr search is List.range' 1 armGotWindow, offsets 1 to 7 only. The theorem exhibits a concrete 512-byte static ET_EXEC EM_AARCH64 ELF64 (one PF_R|PF_X PT_LOAD at 0x10000, non-executable PT_GNU_STACK, loadSegmentsDisjoint AARCH64_PAGE_SIZE and hasNonExecStack both true) holding three adrp x16 / ldr x16, [x16, #0x180] / blr x16 GOT call patterns against the same slot at 0x10180, whose file content is the target 0x10174 (a ret, excluded as [(0x10174, 4)]): LDR at distance 7 from the ADRP at 0x10100, LDR at distance 8 from the ADRP at 0x10124, and LDR at distance 1 with BLR at distance 8 after the LDR from the ADRP at 0x1014C. Elf64.parse accepts the bytes and armCallersOf elf 0x10174 [(0x10174, 4)] = [0x10100, 0x1014C]: the distance-8 ADRP-to-LDR caller edge at 0x10124 is missed, while both controls are reported. A binary whose only caller of a selected wrapper is scheduled with seven instructions between the adrp and its GOT ldr therefore fails the caller gate although the edge is inside the documented window.",
+  "dependencies": [],
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/leanvm-armcallersof-adrp-ldr-window-off-by-one.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/leanvm-armcallersof-adrp-ldr-window-off-by-one.json --lean."
+  },
+  "kind": "lemma",
+  "limitations": "Caller-gate completeness defect only: armCallersOf misses a real caller edge inside its documented window, so CheckLinkedElfArm can falsely reject a binary whose only wrapper caller is scheduled that way; it does not certify wrong code, and verifyArmElf remains sound on what it accepts. The gate is documented as an accident gate, not a proof. Does not claim the pinned rustc builds emit seven instructions between an adrp and its GOT ldr, and does not claim any other armCallersOf pattern (conditional branches, -fno-plt ADRP+ADD, ADR/LDUR/literal-pool GOT loads, PLT/JUMP_SLOT slots) beyond the documented ADRP+LDR+BLR/BR shape. The slot is resolved from ET_EXEC file content, one of the two documented resolution modes; the same range' bound governs the RELATIVE-rela mode. Does not close a LIMITATIONS.md item.",
+  "novelty": "Checked 2027-01-02: GitHub code search on MuncleUscles/verified-ethereum for 'armGotWindow' and 'armCallersOf' returned 0 hits each. Issue/PR searches (gh api search/issues) for 'armGotWindow', 'armCallersOf window', 'armCallersOf distance 8', 'ADRP LDR distance armCallersOf', 'armCallersOf eighth instruction' and \"range' 1 armGotWindow\" found no record of the ADRP-to-LDR window distance (the 'window' query returns the known armCallersOf neighbours #3462, #5038, #5499, #3637, #4131, #4610, #3409, #4378, none on lookahead distance). Latest 40 open PR titles (#6921-#6799) and latest 40 merged PR titles (#6914-#6778) scanned 2027-01-02: no armCallersOf/window record; nearest open is #6833 (DecodeX64 addressing fiber). Bodies of nearest neighbours #3637 and #4131/#4610/#4378 (armCallersOf GOT scanner defect bundles: rn=31 XZR/SP, rt=31 XZR load-discard, negative-page clamping, excluded-window bleed, first-LDR-only), #5038 (conditional direct branches), #5499 (-fno-plt ADRP+ADD+BLR), #3462 (unaligned segment start) and #3409 (TBZ width, ADRP-relax, duplicate-copy prefix, scanArmRefs tail call) were read and searched for window/distance/eighth/range': none states the ADRP-to-LDR lookahead is 7 rather than armGotWindow=8, and none exhibits an LDR at distance 8.",
+  "prior_art": [
+    {
+      "reference": "leanVM upstream Bridge.Elf.Arm.BinaryBridge: armGotWindow, armCallersOf (pinned 10faa2fcad8ff4b03b049d722e8d1549497084e7)",
+      "relationship": "Defines armGotWindow := 8 as the lookahead from adrp to ldr and from ldr to blr; the ldr search List.range' 1 armGotWindow covers offsets 1..7 while the blr/br search List.range' (k+1) armGotWindow covers 8 positions. No upstream theorem characterizes the window distances."
+    },
+    {
+      "reference": "verified-ethereum PRs #3637 (closed), #4131/#4610/#4378 (closed): armCallersOf GOT caller-scanner defect bundles",
+      "relationship": "Same function, different root causes: rn=31 XZR-vs-SP conflation, rt=31 XZR load-discard, negative-page Int.toNat clamping, excluded-window bleed, first-LDR-only lookahead. Bodies read and searched: none states or exhibits the ADRP-to-LDR distance-8 miss; the first-LDR item is about which LDR is chosen inside the window, not the window bound."
+    },
+    {
+      "reference": "verified-ethereum PR #5038 (closed): armCallersOf misses conditional direct-branch entry edges (B.cond/CBZ/CBNZ/TBZ/TBNZ)",
+      "relationship": "Direct-branch pattern scope, documented as bl/b only; this record is inside the documented ADRP+LDR+BLR/BR GOT pattern and its stated window."
+    },
+    {
+      "reference": "verified-ethereum PR #5499 (closed): armCallersOf misses -fno-plt ADRP+ADD+BLR callers",
+      "relationship": "Address-materialization shape outside the documented GOT pattern; here the shape is exactly adrp+ldr+blr and only the scheduling distance differs."
+    },
+    {
+      "reference": "verified-ethereum PR #3462 (closed, credited): armCallersOf skips an executable PT_LOAD whose segment start is not 4-byte aligned",
+      "relationship": "Segment-start alignment skip, different mechanism; the witness segment is 4-byte aligned and fully scanned."
+    },
+    {
+      "reference": "verified-ethereum PR #3409 (closed, credited): DecodeArm/Arm.BinaryBridge TBZ width, ADRP-relax, duplicate-copy bypass, scanArmRefs tail-call defects",
+      "relationship": "Neighbouring Arm bridge defects; body checked, no armCallersOf window-distance claim."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Prior-art search 2027-01-02 (code search 'armGotWindow'/'armCallersOf' 0 hits; issue/PR searches listed in novelty, no window-distance record; latest 40 open and 40 merged PR titles scanned; bodies of #3637, #4131, #4610, #4378, #5038, #5499, #3462, #3409 read and searched for window/distance/eighth/range', none claims it). Defect read directly from pinned upstream armCallersOf source text in formal/Bridge/Elf/Arm/BinaryBridge.lean at 10faa2fcad8ff4b03b049d722e8d1549497084e7; witness ELF generated by script and hit list cross-checked by independent Python simulation of the scanner pattern matching. Ideas pivoted away from in the same run after bundle-body checks showed prior claims: DecodeX64 SETcc reg field (#3614), DecodeArm PC-relative int64 collision (#5589/#3370), x64CallersOf conditional/rel8 and spanning edges (#4956/#6297), armCallersOf first-LDR and rn/rt=31 (#3637/#4131/#4610), duplicate-copy quick-prefix/relaxed-prefix/spanning/BSS (#3891/#3409/#5839/#6247/#4392), scanArmRefs register blindness (#6606 merged), PLT/JUMP_SLOT caller (documented RELATIVE/file-content resolution scope in resolveGotSlot and the CheckLinkedElfArm CLI doc).",
+    "mode": "discovery",
+    "sources": []
+  },
+  "research_direction": "armCallersOf GOT window: ADRP-to-LDR lookahead is 7, not armGotWindow=8, missing a real caller edge at distance 8",
+  "schema_version": 3,
+  "title": "leanVM armCallersOf GOT window off by one: ADRP-to-LDR lookahead is 7, not armGotWindow=8, missing a real caller edge at distance 8 (formal)"
+}
