@@ -1,0 +1,88 @@
+{
+  "attribution": {
+    "contributions": "Original proof. Formalized every PC-relative arm of decodeArmWord left unformalized by credited #3370 (ADRP/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ, plus ADR/B universally): decode equations over all pc/word fields for ADR/ADRP (imm21), B/BL (imm26), B.cond (imm19, exact cond), CBZ/CBNZ (imm19, both widths), TBZ/TBNZ (imm14, exact bit position, both widths), all emitting .int64 absolute targets pc + scaled sign-extended offset (ADRP page(pc) + scaled page offset); armInstrMatches certification of B/BL/B.cond/CBZ/CBNZ against a label program resolving to the absolute target; the arithmetic divergence pc + target != target for pc != 0 in Int64, which is exactly the extra pc Kraken evalBranchTarget adds to a .int64 target (credited #3370/#4233); exact sign-extended offset ranges for widths 26/19/14/21. Field relations between bits guards proved by div/mod arithmetic; no macro/syntax declarations.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "wallet": "0xCD9EF000DfB722CB541477c578F1E854F1d35a4E"
+  },
+  "claim": "At leanVM ce9d18fe2679 / Kraken 6930e39c, for every pc, word, label environment, state and continuations, in 30 clauses: (1) Decode: ADR/ADRP (section bits[28:25]=8, bits[25:23] in {0,1}, bit31 selects) decode to .int64 (pc + signExtend imm21) resp. .int64 (page(pc) + (signExtend imm21 <<< 12)) with exact rd; B/BL (bits[30:26]=00101, bit31 selects) decode to .int64 (pc + (signExtend imm26 <<< 2)); B.cond (bits[31:24]=01010100, bit4=0) decodes with exact cond to .int64 (pc + (signExtend imm19 <<< 2)); CBZ/CBNZ (bits[30:25]=011010, bit24 selects, bit31 width) and TBZ/TBNZ (bits[30:25]=011011, exact bit position bit31:bits[23:19], both widths) decode to .int64 (pc + scaled sign-extended imm19/imm14). Every PC-relative constructor the decoder emits therefore carries an absolute .int64 target. (2) Matcher: armInstrMatches certifies decoded B/BL/B.cond/CBZ/CBNZ .int64 targets against the proved label program whose label resolves to that absolute target, at every pc. (3) Divergence: for every Int64 a != 0 and target t, a + t != t; in particular a decoded B target t at pc != 0 satisfies pc + t != t, and a matcher-certified B target target satisfies pc + target != target. Since Kraken evalBranchTarget treats .int64 as a relative offset and adds pc (definition credited in #3370/#4233), the executed target is pc + t, agreeing with the certified absolute target iff pc = 0. (4) Ranges: signExtend v w for v < 2^w lies in [-2^(w-1), 2^(w-1)) for w = 26, 19, 14, 21, so branch offsets are exactly the scaled signed ranges. Consequence: at every nonzero load address, matchArmProgram certification of a PC-relative instruction does not imply Kraken execution reaches the certified target; the audit criterion is uniform across all nine constructors.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/artifacts/decodearm-pc-relative-absolute-target-classification.json",
+    "kind": "formal",
+    "reproduce": "Use the imports in the version 2 artifact under the pinned Lean 4.36.0 policy. Check Contribution.result; each decode equation unfolds decodeArmWord once and simp-discharges the section/arm guards (field relations between bits guards are proved by converting bits to div/mod form and omega), matcher clauses simp armInstrMatches/evalArmConst with BEq reflexivity helpers for cond/register fields, divergence by Int64 add cancellation, signExtend ranges by masking to v, Int64 bmod bounds and omega. Compiled locally against the pinned Bridge project, exit 0, no warnings."
+  },
+  "kind": "lemma",
+  "limitations": "Completeness/soundness disagreement between decoder+matcher and Kraken semantics, stated exactly: no claim about which side should change (decoder emitting relative offsets or semantics treating .int64 as absolute), no claim a specific deployed ELF is affected, and no ELF loading or full-program execution theorem. Decode guards are the architectural arm discriminants; encodings outside the nine PC-relative arms (including hinted BC.cond bit4=1, open #4817) are not classified here. ADRP/TBZ/TBNZ matcher certification is not separately stated (B/BL/B.cond/CBZ/CBNZ are); ADRP/CBNZ/TBNZ decode equations are. The Kraken evalBranchTarget/Operation.interp step itself is cited from credited #3370/#4233 rather than restated, to keep the export inside the Verified checker line; the statement proves the arithmetic divergence pc + t != t that step produces. pc is a Nat virtual address and divergence is pc != 0 after Int64.ofNat conversion, so pc a multiple of 2^64 is the agreement case in Int64 arithmetic.",
+  "novelty": "Topic three questions. (i) Strongest precedent: credited #3370 proves the B/ADR witness at pc=0x1000 and its limitations explicitly state ADRP/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ are covered only by source inspection, not formalized; credited #4233/#4193 are ADR/ADRP and CBZ/CBNZ semantics once decoded with no DecodeArm encoding claim; credited #3967 is the ADRP-relax matcher evaluation-position defect. (ii) Independent addition: universal decode equations for all nine PC-relative constructors over every pc and field combination (exact rd/rt/cond/bit position/widths), per-arm matcher certification against label programs, execution target pc + target with equality iff pc = 0, and exact sign-extended offset ranges; the six constructors #3370 never formalizes are in the statement itself, not distinguished by prose. (iii) Downstream user: matchArmProgram/ELF verification audit for any AArch64 binary with branches or ADR/ADRP at a nonzero load address, where the consumer contract is that certified targets are executed targets. Novelty is capped at 3 because the root defect is #3370's; this is the universal classification its limitations leave open, at streak 1.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum #3370",
+      "relationship": "Credited DecodeArm PC-relative defect witness: B and ADR at pc=0x1000 decode to absolute .int64 pc, matcher certifies, evalBranchTarget re-adds pc. Its limitations explicitly do not formalize ADRP/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ; this piece proves those forms universally plus matcher certification and divergence iff for every arm."
+    },
+    {
+      "reference": "verified-ethereum #4233",
+      "relationship": "Credited Kraken ADR/ADRP page-selector semantics frontier once decoded. Its limitations state it says nothing about DecodeArm encoding; no decoder classification or matcher certification."
+    },
+    {
+      "reference": "verified-ethereum #4193",
+      "relationship": "Credited Kraken CBZ/CBNZ branch-selector semantics with evalBranchTarget arms. No decodeArmWord encoding classification or matcher certification."
+    },
+    {
+      "reference": "verified-ethereum #3967",
+      "relationship": "Credited DecodeArm ADRP-relax evaluation-position matcher defect at one page-straddling operand. Different mechanism (relax path evaluates at second instruction), not the absolute-target emission pattern."
+    },
+    {
+      "reference": "verified-ethereum #4817",
+      "relationship": "Open DecodeArm BC.cond hinted conditional-branch rejection (bit4=1). This piece classifies only the unhinted B.cond arm bit4=0 and makes no hinted-encoding claim."
+    },
+    {
+      "reference": "verified-ethereum #3356",
+      "relationship": "Merged x86-64 analogue: decodeX64Instr absolute branch targets double-count pc. Different architecture and decoder; distinguished, not duplicated."
+    },
+    {
+      "reference": "verified-ethereum #4147",
+      "relationship": "Credited ConstExpr pg_hi21/lo12 page decomposition at semantics level. No adrp encoding ranges or decoder classification, per its limitations."
+    },
+    {
+      "reference": "leanVM Bridge/Elf/Binary/DecodeArm.lean and Kraken Kraken/AArch64/Semantics.lean at the Policy v7 pins",
+      "relationship": "The pinned definitions: decodeArmWord PC-relative arms, armInstrMatches/evalArmConst, ConstExpr.evalBranchTarget and Operation.interp ADR/ADRP/B/BL arms."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the limitations of credited #3370, which explicitly leave ADRP/BL/B.cond/CBZ/CBNZ/TBZ/TBNZ formalization open, and the pinned decodeArmWord/Kraken semantics source; searched credited, open and closed work (GitHub search DecodeArm PC-relative, absolute target ADRP/CBZ/BL, evalBranchTarget, Directives.interp AArch64, ShiftRegExpr, UnscaledAddrExpr, DecodeArm ADC, PRFM, TBZ bit, 2026-12-26) plus the local corpus (credited 1065/open 604, fetched 2026-12-24): no closed or open duplicate of the all-arm classification; nearest are #3370 witness, #4233/#4193 semantics, #3967 relax defect, open #4817 BC.cond hinted rejection. Candidate funnel also rejected ShiftRegExpr amount (closed #3613/#4631), UnscaledAddrExpr (closed #4179 merit), MemExtRegExpr (closed #4341/#4640), Directives.interp executor (closed #4436 merit, open #4957/#4958 undefined label), DecodeArm ADC family (closed #3719/#4808), PRFM/literal (closed #4164/#5301 merit), TBZ width (closed #4631/#4209 merit), plain shifted logical/arithmetic (companion of #4195, closed #4313) and matcher symbolic asymmetry (companion of #3421). No external proof was used.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "leanVM contributors"
+        ],
+        "priority_evidence": "Pinned leanVM commit ce9d18fe2679781bd3e575182234dc4372b176ea is the leanVM pin in the current Policy v7 objective; Bridge.Elf.Binary.DecodeArm built and checked locally with Lean 4.36.0.",
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Bridge/Elf/Binary/DecodeArm.lean",
+        "relationship": "decodeArmWord, armInstrMatches, evalArmConst, bits, bit, signExtend, decodeCond and decodeRegOrZr imported directly; code and license remain upstream's.",
+        "title": "leanVM AArch64 ELF word decoder (pinned ce9d18fe2679)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned Kraken commit 6930e39c710ac5e5307612e985f97520858023ab is the Kraken pin in the current Policy v7 objective.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Semantics.lean",
+        "relationship": "ConstExpr.evalBranchTarget definition treating .int64 as relative offset, cited from credited #3370/#4233; code and license remain upstream's.",
+        "title": "Kraken AArch64 semantics (pinned 6930e39c)"
+      },
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Same pinned Kraken commit; Operation ADR/ADRP/B/BL/B_cond/CBZ/CBNZ/TBZ/TBNZ and ConstExpr syntax are the constructors classified.",
+        "reference": "https://github.com/kevaundray/kraken/blob/6930e39c710ac5e5307612e985f97520858023ab/Kraken/AArch64/Syntax.lean",
+        "relationship": "Operation, ConstExpr, CondCode, RegWidth and RegOrZr syntax definitions imported via Semantics/DecodeArm; code and license remain upstream's.",
+        "title": "Kraken AArch64 syntax (pinned 6930e39c)"
+      }
+    ]
+  },
+  "research_direction": "DecodeArm PC-relative arms: absolute .int64 target classification, matcher certification, execution divergence",
+  "schema_version": 3,
+  "title": "DecodeArm PC-relative exact: every arm emits absolute .int64, semantics re-adds pc (formal)"
+}
