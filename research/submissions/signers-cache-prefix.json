@@ -1,0 +1,53 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM's signer cache is exactly a prefix of its deterministic generation stream",
+  "claim": "At leanVM b813e679, `signers_cache::cached` (crates/aggregation/src/signers_cache.rs L215-L250) refreshes a pool from a validated on-disk prefix when the pool is shorter than `n`, extends it with `generate(pool.len()..n)`, and returns the first `n`. `SignersCache.result` states five laws for the cache instantiated at the pinned field word type `K` (`LeanVM.Parameters.K`): with `P` the refreshed pool and `G` the index-deterministic generator, (1) the cached length is exactly `n` whenever the `n`-independent stream `P ++ G.drop P.length` is long enough; (2) the result depends only on the first `n` entries of the generator, `cached gen n = cached (gen.take n) n`; (3) extending the generator with an arbitrary suffix leaves the `n`-prefix unchanged; (4) the result is a prefix of the `n`-independent stream; and (5) the cached length never exceeds `n`. Law (1) with the stream equation gives the exact prefix read, while (2) and (3) express that the cache is index-deterministic: entries beyond the requested prefix can never change it. The proof is parametric in the list structure, instantiates the element type at the pinned `K`, and covers the disk-refresh branch, the generation branch, and the cache-hit branch in one set of equations.",
+  "novelty": "No merged or open verified-ethereum record states the behaviour of `signers_cache::cached`. The closest credited work verifies the aggregation claim pool and coverage planners, which allocate claim slots rather than serve a cached prefix. The checked result isolates the cache's observable contract: a single deterministic stream whose prefixes are exactly the returns for every requested count, with the disk refresh absorbed into the stream's head. It also records the precise assumption under which this holds, namely that the generator depends only on the absolute index and that the disk reader returns a validated prefix.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/signers_cache.rs#L215-L250",
+      "relationship": "Defines `cached`: the optional disk refresh, the `generate(pool.len()..n)` extension, and the final `pool[..n]` return transcribed here."
+    },
+    {
+      "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/signers_cache.rs#L80-L160",
+      "relationship": "`get_signers_for` and `get_lean_sphincs_signers` instantiate `cached` with index-deterministic generators and per-scheme message ids. The theorem's stream model follows those call sites."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/blob/research/research/submissions/claim-pool-refinement.json",
+      "relationship": "Credited work studies claim-slot pooling and first-occurrence keys. It does not model the signer cache's disk refresh or prefix return."
+    }
+  ],
+  "research_direction": "Deterministic cache prefix refinement for leanVM benchmark signers",
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/b813e6792f81be77b6b6bef8baae539a0426fe48/crates/aggregation/src/signers_cache.rs#L215-L250",
+        "title": "leanVM cached signer pool",
+        "authors": [
+          "leanEthereum contributors"
+        ],
+        "relationship": "The Rust function whose pure control flow is modelled: refresh, extend, take.",
+        "priority_evidence": "The pinned b813e679 revision contains the function and its load/save/generate callbacks before this contribution."
+      }
+    ],
+    "discovery_basis": "Searched merged records and open PR titles for signers_cache, cached, prefix, disk refresh, and benchmark signers; no record names this function. Read the two scheme-specific call sites to confirm the generator is index-deterministic."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/signers-cache-prefix.json",
+    "reproduce": "Compile the bundle with `import Statement.Field` supplied by the pinned imports array. Run Lean 4.36.0 at the b813e679-derived pinned environment with --trust=0 -DwarningAsError=true -DmaxHeartbeats=2000000. The bundle defines no module header in `source`."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xe3ec0db260b72355b05dc9a05f2743ffeb87135f",
+    "contributions": "The contributor modelled the cache's refresh/extend/take control flow, identified the n-independent stream, and proved the prefix, monotonicity, and length laws in Lean 4.36.0. The pinned Rust source supplies the implementation and its call sites.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "harness": "codex"
+    }
+  },
+  "limitations": "The model covers the pure control flow of `cached` over lists; the element type is instantiated at `LeanVM.Parameters.K`, the pinned field word, but the list proofs are parametric. It does not model disk I/O, the on-disk file format, proof verification, hashing, or the caller's per-scheme generators. `refreshed` models the pool/disk length comparison only; it does not model the validity check that precedes the Rust cache read."
+}
