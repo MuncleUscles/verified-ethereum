@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line routine computes 64 TinyJAMBU keyed-permutation rounds (two parallel 32-round NLFSR blocks), every state/key/layout (formal)",
+  "claim": "A 44-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (lane 0 state bits s0..s63, lane 1 s64..s127, lane 2 key bits k0..k31 in its low half, lane 3 k32..k63 in its low half, lanes 4-7 arbitrary, lanes 8-11 outputs, lane 12 pinned mask 0xffffffff, lane 13 pad rewritten with its own value) computes exactly 64 rounds of the TinyJAMBU keyed-permutation update feedback = s0 ^ s47 ^ ~(s70 & s85) ^ s91 ^ k_i with shift toward s0, for every state, key words and code layout, under pinned Kraken AArch64 straightlineStep semantics, as two parallel 32-round blocks: first feedback word f0 = (lo ^ ((hi<<<17) ^ (lo>>>47)) ^ (hi>>>27) ^ mask ^ ((hi>>>6) &&& (hi>>>21)) ^ ka) &&& mask (bit t is round t feedback, t<32, since no generated bit reaches a tap within 32 rounds), intermediate lo1=(lo>>>32)^(hi<<<32), hi1=(hi>>>32)^(f0<<<32), second feedback word f1 by the same formula on (lo1,hi1,kb); lane 8 = final lo, lane 9 = final hi, lane 10 = f0, lane 11 = f1, lanes 0-7 unchanged, memory outside the 112-byte window framed byte-for-byte.",
+  "novelty": "First TinyJAMBU contribution in this track: research tree at 23ebe0a1 has no TinyJAMBU slug/file and the 50 newest open PRs (down to #6762) contain no TinyJAMBU/JAMBU title (checked 2027-01-02). Distinct from credited RECTANGLE round, Serpent first round, Simon128 and Ascon routines: substance is the 128-bit NLFSR keyed permutation with NAND feedback at taps 0/47/70/85/91, parallelized in two exact 32-round blocks (feedback-word formula plus 32-bit state rotation), not an SP-network round or hash routine.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum research kraken-aarch64-rectangle-round-correct (merged 2027-01-01)",
+      "relationship": "Nearest credited routine genre: generic AArch64 step-lemma prefix, quantified-abbreviation statement shape, Eventually straightlineStep and framing pattern followed with disclosure; substance disjoint (RECTANGLE AddRoundKey/SubColumn/ShiftRow vs TinyJAMBU NLFSR P64)."
+    },
+    {
+      "reference": "https://csrc.nist.gov/CSRC/media/Projects/Lightweight-Cryptography/documents/round-1/spec-doc/TinyJAMBU-spec.pdf",
+      "relationship": "Algorithm source: TinyJAMBU keyed permutation Pn StateUpdate feedback = s0 ^ s47 ^ ~(s70 & s85) ^ s91 ^ k_{i mod klen}, shift toward s0."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned Kraken AArch64 OmniSemantics imported and specified over."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: TinyJAMBU keyed-permutation NLFSR rounds, AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Stronger-candidate sweep 2027-01-01 after merit rejections of frontier-restatement/tolerant-parsing/caller-responsibility shapes ranked Kraken AArch64 routine exact frontier on a zero-PR primitive first (50-60% conditional; RECTANGLE/Serpent merged same day in genre). TinyJAMBU selected as smallest viable primitive; race re-checked 2027-01-02 (research tree no TinyJAMBU file; 50 newest open PRs no TinyJAMBU title). P64 two-block parallel formula simulation-checked against sequential StateUpdate on 200 random 128-bit states/64-bit key words before formalization. User approved build and flagged-folder go-ahead 2027-01-02; submission not yet approved at bundle time.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-02.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Hongjun Wu",
+          "Tao Huang"
+        ],
+        "priority_evidence": "TinyJAMBU specification (NIST LWC round 1, 2019) predates this submission.",
+        "reference": "https://csrc.nist.gov/CSRC/media/Projects/Lightweight-Cryptography/documents/round-1/spec-doc/TinyJAMBU-spec.pdf",
+        "relationship": "Source of the algorithm: keyed permutation Pn NLFSR StateUpdate with taps 0/47/70/85/91 and key bit injection.",
+        "title": "TinyJAMBU: A Family of Lightweight Authenticated Encryption Algorithms"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-tinyjambu-p64-correct.json",
+    "reproduce": "pnp check research/submissions/kraken-aarch64-tinyjambu-p64-correct.json (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; source compiled locally lake build Contribution exit 0, axioms propext, Classical.choice, Quot.sound only."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xC823Ea6c8955B9185b7B5bE2B36996e62BBe9674",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, race check, program design/simulation, proof generation and bundle by Muse Spark (Meta AI) via Muse for 0xJahangirr; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 44-directive program under Kraken AArch64 straightlineStep semantics only: exactly 64 permutation rounds with key bits k0..k63 supplied in lanes 2-3 low halves (full P640/P1024, key cycling beyond 64 bits, nonce/AD/message phases, frame bits and tag are not claimed), mask lane pinned to 0xffffffff, lanes 4-7 arbitrary and unchanged, intermediates quantified subject to the stated feedback/state equations, pad lane rewritten with its own value, final temp registers, SP and status not claimed, no side-channel, timing or real-hardware claim."
+}
