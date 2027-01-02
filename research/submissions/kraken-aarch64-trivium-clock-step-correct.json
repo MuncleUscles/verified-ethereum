@@ -1,0 +1,64 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line routine computes one Trivium clock step (288-bit NLFSR state, keystream bit), every state/layout (formal)",
+  "claim": "A 72-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (lanes 0-4 the 288-bit Trivium state s1..s288 packed little-endian, state bit i-1 at lane (i-1)/64 bit (i-1)%64; lane 5 pinned mask 0xffffffff, lane 6 pinned mask clearing bit 29, lane 7 pinned mask clearing bit 49, lanes 8-12 the output state lanes, lane 13 a pad lane rewritten with its own value) computes exactly one Trivium clock step for every state and code layout, under pinned Kraken AArch64 straightlineStep semantics: partial sums p1=s66^s93, p2=s162^s177, p3=s243^s288, keystream bit z=p1^p2^p3 stored at bit 32 of output lane 12, feedback bits t1=p1^(s91&s92)^s171, t2=p2^(s175&s176)^s264, t3=p3^(s286&s287)^s69, and the three NLFSR shifts (s1..s93)=(t3,s1..s92), (s94..s177)=(t1,s94..s176), (s178..s288)=(t2,s178..s287) for register lengths 93/84/111; the new state is stored in lanes 8-12, lanes 0-7 are unchanged and memory outside the 112-byte window is framed byte-for-byte.",
+  "novelty": "First Trivium contribution in this track: scout 2027-01-01 for 'Trivium' (merged+open+closed) found no Trivium contribution at all, and likewise zero hits for Grain, PRESENT, TWINE and Xoodoo. This is a stream-cipher NLFSR locus distinct from the credited hash routines (xxHash64 #6527, CityHash64 #6605, MetroHash64 #6664, MurmurHash64A #6696, SipHash-2-4 #6427) and from the merged Ascon permutation #6318 / ChaCha quarter-round #5251: the substance is the three-register 93/84/111 feedback structure with its three nonlinear AND taps, the keystream bit formed from the partial sums before the AND terms are added, and the cross-register feedback ring, over a full 288-bit state.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6696",
+      "relationship": "Nearest credited routine: Kraken AArch64 MurmurHash64A exactly-32-byte routine correctness; generic 64-bit AArch64 step-lemma prefix pattern and statement shape (quantified abbreviations, program literal, Eventually straightlineStep, framing) followed with disclosure; substance disjoint (hash rounds vs Trivium NLFSR clock step)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6318",
+      "relationship": "Merged Ascon-p[12] permutation routine; disclosed as a nearest lightweight-cipher routine in the track, but a different cipher and structure (320-bit sponge permutation vs 288-bit three-NLFSR stream-cipher state)."
+    },
+    {
+      "reference": "https://opencryptology.org/2009/431/text",
+      "relationship": "Source of the algorithm: De Canniere and Preneel, Trivium (eSTREAM hardware portfolio stream cipher): 288-bit state, registers of lengths 93/84/111, feedback equations t1=s66+s93+s91*s92+s171, t2=s162+s177+s175*s176+s264, t3=s243+s288+s286*s287+s69 with keystream bit from the partial sums; no code copied. Key/IV loading and the 1152 initialization clocks are not claimed."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned upstream Kraken AArch64 semantics (OmniSemantics) imported and specified over; program written for this submission."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: Trivium clock step (288-bit NLFSR state + keystream bit), AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Routine-correctness shape credited in PR #6527, #6605, #6427 and #6696; Trivium selected as a fresh stream-cipher locus after scout 2027-01-01 (merged+open+closed: zero Trivium/Grain/PRESENT/TWINE/Xoodoo hits; Ascon merged #6318, Simon128 merged #5239/#6085, ChaCha quarter-round merged #5251); program designed as a 72-directive straight-line routine and simulation-checked (lane spec equations == published-equation bit reference on 20000 random 288-bit states; zero state gives zero output and z=0; s286=s287=s288=1 alone gives z=1 and output lane 12 = 0x1c0000000) before formalization; local Kraken pin build approved by the user 2027-01-01.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Christophe De Canniere",
+          "Bart Preneel"
+        ],
+        "priority_evidence": "Trivium specification (eSTREAM, 2005; LNCS 4986 2008) predates this submission; read 2027-01-01.",
+        "reference": "https://opencryptology.org/2009/431/text",
+        "relationship": "Trivium algorithm source: register lengths 93/84/111, feedback/keystream equations and shift rules.",
+        "title": "Trivium"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-trivium-clock-step-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; combined source compiled locally with Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, axioms propext, Classical.choice, Quot.sound only; namespace-wrapped bundler mirror compile exit 0 with the same axioms; canonical pp.all statement render 17992 bytes (hard gate 32768)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, collision scout, program design/simulation, proof generation and submission draft by Muse Spark (Meta AI) via Muse for dwiky22; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 72-directive program under Kraken's AArch64 straightlineStep semantics only: exactly one Trivium clock step (key/IV loading, the 1152 initialization clocks and multi-bit keystream generation are not claimed), the state is supplied packed little-endian in five 64-bit lanes of which lane 4's low 32 bits are state bits s257..s288 (mask lanes 5-7 are pinned), intermediates are quantified subject to the stated partial-sum/feedback/shift equations, the keystream bit is stored at bit 32 of output lane 12, the pad lane is rewritten with its own value, final temp registers, SP and status are not claimed, and no side-channel, timing or real-hardware claim is made."
+}
