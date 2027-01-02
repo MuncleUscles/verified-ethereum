@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM Exec.loop — fuse consecutive SET instructions into one putRun with exact fault PCs at every fuel and address boundary",
+  "claim": "Given consecutive hint-free SET slots with consecutive offsets before the ending slot, replace the block by one native putRun truncated to the minimum of its length, remaining fuel and available addresses. Reconstruct the original fault PC from the conflicting cell. After a successful partial write return stepLimit on a fuel tie and outOfMemory otherwise. After a complete write resume at the advanced PC and step count with the remaining fuel. The result equals Exec.loop on all initial states, including linked cells and arbitrary subsequent control flow.",
+  "novelty": "Bulk prechecking the entire range can report an address fault too early. A raw putRun also loses the instruction PC. The proof derives the exact location of any failed Mem.put and carries the independent instruction and cell origins through zipIdx. It relates that batch directly to native step, runOp and loop, including a zero-length prefix when the first address is already out of range.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5777",
+      "relationship": "Optimizes logs of existing putRun calls. Here the source is scalar instruction dispatch with PC-tagged faults and fuel."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5727",
+      "relationship": "Classifies native fuel thresholds without a bulk evaluator."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5693",
+      "relationship": "Preallocates backing storage without changing dispatch."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5520",
+      "relationship": "Studies readback from putRun. This proof preserves native behavior without requiring readback or well-formed classes."
+    }
+  ],
+  "research_direction": "Verify a bulk initialization fast path for the native executor, preserving write conflicts, address bounds, fuel and the complete continuation.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Use the scalar SET semantics and failure order of the bounded executor to derive an exact bulk dispatch using its existing hint writer.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L530-L552",
+        "title": "Native instruction execution",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "SET address check, memory write and program counter increment.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L605-L622",
+        "title": "Native bounded execution",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Hint order, fault tagging, step count and fuel precedence.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L408-L409",
+        "title": "Native bulk writer",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use the native indexed putRun fold directly for the bounded prefix.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L266-L276",
+        "title": "Native write-once memory",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Derive the failure cell including class writes.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/set-burst.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/set-burst.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa derived the truncated fast path and proved exact instruction-level and continuation equivalence with native Exec.loop."
+  },
+  "limitations": "The decoded block must be hint-free and end before the last reserved slot. The address projection reads the cell of a conflict and is arbitrary elsewhere. This verifies an alternative evaluator for Spec.Prover.Execute, not a change to the Rust trace builder. It does not skip proof rows or claim a measured speedup."
+}
