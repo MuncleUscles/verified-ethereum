@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "imports": [
+    "Statement.Verifier.Multilinear",
+    "Mathlib.Tactic"
+  ],
+  "source": "/-! # `prodE` append specification for the pinned leanVM verifier\n\nUpstream: `leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48`,\n`formal/Statement/Verifier/Multilinear.lean` (`prodE`).\n\n`prodE` is the verifier product over `E = GF(2^128)`, folded left to right\nfrom `1`, as the GKR step takes a child's product. This bundle pins its\nexact specification: the empty product, the cons step, the accumulator law\nfor the underlying left fold, and the append split law for concatenated\nfactor lists. -/\n\nopen LeanVM.Parameters\nopen LeanVM.Protocol.Verifier\n\nnamespace ProdEConformance\n\ntheorem foldl_mul_acc (l : List E) (acc : E) :\n    l.foldl (\u00b7 * \u00b7) acc = acc * l.foldl (\u00b7 * \u00b7) 1 := by\n  induction l generalizing acc with\n  | nil => simp\n  | cons a l ih =>\n    simp only [List.foldl_cons]\n    rw [ih (acc * a), ih (1 * a)]\n    ring\n\ntheorem prodE_nil : prodE [] = 1 := rfl\n\ntheorem prodE_cons (a : E) (l : List E) :\n    prodE (a :: l) = a * prodE l := by\n  simp only [prodE, List.foldl_cons, one_mul]\n  exact foldl_mul_acc l a\n\ntheorem prodE_append (xs ys : List E) :\n    prodE (xs ++ ys) = prodE xs * prodE ys := by\n  simp only [prodE, List.foldl_append]\n  exact foldl_mul_acc ys (xs.foldl (\u00b7 * \u00b7) 1)\n\n/-- The `prodE` specification: empty product, cons step, accumulator law,\nand append split for concatenated factor lists. -/\ntheorem result :\n    prodE [] = 1 \u2227\n    (\u2200 (a : E) (l : List E), prodE (a :: l) = a * prodE l) \u2227\n    (\u2200 (l : List E) (acc : E),\n      l.foldl (\u00b7 * \u00b7) acc = acc * l.foldl (\u00b7 * \u00b7) 1) \u2227\n    (\u2200 xs ys : List E, prodE (xs ++ ys) = prodE xs * prodE ys) :=\n  \u27e8prodE_nil, prodE_cons, foldl_mul_acc, prodE_append\u27e9\n\nend ProdEConformance\n",
+  "theorem": "ProdEConformance.result",
+  "dependencies": []
+}
