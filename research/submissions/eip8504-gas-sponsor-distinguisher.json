@@ -1,0 +1,98 @@
+{
+  "attribution": {
+    "contributions": "Retrieved and pinned the five EIP texts, read the full pr-28 note and PR #46 diff and the full 29-record ledger plus all 15 open PRs, constructed the canonical sponsored transaction and the duplicate-declaration crossover, computed all gas figures with the reproduction script, and wrote the note. Drafting was AI-assisted; every claim, number, and line citation was checked against the pinned texts.",
+    "wallet": "0x41f37bb7B98F420cac0bbcCaf76b74da3519145C"
+  },
+  "claim": "Three-way, line-cited gas-accounting comparison of one leanSPHINCS dependency across EIP-8504 draft #12672 (mode-4 proof frame), EIP-8288 draft #12710 (signature-list entry), and EIP-8288 draft #12787 (PROOF frame with leanVM aggregation), from the pinned EIP texts and EIP-8141 at master 2531ce09 plus its PROOF-frame revision in PR #12714 (head 75fa26cc). Results, all reproducible from the included computation (python3 gas-computation.py) with fixed canonical inputs (pk 0x11*32, zero placeholder, 7,740-byte proof): (1) marginal max_gas for one distinct dependency is 501,504 under #12672, 35,048 under #12710, 499,456 under #12787 — the signature-list design is ~14.3x cheaper because the frame designs charge the 7,740 witness bytes at the calldata floor rate (64 gas/byte) while #12710 charges a flat 33,000 per entry with verification off-chain; #12672 and #12787 agree within 2,048 gas (the 96-byte triple vs 64-byte claim floor difference). (2) A canonical-paymaster sponsor must reserve max_gas x base_fee per pending sponsored transaction (EIP-8141 reserved_pending_cost += max_fee), so at 10 gwei the dependency-attributable reservation is 0.00501504 / 0.00035048 / 0.00499456 ETH and 1 ETH carries 199 / 2,853 / 200 such pending transactions. (3) Duplicate declarations flip the ordering at k* ~= 17.14: with 17 or fewer repeats #12710 is cheaper, with 18 or more #12672 is cheaper (repeats cost 6,144 floor under #12672 vs 35,048 per entry under #12710); #12787 never wins. (4) On-chain distinct-dependency caps by gas are 33 / 478 / 33 against a uniform public-mempool cap of 16 (MAX_SIGS_PER_TX), so #12710 leaves a 17-478 band of transactions that are valid on-chain but publicly inadmissible, ~30x wider than the 17-33 band under the frame designs. (5) Under #12787, proof verification counts against MAX_VERIFY_GAS (100,000) with no exemption (revised EIP-8141 L932/L942/L1026/L1046), so 8+ proof frames (8 x 13,300 = 106,400) are unconditionally inadmissible to the public mempool and 7 leave only 6,900 gas for the rest of the validation prefix — #12787's own 16-dependency admission cap is unreachable, while #12672 and #12710 explicitly exempt the dependency cost from that budget.",
+  "dependencies": [],
+  "evidence": {
+    "artifact_path": "research/notes/eip8504-gas-sponsor-distinguisher.md",
+    "kind": "research-note",
+    "reproduce": "Read the note and check every table against the pinned draft texts: section 2 derives the marginal max_gas values from the draft constants line by line, and sections 3-6 follow by arithmetic from those values. A script reproducing all figures (gas-computation.py) is kept with the submission working files."
+  },
+  "kind": "research-note",
+  "limitations": "Non-formal reading of draft specifications that are still changing; line numbers hold only at the pinned heads. All gas values are provisional in their drafts (EIP-8504: values marked provisional are placeholders, L53; EIP-8288 #12710 leaves AGGREGATED_VK and DEPS_HASH TBD, L41-42); instantiated numbers will move when values are set, while the structural claims (per-byte vs flat charging, the crossover's existence, the MAX_VERIFY_GAS asymmetry) do not depend on the exact values. The base-fee figure (10 gwei) is an illustration. MAX_VERIFY_GAS is a public-mempool rule, not consensus: a #12787 transaction with 8+ proof frames is valid on-chain and inadmissible to the public mempool, and can still reach a builder privately. The #12714 revision of EIP-8141 is an open PR, not merged text; if it changes, the #12787 MAX_VERIFY_GAS conclusion must be re-checked. No theorem is proved, no client was run, and no STARK prover cost is modelled: #12710's 30,000 STARK-share figure is taken at face value from the draft rather than audited.",
+  "novelty": "Target 1 asks for a proof of unmodified-account forward compatibility between EIP-8504 #12672 and EIP-8288, or a concrete edge case distinguishing #12672 from #12710. The credited note pr-28 exhibited that edge case at the read interface (an unmodified #12672 account can never approve under #12710) and open PR #46 machine-checks the closure in Lean. Both explicitly carve out this note's territory: pr-28's limitations state it 'does not model gas, mempool admission or APPROVE_PAYMENT sponsors', and #46's limitations state it 'does not link ... gas accounting, or APPROVE_PAYMENT sponsor rules'. No credited record and no open PR on this track touches gas accounting, mempool admission, or sponsor exposure for the EIP-8504/8288 drafts (checked: full ledger of 29 records via pnp list, and all 14 open PRs to research — #12/#13/#22/#23/#25/#31/#40/#43/#44/#47/#48/#52/#53, covering the note-pool ledger, leanVM encoding audits, Goal 2/3 formals, duplex, wire format, and PeerDAS). New here: the three-way gas model; the canonical sponsored transaction with exact marginal max_gas; the duplicate-declaration crossover at k* ~= 17.14; the on-chain vs mempool gap widths 33/478/33 vs 16; the MAX_VERIFY_GAS inconsistency inside #12787 (its own 16-dependency admission cap against an unconditional 7-frame ceiling). The read-interface matrix, zero-placeholder analysis, explicit-message replay finding, and formal-closure statement are pr-28's (and #46's in Lean) and are not repeated; the leanVM encoding audits (open PRs #23/#47) and the frame-byte to leanVM claim binding (open PR #13) are untouched.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/28",
+      "relationship": "Credited research-note (pr-28, 300 points) auditing EIP-8504 (#12672) vs EIP-8288 (master, #12657, #12710, #12787) at the account read interface: five-way interface matrix, concrete account/transaction witnessing the #12672-vs-#12710 liveness break in both directions, explicit-message replay finding, and proposed formal Target 1 closure. Its limitations explicitly leave gas, mempool admission and APPROVE_PAYMENT sponsors unmodelled; this note covers exactly that territory and relies on pr-28 for the read-interface facts it cites."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/46",
+      "relationship": "Open formal Lean 4.36.0 proof of Goal 1 (mode-4 zero-hash substitution, deduplicate_and_sort, forward compatibility to master/#12657 vs #12710, nonzero-message replay witness, #12710 divergence theorem). Its limitations explicitly exclude gas accounting and APPROVE_PAYMENT sponsor rules; this note covers that excluded territory in prose, and does not duplicate its formalized claims."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12672",
+      "relationship": "Draft EIP-8504 defining PROOF_FRAME_MODE = 4, 96-byte dependency triples, zero-hash placeholder substitution, the 3,000-per-declaration verification charge, the 495,360-per-distinct-dependency witness charge, the MAX_VERIFY_GAS exemption for proof frames, and the 33-dependency on-chain bound (head 96da3c17)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12710",
+      "relationship": "Draft EIP-8288 variant declaring dependencies as EIP-8141 signature-list entries: 33,000 signature_gas per entry, duplicates charged per entry, signature_gas excluded from MAX_VERIFY_GAS, mempool limits on the deduplicated list (head 81146412)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12787",
+      "relationship": "Draft EIP-8288 variant aggregating EIP-8141 PROOF frames via leanVM: 13,300 minimum limits.execution per aggregatable proof frame, full frame execution charged whether inline or stripped, MAX_SIGS_PER_TX = 16 for public-mempool admission, PROOFPARAM read interface (head 87000095)."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/pull/12714",
+      "relationship": "Open revision of EIP-8141 adding PROOF frames, LEANSPHINCS_VERIFIER, HASCLAIM and resolve_claim, and stating that proof-frame verification counts against MAX_VERIFY_GAS (head 75fa26cc). The revision this note relies on for the #12787 MAX_VERIFY_GAS conclusion; it defines HASCLAIM, not the PROOFPARAM that #12787 cites."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+      "relationship": "EIP-8141 at master: frame gas accounting (intrinsic, calldata floor, max_gas, required_max_fee), validation-prefix and MAX_VERIFY_GAS structural rules, canonical/non-canonical paymaster reservation accounting (reserved_pending_cost += max_fee, per-payer exposure rule), and per-frame revert semantics."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/47",
+      "relationship": "Open research note: EIP-8288 get_deps_hash vs leanVM claimListDigest/statementDigest byte-level compatibility audit (Target 6). Complementary — it audits the dependency digest encoding; this note audits gas and admission and does not repeat its encoding comparison."
+    }
+  ],
+  "problem": "verified-ethereum",
+  "provenance": {
+    "discovery_basis": "Read the full texts of EIP-8141 (master + PR #12714 revision), EIP-8504 #12672, and EIP-8288 #12710 and #12787 at the pinned heads; read the full credited note pr-28 and the open formal PR #46 diff and recorded their stated limitations; ran pnp list (29 records) and reviewed all 14 open PRs to the research branch plus the credited records pr-19, pr-26, pr-27, pr-29, pr-30, pr-32, pr-33, pr-34, pr-36, pr-37, pr-39 to confirm no prior work covers gas/sponsor accounting for these drafts; computed every figure in the note from the drafts' own constants with a fixed canonical transaction and inputs (script gas-computation.py), including reproducing EIP-8504's own stated 33-dependency bound as an arithmetic check.",
+    "mode": "discovery",
+    "sources": [
+      {
+        "authors": [
+          "EIP-8141 authors"
+        ],
+        "priority_evidence": "Upstream ethereum/EIPs commit 2531ce09 predates this submission.",
+        "reference": "https://github.com/ethereum/EIPs/blob/2531ce094ea203db1999382143aa12b081b524e1/EIPS/eip-8141.md",
+        "relationship": "Primary specification of frame gas accounting, validation prefix, MAX_VERIFY_GAS, and paymaster/sponsor reservation accounting used throughout the note.",
+        "title": "EIP-8141: Frame Transactions"
+      },
+      {
+        "authors": [
+          "Ivan Litteri"
+        ],
+        "priority_evidence": "Upstream ethereum/EIPs PR #12672 head 96da3c17 predates this submission.",
+        "reference": "https://github.com/ethereum/EIPs/pull/12672",
+        "relationship": "Primary specification of the mode-4 frame gas model (3,000 per declaration, 495,360 per distinct dependency, MAX_VERIFY_GAS exemption).",
+        "title": "EIP-8504: Proof frames for leanSPHINCS signatures"
+      },
+      {
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "priority_evidence": "Upstream ethereum/EIPs PR #12710 head 81146412 predates this submission.",
+        "reference": "https://github.com/ethereum/EIPs/pull/12710",
+        "relationship": "Primary specification of the signature-list gas model (33,000 signature_gas per entry, duplicates charged per entry, MAX_VERIFY_GAS exclusion).",
+        "title": "Update EIP-8288: declare dependencies in the signature list instead of a frame"
+      },
+      {
+        "authors": [
+          "Vitalik Buterin",
+          "Thomas Coratger"
+        ],
+        "priority_evidence": "Upstream ethereum/EIPs PR #12787 head 87000095 predates this submission.",
+        "reference": "https://github.com/ethereum/EIPs/pull/12787",
+        "relationship": "Primary specification of the PROOF-frame gas model (13,300 minimum limits.execution per frame, full charge whether inline or stripped, MAX_SIGS_PER_TX = 16).",
+        "title": "Update EIP-8288: aggregate leanSPHINCS proof frames"
+      }
+    ]
+  },
+  "research_direction": "Target 1 gas/sponsor slice: what a sponsor pays per leanSPHINCS dependency under #12672 vs #12710 vs #12787.",
+  "schema_version": 3,
+  "title": "What a gas sponsor pays per leanSPHINCS dependency under EIP-8504 #12672 vs EIP-8288 #12710/#12787"
+}
