@@ -1,0 +1,81 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "leanVM CPU segment fixups — recover any counter field from a 30-bit row mask and a bounded flat cell tape",
+  "claim": "For every native Step sequence within Exec.maxSteps, arbitrary ownership predicate and chosen row, encode resolved non-owned cell IDs in a flat list and retain a UInt32 field mask per row. Prefix sums of mask populations give the exact row start without UInt32 wrap, the tape fits below 2^32 entries, and dropping the end offset recovers precisely the remaining tape. Testing a field bit and indexing by the population below that bit returns the native requested cell or none for every index, including unused fields and repeated addresses.",
+  "novelty": "The Rust worker advances nbump on every access but only appends non-owned cells to pending. Sparse ranks and physical fields differ. This proves that a low-bit population rank and prefix offset recover exactly the intended destination mapping across gaps, aliases, arbitrary neighboring rows and the variable KECCAK write tail. The same theorem derives both machine storage bounds.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5797",
+      "relationship": "Reuses the short address-width argument from our counter-prefix proof. Counter arithmetic there does not encode or recover sparse field positions."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3985",
+      "relationship": "Rebases segment counts but does not address the pending metadata format."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5869",
+      "relationship": "Moves whole rows between pages. The proposed encoding concerns overlay metadata within a row."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/5831",
+      "relationship": "Concerns destination row capacity under early source release, not pending field IDs."
+    }
+  ],
+  "research_direction": "Verify compact storage and direct field lookup for the pending overlay corrections collected by CPU segment workers.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Translate pending overlay updates to sparse row slots. Use a bit per physical count position, prove the prefix-population and rank laws, and derive exact machine bounds from the imported execution limit.",
+    "sources": [
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L659-L699",
+        "title": "Segment bump and row",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Advance every field and drain only non-owned cells.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/crates/prover/lean_vm_core/src/cpu/segments.rs#L448-L454",
+        "title": "Merge finish",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use the field of each fixup to locate the counter.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Witness.lean#L127-L147",
+        "title": "Native row addresses",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use addrsIn and gLogIn for destination order and cell resolution.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      },
+      {
+        "reference": "https://github.com/leanEthereum/leanVM/blob/ce9d18fe2679781bd3e575182234dc4372b176ea/formal/Spec/Prover/Execute.lean#L64-L69",
+        "title": "Execution limit",
+        "authors": [
+          "leanVM contributors"
+        ],
+        "relationship": "Use maxSteps to certify UInt32 offsets.",
+        "priority_evidence": "Pinned source ce9d18fe2679."
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/fixup-mask.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/fixup-mask.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x089aE2d7EFD134A5d5a41A334435A28A35D43DE3",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Codex for kirilaa designed the compact format, proved the random-access decoder and tape boundary laws, and adapted our earlier native row width lemma."
+  },
+  "limitations": "Alternative metadata representation for an ordered row stream with table and row identity supplied by its container. Rust correspondence assumes resolved slot IDs and ownership agree with the native inputs. Unresolved Lean addresses leave a hole. No claim about replacing trace rows, arithmetic rebasing, compiled performance or universal savings on sparse overlays."
+}
