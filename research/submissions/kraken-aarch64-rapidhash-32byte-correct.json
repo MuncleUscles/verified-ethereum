@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line routine computes rapidhash V3 of an exactly 32-byte input, every lanes/layout (formal)",
+  "claim": "A 29-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (four input lanes forming the exactly 32-byte input, rapidhash default secrets secret[1] = 0x8bb84b93962eacc9, secret[2] = 0x4b33a62ed433d4a3 and secret[7] = 0xaaaaaaaaaaaaaaaa and the length 32 supplied in the window and pinned by equation to their exact values, three free lanes, two output lanes, one pad lane) computes rapidhash V3 of the 32-byte input with default seed 0 and default secret for every input lanes and code layout, under pinned Kraken AArch64 straightlineStep semantics: seed0 = rapid_mix(secret[2], secret[1]) (the seed scramble seed ^= rapid_mix(seed ^ secret[2], secret[1]) at seed 0), seed1 = rapid_mix(in0 ^ secret[2], in1 ^ seed0) (the 17-112 byte cascade at length 32, one step), rapid_mum(in2 ^ 32 ^ secret[1], in3 ^ seed1) giving the low/high 64-bit halves lo/hi of the 128-bit product via MADD + UMULH, then the final avalanche rapid_mix(lo ^ secret[7], hi ^ secret[1] ^ 32), where rapid_mix(a, b) = low64(a*b) ^ high64(a*b); seed1 is stored in lane 12 and the rapidhash output in lane 11; lanes 0-10 and 13 are unchanged and memory outside the 112-byte window is framed byte-for-byte.",
+  "novelty": "First rapidhash routine correctness in this track: scout 2027-01-01 for 'rapidhash', 'rapidhash V3', 'rapid_mix', 'rapid_mum', the secret constants 0x8bb84b93962eacc9 / 0x4b33a62ed433d4a3 and the slug (merged+open+closed) found no contribution at any length. The seed-scramble folded multiply, the single cascade step feeding the tail rapid_mum (low and high halves kept separate, unlike a fold), and the secret[7] final avalanche distinguish it from credited 32-byte routines (xxHash64 #6527, CityHash64 #6605, MetroHash64 #6664, MurmurHash64A #6696) and from the own pending MurmurHash3 PR #6768, SeaHash PR #6770 and XXH3-64 PR #6772 (all queued-for-worker, not credited): different algorithm, secrets, state structure (one seed lane threaded through cascade into the mum) and finalization. The closed wyhash wymix frontier #5523 covers a single folded multiply of a different hash, not a rapidhash routine.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6772",
+      "relationship": "Own pending XXH3-64 32-byte routine (queued-for-worker, not credited); same Kraken routine-correctness shape and UMULH step lemma, disjoint algorithm/secret/state/finalization (rapid_mix seed scramble + cascade + rapid_mum lo/hi separate + secret[7] avalanche vs length-seeded accumulator + mul128_fold64 + PRIME_MX1)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6770",
+      "relationship": "Own pending SeaHash 32-byte routine (queued-for-worker, not credited); same Kraken routine-correctness shape, disjoint algorithm/state/constants."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6768",
+      "relationship": "Own pending MurmurHash3 32-byte routine (queued-for-worker, not credited); same Kraken routine-correctness shape, disjoint algorithm/state/constants."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6696",
+      "relationship": "Nearest credited routine: Kraken AArch64 MurmurHash64A exactly-32-byte routine correctness; generic 64-bit AArch64 step-lemma prefix pattern and statement shape (quantified abbreviations, program literal, Eventually straightlineStep, framing) followed with disclosure, plus the UMULH step lemma from the XXH3 reserve; substance disjoint (rotate/multiply/xor-shift rounds vs rapid_mix seed scramble + cascade + rapid_mum + secret[7] avalanche)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6527",
+      "relationship": "Credited Kraken AArch64 xxHash64 32-byte routine correctness; same routine-correctness pattern, disjoint algorithm (four-accumulator rotate rounds vs folded-multiply seed/cascade/mum), constants, state structure and finalization."
+    },
+    {
+      "reference": "https://github.com/Nicoshev/rapidhash/blob/master/rapidhash.h",
+      "relationship": "Source of the algorithm: rapidhash V3 default secrets, rapid_mix/rapid_mum, seed scramble, 17-112 byte cascade and final avalanche; equations transcribed from the reference header (rapidhash_internal at length 32, seed 0), no code copied. Other lengths, seeded and custom-secret variants and the Micro/Nano variants are not claimed."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned upstream Kraken AArch64 semantics (OmniSemantics) imported and specified over; program written for this submission."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: rapidhash V3, exactly 32-byte input, rapid_mix/rapid_mum via MADD + UMULH, default seed/secret, AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Routine-correctness shape credited in PR #6527, #6605, #6664 and #6696; rapidhash V3 exactly-32-byte AArch64 selected after scout 2027-01-01 (merged+open+closed search for rapidhash/rapid_mix/rapid_mum/secret constants: zero hits; wyhash wymix frontier closed #5523); program designed as a 29-directive straight-line routine and simulation-checked (spec equations == transliteration of rapidhash_internal V3 at length 32 on 20000 random input cases, zero32 = 0x51c91c8f3d6946a3) before formalization; local Kraken pin build approved by the user 2027-01-01.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Nicolas De Carli (rapidhash authors)"
+        ],
+        "priority_evidence": "rapidhash V3 reference header predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/Nicoshev/rapidhash/blob/master/rapidhash.h",
+        "relationship": "rapidhash V3 algorithm source: default secrets, rapid_mix/rapid_mum, seed scramble, cascade, final avalanche.",
+        "title": "rapidhash V3 reference implementation"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-rapidhash-32byte-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; combined source compiled locally with Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, axioms propext, Classical.choice, Quot.sound only; namespace-wrapped bundler mirror compile exit 0 with the same axioms; canonical pp.all statement render 11470 bytes (hard gate 32768)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, collision scout, program design/simulation, proof generation and submission draft by Muse Spark (Meta AI) via Muse for dwiky22; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 29-directive program under Kraken's AArch64 straightlineStep semantics only: rapidhash V3 for exactly a 32-byte input supplied as four 64-bit lanes with default seed 0 and default secret (other lengths, seeded/custom-secret and Micro/Nano variants are not claimed), the three secret constants and the length 32 are supplied in the memory window and pinned by equation to their exact values, intermediates are quantified subject to the stated rapid_mix/rapid_mum/avalanche equations, final temp registers, SP and status are not claimed, and no side-channel, timing or real-hardware claim is made."
+}
