@@ -1,0 +1,44 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "CompPoly CPolynomial delimited codec defect: trailing-zero paddings decode to the same polynomial, concrete non-canonical witness",
+  "claim": "Malformed-payload / non-canonical acceptance defect at the top-level entry point DelimitedCodec.decode? (the DeserializeOption.deserialize surface) of the pinned CompPoly self-delimiting univariate polynomial codec DelimitedCodec (CPolynomial (ZMod 2)) (CompPoly@afb9b136, CompPoly.Univariate.Bytes): the u64 coefficient-count format that module advertises for fixtures and hashing, whose canonical representation has no trailing zero coefficients and whose encode is injective on Valid polynomials. For every polynomial p and every padding count k with p.val.size + k < 2^64, the padded byte string encodeU64 (p.val.size + k) ++ encodeList (p.val.toList ++ replicate k 0) is accepted by decode? and returns exactly (p, []), although for every k > 0 that byte string is not the encoding of p. Concretely the ten bytes [2,0,0,0,0,0,0,0,1,0] decode to the constant polynomial 1, whose canonical encoding is the nine bytes [1,0,0,0,0,0,0,0,1], and the ten-byte string is the encoding of no polynomial at all. Hence every polynomial has infinitely many distinct accepted encodings, an accepted payload need not be in the image of encode, and re-encoding an accepted payload does not recover the accepted bytes, so the byte string cannot serve as a canonical hash preimage for the polynomial it decodes to.",
+  "novelty": "Fresh GitHub PR search 2026-12-22 on verified-ethereum: CPolynomial 3 hits (closed #2732 degree-bounded wire codec, closed #3683 div/mod frontier, closed #3467 Reed-Solomon encode), DelimitedCodec 2 hits (closed #3030 stream parsing prefix uniqueness, #2732), trailing zero 25 hits with no CPolynomial codec result, non-canonical encoding 13 hits with no delimited polynomial result, encodeList CPolynomial 0 hits. No prior result states that decode? accepts trailing-zero paddings, the concrete ten-byte witness, or that an accepted string lies outside the image of encode; the closest codec results prove positive round-trip/acceptance frontiers for other codecs and do not exhibit this malleability.",
+  "prior_art": [
+    {
+      "reference": "verified-ethereum closed PR #2732 leanPCS degree-bounded polynomial wire codec over GF(2^128): exact bijection onto 16n bytes, total decoding, u64 header collisions",
+      "relationship": "Positive exactness of the fixed-width degreeLT codec and u64 header arithmetic. It does not state that the self-delimiting CPolynomial decoder accepts trailing-zero paddings or exhibit a non-canonical accepted string outside the image of encode."
+    },
+    {
+      "reference": "verified-ethereum closed PR #3030 Exact stream parsing of pinned CompPoly DelimitedCodec: prefix uniqueness and decodeN? composition iff",
+      "relationship": "Abstract prefix-uniqueness of encodeList/decodeN? for valid encodings. It does not characterize acceptance of non-canonical polynomial payloads; prefix uniqueness for encodings is compatible with the infinite accepted padding fiber proved here."
+    },
+    {
+      "reference": "verified-ethereum closed PR #3080 Exact acceptance frontier for CompPoly vector wire codec: decodeList exact length and chunk validity",
+      "relationship": "Acceptance frontier of the fixed-width Vector codec, where padding and truncation fail. The present defect is the opposite behaviour in the self-delimiting polynomial codec: trailing-zero padding is accepted and silently trimmed."
+    },
+    {
+      "reference": "verified-ethereum closed PR #3780 Pinned CompPoly canonical field codec exact acceptance frontier: accepted iff value below bound",
+      "relationship": "Scalar canonical-field codec acceptance. It does not cover the polynomial-level delimited format, its u64 count header, or trailing-zero coefficient malleability."
+    }
+  ],
+  "research_direction": "Bug-hunting in pinned leanVM/leanPCS polynomial wire codecs: malformed and non-canonical payload acceptance at top-level decoder entry points.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [],
+    "discovery_basis": "2026-12-22 VE refill scan after DecodeX64 SIB scale merit rejection: objective #1 bug-hunting over pinned libraries; CompPoly@afb9b136 is a VE Policy v7 pinned library and its Univariate.Bytes module documents the self-delimiting CPolynomial codec as the fixtures/hashing format with canonical no-trailing-zero representation, while its decode? rebuilds via ofArray trimming. Dedup searches above refreshed 2026-12-22. Proof verified locally in verifier assembled form (import Init + imports + namespace wrapping + source, source contains no import lines) with EthLib lake env lean --trust=0, exit 0, axioms propext/Classical.choice/Quot.sound only, printed proof term contains no _private or match equation declarations."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/comppoly-cpolynomial-trailing-zero-acceptance-defect.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/comppoly-cpolynomial-trailing-zero-acceptance-defect.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x5a429cb8f2A7565bdf61c99c5599BfA0F9C3c640",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Concrete existential witness plus the exact infinite padding fiber: kernel-checked acceptance of every trailing-zero padding of every CPolynomial (ZMod 2) through the top-level DelimitedCodec.decode? entry point, non-identity with encode for k > 0, the concrete ten-byte witness decoding to 1, its nine-byte canonical encoding, and proof the witness is outside the image of encode. Root statement uses only pinned CompPoly declarations, zero submission-defined symbols, no GetElem notation."
+  },
+  "limitations": "Scope is the self-delimiting DelimitedCodec (CPolynomial (ZMod 2)) acceptance surface at the pinned CompPoly commit; the fixed-width degreeLT codec is total by design and is not claimed defective, and no claim is made about multivariate/bivariate codecs or about any downstream leanVM verifier consuming this format. The padding fiber is stated under the format's own u64 count bound p.val.size + k < 2^64, matching the Valid precondition of the codec law."
+}
