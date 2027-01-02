@@ -1,0 +1,11 @@
+{
+  "dependencies": [],
+  "imports": [
+    "Statement.Verifier.Layout",
+    "Mathlib.Tactic",
+    "Mathlib.Algebra.CharP.Two"
+  ],
+  "source": "/-! # Bus domain separators are pairwise distinct\n\nUpstream: `leanEthereum/leanVM@b813e6792f81be77b6b6bef8baae539a0426fe48`,\n`formal/Statement/Verifier/Layout.lean` lines 67-71 (`sepState`, `sepMem`,\n`sepBytecode`), with `gen` from `formal/Statement/Field.lean` line 139.\n\nThe first slot of every bus tuple carries a domain separator: `1` for state\ntuples, `gen` for memory tuples and `gen ^ 2` for bytecode tuples. This\nbundle pins the separation the bus fingerprint relies on: the three\nseparators are pairwise distinct and all nonzero, so no state, memory or\nbytecode tuple can alias another kind through its separator slot. -/\n\nopen LeanVM.Parameters\nopen LeanVM.Protocol.Verifier\n\nnamespace BusSeparators\n\n/-- The three bus domain separators are pairwise distinct and nonzero:\n`sepState = 1`, `sepMem = gen`, `sepBytecode = gen ^ 2`, also written as\n`gpow 0`, `gpow 1` and `gpow 2`. -/\ntheorem result :\n    sepState ≠ sepMem ∧ sepState ≠ sepBytecode ∧ sepMem ≠ sepBytecode ∧\n    sepState ≠ 0 ∧ sepMem ≠ 0 ∧ sepBytecode ≠ 0 ∧\n    sepState = gpow 0 ∧ sepMem = gpow 1 ∧ sepBytecode = gpow 2 := by\n  have hgen : gen ≠ 0 ∧ gen ≠ 1 := by decide\n  have h2 : (2 : E) = 0 := by decide\n  have hsq : gen ^ 2 ≠ 1 := by\n    intro h\n    have hsum : (gen + 1) ^ 2 = 0 := by\n      linear_combination h + (gen + 1) * h2\n    have hzero : gen + 1 = 0 := (pow_eq_zero_iff (by norm_num : (2 : ℕ) ≠ 0)).mp hsum\n    have h1 : gen = -1 := eq_neg_of_add_eq_zero_left hzero\n    rw [CharTwo.neg_eq] at h1\n    exact hgen.2 h1\n  have hmul : gen ≠ gen ^ 2 := by\n    intro h\n    have hcancel : gen * 1 = gen * gen := by\n      rw [mul_one, pow_two]; exact h\n    exact hgen.2 (mul_left_cancel₀ hgen.1 hcancel).symm\n  refine ⟨?_, ?_, ?_, one_ne_zero, hgen.1, pow_ne_zero 2 hgen.1, rfl, ?_, rfl⟩\n  · exact fun h => hgen.2 h.symm\n  · exact fun h => hsq h.symm\n  · exact hmul\n  · simp [gpow]\n\nend BusSeparators\n",
+  "theorem": "BusSeparators.result",
+  "version": 2
+}
