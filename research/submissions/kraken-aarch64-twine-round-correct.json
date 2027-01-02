@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Kraken AArch64: straight-line bitsliced routine computes one TWINE round (keyed S-box layer, block shuffle), every state/key/layout (formal)",
+  "claim": "A 136-directive straight-line AArch64 program over a 14-lane 112-byte little-endian window (lanes 0-3 the four bit-planes of the 64-bit TWINE state, lane r bit q = bit r of nibble q; lanes 4-7 the four bit-planes of the 32-bit round key, lane 4+r bit 2j = bit r of round-key nibble j with odd bits ignored; lanes 8-12 output lanes, lane 13 a pad lane rewritten with its own value) computes exactly one TWINE round (Suzaki, Minematsu, Morioka, Kobayashi, SAC 2012) for every state, round key and code layout, under pinned Kraken AArch64 straightlineStep semantics: for each j, odd nibble 2j+1 is XORed with S(even nibble 2j XOR round-key nibble j) where S = C 0 F A 2 B 9 5 8 3 D 7 1 E 6 4, evaluated in plane layout through the algebraic normal form of S over the even-bit planes (10 shared AND monomials, degrees up to 3) shifted one bit into the odd positions; then the block shuffle pi = [5,0,1,4,7,12,3,8,13,6,9,2,15,10,11,14] moves nibble h to position pi[h], which in plane layout permutes the 16 bits inside each plane and is evaluated as seven mask/shift groups per plane. Lanes 8-11 store the four output planes, lane 12 the output planes packed at bit offsets 0/16/32/48, lanes 0-7 are unchanged and memory outside the 112-byte window is framed byte-for-byte. Because the round key is an input, the same routine serves TWINE rounds 1-35 (the cipher's last round omits the shuffle; this routine always shuffles).",
+  "novelty": "First TWINE contribution in this track: scout 2027-01-01 (merged+open+closed) for 'TWINE', 'TWINE cipher', 'Suzaki', 'generalized Feistel', 'block shuffle' and the slug found zero hits. It is a full round of a type-2 generalized Feistel cipher, not an S-box fragment or exact frontier: the substance is the plane-layout form of the round - the eight keyed S-box evaluations become one algebraic-normal-form evaluation over even-bit planes whose output is shifted into the odd nibble positions, and the nibble block shuffle becomes a 16-bit permutation inside each plane evaluated by mask/shift groups. Disclosed neighbours: our own GIFT-64 round (#6839), PRESENT round (#6830), RECTANGLE round (#6807) and Serpent (#6804) routines and the merged Ascon-p[12] routine (#6318) - different ciphers and round structures (SPN SubCells/PermBits, PRESENT pLayer transpose, RECTANGLE/Serpent bitslice rounds, Ascon substitution-linear permutation vs TWINE generalized-Feistel keyed S-box layer plus block shuffle here); LBlock, TWINE's closest design relative, has no contribution in this track either (scout zero hits) and is not claimed.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6839",
+      "relationship": "Our own GIFT-64 round routine in this track, disclosed as nearest lightweight-cipher sibling; different cipher and structure (GIFT SPN SubCells/PermBits/AddRoundKey with U/V/constant vs TWINE type-2 generalized Feistel: keyed S-box layer into odd nibbles plus nibble block shuffle). This reserve posts only after sibling intake is confirmed and is re-valued if a sibling is merit-rejected as template."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6830",
+      "relationship": "Our own PRESENT round routine in this track, disclosed as a lightweight-SPN sibling; different cipher (PRESENT S-box layer/pLayer transpose/AddRoundKey vs TWINE keyed S-box layer/block shuffle)."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/6318",
+      "relationship": "Merged Ascon-p[12] permutation routine in this track, disclosed as a lightweight-cryptography neighbour; different construction (Ascon substitution-linear permutation vs TWINE generalized-Feistel round)."
+    },
+    {
+      "reference": "https://jpn.nec.com/rd/tg/dss/pdf/twine_SAC_full_v5.pdf",
+      "relationship": "Source of the algorithm: Suzaki, Minematsu, Morioka, Kobayashi, TWINE: A Lightweight Block Cipher for Multiple Platforms (SAC 2012, full version): 64-bit block, 36 rounds, S-box C 0 F A 2 B 9 5 8 3 D 7 1 E 6 4, block shuffle pi = [5,0,1,4,7,12,3,8,13,6,9,2,15,10,11,14], round equation odd nibble ^= S(even nibble XOR round-key nibble); no code copied. Key schedule and the remaining rounds are not claimed; the S-box algebraic normal form and plane-layout shuffle groups were derived from the published tables."
+    },
+    {
+      "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+      "relationship": "Pinned upstream Kraken AArch64 semantics (OmniSemantics) imported and specified over; program written for this submission."
+    }
+  ],
+  "research_direction": "Kraken routine correctness over pinned ISA semantics: TWINE one round bitsliced (keyed S-box layer ANF, block shuffle), AArch64.",
+  "provenance": {
+    "mode": "formalization",
+    "discovery_basis": "Routine-correctness shape credited in this track (MurmurHash3/SeaHash/PRESENT/RECTANGLE +150, XXH3 +225, Serpent +325); TWINE selected 2027-01-01 as a fresh locus after scout (merged+open+closed) found zero hits for TWINE/Suzaki/generalized Feistel/block shuffle/slug, while Speck (#5695 closed), XTEA (#5578 closed), TEA (#6145 open), Ascon round (#5337 open, Ascon-p[12] merged #6318), Salsa20 (#5758 closed), Gimli (#5412 closed), Alzette (#5398 closed), Threefish (#5640 closed), BLAKE3 G (#5570 closed), LEA (#6197 merged), SM3 (#5707 merged), SKINNY S-box (#5506 closed), Piccolo S-box (#5513 closed), HIGHT F0/F1 (#5641 closed), Midori64 MixColumn (#6359 open), ChaCha quarter-round (merged #5251), BLAKE2b G (#5287 closed) and Morton/Gray/popcount were already taken, and Xoodoo/PRESENT/GIFT/Trivium/Serpent/RECTANGLE were used by sibling reserves/credits; S-box ANF and shuffle mask/shift groups derived from the published specification and simulation-checked (lane spec equations == reference TWINE round on 20000 random state/round-key tuples with garbage lane bits, S-box ANF exhaustive 16/16, full TWINE-80 encryption with the paper key schedule reproduces the published test vector 7C1F0F80B1DF9C28) before formalization; local Kraken pin build approved by the user 2027-01-01. Source contains no notation/macro/syntax/tactic declarations.",
+    "sources": [
+      {
+        "authors": [
+          "Kraken contributors"
+        ],
+        "priority_evidence": "Pinned commit 6930e39c predates this submission; read 2027-01-01.",
+        "reference": "https://github.com/kevaundray/kraken/tree/6930e39c",
+        "relationship": "Kraken AArch64 OmniSemantics imported and specified over; routine program written for this submission.",
+        "title": "Kraken AArch64 semantics (Lean), pinned"
+      },
+      {
+        "authors": [
+          "Tomoyasu Suzaki",
+          "Kazuhiko Minematsu",
+          "Sumio Morioka",
+          "Eita Kobayashi"
+        ],
+        "priority_evidence": "TWINE published at SAC 2012, predates this submission; read 2027-01-01.",
+        "reference": "https://jpn.nec.com/rd/tg/dss/pdf/twine_SAC_full_v5.pdf",
+        "relationship": "TWINE algorithm source: 64-bit type-2 generalized Feistel cipher, S-box C 0 F A 2 B 9 5 8 3 D 7 1 E 6 4, block shuffle pi, round equation and TWINE-80 test vector.",
+        "title": "TWINE: A Lightweight Block Cipher for Multiple Platforms"
+      }
+    ]
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/kraken-aarch64-twine-round-correct.json",
+    "reproduce": "pnp preflight PR_NUMBER --wait (Lean 4.36.0, Policy v7). Theorem Contribution.result over pinned Kraken@6930e39c, imports [Kraken.AArch64.OmniSemantics]; combined source compiled locally with Lean 4.36.0 --trust=0 -DwarningAsError=true exit 0, axioms propext, Classical.choice, Quot.sound only; namespace-wrapped bundler mirror compile exit 0 with the same axioms; canonical pp.all statement render 25970 bytes (hard gate 32768)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x507Cb71FC9f2a5f2452FA34461587B8EAE10A408",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Candidate selection, collision scout, program design/simulation, proof generation and submission draft by Muse Spark (Meta AI) via Muse for dwiky22; Lean 4.36.0 compile exit 0, axioms propext/Classical.choice/Quot.sound only."
+  },
+  "limitations": "Routine correctness for this specific 136-directive program under Kraken's AArch64 straightlineStep semantics only: exactly one TWINE round with the state supplied as four bit-planes in lanes 0-3 and the round key as four bit-planes in lanes 4-7 (the TWINE key schedule and the remaining rounds are not claimed, and the shuffle is always applied as in rounds 1-35), intermediates are quantified subject to the stated plane equations, the pad lane is rewritten with its own value, final temp registers, SP and status are not claimed, and no side-channel, timing or real-hardware claim is made."
+}
